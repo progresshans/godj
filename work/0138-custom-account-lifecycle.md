@@ -1,10 +1,7 @@
 # GDJ-0138: 사용자 정의 계정과 계정 수명
 
-- 상태: I1 구현 중 — C1 수용 확인 후 주 작업 전환
-- 통합: [PR #8](https://github.com/progresshans/godj/pull/8)은 merge `86c4ce01`로
-  [PR #1](https://github.com/progresshans/godj/pull/1) 작업 브랜치에 합쳤다. 관리 JSON `11349e45`도 통합 브랜치에 포함됐다.
-  후속 변경은 완성된 코드 묶음 단위로 #1에 계속 반영하며, 최신 통합 source의 원격 CI와 미완료 수용을 추적한다.
-  macOS Intel race 작업 중단으로 드러난 부분 재실행 문제는 #1을 대상으로 한 초안에서 검증한다. [PR #10](https://github.com/progresshans/godj/pull/10) · [생산자별 원본과 검증 범위](../docs/status/TEST_EVIDENCE.md#프로젝트-비교-작업의-부분-재실행)
+- 상태: 제품 소스 `a665d0a3`에서 I1-01~08 수용. [초기 통합 후보의 실행 근거](../docs/status/TEST_EVIDENCE.md#a665d0a3-초기-통합-후보와-i1-수용)
+- 통합: [PR #8](https://github.com/progresshans/godj/pull/8)의 merge `86c4ce01`과 관리 JSON `11349e45`를 포함한 [Draft PR #1](https://github.com/progresshans/godj/pull/1)이 초기 개발 기준 후보다. 병합 이후의 변경은 최신 `main`에서 작업 단위 PR로 시작한다.
 - 시작: 2026-10-24
 - 출발 source: `b19aeeddcfdf6ac2aef5bbf0102d5f13c8a0e1e0`
 - 선행: A1·F1·C1의 완료 근거는 [TEST_EVIDENCE](../docs/status/TEST_EVIDENCE.md)를 따른다.
@@ -20,18 +17,18 @@
 
 ## 요구와 실제 소비자
 
-I1의 여덟 요구는 전체 수용 전이다. 요구별 소비자는 아래 표, 커밋별 환경과 결과는 실행 기록을 따른다. [계정 모델 전환](../docs/status/TEST_EVIDENCE.md#c6629558-전환-기록-재조회-검증) · [로그인·재설정 경합 수정 후 검증](../docs/status/TEST_EVIDENCE.md#f3474ab1-익명-로그인과-비밀번호-재설정의-커밋-순서)
+제품 소스 `a665d0a3`에서 아래 완료 조건을 실제 소비자와 대조했다. 실행 위치와 원본은 [통합 검증 기록](../docs/status/TEST_EVIDENCE.md#a665d0a3-초기-통합-후보와-i1-수용), 플랫폼 분담은 [TESTING](../docs/TESTING.md#원격-ci-실행-범위)을 따른다. `512c17f1`에서 관측한 [새 앱](../docs/status/TEST_EVIDENCE.md#512c17f1-새-프로젝트의-필수-계정-파일)과 [계정 수명](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀)은 당시 소스의 기록이다.
 
-| ID | 필요한 결과 | 완료에 필요한 확인 | 현재 소비자와 남은 확인 |
+| ID | 필요한 결과 | 완료에 필요한 확인 | 현재 소비자와 수용 근거 |
 |---|---|---|---|
-| I1-01 | 프로젝트가 하나의 계정 모델과 필드 역할·login 정책을 선택한다. | 별도 app/model·다른 unique login 필드와 잘못된 모델/타입/중복/관계 참조를 생성 및 I/O 전 검사한다. 생성·수정·인증의 Unicode와 대소문자 정책을 명시한다. | `512c17f1`에서 기본 모델과 사용자 정의 6종의 역할·로그인 정책을 양 DB의 세 모드에서 확인했다. IR은 잘못된 선언 23종을 거부했다. Linux amd64에서는 같은 정책의 생성물이 컴파일됐고, 이전 staff 정책의 계정 파일을 섞은 프로젝트는 컴파일 단계에서 거부됐다. [IR 검사](../docs/status/TEST_EVIDENCE.md#512c17f1-새-프로젝트의-필수-계정-파일) · [생성 앱](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀) · [생성 정책 혼용 검사](../docs/status/TEST_EVIDENCE.md#512c17f1-첫-계정-명령과-생성-정책) |
-| I1-02 | 사용자 정의 필수 프로필을 포함해 첫 계정을 생성한다. | 공개 프로젝트 명령과 생성 Form/Admin/API가 같은 타입·기본값·validation 의미를 사용한다. 잘못된 입력이나 실패가 부분 계정을 남기지 않는다. | `512c17f1`의 새 Member 앱에서 공개 명령의 필수 파일 입력, 한도 초과 후 무변경, 성공 후 계정·파일 보고를 양 DB에서 확인했다. 기본 모델과 사용자 정의 6종의 첫 계정과 후속 Admin·JSON 쓰기도 양 DB에서 대조했다. Linux 양 아키텍처·세 모드의 터미널과 생성 프로젝트 검사를 확인했고 macOS의 남은 조합을 추적한다. [새 프로젝트](../docs/status/TEST_EVIDENCE.md#512c17f1-새-프로젝트의-필수-계정-파일) · [생성 앱](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀) · [명령·플랫폼](../docs/status/TEST_EVIDENCE.md#512c17f1-첫-계정-명령과-생성-정책) |
-| I1-03 | 역할·직접 권한·그룹 권한을 읽고 변경한다. | active/staff/superuser·현재 권한·snapshot·revision·권한 한도와 관계 소유권을 유지한다. 다른 모델이나 오래된 권한으로 쓰지 못한다. | `512c17f1`에서 직접·그룹 권한 합집합과 회수, 역할 동시 변경을 선택 계정 저장소에서 확인했다. 기본·사용자 정의 모델의 일반 Catalog에서 계정·그룹·권한을 중간 행으로 쓰는 세 구성의 실제 Admin 생성, 관리 JSON 교체, 거부·롤백·응답 유실 후 재접속도 양 DB·세 모드에서 확인했다. [SQLite 실행 환경](../docs/status/TEST_EVIDENCE.md#512c17f1-첫-계정-명령과-생성-정책) · [PostgreSQL과 생성 앱](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀) · [Catalog 구성](../identity/model/catalog.go) |
-| I1-04 | login, password change/reset, session 폐기를 연결한다. | 사용자 정의 email 참조, inactive/unusable 제외, 해싱 한도·재검사·동시 reset·비밀값 비노출과 restart를 실제 HTTP/DB에서 확인한다. | `512c17f1`의 양 DB에서 익명 로그인·재설정의 두 커밋 순서와 자유 경합, 새 앱의 비밀번호 변경·재시작 후 재설정·기존 세션 폐기를 확인했다. [경합 검사](../internal/accountstoretest/password_reset_races.go) · [저장소 실행 환경](../docs/status/TEST_EVIDENCE.md#512c17f1-첫-계정-명령과-생성-정책) · [양 DB 생성 앱](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀) · [새 프로젝트](../docs/status/TEST_EVIDENCE.md#512c17f1-새-프로젝트의-필수-계정-파일) |
-| I1-05 | 추가 프로필을 typed Form/Admin/API에서 조회·편집한다. | hash·principal identity·revision·서버 timestamp와 권한 필드를 임의 입력으로 덮거나 노출하지 못한다. 거부·stale revision 뒤 durable 상태를 대조한다. | `512c17f1`에서 기본·사용자 정의 모델의 파일 생성·편집, FK·OneToOne, 다대다 Form/Admin/JSON을 양 DB의 세 모드에서 확인했다. 파일 게시 뒤 실패, 오래된 revision과 권한 회수도 검사했다. 같은 소스의 실제 Admin에서 필수 파일 생성·재시작 후 교체, 보고 실패 뒤 계정과 게시 파일의 재조회까지 확인했다. [필수 파일 프로젝트](../docs/status/TEST_EVIDENCE.md#512c17f1-새-프로젝트의-필수-계정-파일) · [생성 앱](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀) |
-| I1-06 | host 관계와 계정 삭제를 함께 처리한다. | 외부 모델의 CASCADE/PROTECT/SET_NULL, 권한 관계, session 폐기와 audit의 원자성·rollback·unknown outcome을 확인한다. | `512c17f1`의 양 DB에서 업무 모델이 참조하는 계정을 삭제할 때 보호·감사 쓰기 롤백·외부 트랜잭션 롤백·수명 만료·커밋 응답 유실을 확인했다. [업무 모델 관계](../internal/accountstoretest/user_host_delete.go) · [사용자 정의 Member·Team·Grant 삭제](../internal/accountstoretest/delete.go) · [SQLite 실행 환경](../docs/status/TEST_EVIDENCE.md#512c17f1-첫-계정-명령과-생성-정책) · [PostgreSQL 실행 환경](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀) |
-| I1-07 | 채운 기본 계정 DB를 새 모델로 명시적으로 전환한다. | 저장된 모델/domain과 설정의 불일치를 거부한다. row ID·principal ID·hash가 우연히 같은 다른 모델이 session/reset/권한/audit를 승계하지 못한다. mapping·history·receipt·복구·restart를 확인한다. | `512c17f1`의 양 DB·세 모드에서 기존 대상과 새 대상에 대한 대응표, 공유 중간 테이블, 필수 FK 순환, 이전 역할과 실제 저장 기록을 대조했다. 별도 프로세스는 두 단계의 응답 유실·재접속을 통과했다. 전체 환경 수용은 진행 중이다. [별도 프로세스 이행](../codegen/consumertest/account_historical_handoff_test.go) · [전환 검증](../docs/status/TEST_EVIDENCE.md#512c17f1-계정-수명-회귀) |
-| I1-08 | 기본 및 사용자 정의 계정을 실제 새 앱에서 사용한다. | scaffold→generate/migration→첫 계정→인증된 프로필/권한/password/reset/비활성화/삭제→restart를 SQLite·PostgreSQL과 독립 HTTP/browser에서 실행한다. 고정 Django 공유 의미와 Go의 소유권·경합 의미를 별도로 대조한다. | `512c17f1`에서 기본 User·Member·필수 문서 Member 세 프로젝트의 양 DB 최초 기동과 재시작을 Chromium, 독립 HTTP와 SQL로 확인했다. 같은 소스에서 고정 Django 계정 동작 9종을 두 DB에서 각각 대조했다. 남은 플랫폼 검증을 추적한다. [새 프로젝트와 Django 검증](../docs/status/TEST_EVIDENCE.md#512c17f1-새-프로젝트의-필수-계정-파일) |
+| I1-01 | 프로젝트가 하나의 계정 모델과 필드 역할·login 정책을 선택한다. | 별도 app/model·다른 unique login 필드와 잘못된 모델/타입/중복/관계 참조를 생성 및 I/O 전 검사한다. 생성·수정·인증의 Unicode와 대소문자 정책을 명시한다. | Schema IR이 선언된 역할과 정규화 정책을 해석하고 생성 binding이 실제 모델을 연결한다. IR의 잘못된 선언 23종과 서로 다른 정책의 생성물을 섞은 앱의 컴파일 거부, 기본·사용자 정의 모델의 생성과 로그인을 확인했다. [IR](../schema/ir/account.go) · [생성 binding 소비자](../codegen/consumertest/account_binding_test.go) |
+| I1-02 | 사용자 정의 필수 프로필을 포함해 첫 계정을 생성한다. | 공개 프로젝트 명령과 생성 Form/Admin/API가 같은 타입·기본값·validation 의미를 사용한다. 잘못된 입력이나 실패가 부분 계정을 남기지 않는다. | 공개 `createsuperuser`와 선택 Form/Admin/JSON이 같은 계정 생성 정책을 사용한다. 기본·사용자 정의 7개 변형의 생성·관리, 필수 파일 한도 거부 후 무변경과 성공 후 재조회는 양 DB에서 확인했다. Apple Silicon 세 모드에서 Custom 13개와 Default 생성·재접속 및 잘못된 프로필을 직접 실행했다. [첫 계정 명령](../codegen/consumertest/first_account_parent_test.go) · [파일 소비자](../conformance/runserverproduct/starter_documents_linux_test.go) |
+| I1-03 | 역할·직접 권한·그룹 권한을 읽고 변경한다. | active/staff/superuser·현재 권한·snapshot·revision·권한 한도와 관계 소유권을 유지한다. 다른 모델이나 오래된 권한으로 쓰지 못한다. | 선택 저장소에서 직접·그룹 권한 합집합과 철회, 역할·권한 변경의 인가·revision·rollback을 확인했다. 새 앱에서 그룹 권한을 제거하고 복원할 때 로그인한 사용자의 실제 HTTP 접근 결과도 바뀌었다. [Catalog](../identity/model/catalog.go) · [브라우저 시나리오](../conformance/runserverproduct/testdata/starteraccount/browser.cjs) |
+| I1-04 | login, password change/reset, session 폐기를 연결한다. | 사용자 정의 email 참조, inactive/unusable 제외, 해싱 한도·재검사·동시 reset·비밀값 비노출과 restart를 실제 HTTP/DB에서 확인한다. | 선택한 이메일·계정 상태, reset과 login의 두 커밋 순서, 비밀번호 변경·재시작 후 reset과 세션 폐기를 양 DB에서 확인했다. 메일·키·신뢰할 origin은 호스트가 구성한다. [경합 소비자](../internal/accountstoretest/password_reset_races.go) · [공개 구성](../identity/account/README.md#optional-password-reset) |
+| I1-05 | 추가 프로필을 typed Form/Admin/API에서 조회·편집한다. | hash·principal identity·revision·서버 timestamp와 권한 필드를 임의 입력으로 덮거나 노출하지 못한다. 거부·stale revision 뒤 durable 상태를 대조한다. | 선택 프로필의 읽기·쓰기·인가·오래된 revision 거부를 실제 Form/Admin/JSON과 저장소에서 확인했다. 필수 파일의 Admin 생성·교체, JSON의 저장 이름 거부, 보고 실패 후 저장된 revision과 파일을 독립적으로 읽었다. [생성 프로필](../codegen/consumertest/account_profile_files_test.go) · [새 앱의 독립 관측](../conformance/runserverproduct/starter_documents_linux_test.go) |
+| I1-06 | host 관계와 계정 삭제를 함께 처리한다. | 외부 모델의 CASCADE/PROTECT/SET_NULL, 권한 관계, session 폐기와 audit의 원자성·rollback·unknown outcome을 확인한다. | 계정·catalog의 삭제 그래프, 권한·세션 폐기와 감사를 같은 트랜잭션에서 검사했다. 업무 모델이 참조한 계정의 보호, 종속 행 삭제·생존 행 갱신, 감사 실패·외부 rollback·응답 유실 뒤 재접속을 양 DB에서 확인했다. [선택 삭제 수명](../internal/accountstoretest/delete_lifecycle.go) · [host 관계](../internal/accountstoretest/user_host_delete.go) |
+| I1-07 | 채운 기본 계정 DB를 새 모델로 명시적으로 전환한다. | 저장된 모델/domain과 설정의 불일치를 거부한다. row ID·principal ID·hash가 우연히 같은 다른 모델이 session/reset/권한/audit를 승계하지 못한다. mapping·history·receipt·복구·restart를 확인한다. | 역사 User를 첫 domain으로 이행한 뒤 typed `Transition`으로 custom 모델에 대응시킨다. 양 DB의 별도 프로세스가 두 단계의 응답 유실과 원본 변경, 저장된 대응표·receipt·감사·재기동을 대조했다. 같은 키·principal·hash를 가진 다른 모델이 과거 reset을 승계하지 않는 경우도 확인했다. [운영 순서](../docs/DEVELOPER_EXPERIENCE.md#데이터가-있는-선택-계정-모델-전환) · [operator](../codegen/consumertest/account_historical_handoff_test.go) · [reset 모델 경계](../codegen/consumertest/testdata/accountbinding/reset_model_boundary_test.go) |
+| I1-08 | 기본 및 사용자 정의 계정을 실제 새 앱에서 사용한다. | scaffold→generate/migration→첫 계정→인증된 프로필/권한/password/reset/비활성화/삭제→restart를 SQLite·PostgreSQL과 독립 HTTP/browser에서 실행한다. 고정 Django 공유 의미와 Go의 소유권·경합 의미를 별도로 대조한다. | Linux amd64에서 공개 `startproject`로 만든 기본 User·Member 프로젝트의 전체 계정 수명과 필수 문서 Member의 파일 흐름을 SQLite·PostgreSQL에서 실행했다. 최초 기동과 재시작의 Chromium·독립 HTTP·SQL 관측, 고정 Django의 양 DB 비교를 확인했다. [새 앱 소비자](../conformance/runserverproduct/starter_browser_linux_test.go) · [브라우저·권한·삭제](../conformance/runserverproduct/testdata/starteraccount/browser.cjs) |
 
 ## 구현 경계
 
@@ -57,7 +54,7 @@ Admin도 업로드를 받는 생성·수정 폼별 보고 함수를 같은 프�
 
 ## 진행과 검증
 
-아래는 구현 순서에 따른 기록이다. 현재 재개 지점은 [CURRENT](../docs/status/CURRENT.md), 요구별 남은 확인은 위 표를 따른다.
+아래 문단은 각 커밋을 작성했을 당시의 구현 경계와 검증 대기를 기록한다. 현재 판정은 위 요구표, 다음 작업은 [CURRENT](../docs/status/CURRENT.md#재개-지점)를 따른다. 전환과 로그인 경합의 당시 근거는 [전환 기록 재조회](../docs/status/TEST_EVIDENCE.md#c6629558-전환-기록-재조회-검증)와 [reset 커밋 순서](../docs/status/TEST_EVIDENCE.md#f3474ab1-익명-로그인과-비밀번호-재설정의-커밋-순서)에 있다. Intel race 작업 중단 뒤의 원본 수집은 [PR #10](https://github.com/progresshans/godj/pull/10)의 [부분 재실행 기록](../docs/status/TEST_EVIDENCE.md#프로젝트-비교-작업의-부분-재실행)을 따른다.
 
 계정 역할 IR·프로젝트 wire·source digest·생성 snapshot과 typed `BindAccount`를 구현했다. 선택적인 서버 생성 시각과
 login/인증/email의 명시적 정규화 정책을 같은 역할 fingerprint에 포함한다. 기본 User와 별도 Member·catalog·host FK
@@ -1036,13 +1033,4 @@ snapshot·복사본·입력/저장 한도는 공통 선택 소비자가 담당�
 [양 DB 소비자](../internal/identitytest/historical_mutations.go)가 별도 연결로 실제 행과 이행 marker를 대조한다. 실행 여부는 [검증 기록](../docs/status/TEST_EVIDENCE.md)을 따른다.
 역사 runtime의 snapshot도 callback 1회와 정리까지 확인한다. backend가 퇴역한 소유권의 거부를 누락하는 경우는 [이행 소비자](../internal/identitytest/account_handoff.go)에 포함했다.
 
-현재 실행 순서는 [재개 지점](../docs/status/CURRENT.md#재개-지점)을 따른다.
-사용자 지시에 따라 로컬 Go 실행은 중단하고 포맷·정적 확인 뒤 변경 묶음을 push한다. 영향 compile·테스트·generated drift·양 DB·race/process·
-독립 기준·브라우저 및 전체 원격 CI를 실행한다. 결과 상세는 TEST_EVIDENCE에 기록한다.
-
-- [ ] I1-01~08 제품 코드·생성기·소비자를 완성한다.
-- [ ] 같은 source의 필수 원격 실행과 원본·독립 기준을 대조한다.
-- [ ] 장기 계약·Matrix·Evidence·CURRENT에 구현과 환경별 확인 및 남은 범위를 반영한다.
-
-C1의 수용 완료와 I1의 새 source 검증을 구분한다. I1은 위 요구 전체의 실제 소비자·실패 경로와 환경별 근거를
-확인한 뒤 완료를 판단한다.
+I1 수용 시 확인한 실행과 직접 실행하지 않은 조합은 [통합 검증 기록](../docs/status/TEST_EVIDENCE.md#a665d0a3-초기-통합-후보와-i1-수용)에 있다. 새로운 계정 변경은 위 여덟 요구와 기존 소비자를 회귀 기준으로 삼는다. 다음 제품 PR의 시작점은 [M1 후속 PR](../docs/EXECUTION_PLAN.md#m1-후속-pr)이다.

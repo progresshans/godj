@@ -31,7 +31,7 @@ GDJ-0134에서 named annotation과 ORM 전환 기준을 충족해 A1의 모델 �
 
 ### 기준 source와 재개 준비
 
-B0는 GDJ-0133 이후 Q1을 재개할 기준을 확인한 단계다. 이후 수용한 Q1·A1·F1·C1의 제품 커밋과
+B0는 GDJ-0133 이후 Q1을 재개할 기준을 확인한 단계다. 이후 수용한 Q1·A1·F1·C1·I1의 제품 커밋과
 검증 범위는 [구현 현황](status/IMPLEMENTATION_MATRIX.md)에 있다. 다음 작업을 재개할 위치는 [CURRENT](status/CURRENT.md)를 따른다.
 
 ## 우선순위와 기본 실행 순서
@@ -80,10 +80,10 @@ B0는 GDJ-0133 이후 Q1을 재개할 기준을 확인한 단계다. 이후 수�
 | C07 | ORM writes | create/save/update/delete, get-or-create/update-or-create, bulk, 행 잠금·transaction/savepoint | Save/BulkUpdate expression, subquery 기반 쓰기, 넓어진 key/관계/잠금 target·batch와 실패/retry의 조합 | Q3, S1 |
 | C08 | Migration | writer/autodetector·graph/history/state, 제한된 schema 변경·reverse·revision fence·재개 | 일반 schema/custom/data operation, populated 변경·복구/adoption, fake/squash/optimizer, multi-DB와 introspection | M1, M2 |
 | C09 | Database | SQLite/PostgreSQL의 현재 compiler/editor·연결/transaction·schema 검사 | MySQL/MariaDB/Oracle, introspection, 확장 constraints/indexes, 새 기능별 capability와 각 DB의 실제 검증 | M2, D1, D2, S1, S2, O1 |
-| C10 | Validation/Form | 공통 validation, Form/ModelForm, A1의 모델 입력·저장, F1의 관계 선택·formset/inline·파일 저장·widget/validation 확장 | 새 필드·관계·사용자 정의 계정·지역화·GIS까지 재사용 가능한 입력·저장·검증, widget 확장과 복합 오류 처리를 대조 | A1, F1, I1, L1, S1, S2, G1 |
+| C10 | Validation/Form | 공통 validation, Form/ModelForm, A1의 모델 입력·저장, F1의 관계 선택·formset/inline·파일 저장·widget/validation 확장, I1의 사용자 정의 계정 프로필 | 새 필드·관계·지역화·GIS까지 재사용 가능한 입력·저장·검증, widget 확장과 복합 오류 처리를 대조 | A1, F1, I1, L1, S1, S2, G1 |
 | C11 | Template | escaping/trusted value, if/for, inheritance/include, default/length/lower 등 닫힌 필터 | 나머지 선택된 tag/filter와 안전한 Go 확장점, 지역화, loader/cache·오류·자원 한도의 조합 | T1, L1 |
 | C12 | Admin | metadata 등록, list/search/filter/order/page, A1의 기본 CRUD 조립, actions/history, F1의 권한·관계 선택·inline·파일 UI | 더 넓은 관계 UI·선택과 안전한 확장점, 새 모델·locale·사용자 정의 계정·GIS 연결과 범용성 검증 | A1, F1, I1, L1, S1, S2, G1 |
-| C13 | Identity/security | 선택 모델의 인증·직접/그룹 권한·관리, password/session/CSRF, login/logout/reset/revocation·audit, injected Bearer | I1의 새 앱·채운 DB 전환과 계정 수명 전체 수용, token 발급/갱신/JWT/OAuth/OIDC, 넓은 사용자 수명·policy/key 분배, security header·운영 통합 | I1, I2, S1, C2, O1 |
+| C13 | Identity/security | 선택 모델의 인증·직접/그룹 권한·관리, password/session/CSRF, login/logout/reset/revocation·audit, injected Bearer, 새 앱과 채운 DB의 명시적 계정 전환 | token 발급/갱신/JWT/OAuth/OIDC, 넓은 사용자 수명·policy/key 분배, security header·운영 통합 | I1, I2, S1, C2, O1 |
 | C14 | API | serializer/model serializer, A1의 모델 CRUD 조립, typed 입력/출력/endpoint, JSON·filter/page, Session/Bearer, OpenAPI·고정 Go client | 일반 viewset/router를 통한 CRUD 구성, 출력 optional omission, browsable API/docs UI, 배포형·다언어 client, throttling/versioning, 새 인증 profile | A1, A2, I2, L1, O1 |
 | C15 | Realtime | 유한 HTTP streaming은 존재; Realtime 완료 증거 없음 | WebSocket/SSE, consumer, groups/channel layer, presence, backpressure/cancel, 다중 process 전달 | C2, R1, R2, O1 |
 | C16 | GIS | 현재 일반 scalar/관계 기반; GIS 완료 증거 없음 | spatial fields/lookups/geometry, capability 협상, projection/distance, GeoJSON·Admin/map과 migration | S2, G1 |
@@ -137,7 +137,14 @@ K2는 provider·backend별 기능, T1은 tag/filter/확장 계약을 각각 열�
 2. 데이터 작업이 사용할 과거 모델과 필드는 그 작업 순서의 `ProjectState`로 결정한다. 프로젝트가 등록한 Go 함수를 정의의 앱·이름·버전으로 찾는다. 행 접근은 해당 migration의 트랜잭션과 context를 공유하고, 커밋·적용 기록은 실행기가 소유한다. `migrate --plan`과 `sqlmigrate`에서는 변환 함수를 실행하지 않는다. [역사 상태](../migrations/reconstructor.go) · [실행과 계획](../migrations/lifecycle.go) · [SQL 표시](../migrations/sql.go)
    loader의 `HistoryDigest`는 해당 migration과 선행 정의를 식별한다. NULL 허용 변경과 선언한 기본값을 쓰는 필드 추가·제거에서 이 값을 DB 이력과 함께 저장하고 재개 시 대조하는 경로를 구현했다. Go 데이터 작업에는 함수의 식별자·버전, 양방향 동작, 접근할 모델과 선행 정의를 묶어 저장한다. 선행 정의 수정, 후속 정의 추가, 예전 형식 DB의 재시작·역적용 검증을 추적한다. [정의 해시](../migrations/definition/digest.go) · [저장·대조 검증](status/TEST_EVIDENCE.md#m1-적용한-migration의-정의-대조)
 3. 고정 Django 6.1은 데이터 함수에 해당 시점의 모델을 전달한다. 명시적 역방향 무동작과 역함수 누락을 구분하며, 역적용할 migration 안의 모든 작업이 가역인지 먼저 확인한다. GoDj의 계획에는 유효한 비가역 작업의 위치를 표시한다. 실행은 해당 migration의 첫 변경 전에 멈추고 앞서 역적용한 migration의 커밋을 보존하는지 대조한다. 선언한 함수의 등록 누락은 정의 오류로 별도 검사한다. [고정 버전·라이선스](SOURCES.md) · [Django 데이터 작업](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/db/migrations/operations/special.py) · [Django 적용·역적용](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/db/migrations/migration.py)
-4. SQLite와 PostgreSQL에서 정방향·역방향, 중간 오류·취소, 미리보기 뒤 다른 프로세스의 적용, 커밋 응답 유실 뒤 재실행을 대조한다. 재접속해 실제 행·열·제약, 적용 기록과 revision을 확인한다. 작성한 필드 이름 변경의 행·제약·역사 관계 보존은 [필드 이름 변경 검증](status/TEST_EVIDENCE.md#m1-필드-이름-변경과-역사-데이터-대조)에서 추적한다. 역방향 SQL 표시는 같은 역사 상태와 연산 컴파일러를 사용한다. [양 DB 검증 범위](status/TEST_EVIDENCE.md#m1-역방향-sql-표시). 모델 제거는 순방향에서 대상 행과 소유한 자동 중간 테이블의 행을 삭제하고 역방향에서 빈 구조를 복원하도록 구현했다. [실행 근거와 대기 항목](status/TEST_EVIDENCE.md#m1-모델-삭제와-빈-테이블-복원). 작성한 모델 이름 변경은 기존 PK·자기참조·다른 앱의 FK와 중간 테이블을 보존하도록 구현했다. [기본·고정 테이블 검증](status/TEST_EVIDENCE.md#m1-모델-이름-변경과-관계-보존). 다음으로 `RunSQL`의 매개변수·역방향과 `SeparateDatabaseAndState`의 역사 상태·물리 변경을 명시하는 Go 방식을 검토한다. 각 작업의 데이터와 역방향 결과도 M1의 수용 범위에 둔다. 다중 DB·adoption·repair·squash는 M2가 담당한다. [현행 definition 연산](../migrations/definition/codec.go) · [Django 비교 연산](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/db/migrations/operations/special.py)
+4. SQLite와 PostgreSQL에서 정방향·역방향, 중간 오류·취소, 미리보기 뒤 다른 프로세스의 적용, 커밋 응답 유실 뒤 재실행을 대조한다. 재접속해 실제 행·열·제약, 적용 기록과 revision을 확인한다. 작성한 필드 이름 변경의 행·제약·역사 관계 보존은 [필드 이름 변경 검증](status/TEST_EVIDENCE.md#m1-필드-이름-변경과-역사-데이터-대조)에서 추적한다. 역방향 SQL 표시는 같은 역사 상태와 연산 컴파일러를 사용한다. [양 DB 검증 범위](status/TEST_EVIDENCE.md#m1-역방향-sql-표시). 모델 제거는 순방향에서 대상 행과 소유한 자동 중간 테이블의 행을 삭제하고 역방향에서 빈 구조를 복원하도록 구현했다. [실행 근거](status/TEST_EVIDENCE.md#m1-모델-삭제와-빈-테이블-복원). 작성한 모델 이름 변경은 기존 PK·자기참조·다른 앱의 FK와 중간 테이블을 보존하도록 구현했다. [기본·고정 테이블 검증](status/TEST_EVIDENCE.md#m1-모델-이름-변경과-관계-보존). 모델 이름 변경과 모델 삭제·빈 구조 복원은 통합 후보에서도 양 DB 결과를 [재확인했다](status/TEST_EVIDENCE.md#a665d0a3-초기-통합-후보와-i1-수용). 다중 DB·adoption·repair·squash는 M2가 담당한다. [현행 definition 연산](../migrations/definition/codec.go) · [Django 비교 연산](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/db/migrations/operations/special.py)
+
+#### M1 후속 PR
+
+PR #1 통합 후 최신 `main`에서 다음 순서로 진행한다. 두 작업 모두 M1의 역사 상태와 적용 이력 계약을 따른다.
+
+1. **명시적 RunSQL.** 기존 [definition](../migrations/definition/codec.go)과 [executor](../migrations/executor.go)에 매개변수를 가진 정방향 SQL, 명시한 역방향·무동작·비가역 처리를 연결한다. 채운 SQLite·PostgreSQL에서 적용·역적용 후 실제 행과 recorder revision을 대조하고, 중간 실패의 rollback과 재접속·재시도, 공개 `sqlmigrate --backwards` 출력을 검사한다.
+2. **SeparateDatabaseAndState.** 첫 PR의 물리 SQL과 기존 역사 상태 연산을 함께 사용하는 사례로 시작한다. [역사 상태](../migrations/history.go)와 [SQL 미리보기](../migrations/sql.go)가 각 연산을 정확히 한 번 반영하는지 검사한다. 양 DB의 실제 열·행·적용 이력과 다음 migration이 보는 상태를 비교하고 실패·복원·재실행의 결과를 확인한다. 두 PR 모두 [현행 CI](TESTING.md#원격-ci-실행-범위)를 적용한다.
 
 ### 공통 기능과 Realtime의 첫 사용
 

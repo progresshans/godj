@@ -3,6 +3,25 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## a665d0a3 초기 통합 후보와 I1 수용
+
+2026-11-30에 PR #1 제출 `a665d0a3d88e3fc34f88dfd68ad8b1ccb9e10d23`과 base `f8a5e20c0211a81ee7d3ef002f2f34bcbbb6c821`을 대조했다. [full 46149649137, 시도 1](https://github.com/progresshans/godj/actions/runs/46149649137)의 실제 PR checkout은 `f2761fb28824942a65812a5351a5fef3e626c20f`다. 두 부모를 확인했고 제출과 checkout의 Git tree는 `9ef15f4d044911f0278f59842868f9517c18868a`로 같았다. Linux 124개·macOS 16개가 성공했고 실행 생성부터 마지막 job 종료까지 1시간 9분 48초가 걸렸다. [CI result](https://github.com/progresshans/godj/actions/runs/46149649137/job/141011069395)
+
+GitHub에서 제품 원본 19개와 플랫폼·Python 원본 8개를 받아 업로드 ID·SHA-256·작업 ID·회차를 확인했다. 저장소의 `project_reference.verify_all`과 `native_receipts.verify`가 반환한 결과는 게시된 두 집계 JSON과 일치했다. 계약은 `platform-obligations-v5`, 프로필은 `full`이다. CPython 3.14.10의 Django/DRF 의미 관측 311개와 제품 좌표 9개를 포함한다. [제품 비교](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266577571) · [플랫폼 집계](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15267487832)
+
+| 소비자 | 직접 대조한 환경과 결과 |
+|---|---|
+| 역할 선언과 생성 binding | Linux amd64 일반 모드에서 Schema IR의 역할 검사 6개와 잘못된 선언 23개, 서로 다른 정책의 생성물을 섞은 앱의 컴파일 거부가 통과했다. [IR 이벤트](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266050328) · [생성 앱](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266538047) |
+| 첫 계정과 선택 저장소 | SQLite는 Linux amd64·arm64, PostgreSQL 17.10은 Linux amd64에서 각각 일반·race·CGO=0을 실행했다. 아홉 좌표마다 기본 1종·사용자 정의 6종의 첫 계정과 Admin 변경을 자식 출력·부모 해시로 대조했다. 선택 계정 저장소의 필수 항목 2,219개도 좌표별로 통과했다. 권한 회수·revision, reset/login 경합, host 삭제·감사 실패·결과 불명과 재접속을 포함한다. [SQLite 첫 계정](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266440091) · [PostgreSQL 첫 계정](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265496661) · [SQLite 저장소](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265914081) · [PostgreSQL 저장소](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265978462) |
+| 채운 DB의 모델 전환 | 같은 아홉 좌표에서 별도 프로세스의 수명 전체, signed key, 두 단계의 원본 변경·응답 유실을 확인했다. 자식마다 상위 검사와 여섯 사례가 각각 한 번 시작·성공했다. 생성 앱은 대응표·이전 세션 퇴역·감사·host FK/중간 행을 재접속 뒤 읽는다. 일반 모드 양 DB에서 같은 key·principal·hash를 재사용한 다른 모델·세대의 reset 거부도 대조했다. [SQLite ARM64 race](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266873227) · [PostgreSQL race](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266560623) · [reset 원본](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266347512) |
+| 새 앱과 독립 기준 | Linux amd64 일반 모드에서 공개 CLI로 만든 User·Member·필수 문서 Member를 양 DB로 기동하고 재시작했다. Chromium 155.0.8059.12, 독립 HTTP·SQL·파일 읽기를 사용한 테스트 24개가 통과했고 필수 목록 15개가 모두 포함됐다. skip은 0개였다. 기본·Member의 권한 회수/복원, 비밀번호 변경·reset·비활성화·삭제와 필수 문서의 한도 거부·게시·교체·보고 실패를 각 소비자에서 확인했다. Django 6.1 계정 관측 9종 × 두 DB의 실제 캡처 18개도 비교 기록의 해시와 일치했다. [브라우저 이벤트](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265661670) · [Django 관측](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265496661) |
+
+macOS 26 Apple Silicon은 세 모드에서 첫 계정 Custom 13개·Default 2개 하위 사례와 생성 앱의 독립 클라이언트·파일·SQLite를 직접 실행했다. macOS 15 Intel 일반 모드는 공개 설치·첫 계정·HTTP·재시작, CGO=0은 생성 runner·서버·명령과 SQLite 저장·재접속을 확인했다. Darwin 양 아키텍처의 Linux 교차 빌드는 컴파일·링크 근거다. Mac의 양 DB 전체 전환·Chromium 전체 흐름은 직접 미검증이다. I1-02·07·08의 과거 플랫폼 대기는 현행 분담 및 위 원본과 대조했다. [ARM64 일반](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15267167130) · [race](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15267167572) · [CGO=0](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15266628359) · [Intel 일반](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265342229) · [Intel CGO=0](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265133957) · [교차 빌드](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265331206)
+
+M1은 기존 [필드 이름 변경](#m1-필드-이름-변경과-역사-데이터-대조)·[역방향 SQL](#m1-역방향-sql-표시)·[모델 삭제](#m1-모델-삭제와-빈-테이블-복원)·[모델 이름 변경](#m1-모델-이름-변경과-관계-보존)의 수용 기록을 사용했다. 이번 대조에서도 양 DB 일반 모드의 모델 이름 변경 후 참조 보존과 삭제 후 빈 테이블 복원 이벤트가 통과했다. [SQLite](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265914081) · [PostgreSQL](https://github.com/progresshans/godj/actions/runs/46149649137/artifacts/15265978462)
+
+[I1 요구별 판정](../../work/0138-custom-account-lifecycle.md#요구와-실제-소비자)은 이 제품 소스에 적용한다. 같은 트리의 별도 PR에서도 일반·공용 Unix 프로필이 각각 성공했다. [일반 PR 46155714676, 시도 1](https://github.com/progresshans/godj/actions/runs/46155714676) · [공용 Unix 46162496036, 시도 1](https://github.com/progresshans/godj/actions/runs/46162496036)
+
 ## Python 3.14.10 기준 이전
 
 검토 당시 Mac race 작업의 정상 platform.json은 이전·새 판독기가 모두 통과했다. 선택된 PTY 테스트의 새 하위 항목을 run→skip으로 바꾼 복사본은 이전 판독기가 받아들였고 새 판독기는 해당 항목 이름을 보고하며 거부했다. [원본 제품 작업](https://github.com/progresshans/godj/actions/runs/46073634327/job/140756222841)
