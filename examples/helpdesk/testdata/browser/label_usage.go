@@ -12,8 +12,9 @@ import (
 )
 
 type labelUsageSnapshot struct {
-	labels []models.Label
-	links  []models.TicketLabel
+	labels         []models.Label
+	links          []models.TicketLabel
+	outsideLabelID int64
 }
 
 func seedLabelUsage(ctx context.Context, backend db.Session, category models.Category, tickets []models.Ticket) (labelUsageSnapshot, error) {
@@ -62,7 +63,7 @@ func seedLabelUsage(ctx context.Context, backend db.Session, category models.Cat
 			return zero, err
 		}
 	}
-	return labelUsageSnapshot{labels: labels, links: links}, nil
+	return labelUsageSnapshot{labels: labels, links: links, outsideLabelID: foreign.ID}, nil
 }
 func (before labelUsageSnapshot) verify(ctx context.Context, backend browserReadBackend, actor auth.Principal, links []models.TicketLabel) ([]map[string]any, error) {
 	labels, err := models.LabelObjects.Using(backend).OrderBy(models.LabelFields.ID.Asc()).All(ctx)

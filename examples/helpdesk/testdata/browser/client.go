@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -12,27 +11,14 @@ import (
 	auditmodels "github.com/progresshans/godj/account/audit/models"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/db/sqlite"
-	"github.com/progresshans/godj/examples/helpdesk"
 	"github.com/progresshans/godj/examples/helpdesk/models"
 )
 
 // Serve the independently installed client on this fixture's origin. Requests
 // to the API still go through the application's real session and permission checks.
-func browserClientHandler(app http.Handler, api *helpdesk.API, directory string, writeClient bool) (http.Handler, error) {
+func browserClientHandler(app http.Handler, directory string, writeClient bool) http.Handler {
 	if directory == "" {
-		return app, nil
-	}
-	document, err := api.OpenAPI()
-	if err != nil {
-		return nil, err
-	}
-	file, err := os.OpenFile(filepath.Join(directory, "openapi.json"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	_, writeErr := file.Write(document.Bytes())
-	if err := errors.Join(writeErr, file.Close()); err != nil {
-		return nil, err
+		return app
 	}
 	mux := http.NewServeMux()
 	flow := "read"
@@ -49,7 +35,7 @@ func browserClientHandler(app http.Handler, api *helpdesk.API, directory string,
 		http.ServeFile(w, r, filepath.Join(directory, "consumer.js"))
 	})
 	mux.Handle("/", app)
-	return mux, nil
+	return mux
 }
 
 func writeBrowserClientEvidence(ctx context.Context, databaseURL string, actor auth.Principal, selected map[string]any) error {
