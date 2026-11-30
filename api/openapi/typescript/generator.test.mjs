@@ -30,7 +30,7 @@ test("reads integer limits from the document before JavaScript rounds them", () 
 test("failed generation preserves the previous module and an aliased input", async () => {
   const dir = await mkdtemp(join(tmpdir(), "godj-ts-source-"));
   try {
-    const input = join(dir, "spec.json"), output = join(dir, "client.ts");
+    const input = join(dir, "spec.json"), output = join(dir, "generated", "src", "client.ts");
     await writeFile(input, wire);
     await generate(input, output, ["meter:read"]);
     const expected = await readFile(output);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import openapiTS, { astToString } from "openapi-typescript";
@@ -83,7 +83,9 @@ export async function request(operation: string, input: OperationInput = {}, opt
 }
 `,
   ].join("\n\n");
-  const stage = await mkdtemp(join(dirname(resolve(output)), ".godj-ts-"));
+  const directory = dirname(resolve(output));
+  await mkdir(directory, { recursive: true });
+  const stage = await mkdtemp(join(directory, ".godj-ts-"));
   try {
     const candidate = join(stage, "client.ts");
     await writeFile(candidate, result, { flag: "wx" });
