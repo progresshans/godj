@@ -98,10 +98,7 @@ func checkSeparateState(t *testing.T, open func() Fixture) {
 		for _, field := range note.Fields {
 			fields[field.Name] = field.Column
 		}
-		rows, err := f.SQL.QueryContext(ctx, "SELECT * FROM "+f.table(table)+" ORDER BY id")
-		if err != nil {
-			t.Fatal(err)
-		}
+		rows := f.tableRows(t, table, "id")
 		defer rows.Close()
 		columns, err := rows.Columns()
 		if err != nil {
