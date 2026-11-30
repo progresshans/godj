@@ -10,13 +10,26 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
+import tarfile
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / 'examples/helpdesk/testdata/browser'
+TYPESCRIPT_CHECKS = {
+    'session response headers', 'optional next label page', 'exact decimal and floating metric',
+    'external client follows the published page', 'required null and absent metadata',
+    'both signed int64 boundaries over HTTP', 'typed invalid query response', 'anonymous typed denial',
+}
+TYPESCRIPT_WIRE_CHECKS = {
+    'lossless signed endpoints and omitted member', 'rejects invalid types ranges duplicates and non-JSON',
+    'canonical decimals durations and Unicode scalar strings',
+    'declared error status and representation', 'streams bounded UTF-8 before publishing a result',
+    'invalid query and pre-cancelled calls make no request',
+}
 BROWSER_PERMISSIONS = (
     'godj.admin.access', 'helpdesk.view_category',
     'helpdesk.view_ticket', 'helpdesk.add_ticket', 'helpdesk.change_ticket', 'helpdesk.delete_ticket',
@@ -447,7 +460,36 @@ def verify_committed(value):
 
 
 
-def run(node_tools, output):
+def verify_typescript(result, package, assets):
+    cases = result.get('cases')
+    for actual, expected in [(cases, TYPESCRIPT_CHECKS), (package.get('wire_checks'), TYPESCRIPT_WIRE_CHECKS)]:
+        if (not isinstance(actual, list) or len(actual) != len(expected)
+                or not all(isinstance(v, str) for v in actual) or set(actual) != expected):
+            raise ValueError('external TypeScript client omitted or duplicated a check')
+    artifacts = {
+        'schema_sha256': assets / 'openapi.json', 'package_sha256': assets / 'client.tgz',
+        'bundle_sha256': assets / 'consumer.js', 'source_sha256': ROOT / 'examples/helpdesk/browser-client/src/client.ts',
+        'consumer_sha256': FIXTURE / 'typescript_consumer.ts', 'types_sha256': FIXTURE / 'typescript_types.ts',
+        'wire_sha256': FIXTURE / 'typescript_wire.mjs',
+    }
+    files = ['README.md', 'dist/client.d.ts', 'dist/client.js', 'package.json']
+    if (package.get('name') != '@godj-example/helpdesk-read-client' or package.get('version') != '0.0.0'
+            or package.get('files') != files
+            or package.get('operations') != ['helpdesk:label-usage', 'helpdesk:ticket-summary']
+            or any(package.get(key) != hashlib.sha256(path.read_bytes()).hexdigest() for key, path in artifacts.items())):
+        raise ValueError('TypeScript SDK package or browser bundle differs from the verified input')
+    with tarfile.open(assets / 'client.tgz', 'r:gz') as archive:
+        if (sorted(archive.getnames()) != ['package/' + name for name in files]
+                or any(not member.isfile() or member.size > (1 << 20) for member in archive.getmembers())):
+            raise ValueError('unexpected file in the browser SDK')
+        for name, key in [('dist/client.js', 'module_sha256'), ('dist/client.d.ts', 'declarations_sha256')]:
+            with archive.extractfile('package/' + name) as stream:
+                if hashlib.sha256(stream.read()).hexdigest() != package.get(key):
+                    raise ValueError('installed SDK differs from the module in the tarball')
+    return {'cases': cases, 'package': package}
+
+
+def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
     output.mkdir(parents=True, exist_ok=False)
     node_tools = node_tools.resolve(strict=True)
     cli = node_tools / 'node_modules/@playwright/cli/playwright-cli.js'
@@ -463,6 +505,7 @@ def run(node_tools, output):
                'probe_sha256': hashlib.sha256((FIXTURE / 'summary_probe.js').read_bytes()).hexdigest(),
                'report_status_probe_sha256': hashlib.sha256((FIXTURE / 'report_status_probe.js').read_bytes()).hexdigest(),
                'label_usage_probe_sha256': hashlib.sha256((FIXTURE / 'label_usage_probe.js').read_bytes()).hexdigest(),
+               'typescript_probe_sha256': hashlib.sha256((FIXTURE / 'typescript_probe.js').read_bytes()).hexdigest(),
                'cost_preview_probe_sha256': hashlib.sha256((FIXTURE / 'cost_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_preview_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_calendar_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_calendar_probe.js').read_bytes()).hexdigest(),
@@ -513,6 +556,8 @@ def run(node_tools, output):
         temporary = Path(temporary)
         fixture_tmp = temporary / 'fixture'
         fixture_tmp.mkdir()
+        client_assets = temporary / 'browser-client'
+        client_assets.mkdir()
         binary = temporary / 'helpdesk'
         try:
             receipt['node_version'] = command('node-version', ['node', '--version']).strip()
@@ -528,7 +573,8 @@ def run(node_tools, output):
                                           'timeouts': {'action': 10000, 'navigation': 20000}}))
             stdout, stderr = output / 'fixture.stdout', output / 'fixture.stderr'
             with stdout.open('wb') as out, stderr.open('wb') as err:
-                process = subprocess.Popen([str(binary)], cwd=ROOT, env=environment | {'GODJ_BROWSER_SUMMARY': '1', 'TMPDIR': str(fixture_tmp)}, stdout=out, stderr=err)
+                process = subprocess.Popen([str(binary)], cwd=ROOT, env=environment | {'GODJ_BROWSER_SUMMARY': '1',
+                    'GODJ_BROWSER_CLIENT_DIR': str(client_assets), 'TMPDIR': str(fixture_tmp)}, stdout=out, stderr=err)
             deadline = time.monotonic() + 60
             while time.monotonic() < deadline:
                 lines = stdout.read_text().splitlines()
@@ -539,6 +585,8 @@ def run(node_tools, output):
                 time.sleep(.1)
             else:
                 raise ValueError('browser fixture readiness timed out')
+            package = json.loads(command('package-typescript-client', [
+                'node', str(typescript_tools / 'verify-client.mjs'), str(ROOT), str(client_assets)], 180))
             # Even a failed open may have started the named session.
             opened = True
             browser('open', 'open', lines[0], '--config=' + str(config))
@@ -547,6 +595,9 @@ def run(node_tools, output):
             if login != {'authenticated': True, 'browser_version': expected_browser}:
                 raise ValueError('login or actual Chromium version differs from the required fixture')
             receipt['browser_version'] = login['browser_version']
+            client = result_document(browser('typescript-client', 'run-code', '--filename', str(FIXTURE / 'typescript_probe.js')))
+            receipt['typescript_client'] = verify_typescript(client, package, client_assets)
+            shutil.copyfile(client_assets / 'client.tgz', output / 'helpdesk-read-client.tgz')
             receipt['summary'] = verify_summary(result_document(browser('summary', 'run-code', '--filename', str(FIXTURE / 'summary_probe.js'))))
             browser('screenshot', 'screenshot', '--filename=' + str(output / 'summary-desktop.png'))
             screenshot = output / 'summary-desktop.png'
@@ -635,6 +686,7 @@ if __name__ == '__main__':
     signal.signal(signal.SIGTERM, interrupted)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--node-tools', type=Path, required=True)
+    parser.add_argument('--typescript-tools', type=Path, default=ROOT / 'api/openapi/typescript')
     parser.add_argument('--output-dir', type=Path, required=True)
     args = parser.parse_args()
-    run(args.node_tools, args.output_dir.resolve())
+    run(args.node_tools, args.output_dir.resolve(), args.typescript_tools.resolve())

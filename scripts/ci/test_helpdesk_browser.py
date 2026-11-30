@@ -1,8 +1,14 @@
+import hashlib
+import io
 import json
+from pathlib import Path
+import tarfile
+import tempfile
 import unittest
 
 from helpdesk_browser import SERVICE_PREVIEW_CHECKS, verify_service_preview, expected_service_values, DEADLINE_CALENDAR_CHECKS, verify_deadline_calendar, DEADLINE_PREVIEW_CHECKS, verify_deadline_preview, COST_PREVIEW_CHECKS, verify_cost_preview, LABEL_USAGE_CHECKS, verify_label_usage, REPORT_STATUS_CHECKS, SUMMARY_CHECKS, result_document, verify_committed, verify_report_status, verify_summary
 from helpdesk_browser import BROWSER_PERMISSIONS, verify_selected_account
+from helpdesk_browser import FIXTURE, ROOT, TYPESCRIPT_CHECKS, TYPESCRIPT_WIRE_CHECKS, verify_typescript
 
 
 def selected_account():
@@ -12,6 +18,42 @@ def selected_account():
 
 
 class BrowserEvidenceTest(unittest.TestCase):
+    def test_typescript_evidence_binds_browser_checks_to_the_installed_files(self):
+        cases = sorted(TYPESCRIPT_CHECKS)
+        wire = sorted(TYPESCRIPT_WIRE_CHECKS)
+        files = ['README.md', 'dist/client.d.ts', 'dist/client.js', 'package.json']
+        with tempfile.TemporaryDirectory() as directory:
+            assets = Path(directory)
+            (assets / 'openapi.json').write_text('{}')
+            (assets / 'consumer.js').write_text('application')
+            package = {'name': '@godj-example/helpdesk-read-client', 'version': '0.0.0', 'files': files,
+                       'operations': ['helpdesk:label-usage', 'helpdesk:ticket-summary'], 'wire_checks': wire}
+            with tarfile.open(assets / 'client.tgz', 'w:gz') as archive:
+                for name in files:
+                    data = name.encode()
+                    member = tarfile.TarInfo('package/' + name)
+                    member.size = len(data)
+                    archive.addfile(member, io.BytesIO(data))
+            for key, path in {
+                'schema_sha256': assets / 'openapi.json', 'bundle_sha256': assets / 'consumer.js',
+                'package_sha256': assets / 'client.tgz', 'source_sha256': ROOT / 'examples/helpdesk/browser-client/src/client.ts',
+                'consumer_sha256': FIXTURE / 'typescript_consumer.ts', 'types_sha256': FIXTURE / 'typescript_types.ts',
+                'wire_sha256': FIXTURE / 'typescript_wire.mjs',
+            }.items():
+                package[key] = hashlib.sha256(path.read_bytes()).hexdigest()
+            package['module_sha256'] = hashlib.sha256(b'dist/client.js').hexdigest()
+            package['declarations_sha256'] = hashlib.sha256(b'dist/client.d.ts').hexdigest()
+            result = verify_typescript({'cases': cases}, package, assets)
+            self.assertEqual(result['cases'], cases)
+            for bad in (cases[:-1], [cases[0]] * len(cases), [*cases[:-1], {}]):
+                with self.subTest(cases=bad), self.assertRaises(ValueError):
+                    verify_typescript({'cases': bad}, package, assets)
+            for change in ({'wire_checks': wire[:-1]}, {'wire_checks': [wire[0]] * len(wire)},
+                           {'operations': package['operations'][:1]}, {'source_sha256': ''}, {'wire_sha256': ''},
+                           {'bundle_sha256': ''}, {'module_sha256': ''}, {'declarations_sha256': ''}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    verify_typescript({'cases': cases}, package | change, assets)
+
     def test_native_account_proof_rejects_legacy_unbound_or_superuser_substitutes(self):
         valid = selected_account()
         verify_selected_account({'selected_account': valid})

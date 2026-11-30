@@ -225,11 +225,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	handler, err := browserClientHandler(app, api, os.Getenv("GODJ_BROWSER_CLIENT_DIR"))
+	if err != nil {
+		return err
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err
 	}
-	server := &http.Server{Handler: app, ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}
 	finished := make(chan error, 1)
 	go func() { finished <- server.Serve(listener) }()
 	fmt.Printf("http://%s/admin/tickets/\n", listener.Addr())
