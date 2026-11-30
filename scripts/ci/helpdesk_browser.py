@@ -597,7 +597,10 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
             receipt['browser_version'] = login['browser_version']
             client = result_document(browser('typescript-client', 'run-code', '--filename', str(FIXTURE / 'typescript_probe.js')))
             receipt['typescript_client'] = verify_typescript(client, package, client_assets)
-            shutil.copyfile(client_assets / 'client.tgz', output / 'helpdesk-read-client.tgz')
+            sdk_evidence = output / 'typescript'
+            sdk_evidence.mkdir()
+            for name in ('client.tgz', 'openapi.json', 'consumer.js'):
+                shutil.copyfile(client_assets / name, sdk_evidence / name)
             receipt['summary'] = verify_summary(result_document(browser('summary', 'run-code', '--filename', str(FIXTURE / 'summary_probe.js'))))
             browser('screenshot', 'screenshot', '--filename=' + str(output / 'summary-desktop.png'))
             screenshot = output / 'summary-desktop.png'
