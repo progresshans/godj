@@ -8,7 +8,7 @@ M1은 데이터가 있는 앱에서 모델과 데이터를 바꾸고, 실패하�
 
 [PR #21](https://github.com/progresshans/godj/pull/21)에서 물리 연산과 역사 상태를 따로 선언하는 `SeparateDatabaseAndState`를 통합했다. 다음 migration의 데이터 함수, 물리 전용 테이블과 상태 전용 모델 채택, 다른 앱의 외래 키와 중첩 연산의 역방향을 검증했다. [실행 근거](../docs/status/TEST_EVIDENCE.md#m1의-물리-변경과-역사-상태)
 
-[PR #22](https://github.com/progresshans/godj/pull/22)는 수동 DDL로 열을 추가한 직후 같은 트랜잭션의 데이터 함수와 모델 연산이 그 열을 사용하도록 한다. 잘못된 중간 스키마, 취소·오류의 전체 롤백, 지연 외래 키의 커밋 시점과 중첩 그룹의 순서를 다룬다. [사용 예](../docs/DEVELOPER_EXPERIENCE.md#물리-변경과-역사-모델-상태를-따로-선언하기) · [실행 근거](../docs/status/TEST_EVIDENCE.md#m1의-트랜잭션-중간-스키마-확인)
+[PR #22](https://github.com/progresshans/godj/pull/22)에서 수동 DDL로 열을 추가한 직후 같은 트랜잭션의 데이터 함수와 모델 연산이 그 열을 사용하도록 통합했다. 잘못된 중간 스키마, 취소·오류의 전체 롤백, 지연 외래 키의 커밋 시점과 중첩 그룹의 순서를 다룬다. [사용 예](../docs/DEVELOPER_EXPERIENCE.md#물리-변경과-역사-모델-상태를-따로-선언하기) · [실행 근거](../docs/status/TEST_EVIDENCE.md#m1의-트랜잭션-중간-스키마-확인)
 
 ## 현재 작업
 

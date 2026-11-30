@@ -9,11 +9,15 @@ Apple Silicon에서 CPython 3.14.10·Django 6.1을 SQLite 3.53.1과 PostgreSQL 1
 
 로컬 Go 제품에서 SQLite와 CI 이미지의 PostgreSQL 17.10으로 같은 결과를 대조했다. 콜백이 다 끝난 뒤 참조 테이블이 사라지면 전체를 롤백했고, A→B→A에서도 중간의 이름과 행을 읽었다. 다른 앱이 자동 다대다 중간 테이블의 행을 참조하는 경우와 자기참조·명시적 중간 테이블도 두 DB에서 적용·역적용했다. 외부 SQLite CLI에서는 수동 SQL과 상태 전용 변경을 각각 실행했다. 외부 PostgreSQL CLI에서는 양방향 미리보기, 한 테이블 위의 두 이름을 사용한 실제 갱신, 재실행의 무동작과 역적용 뒤의 행·적용 이력·revision을 확인했다. [네이티브 테스트](../../internal/migrationdefaulttest/authored_rename.go) · [관계와 중간 테이블](../../internal/migrationdefaulttest/model_rename.go) · [SQLite CLI](../../conformance/migrationwriterproduct/catalog_checkpoints_unix_test.go) · [PostgreSQL CLI](../../conformance/projectmigratetargetproduct/postgres_unix_test.go)
 
+로컬에서 실행한 관계 보존 경로와 외부 CLI는 다음 커밋에 포함돼 있다. 최신 main 위로 옮긴 각 커밋의 Git 트리를 원본과 대조했다. 이 로컬 실행과 PR·main에서 새로 실행한 결과는 각각의 소스에서 추적한다. [관계 보존 구현](https://github.com/progresshans/godj/commit/66045df5d29df7dfd98d80acdbf2f0219fb0a30d) · [양 DB의 공개 명령](https://github.com/progresshans/godj/commit/54e49981917e923c665b695d7522637851ee6dcf)
+
 ## M1의 트랜잭션 중간 스키마 확인
 
 Apple Silicon에서 고정 CPython 3.14.10·Django 6.1을 SQLite 3.53.1과 PostgreSQL 17.10에 연결했다. 수동 DDL 앞뒤의 모델 필드 추가, 같은 트랜잭션의 행 갱신, 정방향·역방향 끝의 실패, 중첩된 분리 연산의 적용·역적용을 실행했다. 두 DB가 기록한 여덟 시점의 열·행·모델 상태가 일치했다. [관측기](../../conformance/runners/django/migration_data_fixture/mixed_state.py) · [관측값](../../internal/migrationdefaulttest/testdata/mixed-state-django61.json)
 
-로컬 Go 제품은 SQLite와 CI 이미지의 PostgreSQL 17.10에서 같은 값을 확인했다. 새 열을 만드는 SQL이 틀렸을 때의 콜백 차단, 중간 취소와 양방향 실패 뒤 recorder·revision 보존, 다시 열린 DB의 열과 행, 지연 외래 키의 정상 커밋과 미충족 시 롤백도 검사했다. 실제 외부 프로젝트 CLI에서 양방향 SQL 출력, 적용·역적용 후 다시 연 SQLite의 열과 행을 확인했다. [제품 소스](https://github.com/progresshans/godj/commit/832775a1f2f903add175887df9f3c668251d5925) · [양 DB 테스트](../../internal/migrationdefaulttest/catalog_phases.go) · [외부 프로젝트 테스트](../../conformance/migrationwriterproduct/catalog_checkpoints_unix_test.go) · [원격 실행 기록](https://github.com/progresshans/godj/pulls?q=is%3Apr+head%3Afeature%2Fm1-atomic-schema-checkpoints)
+로컬 Go 제품은 SQLite와 CI 이미지의 PostgreSQL 17.10에서 같은 값을 확인했다. 새 열을 만드는 SQL이 틀렸을 때의 콜백 차단, 중간 취소와 양방향 실패 뒤 recorder·revision 보존, 다시 열린 DB의 열과 행, 지연 외래 키의 정상 커밋과 미충족 시 롤백도 검사했다. 실제 외부 프로젝트 CLI에서 양방향 SQL 출력, 적용·역적용 후 다시 연 SQLite의 열과 행을 확인했다. [제품 소스](https://github.com/progresshans/godj/commit/832775a1f2f903add175887df9f3c668251d5925) · [양 DB 테스트](../../internal/migrationdefaulttest/catalog_phases.go) · [외부 프로젝트 테스트](../../conformance/migrationwriterproduct/catalog_checkpoints_unix_test.go)
+
+[PR #22](https://github.com/progresshans/godj/pull/22)의 제출 `e644fccd`와 병합 커밋 `354f83e9`의 트리는 같다. PR 실행 46411114753에서 Linux 124개와 macOS 7개 작업이 모두 통과했다. 전체 경과 시간은 1시간 18분 17초, 러너 점유 시간 합은 38시간 31분 55초였다. 관련 원본 17개의 출처와 해시, 필수 테스트 실행 78건을 대조했다. [SQLite](https://github.com/progresshans/godj/actions/runs/46411114753/artifacts/15376747860) · [PostgreSQL과 두 Django 관측](https://github.com/progresshans/godj/actions/runs/46411114753/artifacts/15376301008) · [외부 CLI](https://github.com/progresshans/godj/actions/runs/46411114753/artifacts/15375322022) · [main full 실행](https://github.com/progresshans/godj/actions/runs/46423708029)
 
 ## M1의 물리 변경과 역사 상태
 

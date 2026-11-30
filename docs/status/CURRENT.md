@@ -4,4 +4,4 @@
 
 ## 재개 지점
 
-중간 스키마의 [PR #22](https://github.com/progresshans/godj/pull/22)에 이어 이름 변경을 통합한다. 최종 main full에서 양 DB와 외부 CLI의 [M1 수용 조건](../../work/0139-authored-migrations.md#다음-작업)을 확인하면, 다음 묶음은 [A2의 선택적 API 응답과 클라이언트](../EXECUTION_PLAN.md#모델-성장과-사용자-표현)다.
+중간 스키마는 [PR #22](https://github.com/progresshans/godj/pull/22)로 main에 통합했다. 다음 통합 대상은 이름 변경 전후의 역사 모델과 다른 앱의 참조다. 최종 main full에서 양 DB와 외부 CLI의 [M1 수용 조건](../../work/0139-authored-migrations.md#다음-작업)을 확인하면, 다음 묶음은 [A2의 선택적 API 응답과 클라이언트](../EXECUTION_PLAN.md#모델-성장과-사용자-표현)다.
