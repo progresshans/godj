@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 Article 생성 요청 제한
+
+로컬 커밋 `8c267afa`, 트리 `fef62e026eb9`를 Apple Silicon·Go 1.26.5에서 검증했다. 계정 및 endpoint 검사 3개와 Article API 패키지 검사 55개가 통과했다. 64개 동시 호출은 설정한 7개만 승인했다. 용량 포화와 저장소 오류, 취소, 서로 다른 자격 증명 도메인의 같은 계정 ID도 확인했다. [계정별 한도](../../api/throttle_test.go) · [HTTP admission](../../api/endpoint/throttle_test.go)
+
+CPython 3.14.10, Django 6.1, DRF 3.18.0에서 실제 POST 10개의 상태·재시도 헤더·저장된 행을 관측했다. SQLite와 PostgreSQL 17.10의 Go 앱은 같은 시각에 단건·일괄 생성 요청을 실행해 관측값과 대조했다. 각각 남은 한 자리에서 두 경로로 동시 요청 12개를 보내 한 행만 더 저장되는지 확인했다. 두 DB에서 시작·성공한 테스트와 하위 테스트는 합계 28개다. DRF 원본 SHA-256은 `c494c0cde19b53ba665809f608a9bf39fa9e44ec14e86d01a04c1c7af2ca6775`, Go DB 이벤트는 `7f2c75565be20cba8520e9e6e7dc08ec9edf8291269c6a006b06af669f4efc75`다. [DRF 관측](../../examples/article/apiapp/testdata/creation-throttle-drf318.json) · [네이티브 HTTP·DB 검사](../../examples/article/creation_throttle_test.go) · [DRF 요청 제한](https://www.django-rest-framework.org/api-guide/throttling/)
+
+고정한 ogen 1.24.0으로 여섯 문서의 Go 클라이언트를 다시 생성해 저장된 파일을 대조했다. 독립 모듈의 실제 HTTP 검사 112개가 통과했다. 같은 계정의 Bearer 단건 및 Session 일괄 요청에서 429, `Retry-After: 60`, `Cache-Control: no-store`, JSON 코드 `throttled`를 읽었고 DB 행 수를 대조했다. 소비자 실행 기록의 SHA-256은 `99288f1794beb6e1f5e6142f720daa759f13abda5c3506e5632785a19b859927`다. 이 요청 제한 변경의 Hosted 검증은 대기 중이다. [외부 소비자](../../api/openapi/consumertest/testdata/client/cmd/consumer/article_throttle.go) · [원본 생산 작업](../../api/openapi/consumertest/consumer_test.go)
+
 ## A2 브라우저 TypeScript SDK의 main 통합
 
 Helpdesk SDK를 [PR #25](https://github.com/progresshans/godj/pull/25)로 통합했다.

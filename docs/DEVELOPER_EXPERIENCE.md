@@ -445,6 +445,10 @@ Helpdesk는 `viewset.Model(models.LabelObjects, viewset.Config{Namespace: "helpd
 
 Article은 목록과 단건 GET에 사용한 설정을 `viewset.HeadOf`에 전달한다. HEAD에서도 같은 권한·필터·조회와 상태 코드를 적용하며 HTTP 응답에는 대응하는 GET의 본문 길이와 빈 본문이 실린다. `viewset.Options`에는 경로의 조회 권한을 지정한다. 등록된 메서드로 `Allow` 헤더와 응답 목록을 만들며 단건 OPTIONS에 모델 조회는 필요하지 않다. 생성 응답은 `WithHeader("Location", 설명, true)`로 필수 헤더를 선언하고 트랜잭션 안에서 새 행의 URL과 응답을 준비한다. [목록과 단건 설정](../examples/article/apiapp/openapi.go) · [생성 응답](../examples/article/apiapp/model_actions.go) · [등록 충돌과 메서드 검사](../api/viewset/router_test.go)
 
+### 단건 생성과 일괄 생성의 계정별 요청 한도
+
+Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 기본 60건을 허용한다. 어댑터를 여러 개 구성한다면 시작할 때 만든 `quota`를 각각의 `apiapp.WithCreationThrottle(quota)`에 전달한다. 같은 계정은 Session과 Bearer를 바꿔도 이미 사용한 한도를 공유한다. 유효한 자격 증명과 생성 권한을 확인한 뒤 입력을 읽으므로 잘못된 본문은 승인 한 건을 사용한다. 초과 요청의 응답에서 클라이언트는 `Retry-After`를 정수 초로 읽을 수 있다. [예제의 설정](../examples/article/apiapp/app.go) · [외부 Go 클라이언트](../api/openapi/consumertest/testdata/client/cmd/consumer/article_throttle.go)
+
 ## OpenAPI와 client
 
 Article 개발 서버에서 Admin에 로그인한 뒤 `/api/openapi.json`을 조회한다. 문서는 Article view 권한으로 보호되며,
