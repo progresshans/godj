@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 Article 경로 버전
+
+Apple Silicon과 Go 1.26.5에서 제품 커밋 `222c7f4e`, 트리 `8ed57c751fe6`을 실행했다. 경로·요청 제한·모델 라우터 7개, Article API 56개, 사이트 2개가 통과했다. SQLite와 PostgreSQL 17.10에서 버전과 요청 제한 테스트·하위 테스트 50개가 실제로 시작해 통과했다. v1에서 만든 행을 v2에서 읽고, 남은 한 자리를 놓고 두 버전으로 여덟 요청을 보냈을 때 한 행만 더 저장됨을 확인했다. 두 DB의 Go 이벤트 SHA-256은 `2b8a13d5317dcd6c4e6eaee0065aa81cc98d1770cfa0443a63ce3b0728cb8182`다. [네이티브 DB와 링크](../../examples/article/versioned_api_test.go) · [계정별 동시 실행](../../examples/article/creation_throttle_test.go)
+
+두 사이트가 같은 SQLite 파일을 따로 열고 하나의 Go 프로세스 안에서 같은 한도 함수를 사용했다. 익명 문서 요청 403, 첫 사이트의 생성 201, 둘째 사이트의 조회 200, 일괄 생성 429와 60초 재시도, 인증된 문서 200을 확인했다. 실제 v2 문서의 SHA-256 `d33977bb49688cd27fae1bc0267148384efef4fb4d515a22f776807dbbfcb618`은 독립 Go 클라이언트의 생성 입력과 일치했다. 일곱 프로필을 다시 생성하고 소비자 검사 113개를 실행했다. v2 SDK로 목록 두 페이지를 읽고 행 ID와 CSRF 헤더를 대조했다. [사이트의 HTTP 실행](../../examples/article/internal/siteapp/version_api_test.go) · [독립 소비자](../../api/openapi/consumertest/testdata/client/cmd/consumer/article_version.go) · [원본 판독](../../scripts/ci/article_version_evidence.py)
+
+CPython 3.14.10, Django 6.1, DRF 3.18.0에서 실제 페이지·역방향 링크·두 버전의 쓰기 관측을 재생성했다. 고정 결과 SHA-256 `ebd043d7cdbaf3a913be3d3371170248e4aae5f1061a4ba4d185ec45705e90db`와 바이트 단위로 일치했다. 이 제품 커밋의 Hosted Linux 및 macOS 검사와 브라우저의 버전별 요청은 미검증이다. [DRF 실행 원본](../../examples/article/apiapp/testdata/path-versions-drf318.json) · [DRF 경로 버전](https://www.django-rest-framework.org/api-guide/versioning/)
+
 ## A2 모델 라우터의 main 통합
 
 모델 라우터를 [PR #26](https://github.com/progresshans/godj/pull/26)에 통합했다.
