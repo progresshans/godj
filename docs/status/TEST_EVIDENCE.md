@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 버전별 문서 화면과 브라우저 클라이언트
+
+제품 커밋 `3b71d79f`, 트리 `343f97cf0c67`를 Apple Silicon·Go 1.26.5에서 실행했다. Chromium 155.0.8059.12의 Article 화면은 로그인한 읽기 계정의 생성 양식을 숨겼으며 정상 CSRF 토큰을 가진 직접 POST도 403이었다. 쓰기 계정은 양식에서 201, 두 계정 모두 토큰 없이 403을 받았다. CPython 3.14.10·Django 6.1·DRF 3.18.0의 직접 실행과 일치했다. 문서의 연산 11개, 생성 응답의 위치와 다음·이전 페이지로 가는 실제 GET 세 건, 데스크톱과 모바일 화면도 확인했다. [고정 DRF 원본](../../api/openapi/browse/testdata/session-forms-drf318.json) · [실제 브라우저와 SQLite](../../examples/article/internal/siteapp/explorer_browser_test.go)
+
+v1 화면이 만든 ID 4를 독립 브라우저 앱에 설치한 v2 TypeScript 클라이언트로 읽었다. 클라이언트가 ID 5를 생성한 뒤 v2의 두 페이지를 조회했다. v2 클라이언트의 일괄 생성, v2 화면의 단건 생성과 v1 화면의 일괄 생성은 모두 429와 `Retry-After: 60`을 받았다. 다시 연 SQLite에 남은 세 행의 ID·제목·수정 상태를 대조했다. 실제 문서로 만든 tarball은 8,571바이트, SHA-256 `db01897dc3b87f1b3e5d09726b15ef5d035b85c4ac1146d5ad728a1c6a7bf741`였다. 브라우저 기록 SHA-256은 `8be703dd4a5fcb338baf9ea07647aeb9a66c0bbe77cbb61c746398416110b3de`다. [설치형 패키지](../../examples/article/browser-client/README.md) · [네이티브 버전 검증](../../examples/article/testdata/browser/version_client_probe.js)
+
+같은 소스에서 OpenAPI·문서 브라우저 테스트와 하위 테스트 177개, 사이트 구성 2개, SQLite·PostgreSQL 17.10 버전 테스트와 하위 테스트 24개가 통과했다. 독립 Go 클라이언트는 113개의 실제 검사를 수행했다. 공유한 패키징 검증기로 기존 Helpdesk의 아홉 연산을 설치해 브라우저 읽기 8개·쓰기 10개와 전송 검사 8개를 확인했다. 양쪽 패키지의 manifest·README·모듈·타입 선언을 tarball과 대조했다. 이 소스의 Hosted Linux·macOS 실행과 main 통합은 아직 미검증이다. [공유 패키지 판독기](../../scripts/ci/browser_client_package.py) · [브라우저 실행 판독기](../../scripts/ci/article_browser.py)
+
 ## A2 Article 생성 요청 제한의 main 통합
 
 Article 생성 요청 제한 작업을 [PR #27](https://github.com/progresshans/godj/pull/27)에 통합했다.

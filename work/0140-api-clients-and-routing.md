@@ -38,7 +38,9 @@ Article의 단건·일괄 생성은 한 계정의 한도를 공유한다. SQLite
 
 Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사용한다. 기본 선택은 v1이고 v2는 페이지 번호와 크기를 함께 반환한다. SQLite·PostgreSQL, 두 사이트 인스턴스와 독립 Go 클라이언트로 버전별 경로·문서·저장된 행을 확인했다. 이 변경을 포함한 PR과 main의 Hosted 검증이 남아 있다. [앱의 설정](../docs/DEVELOPER_EXPERIENCE.md#article-api의-경로-버전-선택) · [버전 검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전)
 
-브라우저에서는 설치한 TypeScript 패키지로 버전별 목록과 429 재시도 헤더를 읽는 경로, browsable API와 문서 UI의 실제 읽기·쓰기를 이어서 검증한다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+브라우저에서 v1·v2와 기존 경로를 선택하고 같은 계정의 생성 한도와 쓰기 양식을 확인했다. v1이 만든 행을 설치한 v2 TypeScript 패키지로 읽고 두 버전의 429 헤더와 다시 연 SQLite 행을 대조했다. [화면과 독립 클라이언트 근거](../docs/status/TEST_EVIDENCE.md#a2의-버전별-문서-화면과-브라우저-클라이언트)
+
+이후에는 Hosted CI에서 같은 입력의 tarball·설치 산출물·브라우저 및 데이터베이스 원본을 확인하고, Helpdesk의 카테고리별 객체 권한을 실제 문서 화면 경로로 대조한다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
 
 모델 라우터는 main `3afc06c5`에서 관련 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-모델-라우터의-main-통합)
 
