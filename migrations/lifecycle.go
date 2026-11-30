@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/progresshans/godj/internal/migrationgraph"
 	"github.com/progresshans/godj/internal/migrationsql"
 	"github.com/progresshans/godj/migrations/backend"
 	"github.com/progresshans/godj/schema/ir"
@@ -521,6 +522,7 @@ func firstMissingLoadedRelationCapability(
 		{loadedRequiresAlterFieldNullability, capabilities.AlterFieldNullability, "AlterFieldNullability"},
 		{loadedRequiresHistoricalData, capabilities.HistoricalData, "HistoricalData"},
 		{loadedRequiresRunSQL, capabilities.RunSQL, "RunSQL"},
+		{loadedRequiresCatalogCheckpoints, capabilities.CatalogCheckpoints, "CatalogCheckpoints"},
 		{loadedRequiresRenameModel, capabilities.RenameModel, "RenameModel"},
 		{loadedRequiresDeleteModel, capabilities.DeleteModel, "DeleteModel"},
 		{loadedRequiresRenameField, capabilities.RenameField, "RenameField"},
@@ -665,7 +667,8 @@ func executeLoadedFencedMigration(
 
 func loadedBackendRelationIntent(value loadedRelationIntent) backend.MigrationIntent {
 	intent := backend.MigrationIntent{
-		Operations: make([]backend.MigrationOperation, len(value.operations)),
+		Operations:   make([]backend.MigrationOperation, len(value.operations)),
+		FinalCatalog: migrationgraph.CloneCatalogChanges(value.finalCatalog),
 	}
 	for operationIndex := range value.operations {
 		operation := value.operations[operationIndex]
@@ -686,6 +689,7 @@ func loadedBackendRelationIntent(value loadedRelationIntent) backend.MigrationIn
 			Targets:        targets,
 			RelatedModels:  backend.CloneMigrationModels(operation.relatedModels),
 			Statements:     migrationsql.Clone(operation.statements),
+			SeparatedSQL:   operation.separatedSQL,
 		}
 	}
 	return intent

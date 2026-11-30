@@ -284,10 +284,12 @@ type MigrationGraphPlan struct {
 	operations []RelationGraph
 	storage    []ModelChange
 	inputs     []TableOrigin
+	phases     []CatalogPhase
 }
 
 // TableOrigin identifies the physical table backing an operation's Before
-// model. CreatedAt is -1 for a pre-existing table. A created table starts
+// model. CreatedAt is -1 for a table present at the start of its catalog
+// phase; identities are checked again after separated SQL. A created table starts
 // with InitialFields columns, even if its name changes again in this step.
 type TableOrigin struct {
 	Name          string
@@ -304,7 +306,8 @@ type graphChange struct {
 	ModelChange
 }
 
-// ResolveMigrationGraphPlan checks model continuity across the entire step.
+// ResolveMigrationGraphPlan checks model continuity within each physical
+// history and retains the final obligations of the entire transaction.
 // Backend-specific deltas, identifiers, storage limits and physical catalog
 // checks are additional requirements. A target is never filled from a future
 // operation or from the current application's runtime registry.
@@ -315,6 +318,24 @@ func ResolveMigrationGraphPlan(app, name string, unapply bool, intent MigrationI
 	if err := scanMigrationGraphIntent(app, name, intent); err != nil {
 		return MigrationGraphPlan{}, err
 	}
+	var starts []int
+	var typed bool
+	for i, op := range intent.Operations {
+		typed = typed || op.Kind != MigrationRunSQL
+		if i > 0 && op.SeparatedSQL != intent.Operations[i-1].SeparatedSQL {
+			starts = append(starts, i)
+		}
+	}
+	if typed && len(starts) != 0 {
+		return resolveCatalogPhases(app, unapply, intent, starts)
+	}
+	if len(intent.FinalCatalog) > 0 {
+		return MigrationGraphPlan{}, fmt.Errorf("a final catalog change requires separated SQL and a typed operation")
+	}
+	return resolveContinuousGraph(app, unapply, intent, 0, len(intent.Operations), nil)
+}
+
+func resolveContinuousGraph(app string, unapply bool, intent MigrationIntent, start, total int, catalogChanges *[][]graphChange) (MigrationGraphPlan, error) {
 	identity := func(app string, model ir.Model) ir.ModelIdentity {
 		return ir.ModelIdentity{AppLabel: app, ModelName: model.Name}
 	}
@@ -416,9 +437,9 @@ func ResolveMigrationGraphPlan(app, name string, unapply bool, intent MigrationI
 		}
 	}
 	for position, operation := range intent.Operations {
-		wantIndex := position
+		wantIndex := start + position
 		if unapply {
-			wantIndex = len(intent.Operations) - 1 - position
+			wantIndex = total - 1 - wantIndex
 		}
 		if operation.OperationIndex != wantIndex {
 			return MigrationGraphPlan{}, fmt.Errorf("migration graph operation index %d differs from %d", operation.OperationIndex, wantIndex)
@@ -479,7 +500,9 @@ func ResolveMigrationGraphPlan(app, name string, unapply bool, intent MigrationI
 	if plan.final, err = migrationGraphBoundary(current); err != nil {
 		return MigrationGraphPlan{}, fmt.Errorf("migration graph final boundary: %w", err)
 	}
-	if err := plan.checkFieldNames(changes); err != nil {
+	if catalogChanges != nil {
+		*catalogChanges = changes
+	} else if err := plan.checkFieldNames(changes); err != nil {
 		return MigrationGraphPlan{}, err
 	}
 	return plan, nil
@@ -488,6 +511,9 @@ func ResolveMigrationGraphPlan(app, name string, unapply bool, intent MigrationI
 func scanMigrationGraphIntent(app, name string, intent MigrationIntent) error {
 	budget := irresource.New(irresource.Limits{Fields: migrationGraphMaxFields,
 		StringBytes: migrationGraphMaxStringBytes, Nodes: migrationGraphMaxNodes, Bytes: migrationGraphMaxBytes})
+	if err := intent.ChargeFinalCatalog(&budget); err != nil {
+		return err
+	}
 	if err := budget.ConsumeString("transition.app", app); err != nil {
 		return err
 	}
@@ -627,6 +653,7 @@ func (plan MigrationGraphPlan) Operation(position int) (RelationGraph, bool) {
 func ResolveMigrationGraph(app string, operation MigrationOperation) (RelationGraph, error) {
 	if operation.Kind == MigrationRunSQL {
 		if operation.Statements == nil || len(operation.RelatedModels) != 0 || len(operation.Targets) != 0 ||
+			operation.SeparatedSQL && len(operation.Statements) == 0 ||
 			!reflect.DeepEqual(operation.Before, ir.Model{}) || !reflect.DeepEqual(operation.After, ir.Model{}) {
 			return RelationGraph{}, fmt.Errorf("invalid RunSQL intent")
 		}
@@ -635,8 +662,8 @@ func ResolveMigrationGraph(app string, operation MigrationOperation) (RelationGr
 		}
 		return migrationGraphBoundary(nil)
 	}
-	if operation.Statements != nil {
-		return RelationGraph{}, fmt.Errorf("SQL statements require a RunSQL operation")
+	if operation.Statements != nil || operation.SeparatedSQL {
+		return RelationGraph{}, fmt.Errorf("SQL statements and separated SQL boundaries require a RunSQL operation")
 	}
 	if operation.Kind == MigrationRunData {
 		if !reflect.DeepEqual(operation.Before, ir.Model{}) || !reflect.DeepEqual(operation.After, ir.Model{}) || len(operation.Targets) != 0 {

@@ -3,9 +3,11 @@ package migrationgraph
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/progresshans/godj/internal/migrationsql"
 	"github.com/progresshans/godj/schema/ir"
 )
 
@@ -54,6 +56,81 @@ func TestFieldRenameKeepsReverseOwnershipBetweenOperations(t *testing.T) {
 		}
 		if field == "items" && (err == nil || !strings.Contains(err.Error(), "reverse name") || !strings.Contains(err.Error(), "collides")) {
 			t.Fatal("accepted a temporary collision with the retained reverse name", err)
+		}
+		intent.Operations = slices.Insert(intent.Operations, 1, MigrationOperation{Kind: MigrationRunSQL, SeparatedSQL: true,
+			Statements: []migrationsql.Statement{{SQL: `UPDATE {{schema}}."graph_author" SET id=id`}}})
+		for i := range intent.Operations {
+			intent.Operations[i].OperationIndex = i
+		}
+		_, err = ResolveMigrationGraphPlan("graph", "0002", false, intent)
+		if (err == nil) != (field == "nickname") || err != nil && !strings.Contains(err.Error(), "reverse name") {
+			t.Fatal("separated SQL changed reverse-name ownership", field, err)
+		}
+	}
+}
+
+func TestMigrationCatalogPhasesRequireSeparatedSQLAndGlobalOrdinals(t *testing.T) {
+	old := graphTestModel(t, "graph", "note")
+	updated := graphTestModel(t, "graph", "note", ir.Field{Name: "extra", GoName: "Extra", Kind: ir.FieldText, Nullable: true})
+	sql := MigrationOperation{OperationIndex: 1, Kind: MigrationRunSQL, SeparatedSQL: true,
+		Statements: []migrationsql.Statement{{SQL: `ALTER TABLE {{schema}}."graph_note" ADD COLUMN "extra" TEXT NULL`}}}
+	intent := MigrationIntent{Operations: []MigrationOperation{
+		{Kind: MigrationRunData, RelatedModels: []MigrationModel{old}}, sql,
+		{OperationIndex: 2, Kind: MigrationRunData, RelatedModels: []MigrationModel{updated}},
+	}}
+	for _, reverse := range []bool{false, true} {
+		input := intent.Clone()
+		if reverse {
+			slices.Reverse(input.Operations)
+		}
+		plan, err := ResolveMigrationGraphPlan("graph", "mixed", reverse, input)
+		if err != nil {
+			t.Fatal(reverse, err)
+		}
+		phases := plan.CatalogPhases()
+		if len(phases) != 3 || len(plan.InitialModels()) != 1 || len(plan.FinalModels()) != 1 ||
+			!plan.InitialModels()[0].Model.Equal(input.Operations[0].RelatedModels[0].Model) ||
+			!plan.FinalModels()[0].Model.Equal(input.Operations[2].RelatedModels[0].Model) {
+			t.Fatal("wrong mixed catalog boundaries", reverse)
+		}
+		for i, phase := range phases {
+			if phase.Start != i || phase.End != i+1 || len(phase.Graph.CatalogPhases()) != 0 {
+				t.Fatal("wrong catalog phase", i, phase)
+			}
+		}
+		for _, mutate := range []func(*MigrationIntent){
+			func(input *MigrationIntent) { input.Operations[1].SeparatedSQL = false },
+			func(input *MigrationIntent) { input.Operations[0].SeparatedSQL = true },
+			func(input *MigrationIntent) { input.Operations[1].Statements = []migrationsql.Statement{} },
+			func(input *MigrationIntent) { input.Operations[2].OperationIndex = 1 },
+		} {
+			bad := input.Clone()
+			mutate(&bad)
+			if _, err := ResolveMigrationGraphPlan("graph", "mixed", reverse, bad); err == nil {
+				t.Fatal("accepted missing or forged catalog boundary", reverse)
+			}
+		}
+	}
+	ending := MigrationIntent{Operations: []MigrationOperation{
+		{Kind: MigrationRunData, RelatedModels: []MigrationModel{updated}}, sql,
+	}, FinalCatalog: []CatalogChange{{SQLPosition: 1, ModelChange: ModelChange{Before: updated.Model, After: old.Model}}}}
+	plan, err := ResolveMigrationGraphPlan("graph", "ending", false, ending)
+	if err != nil || len(plan.FinalModels()) != 1 || !plan.FinalModels()[0].Model.Equal(old.Model) {
+		t.Fatal("the managed table did not receive its declared final shape", err)
+	}
+	for _, mutate := range []func(*MigrationIntent){
+		func(i *MigrationIntent) { i.FinalCatalog[0].SQLPosition = 0 },
+		func(i *MigrationIntent) { i.FinalCatalog[0].Before.DBTable = "unobserved" },
+		func(i *MigrationIntent) { i.FinalCatalog = append(i.FinalCatalog, i.FinalCatalog[0]) },
+		func(i *MigrationIntent) { i.FinalCatalog[0].After = ir.Model{DBTable: "invalid_zero"} },
+		func(i *MigrationIntent) {
+			i.FinalCatalog[0].After.GoName = strings.Repeat("A", migrationGraphMaxStringBytes+1)
+		},
+	} {
+		bad := ending.Clone()
+		mutate(&bad)
+		if _, err := ResolveMigrationGraphPlan("graph", "ending", false, bad); err == nil {
+			t.Fatal("accepted a forged final catalog change")
 		}
 	}
 }

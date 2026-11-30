@@ -432,6 +432,9 @@ replace github.com/progresshans/godj => %s
 			if count(t, table) != 1 {
 				t.Fatal("separated physical model and seed did not execute")
 			}
+			t.Run("atomic_catalog_checkpoints", func(t *testing.T) {
+				externalCheckMixedMigration(t, projectRoot, copyDB, nextChange.Key(), declaration.Models[0], run)
+			})
 			run(t, "migrate", "blog", "0001_initial")
 			if count(t, table) != -1 {
 				t.Fatal("physical reversal retained the separated model")

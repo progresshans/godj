@@ -245,9 +245,14 @@ func (r loadedStateReconstructor) separatedViews(ctx context.Context, builder, h
 	if err := budget.ConsumeNodes("database_operations", len(database.Operations)); err != nil {
 		return nil, 0, err
 	}
-	views, needed, err := r.materializeOperationViews(ctx, physical, physicalClosure, database, step, budget)
+	views, needed, err := r.materializeOperationViews(ctx, physical, physicalClosure, database, step, budget, nil)
 	if err != nil {
 		return nil, 0, err
+	}
+	for i := range views {
+		if sql, ok := views[i].operation.(RunSQL); ok && len(sql.statements(step.Direction)) > 0 {
+			views[i].separatedSQL = true
+		}
 	}
 	if step.Direction == DirectionForward {
 		if err := apply(builder, historical, state, DirectionForward); err != nil {

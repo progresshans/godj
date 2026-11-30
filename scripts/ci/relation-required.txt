@@ -248,6 +248,7 @@ github.com/progresshans/godj/db/sqlite|TestSQLiteMigrationDefaultBackfill/unique
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/backfill_restart_and_reverse
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/authored_sql_transaction
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/separate_database_and_state
+github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/mixed_catalog_checkpoints
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/separate_physical_history
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/separate_physical_dependencies
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/mixed_transaction_and_scope

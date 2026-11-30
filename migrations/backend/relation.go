@@ -27,9 +27,12 @@ type MigrationCapabilities struct {
 	// historical models on the same connection and transaction as its recorder.
 	HistoricalData bool
 	RunSQL         bool
-	RenameField    bool
-	DeleteModel    bool
-	RenameModel    bool
+	// CatalogCheckpoints verifies the live catalog between separated SQL
+	// and typed operations while holding one history fence and transaction.
+	CatalogCheckpoints bool
+	RenameField        bool
+	DeleteModel        bool
+	RenameModel        bool
 	// UniqueConstraints covers mutation and physical verification of declared
 	// field and named model uniqueness, including retained target and transitive models.
 	UniqueConstraints bool
@@ -51,6 +54,7 @@ type MigrationOperation = migrationgraph.MigrationOperation
 type MigrationTarget = migrationgraph.MigrationTarget
 type MigrationModel = migrationgraph.MigrationModel
 type MigrationModelChange = migrationgraph.ModelChange
+type CatalogChange = migrationgraph.CatalogChange
 
 const (
 	MigrationAlterManyToMany  = migrationgraph.MigrationAlterManyToMany

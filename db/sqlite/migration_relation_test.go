@@ -33,6 +33,7 @@ func TestSQLiteMigrationCapabilities(t *testing.T) {
 		DefinitionHistory:                 true,
 		HistoricalData:                    true,
 		RunSQL:                            true,
+		CatalogCheckpoints:                true,
 		RenameField:                       true,
 		DeleteModel:                       true,
 		RenameModel:                       true,

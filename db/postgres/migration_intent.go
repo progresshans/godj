@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/progresshans/godj/internal/migrationgraph"
 	"reflect"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/progresshans/godj/internal/irresource"
+	"github.com/progresshans/godj/internal/migrationgraph"
 	"github.com/progresshans/godj/internal/migrationsql"
 	migrationbackend "github.com/progresshans/godj/migrations/backend"
 	"github.com/progresshans/godj/schema/ir"
@@ -47,6 +47,13 @@ type postgresMigrationSchema struct {
 	cursor           int
 	preflight        bool
 	verified         bool
+	phases           []postgresCatalogPhase
+	phase            int
+}
+
+type postgresCatalogPhase struct {
+	end    int
+	schema *postgresMigrationSchema
 }
 
 type postgresMigrationBoundary struct {
@@ -60,6 +67,7 @@ type preparedPostgresMigrationIntent struct {
 	initial     postgresMigrationBoundary
 	final       postgresMigrationBoundary
 	inputTables []migrationgraph.TableOrigin
+	graph       migrationbackend.MigrationGraphPlan
 }
 
 type postgresMigrationSealPayload struct {
@@ -97,7 +105,7 @@ func newPostgresMigrationSchema(
 			return nil, postgresMigrationIntentIntegrity("seal PostgreSQL migration operation", err)
 		}
 	}
-	return &postgresMigrationSchema{
+	schema := &postgresMigrationSchema{
 		transition:       transition,
 		intent:           prepared.intent,
 		digest:           prepared.digest,
@@ -105,7 +113,22 @@ func newPostgresMigrationSchema(
 		inputTables:      prepared.inputTables,
 		initial:          prepared.initial,
 		final:            prepared.final,
-	}, nil
+	}
+	for _, phase := range prepared.graph.CatalogPhases() {
+		part := migrationbackend.MigrationIntent{Operations: prepared.intent.Operations[phase.Start:phase.End:phase.End]}
+		initial, final, err := postgresMigrationBoundaries(phase.Graph)
+		if err != nil {
+			return nil, err
+		}
+		digest, err := hashPostgresMigrationIntent(transition, part)
+		if err != nil {
+			return nil, postgresMigrationIntentIntegrity("seal PostgreSQL catalog phase", err)
+		}
+		schema.phases = append(schema.phases, postgresCatalogPhase{end: phase.End, schema: &postgresMigrationSchema{
+			transition: transition, intent: part, digest: digest, initial: initial, final: final, inputTables: phase.Graph.InputTables(),
+		}})
+	}
+	return schema, nil
 }
 
 // preparePostgresMigrationIntent owns the immutable, database-free intent
@@ -151,6 +174,7 @@ func preparePostgresMigrationIntent(
 		initial:     initial,
 		final:       final,
 		inputTables: graphPlan.InputTables(),
+		graph:       graphPlan,
 	}, nil
 }
 
@@ -272,6 +296,10 @@ func validatePostgresMigrationIntent(
 			}
 		}
 	}
+	return postgresMigrationBoundaries(graphPlan)
+}
+
+func postgresMigrationBoundaries(graphPlan migrationbackend.MigrationGraphPlan) (postgresMigrationBoundary, postgresMigrationBoundary, error) {
 	boundary := func(models []migrationbackend.MigrationModel, final bool) (postgresMigrationBoundary, error) {
 		result := postgresMigrationBoundary{models: make(map[string]ir.Model, len(models)), targets: make(map[string][]migrationbackend.MigrationTarget, len(models))}
 		for _, snapshot := range models {
@@ -473,6 +501,41 @@ func validatePostgresConstraintNames(app string, intent migrationbackend.Migrati
 		postgresMigrationRecorderPrimaryKey: "migration recorder primary index",
 		postgresMigrationRevisionPrimaryKey: "migration revision primary index",
 	}
+	register := func(model ir.Model) error {
+		if reflect.DeepEqual(model, ir.Model{}) {
+			return nil
+		}
+		if err := registerPostgresModelDerivedNames(constraintOwners, relationOwners, model); err != nil {
+			return err
+		}
+		for _, field := range model.Fields {
+			if field.Kind != ir.FieldForeignKey {
+				continue
+			}
+			name, err := postgresForeignKeyConstraintName(model.DBTable, field.Column)
+			if err != nil {
+				return postgresMigrationIntentIntegrity("derive PostgreSQL foreign key constraint", err)
+			}
+			if err := registerPostgresConstraintName(constraintOwners, name, model.DBTable+"."+field.Column); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, change := range intent.FinalCatalog {
+		if change.After.Name == "" {
+			continue
+		}
+		if postgresMigrationReservedTable(change.After.DBTable) {
+			return postgresMigrationIntentIntegrity("final catalog uses a reserved PostgreSQL table", nil)
+		}
+		if err := validateExactPostgresMigrationModel(change.After); err != nil {
+			return err
+		}
+		if err := register(change.After); err != nil {
+			return err
+		}
+	}
 	for _, operation := range intent.Operations {
 		models := []ir.Model{operation.Before, operation.After}
 		changes, err := operation.AutomaticStorageChanges(app)
@@ -489,23 +552,8 @@ func validatePostgresConstraintNames(app string, intent migrationbackend.Migrati
 			models = append(models, related.Model)
 		}
 		for _, model := range models {
-			if reflect.DeepEqual(model, ir.Model{}) {
-				continue
-			}
-			if err := registerPostgresModelDerivedNames(constraintOwners, relationOwners, model); err != nil {
+			if err := register(model); err != nil {
 				return err
-			}
-			for _, field := range model.Fields {
-				if field.Kind != ir.FieldForeignKey {
-					continue
-				}
-				name, err := postgresForeignKeyConstraintName(model.DBTable, field.Column)
-				if err != nil {
-					return postgresMigrationIntentIntegrity("derive PostgreSQL foreign key constraint", err)
-				}
-				if err := registerPostgresConstraintName(constraintOwners, name, model.DBTable+"."+field.Column); err != nil {
-					return err
-				}
 			}
 		}
 	}
@@ -622,6 +670,9 @@ func scanPostgresMigrationResources(
 		Fields: postgresMigrationMaxFields, StringBytes: postgresMigrationMaxStringBytes,
 		Nodes: postgresMigrationMaxNodes, Bytes: postgresMigrationMaxAggregateBytes,
 	})
+	if err := intent.ChargeFinalCatalog(&budget); err != nil {
+		return err
+	}
 	if err := budget.ConsumeNodes("transition", 1); err != nil {
 		return err
 	}
