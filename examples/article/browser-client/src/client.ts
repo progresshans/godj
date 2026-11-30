@@ -1,0 +1,784 @@
+// Code generated from OpenAPI by GoDj. DO NOT EDIT.
+
+export interface paths {
+    "/api/v2/articles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Articles
+         * @description Returns two Articles per page. Search matches titles only. Unknown or duplicate query parameters are rejected. The raw query is limited to 4096 bytes.
+         */
+        get: operations["godj_conformance:version-v2__article-list"];
+        put?: never;
+        /** Create an Article */
+        post: operations["godj_conformance:version-v2__article-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/articles/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve an Article
+         * @description The identifier must be positive; a non-positive or missing Article returns 404.
+         */
+        get: operations["godj_conformance:version-v2__article-detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/articles/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create several Articles
+         * @description Authentication, required CSRF and add permission precede parsing. All rows and unique slugs are checked before native bulk INSERTs. Every batch, stored-row reload, complete output and mutation hook share one transaction. Results retain input order. Failure or an uncertain commit publishes no partial result and does not retry. Query parameters are rejected. Field errors carry the original zero-based index; a concurrent unique conflict is a whole-request rejection. This atomic bulk policy belongs to the Article application.
+         */
+        post: operations["godj_conformance:version-v2__article-bulk-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        Article: {
+            /** Format: int64 */
+            readonly id: bigint;
+            published: boolean;
+            slug: string | null;
+            summary: string | null;
+            title: string;
+        };
+        ArticleCreate: {
+            /** @default false */
+            published?: boolean;
+            slug?: string | null;
+            summary?: string | null;
+            title: string;
+        };
+        ArticlePage: {
+            /** Format: int64 */
+            count: bigint;
+            next: string | null;
+            /** Format: int64 */
+            page: bigint;
+            /** Format: int64 */
+            page_size: bigint;
+            previous: string | null;
+            results: components["schemas"]["Article"][];
+        };
+        GoDjAPIError: {
+            code: string;
+            errors: {
+                code: string;
+                field: string;
+                params: {
+                    key: string;
+                    value: string;
+                }[];
+            }[];
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    "godj_conformance:version-v2__article-list": {
+        parameters: {
+            query?: {
+                /** @description Order by id ascending or descending. Omission orders by id ascending; duplicate values are rejected. */
+                ordering?: "id" | "-id";
+                /** @description Positive decimal page number. Omission or an empty value selects page 1. Two results per page. Invalid, overflowing, or out-of-range pages return 404; duplicate values return 400. */
+                page?: string;
+                /** @description Exact lowercase true or false. Omission includes both values; empty or duplicate values are rejected. */
+                published?: "true" | "false";
+                /** @description Title substring, at most 64 UTF-8 bytes. An empty value is accepted. Duplicate values are rejected. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Articles, with relative next and previous links or null. */
+            200: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticlePage"];
+                };
+            };
+            /** @description The body cannot be parsed or a field or query parameter is invalid. */
+            400: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The Article or requested page does not exist, or its identifier is invalid. */
+            404: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "godj_conformance:version-v2__article-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The body is a JSON object, limited to 4096 bytes and depth 16. Individual JSON strings are limited to 1024 bytes. Duplicate JSON members and trailing data are rejected. Text is trimmed and non-text control characters are rejected. Slugs accept Unicode letters or numbers, underscore and hyphen, with at most 50 characters. No slug is generated from the title. Non-null slugs are unique across Articles; SQL nulls are distinct. Omitted slugs preserve the current value in PUT and PATCH; explicit null clears it. Confirmed duplicate input returns slug/unique, and a concurrent storage conflict returns __all__/unique after rollback. Title is required; omitted published defaults to false and omitted summary becomes null. The generated id cannot be supplied. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleCreate"];
+            };
+        };
+        responses: {
+            /** @description The created Article. */
+            201: {
+                headers: {
+                    /** @description Relative URL of the created Article. */
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"];
+                };
+            };
+            /** @description The body cannot be parsed or a field or query parameter is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request body exceeds 4096 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request Content-Type is not supported application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The authenticated account has reached this operation's shared request limit. */
+            429: {
+                headers: {
+                    /** @description The account-specific rejection uses no-store. */
+                    "Cache-Control": string;
+                    /** @description Seconds until another request can be admitted, rounded up. */
+                    "Retry-After": bigint;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "godj_conformance:version-v2__article-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A canonical non-negative int64 decimal path segment. Invalid spellings are not routed. */
+                id: bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Article. */
+            200: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"];
+                };
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The Article or requested page does not exist, or its identifier is invalid. */
+            404: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "godj_conformance:version-v2__article-bulk-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description An array of 1 to 40 ArticleCreate objects; at most 163840 total bytes and 4096 bytes per compact item. Single-article defaults, text and null policies apply to each item. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleCreate"][];
+            };
+        };
+        responses: {
+            /** @description All created Articles in input order. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"][];
+                };
+            };
+            /** @description Invalid count, item or unique slug; no Article is created. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The complete array exceeds its request byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Exactly one supported application/json Content-Type is required. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The authenticated account has reached this operation's shared request limit. */
+            429: {
+                headers: {
+                    /** @description The account-specific rejection uses no-store. */
+                    "Cache-Control": string;
+                    /** @description Seconds until another request can be admitted, rounded up. */
+                    "Retry-After": bigint;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+}
+
+
+import { parseTree, type Node as JSONNode, type ParseError } from "jsonc-parser";
+
+type Shape =
+  | { kind: "ref"; name: string }
+  | { kind: "nullable"; item: Shape }
+  | { kind: "object"; fields: Record<string, Shape>; required: string[] }
+  | { kind: "array"; item: Shape; minItems?: number; maxItems?: number }
+  | { kind: "int64" | "double"; minimum?: string; maximum?: string }
+  | { kind: "string"; enum?: string[]; pattern?: string; minLength?: number; maxLength?: number; "x-godj-max-bytes"?: number; noNul?: boolean;
+      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean }
+  | { kind: "boolean" | "null" };
+
+type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
+type OperationInput = { path?: object; query?: object; body?: unknown; csrfToken?: string };
+type Route = {
+  method: "get" | "post" | "patch" | "put" | "delete";
+  pathParameters: Record<string, Shape>;
+  csrfHeader?: string;
+  request?: { required: boolean; shape: Shape };
+  path: string;
+  query: Record<string, QueryField>;
+  responses: Record<string, { media: string; body: Shape } | { media: null }>;
+};
+type ClientContract = { operations: Record<string, Route>; models: Record<string, Shape> };
+export type ClientOptions = {
+  baseURL?: string | URL;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+  maxResponseBytes?: number;
+  maxRequestBytes?: number;
+};
+export type ClientResponse<R> = {
+  [S in keyof R & number]: {
+    status: S;
+    headers: Headers;
+    body: R[S] extends { content: infer C } ? C[keyof C] : undefined;
+  }
+}[keyof R & number];
+
+const minimumInt64 = -(1n << 63n);
+const maximumInt64 = (1n << 63n) - 1n;
+const utf8 = new TextEncoder();
+
+function wireError(path: string, expected: string): never {
+  throw new TypeError(`Invalid API value at ${path}: expected ${expected}`);
+}
+
+function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, path: string) {
+  if (/[\uD800-\uDFFF]/u.test(value)) return wireError(path, "Unicode scalar values");
+  if (schema.enum && !schema.enum.includes(value)) return wireError(path, "a declared string value");
+  if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) return wireError(path, "the declared string pattern");
+  if (schema.minLength !== undefined || schema.maxLength !== undefined) {
+    const length = Array.from(value).length;
+    if (length < (schema.minLength ?? 0) || length > (schema.maxLength ?? Infinity)) return wireError(path, "the declared string length");
+  }
+  if (schema.noNul && value.includes("\0")) return wireError(path, "a string without NUL");
+  const bytes = schema["x-godj-max-bytes"];
+  if (bytes !== undefined && utf8.encode(value).length > bytes) return wireError(path, "the declared byte length");
+  if (schema.decimal) {
+    const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
+    const digits = whole! + fraction;
+    const first = digits.search(/[1-9]/);
+    if (first >= 0) {
+      const exponent = whole!.length - first - 1;
+      const significant = digits.slice(first).replace(/0+$/, "").length;
+      if (significant > schema.decimal.digits || exponent < schema.decimal.minExponent || exponent > schema.decimal.maxExponent) {
+        return wireError(path, "the declared exact decimal range");
+      }
+    }
+  }
+  if (schema.duration && value.endsWith(".000000")) return wireError(path, "a normalized duration");
+  return value;
+}
+
+type Bounds = { minimum?: string; maximum?: string };
+
+function checkInt64(n: bigint, bounds: Bounds, path: string) {
+  if (n < minimumInt64 || n > maximumInt64 || (bounds.minimum !== undefined && n < BigInt(bounds.minimum)) ||
+      (bounds.maximum !== undefined && n > BigInt(bounds.maximum))) return wireError(path, "the declared int64 range");
+  return n;
+}
+
+function checkDouble(n: number, bounds: Bounds, path: string) {
+  if (!Number.isFinite(n) || (bounds.minimum !== undefined && n < Number(bounds.minimum)) ||
+      (bounds.maximum !== undefined && n > Number(bounds.maximum))) return wireError(path, "a finite number in range");
+  return n;
+}
+
+function decodeValue(node: JSONNode, schema: Shape, models: ClientContract["models"], text: string, path: string): unknown {
+  switch (schema.kind) {
+    case "ref":
+      return decodeValue(node, models[schema.name]!, models, text, path);
+    case "nullable":
+      return node.type === "null" ? null : decodeValue(node, schema.item, models, text, path);
+    case "null":
+      return node.type === "null" ? null : wireError(path, "null");
+    case "boolean":
+      return node.type === "boolean" ? node.value : wireError(path, "boolean");
+    case "string": {
+      if (node.type !== "string") return wireError(path, "string");
+      const value: string = node.value;
+      return checkString(value, schema, path);
+    }
+    case "int64": {
+      if (node.type !== "number" || node.length > 20) return wireError(path, "an int64 token");
+      const token = text.slice(node.offset, node.offset + node.length);
+      if (!/^-?(?:0|[1-9][0-9]*)$/.test(token)) return wireError(path, "an int64 token");
+      return checkInt64(BigInt(token), schema, path);
+    }
+    case "double":
+      return node.type === "number" ? checkDouble(node.value, schema, path) : wireError(path, "a JSON number");
+    case "array": {
+      const items = node.children ?? [];
+      if (node.type !== "array" || items.length < (schema.minItems ?? 0) || items.length > (schema.maxItems ?? Infinity)) {
+        return wireError(path, "an array of the declared length");
+      }
+      return items.map((item, index) => decodeValue(item, schema.item, models, text, `${path}[${index}]`));
+    }
+    case "object": {
+      if (node.type !== "object") return wireError(path, "an object");
+      const fields = new Map<string, unknown>();
+      for (const property of node.children ?? []) {
+        const [name, child] = property.children!;
+        const key: string = name!.value;
+        if (fields.has(key) || !Object.hasOwn(schema.fields, key)) return wireError(path, "unique declared properties");
+        fields.set(key, decodeValue(child!, schema.fields[key]!, models, text, `${path}.${key}`));
+      }
+      for (const key of schema.required) {
+        if (!fields.has(key)) return wireError(path, `required property ${key}`);
+      }
+      return Object.fromEntries(fields);
+    }
+  }
+}
+
+async function readText(response: Response, maximum: number): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const chunks: string[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maximum) {
+        if (maximum === 0) throw new TypeError("Unexpected bytes in a no-content response");
+        throw new RangeError("API response exceeds maxResponseBytes");
+      }
+      chunks.push(decoder.decode(value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+
+function record(value: unknown, path: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return wireError(path, "an object");
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return wireError(path, "a plain object");
+  return value as Record<string, unknown>;
+}
+
+function byteLimit(limit: number | undefined, option: string) {
+  const bytes = limit ?? (1 << 20);
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > (8 << 20)) throw new RangeError("Invalid " + option);
+  return bytes;
+}
+
+// JSON.stringify cannot emit a bigint as a JSON number. Write numeric tokens
+// directly and let the same schema enforce both input and output value domains.
+function encodeBody(value: unknown, schema: Shape, models: ClientContract["models"], limit: number) {
+  const parts: string[] = [];
+  let remaining = limit;
+  function append(text: string) {
+    const bytes = text.length > remaining ? Infinity : utf8.encode(text).byteLength;
+    if (bytes > remaining) throw new RangeError("API request exceeds maxRequestBytes");
+    remaining -= bytes;
+    parts.push(text);
+  }
+  function write(item: unknown, field: Shape, path: string): void {
+    switch (field.kind) {
+      case "ref":
+        return write(item, models[field.name]!, path);
+      case "nullable":
+        return item === null ? append("null") : write(item, field.item, path);
+      case "null":
+        return item === null ? append("null") : wireError(path, "null");
+      case "boolean":
+        return typeof item === "boolean" ? append(String(item)) : wireError(path, "boolean");
+      case "int64":
+        return typeof item === "bigint" ? append(String(checkInt64(item, field, path))) : wireError(path, "int64 as bigint");
+      case "double":
+        if (typeof item !== "number") return wireError(path, "number");
+        checkDouble(item, field, path);
+        return append(Object.is(item, -0) ? "-0" : String(item));
+      case "string":
+        if (typeof item !== "string") return wireError(path, "string");
+        if (item.length > remaining) throw new RangeError("API request exceeds maxRequestBytes");
+        return append(JSON.stringify(checkString(item, field, path)));
+      case "array":
+        if (!Array.isArray(item) || item.length < (field.minItems ?? 0) || item.length > (field.maxItems ?? Infinity)) {
+          return wireError(path, "an array of the declared length");
+        }
+        append("[");
+        for (let i = 0; i < item.length; i++) {
+          if (i) append(",");
+          write(item[i], field.item, path + "[" + i + "]");
+        }
+        return append("]");
+      case "object": {
+        const object = record(item, path);
+        for (const key of field.required) if (!Object.hasOwn(object, key)) return wireError(path, "required property " + key);
+        append("{");
+        let first = true;
+        for (const key of Object.keys(object)) {
+          if (!Object.hasOwn(field.fields, key)) return wireError(path, "declared properties");
+          if (!first) append(",");
+          first = false;
+          append(JSON.stringify(key));
+          append(":");
+          write(object[key], field.fields[key]!, path + "." + key);
+        }
+        return append("}");
+      }
+    }
+  }
+  write(value, schema, "body");
+  return parts.join("");
+}
+
+function requestURL(route: Route, input: OperationInput, base: string | URL | undefined) {
+  const path = record(input.path === undefined ? {} : input.path, "path");
+  if (Object.keys(path).some(key => !Object.hasOwn(route.pathParameters, key))) return wireError("path", "declared parameters");
+  const resource = route.path.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, key: string) => {
+    const segment = Object.hasOwn(path, key) ? path[key] : undefined;
+    const field = route.pathParameters[key]!;
+    if (field.kind === "int64" && typeof segment === "bigint") return String(checkInt64(segment, field, "path." + key));
+    if (field.kind === "string" && typeof segment === "string" && segment !== "" && segment !== "." && segment !== ".." && !/[/\\\0]/.test(segment)) {
+      return encodeURIComponent(checkString(segment, field, "path." + key));
+    }
+    return wireError("path." + key, "a valid " + field.kind + " segment");
+  });
+  const origin = base ?? globalThis.location?.origin;
+  if (!origin) throw new TypeError("A baseURL is required outside a browser");
+  const url = new URL(resource, origin);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+      (globalThis.location && url.origin !== globalThis.location.origin)) throw new TypeError("Expected a same-origin API URL");
+  const query = record(input.query === undefined ? {} : input.query, "query");
+  for (const [key, field] of Object.entries(route.query)) {
+    if (field.required && (!Object.hasOwn(query, key) || query[key] === undefined)) return wireError("query", "required parameter " + key);
+  }
+  for (const [key, value] of Object.entries(query)) {
+    if (!Object.hasOwn(route.query, key)) return wireError("query", "declared parameters");
+    if (value === undefined) continue;
+    const kind = route.query[key]!.kind;
+    if (kind === "int64") {
+      if (typeof value !== "bigint") return wireError("query." + key, "int64 as bigint");
+      checkInt64(value, {}, "query." + key);
+    } else if (typeof value !== kind) {
+      return wireError("query." + key, kind);
+    } else if (typeof value === "string") {
+      checkString(value, { kind: "string" }, "query." + key);
+    }
+    url.searchParams.set(key, String(value));
+  }
+  return url;
+}
+
+async function sendRequest(contract: ClientContract, operation: string, input: OperationInput, options: ClientOptions) {
+  if (!Object.hasOwn(contract.operations, operation)) throw new TypeError("Unknown API operation");
+  if (Object.keys(record(input, "input")).some(key => !["path", "query", "body", "csrfToken"].includes(key))) {
+    return wireError("input", "declared arguments");
+  }
+  options.signal?.throwIfAborted();
+  const route = contract.operations[operation]!;
+  const url = requestURL(route, input, options.baseURL);
+  const headers = new Headers({ Accept: "application/json" });
+  if (route.csrfHeader) {
+    if (!Object.hasOwn(input, "csrfToken") || typeof input.csrfToken !== "string" || !input.csrfToken.trim()) {
+      return wireError("csrfToken", "the token from an authenticated safe response");
+    }
+    headers.set(route.csrfHeader, input.csrfToken);
+  } else if (Object.hasOwn(input, "csrfToken")) {
+    return wireError("input", "no CSRF token for this operation");
+  }
+  let body: string | null = null;
+  const requestLimit = byteLimit(options.maxRequestBytes, "maxRequestBytes");
+  if (Object.hasOwn(input, "body")) {
+    if (!route.request) return wireError("input", "no body for this operation");
+    body = encodeBody(input.body, route.request.shape, contract.models, requestLimit);
+    headers.set("Content-Type", "application/json");
+  } else if (route.request?.required) {
+    return wireError("input", "required request body");
+  }
+  const maximum = byteLimit(options.maxResponseBytes, "maxResponseBytes");
+  const send = options.fetch ?? globalThis.fetch;
+  const response = await send(url, { method: route.method.toUpperCase(), headers, body,
+    credentials: "same-origin", redirect: "error", signal: options.signal ?? null });
+  const declared = route.responses[response.status];
+  if (declared?.media === null) {
+    // Chromium can expose an empty ReadableStream on a network 204.
+    await readText(response, 0);
+    return { status: response.status, headers: response.headers, body: undefined };
+  }
+  if (!declared || !declared.media || response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== declared.media) {
+    await response.body?.cancel();
+    throw new TypeError("Undeclared API response for " + operation + " (" + response.status + ")");
+  }
+  const text = await readText(response, maximum);
+  const errors: ParseError[] = [];
+  const node = declared.media === "application/json"
+    ? parseTree(text, errors, { disallowComments: true, allowTrailingComma: false })
+    : { type: "string" as const, value: text, offset: 0, length: text.length };
+  if (!node || errors.length) return wireError("response", "JSON");
+  return { status: response.status, headers: response.headers, body: decodeValue(node, declared.body, contract.models, text, "response") };
+}
+
+const routes: ClientContract = JSON.parse("{\"operations\":{\"godj_conformance:version-v2__article-list\":{\"path\":\"/api/v2/articles/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"ArticlePage\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-create\":{\"path\":\"/api/v2/articles/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-bulk-create\":{\"path\":\"/api/v2/articles/bulk/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"},\"minItems\":1,\"maxItems\":40}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":1,\"maxItems\":40}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}}},\"models\":{\"Article\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"title\":{\"kind\":\"string\",\"maxLength\":200},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":200}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":50}}},\"required\":[\"id\",\"title\",\"published\",\"summary\",\"slug\"]},\"ArticlePage\":{\"kind\":\"object\",\"fields\":{\"count\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"next\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"previous\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":0,\"maxItems\":2},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"2\",\"maximum\":\"2\"}},\"required\":[\"count\",\"next\",\"previous\",\"results\",\"page\",\"page_size\"]},\"GoDjAPIError\":{\"kind\":\"object\",\"fields\":{\"code\":{\"kind\":\"string\"},\"errors\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"field\":{\"kind\":\"string\"},\"code\":{\"kind\":\"string\"},\"params\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"key\":{\"kind\":\"string\"},\"value\":{\"kind\":\"string\"}},\"required\":[\"key\",\"value\"]}}},\"required\":[\"field\",\"code\",\"params\"]}}},\"required\":[\"code\",\"errors\"]},\"ArticleCreate\":{\"kind\":\"object\",\"fields\":{\"title\":{\"kind\":\"string\"},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}}},\"required\":[\"title\"]}}}");
+
+export function request(operation: "godj_conformance:version-v2__article-list", input?: { query?: NonNullable<operations["godj_conformance:version-v2__article-list"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-list"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-create"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-bulk-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-bulk-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-bulk-create"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-detail", input: { path: NonNullable<operations["godj_conformance:version-v2__article-detail"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-detail"]["responses"]>>;
+export async function request(operation: string, input: OperationInput = {}, options: ClientOptions = {}) {
+  return sendRequest(routes, operation, input, options);
+}

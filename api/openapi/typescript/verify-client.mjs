@@ -10,12 +10,15 @@ import { generate } from "./generate.mjs";
 
 const repository = resolve(process.argv[2]);
 const fixture = resolve(process.argv[3]);
-const sdkExample = join(repository, "examples/helpdesk/browser-client");
-const browserTests = join(repository, "examples/helpdesk/testdata/browser");
+const example = process.argv[4] ?? "helpdesk";
+const bundles = { helpdesk: "GoDjHelpdeskConsumer", article: "GoDjArticleConsumer" };
+if (!Object.hasOwn(bundles, example)) throw new Error("Unknown browser client example");
+const sdkExample = join(repository, "examples", example, "browser-client");
+const browserTests = join(repository, "examples", example, "testdata/browser");
 const tools = dirname(fileURLToPath(import.meta.url));
 const spec = join(fixture, "openapi.json");
 const operations = JSON.parse(await readFile(join(sdkExample, "operations.json"), "utf8"));
-const pkg = "@godj-example/helpdesk-client";
+const pkg = "@godj-example/" + example + "-client";
 const workspace = await mkdtemp(join(fixture, ".pack-"));
 const hash = async path => createHash("sha256").update(await readFile(path)).digest("hex");
 function command(name, args, cwd) {
@@ -45,7 +48,7 @@ try {
   }
 
   const tarball = join(workspace, packed.filename);
-  const manifest = { name: "external-helpdesk-browser", private: true, type: "module" };
+  const manifest = { name: "external-" + example + "-browser", private: true, type: "module" };
   await writeFile(join(external, "package.json"), JSON.stringify(manifest));
   // A fresh npm ci caches the locked tarballs without fetching registry
   // metadata. Let npm resolve the packed SDK's own dependencies offline
@@ -72,7 +75,7 @@ try {
   const wireChecks = JSON.parse(command(process.execPath, ["typescript_wire.mjs"], external));
   const bundle = join(workspace, "consumer.js");
   const result = await build({ absWorkingDir: external, entryPoints: ["typescript_consumer.ts"], outfile: bundle, bundle: true,
-    metafile: true, platform: "browser", format: "iife", globalName: "GoDjHelpdeskConsumer", target: "es2022", logLevel: "silent" });
+    metafile: true, platform: "browser", format: "iife", globalName: bundles[example], target: "es2022", logLevel: "silent" });
   if (!Object.hasOwn(result.metafile.inputs, "node_modules/" + pkg + "/dist/client.js")) throw new Error("Bundle did not use the installed SDK");
   const receipt = { name: packed.name, version: packed.version, files, operations, wire_checks: wireChecks,
     operations_sha256: await hash(join(sdkExample, "operations.json")),
