@@ -20,6 +20,7 @@ from django.db import IntegrityError, connection, connections, transaction
 from django.db.migrations.exceptions import IrreversibleError
 
 from .migration_data_fixture import callbacks
+from .migration_data_fixture.authored_model_rename import observe_authored_model_rename
 from .migration_data_fixture.field_contract import observe_blank_tightening
 from .migration_data_fixture.model_deletion import observe_model_deletion
 from .migration_data_fixture.model_rename import observe_model_rename
@@ -247,7 +248,8 @@ def observe():
                     "input_sha256": sources, "observations": observations, "command_output": commands,
                     "blank_tightening": observe_blank_tightening(), "model_deletion": observe_model_deletion(),
                     "model_rename": observe_model_rename(), "run_sql": observe_run_sql(),
-                    "separate_state": observe_separate_state(), "mixed_state": observe_mixed_state()}
+                    "separate_state": observe_separate_state(), "mixed_state": observe_mixed_state(),
+                    "authored_rename": observe_authored_model_rename()}
         finally:
             connections.close_all()
 

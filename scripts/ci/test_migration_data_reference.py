@@ -15,6 +15,7 @@ class MigrationDataReferenceTests(unittest.TestCase):
     def setUp(self):
         fingerprint = json.loads((runner.ROOT / "conformance/profiles/django-6.1-sqlite-darwin-arm64.json").read_bytes())["fingerprint"]
         self.report = {
+            "authored_rename": json.loads(runner.AUTHORED_RENAME_REFERENCE.read_text()),
             "mixed_state": json.loads(runner.MIXED_STATE_REFERENCE.read_text()),
             "separate_state": json.loads(runner.SEPARATE_STATE_REFERENCE.read_text()),
             "run_sql": json.loads(runner.RUN_SQL_REFERENCE.read_text()),
@@ -51,6 +52,7 @@ class MigrationDataReferenceTests(unittest.TestCase):
                 ("run_sql", self.report["run_sql"] | {"rolled_back": []}),
                 ("separate_state", self.report["separate_state"] | {"following": self.report["separate_state"]["before"]}),
                 ("mixed_state", self.report["mixed_state"] | {"reverse_rollback": self.report["mixed_state"]["before"]}),
+                ("authored_rename", self.report["authored_rename"] | {"derived_table": self.report["authored_rename"]["fixed_table"]}),
                 ("blank_tightening", json.loads(runner.BLANK_REFERENCE.read_text())["postgresql"]),
             ):
                 with self.subTest(field=field), self.assertRaises(ValueError):

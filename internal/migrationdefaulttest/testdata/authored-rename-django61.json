@@ -1,0 +1,276 @@
+{
+  "derived_table": {
+    "applied": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_record"
+      ],
+      "unique": true
+    },
+    "before": {
+      "model": "entry",
+      "primary": true,
+      "reads": [],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_entry"
+      ],
+      "unique": true
+    },
+    "forward_rollback": {
+      "model": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_entry"
+      ],
+      "unique": true
+    },
+    "reapplied": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_record"
+      ],
+      "unique": true
+    },
+    "reverse_rollback": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_record"
+      ],
+      "unique": true
+    },
+    "reversed": {
+      "model": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_entry"
+      ],
+      "unique": true
+    }
+  },
+  "fixed_table": {
+    "applied": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "before": {
+      "model": "entry",
+      "primary": true,
+      "reads": [],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "forward_rollback": {
+      "model": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reapplied": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reverse_rollback": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reversed": {
+      "model": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    }
+  }
+}
