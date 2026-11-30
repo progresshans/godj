@@ -18,13 +18,13 @@ import (
 //go:embed testdata/authored-rename-django61.json
 var authoredRenameReference []byte
 
-func checkAuthoredRename(t *testing.T, open func() Fixture, fixed bool, classify func(error) string) {
+func checkAuthoredRename(t *testing.T, open func() Fixture, mode string, classify func(error) string) {
 	t.Helper()
 	const app = "m1_authored"
-	mode := "derived_table"
+	fixed := mode != "derived_table"
 	table := ""
 	if fixed {
-		mode, table = "fixed_table", "m1_authored_book"
+		table = "m1_authored_book"
 	}
 	model := func(name, goName string) ir.Model {
 		t.Helper()
@@ -64,6 +64,11 @@ func checkAuthoredRename(t *testing.T, open func() Fixture, fixed bool, classify
 		Forward: append(body(migrations.DirectionForward), update("renamed")),
 		Reverse: append([]migrations.SQLStatement{update("kept")}, body(migrations.DirectionBackward)...)}
 	split := migrations.SeparateDatabaseAndState{AppLabel: app, DatabaseOperations: []migrations.Operation{raw}, StateOperations: []migrations.Operation{rename}}
+	renamedTitle := "renamed"
+	if mode == "state_only" {
+		split.DatabaseOperations = nil
+		renamedTitle = "kept"
+	}
 	reads := make([][]string, 0, 2)
 	var registrations []migrations.DataRegistration
 	read := func(name string) migrations.RunData {
@@ -182,6 +187,9 @@ WHERE c.constraint_type='PRIMARY KEY' AND c.table_schema=$1 AND c.table_name=$2 
 		if err != nil || strings.Count(strings.Join(sql, "\n"), "-- RunData") != 2 {
 			t.Fatal("both historical consumers must appear in the SQL preview", dir, sql, err)
 		}
+		if mode == "state_only" && len(sql) != 3 {
+			t.Fatal("state-only rename emitted SQL beyond its two reads and one fault control", sql)
+		}
 	}
 	if len(reads) != 0 || !reflect.DeepEqual(before, history()) {
 		t.Fatal("planning changed rows or applied history")
@@ -224,6 +232,9 @@ WHERE c.constraint_type='PRIMARY KEY' AND c.table_schema=$1 AND c.table_name=$2 
 		DatabaseOperations: []migrations.Operation{migrations.RunSQL{AppLabel: app, Forward: raw.Reverse, Reverse: raw.Forward}},
 		StateOperations:    []migrations.Operation{migrations.RenameModel{AppLabel: app, Before: next, After: old}},
 	}
+	if mode == "state_only" {
+		undo.DatabaseOperations = nil
+	}
 	chain := mixed
 	chain.Operations = []migrations.Operation{firstRead, split, secondRead, undo, firstRead}
 	loaded = loadChanges(t, base, chain)
@@ -231,12 +242,40 @@ WHERE c.constraint_type='PRIMARY KEY' AND c.table_schema=$1 AND c.table_name=$2 
 		state := apply(target)
 		reopen()
 		actual, present := state.Model(app, old.Name)
-		if !present || !actual.Equal(old) || !reflect.DeepEqual(reads, [][]string{{old.Name, "kept"}, {next.Name, "renamed"}, {old.Name, "kept"}}) {
+		if !present || !actual.Equal(old) || !reflect.DeepEqual(reads, [][]string{{old.Name, "kept"}, {next.Name, renamedTitle}, {old.Name, "kept"}}) {
 			t.Fatal("historical reads did not follow each SQL position", reads, present)
 		}
 		var title string
 		if err := f.SQL.QueryRowContext(ctx, "SELECT title FROM "+f.table(old.DBTable)+" WHERE id=1").Scan(&title); err != nil || title != "kept" {
 			t.Fatal("chained rename lost the original row", title, err)
+		}
+	}
+	if mode == "state_only" {
+		first := ir.Field{Name: "first", GoName: "First", Column: "first", Kind: ir.FieldText, Nullable: true}
+		last := ir.Field{Name: "last", GoName: "Last", Column: "last", Kind: ir.FieldText, Nullable: true}
+		expanded, renamed := old.Clone(), next.Clone()
+		expanded.Fields = append(expanded.Fields, first)
+		renamed.Fields = append(renamed.Fields, first)
+		typedAlias := mixed
+		typedAlias.Operations = []migrations.Operation{
+			migrations.AddField{AppLabel: app, ModelName: old.Name, Field: first},
+			migrations.SeparateDatabaseAndState{AppLabel: app, StateOperations: []migrations.Operation{
+				migrations.RenameModel{AppLabel: app, Before: expanded, After: renamed},
+			}},
+			migrations.AddField{AppLabel: app, ModelName: next.Name, Field: last},
+		}
+		loaded = loadChanges(t, base, typedAlias)
+		state := apply(typedAlias)
+		reopen()
+		view := observeMigrationTable(t, f, table, state, app, next.Name)
+		if !reflect.DeepEqual(view["columns"], []string{"id", "title", "first", "last"}) {
+			t.Fatal("typed changes lost the fixed table", view)
+		}
+		state = apply(base)
+		reopen()
+		view = observeMigrationTable(t, f, table, state, app, old.Name)
+		if !reflect.DeepEqual(view["columns"], []string{"id", "title"}) {
+			t.Fatal("reversed typed changes left columns on the fixed table", view)
 		}
 	}
 }

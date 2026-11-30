@@ -113,13 +113,13 @@ func TestMigrationCatalogPhasesRequireSeparatedSQLAndGlobalOrdinals(t *testing.T
 	}
 	ending := MigrationIntent{Operations: []MigrationOperation{
 		{Kind: MigrationRunData, RelatedModels: []MigrationModel{updated}}, sql,
-	}, FinalCatalog: []CatalogChange{{SQLPosition: 1, ModelChange: ModelChange{Before: updated.Model, After: old.Model}}}}
+	}, FinalCatalog: []CatalogChange{{AfterOperation: 1, ModelChange: ModelChange{Before: updated.Model, After: old.Model}}}}
 	plan, err := ResolveMigrationGraphPlan("graph", "ending", false, ending)
 	if err != nil || len(plan.FinalModels()) != 1 || !plan.FinalModels()[0].Model.Equal(old.Model) {
 		t.Fatal("the managed table did not receive its declared final shape", err)
 	}
 	for _, mutate := range []func(*MigrationIntent){
-		func(i *MigrationIntent) { i.FinalCatalog[0].SQLPosition = 0 },
+		func(i *MigrationIntent) { i.FinalCatalog[0].AfterOperation = 0 },
 		func(i *MigrationIntent) { i.FinalCatalog[0].Before.DBTable = "unobserved" },
 		func(i *MigrationIntent) { i.FinalCatalog = append(i.FinalCatalog, i.FinalCatalog[0]) },
 		func(i *MigrationIntent) { i.FinalCatalog[0].After = ir.Model{DBTable: "invalid_zero"} },

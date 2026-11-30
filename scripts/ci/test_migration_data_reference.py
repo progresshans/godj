@@ -53,6 +53,7 @@ class MigrationDataReferenceTests(unittest.TestCase):
                 ("separate_state", self.report["separate_state"] | {"following": self.report["separate_state"]["before"]}),
                 ("mixed_state", self.report["mixed_state"] | {"reverse_rollback": self.report["mixed_state"]["before"]}),
                 ("authored_rename", self.report["authored_rename"] | {"derived_table": self.report["authored_rename"]["fixed_table"]}),
+                ("authored_rename", self.report["authored_rename"] | {"state_only": self.report["authored_rename"]["fixed_table"]}),
                 ("blank_tightening", json.loads(runner.BLANK_REFERENCE.read_text())["postgresql"]),
             ):
                 with self.subTest(field=field), self.assertRaises(ValueError):

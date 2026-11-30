@@ -436,7 +436,12 @@ replace github.com/progresshans/godj => %s
 				externalCheckMixedMigration(t, projectRoot, copyDB, nextChange.Key(), declaration.Models[0], run)
 			})
 			t.Run("historical_model_names", func(t *testing.T) {
-				externalCheckAuthoredRename(t, projectRoot, copyDB, nextChange.Key(), declaration.Models[0], run)
+				t.Run("authored_sql", func(t *testing.T) {
+					externalCheckAuthoredRename(t, projectRoot, copyDB, nextChange.Key(), declaration.Models[0], run, false)
+				})
+				t.Run("state_only", func(t *testing.T) {
+					externalCheckAuthoredRename(t, projectRoot, copyDB, nextChange.Key(), declaration.Models[0], run, true)
+				})
 			})
 			run(t, "migrate", "blog", "0001_initial")
 			if count(t, table) != -1 {

@@ -4,11 +4,12 @@ from django.db.migrations.state import ProjectState
 
 
 def observe_authored_model_rename():
-    return {mode: rename_case(mode == "fixed_table") for mode in ("derived_table", "fixed_table")}
+    return {mode: rename_case(mode) for mode in ("derived_table", "fixed_table", "state_only")}
 
 
-def rename_case(fixed):
+def rename_case(mode):
     app = "m1_authored"
+    fixed = mode != "derived_table"
     old = "m1_authored_book" if fixed else "m1_authored_entry"
     new = old if fixed else "m1_authored_record"
     reads = []
@@ -57,7 +58,7 @@ def rename_case(fixed):
     forward.append(f"""UPDATE "{new}" SET title='renamed' WHERE id=1""")
     reverse.insert(0, f"""UPDATE "{new}" SET title='kept' WHERE id=1""")
     split = migrations.SeparateDatabaseAndState(
-        database_operations=[migrations.RunSQL(forward, reverse_sql=reverse)],
+        database_operations=[] if mode == "state_only" else [migrations.RunSQL(forward, reverse_sql=reverse)],
         state_operations=[migrations.RenameModel("Entry", "Record")],
     )
     operations = [read("Entry"), split, read("Record")]

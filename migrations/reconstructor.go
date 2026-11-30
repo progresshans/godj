@@ -1598,16 +1598,16 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 		}
 		operationViews[i].intentIndex = ordinal
 	}
-	if hasSeparatedSQL && hasTyped {
-		requirements |= loadedRequiresCatalogCheckpoints
-	}
 	if err := validateLoadedRelationMutationAuthorities(step, migration, operationViews); err != nil {
 		return loadedMaterializedStep{}, err
 	}
 
 	intent := loadedRelationIntent{}
-	if requirements&loadedRequiresCatalogCheckpoints != 0 {
+	if catalog != nil {
 		intent.finalCatalog = catalog.finalCatalog()
+	}
+	if hasSeparatedSQL && hasTyped || len(intent.finalCatalog) > 0 {
+		requirements |= loadedRequiresCatalogCheckpoints
 	}
 	if len(operationViews) != 0 {
 		intent.operations = make([]loadedRelationOperation, len(operationViews))

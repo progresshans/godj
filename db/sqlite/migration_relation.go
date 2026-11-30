@@ -494,7 +494,8 @@ func hashSQLiteRelationIntent(intent migrationbackend.MigrationIntent) ([sha256.
 		writeRelationString(hash, "final_catalog")
 		writeRelationInt(hash, len(intent.FinalCatalog))
 		for _, change := range intent.FinalCatalog {
-			writeRelationInt(hash, change.SQLPosition)
+			writeRelationInt(hash, change.AfterOperation)
+			writeRelationBool(hash, change.StateOnly)
 			writeRelationModel(hash, change.Before)
 			writeRelationModel(hash, change.After)
 		}

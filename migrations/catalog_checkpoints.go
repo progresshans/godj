@@ -10,9 +10,9 @@ import (
 	"github.com/progresshans/godj/schema/ir"
 )
 
-// A separated SQL group can change the final catalog of a model already
-// consumed in this migration. Capture its state at the group boundary:
-// later state-only declarations may deliberately differ from physical storage.
+// Track the physical changes a separated SQL group declares for a model
+// already used in this migration. A state-only rename on a fixed table also
+// transfers the observed identity when a later operation uses the new name.
 type loadedCatalogTracker struct {
 	app      string
 	observed map[string]ir.Model
@@ -72,8 +72,20 @@ func (t *loadedCatalogTracker) finishGroup(
 			onlySQL = false
 		}
 	}
-	if !onlySQL || position < 0 || len(t.observed) == 0 {
+	if !onlySQL || len(t.observed) == 0 {
 		return nil
+	}
+	stateOnly := position < 0
+	if stateOnly {
+		if start == 0 || !visitSeparatedLeaves(group, SeparateDatabaseAndState.stateMembers, direction, func(op Operation) bool {
+			rename, ok := op.(RenameModel)
+			return ok && rename.Before.DBTable == rename.After.DBTable
+		}) {
+			return nil
+		}
+		// No physical operation is added by a pure state change. The next
+		// consumer can start a fresh view on the same table after this cursor.
+		position = start + len(views) - 1
 	}
 	affected := make(map[string]bool)
 	visitSeparatedLeaves(group, SeparateDatabaseAndState.stateMembers, direction, func(op Operation) bool {
@@ -91,7 +103,9 @@ func (t *loadedCatalogTracker) finishGroup(
 			}
 			change.Before = model
 		}
-		change.SQLPosition = position
+		if !tracked || !stateOnly || change.StateOnly {
+			change.AfterOperation, change.StateOnly = position, stateOnly
+		}
 		delete(t.pending, source)
 		delete(affected, source)
 		t.pending[target] = change
@@ -117,12 +131,12 @@ func (t *loadedCatalogTracker) finishGroup(
 func (t *loadedCatalogTracker) finalCatalog() []migrationgraph.CatalogChange {
 	changes := slices.Clone(t.renames)
 	for _, change := range t.pending {
-		if !change.Before.Equal(change.After) {
+		if !change.StateOnly && !change.Before.Equal(change.After) {
 			changes = append(changes, change)
 		}
 	}
 	slices.SortFunc(changes, func(a, b migrationgraph.CatalogChange) int {
-		if order := cmp.Compare(a.SQLPosition, b.SQLPosition); order != 0 {
+		if order := cmp.Compare(a.AfterOperation, b.AfterOperation); order != 0 {
 			return order
 		}
 		return strings.Compare(a.Before.Name, b.Before.Name)

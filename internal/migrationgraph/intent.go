@@ -36,15 +36,16 @@ const (
 // backends and pure SQL renderers consume detached copies of the same intent.
 type MigrationIntent struct {
 	Operations []MigrationOperation
-	// FinalCatalog carries each SQL group's declared change to a previously
-	// observed model. A renamed model may itself be consumed later in the step.
+	// FinalCatalog carries changes a separated group declares to previously
+	// observed models, including fixed-table aliases used later in the step.
 	FinalCatalog []CatalogChange `json:",omitempty"`
 }
 
-// CatalogChange binds the final shape of one previously observed model to
-// its separated SQL position in execution order. A zero After retires it.
+// CatalogChange binds a previously observed model to the boundary after one
+// operation in execution order. A state-only alias keeps all physical tables.
 type CatalogChange struct {
-	SQLPosition int
+	AfterOperation int
+	StateOnly      bool `json:",omitempty"`
 	ModelChange
 }
 

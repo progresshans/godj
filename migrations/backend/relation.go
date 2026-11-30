@@ -27,8 +27,8 @@ type MigrationCapabilities struct {
 	// historical models on the same connection and transaction as its recorder.
 	HistoricalData bool
 	RunSQL         bool
-	// CatalogCheckpoints verifies the live catalog between separated SQL
-	// and typed operations while holding one history fence and transaction.
+	// CatalogCheckpoints verifies changes from separated SQL and same-table
+	// state aliases while holding one history fence and transaction.
 	CatalogCheckpoints bool
 	RenameField        bool
 	DeleteModel        bool

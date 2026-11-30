@@ -24,6 +24,10 @@ type HistoricalDataTransaction interface {
 // ValidateRequiredHistory requires a persisted definition identity before any
 // data callback, field rename or authored model deletion can execute.
 func ValidateRequiredHistory(intent MigrationIntent, transition HistoryTransition) error {
+	if len(intent.FinalCatalog) != 0 {
+		_, err := ParseDefinitionHistoryDigest(transition.Migration.HistoryDigest)
+		return err
+	}
 	for _, op := range intent.Operations {
 		if op.Kind == MigrationRunData || op.Kind == MigrationRunSQL || op.Kind == MigrationRenameField || op.Kind == MigrationRenameModel ||
 			op.Kind == MigrationDeleteModel && transition.Kind == HistoryTransitionApply ||

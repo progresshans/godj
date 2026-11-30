@@ -90,7 +90,7 @@ func externalSQLiteString(t *testing.T, database, statement string) string {
 	return value
 }
 
-func externalCheckAuthoredRename(t *testing.T, root, database string, parent migrations.MigrationKey, old ir.Model, run func(*testing.T, ...string) string) {
+func externalCheckAuthoredRename(t *testing.T, root, database string, parent migrations.MigrationKey, old ir.Model, run func(*testing.T, ...string) string, stateOnly bool) {
 	t.Helper()
 	next := old.Clone()
 	next.Name, next.GoName = "archived_audit", "ArchivedAudit"
@@ -102,11 +102,16 @@ func externalCheckAuthoredRename(t *testing.T, root, database string, parent mig
 		return []migrations.SQLStatement{{SQL: `UPDATE {{schema}}."separated_audit" SET note=%s WHERE id=1`,
 			Params: []*ir.Scalar{{Kind: ir.ScalarString, String: value}}}}
 	}
+	split := migrations.SeparateDatabaseAndState{AppLabel: parent.App,
+		DatabaseOperations: []migrations.Operation{migrations.RunSQL{AppLabel: parent.App, Forward: update("archived"), Reverse: update("saved")}},
+		StateOperations:    []migrations.Operation{migrations.RenameModel{AppLabel: parent.App, Before: old, After: next}}}
+	expected := "archived"
+	if stateOnly {
+		split.DatabaseOperations = nil
+		expected = "saved"
+	}
 	mixed := migrations.Migration{App: parent.App, Name: "0004_authored_rename", Dependencies: []migrations.MigrationKey{parent},
-		Operations: []migrations.Operation{read(old), migrations.SeparateDatabaseAndState{AppLabel: parent.App,
-			DatabaseOperations: []migrations.Operation{migrations.RunSQL{AppLabel: parent.App, Forward: update("archived"), Reverse: update("saved")}},
-			StateOperations:    []migrations.Operation{migrations.RenameModel{AppLabel: parent.App, Before: old, After: next}},
-		}, read(next)}}
+		Operations: []migrations.Operation{read(old), split, read(next)}}
 	externalWriteMigration(t, root, mixed)
 	before := dbstate.CaptureSQLite(t, database)
 	for _, backwards := range []bool{false, true} {
@@ -116,6 +121,12 @@ func externalCheckAuthoredRename(t *testing.T, root, database string, parent mig
 			args, value = append(args, "--backwards"), "'saved'"
 		}
 		lines := strings.Split(strings.TrimSpace(run(t, args...)), "\n")
+		if stateOnly {
+			if len(lines) != 2 || !strings.HasPrefix(lines[0], "-- RunData") || !strings.HasPrefix(lines[1], "-- RunData") {
+				t.Fatal("state-only rename emitted physical SQL", lines)
+			}
+			continue
+		}
 		if len(lines) != 3 || !strings.HasPrefix(lines[0], "-- RunData") || !strings.Contains(lines[1], value) || !strings.HasPrefix(lines[2], "-- RunData") {
 			t.Fatalf("incorrect historical read and SQL order: %q", lines)
 		}
@@ -124,7 +135,7 @@ func externalCheckAuthoredRename(t *testing.T, root, database string, parent mig
 		t.Fatal("preview executed the authored rename")
 	}
 	run(t, "migrate", mixed.App, mixed.Name)
-	if got := externalSQLiteString(t, database, `SELECT note FROM separated_audit WHERE id=1`); got != "archived" {
+	if got := externalSQLiteString(t, database, `SELECT note FROM separated_audit WHERE id=1`); got != expected {
 		t.Fatal("new historical name lost the original row", got)
 	}
 	run(t, "migrate", parent.App, parent.Name)

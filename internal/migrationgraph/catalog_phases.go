@@ -22,15 +22,11 @@ func (plan MigrationGraphPlan) CatalogPhases() []CatalogPhase {
 	return slices.Clone(plan.phases)
 }
 
-func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, starts []int) (MigrationGraphPlan, error) {
+func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, starts []int, at map[int][]CatalogChange) (MigrationGraphPlan, error) {
 	var plan MigrationGraphPlan
 	initial := make(map[ir.ModelIdentity]ir.Model)
 	final := make(map[ir.ModelIdentity]ir.Model)
 	seen := make(map[ir.ModelIdentity]bool)
-	at, err := catalogChangesByPosition(intent)
-	if err != nil {
-		return MigrationGraphPlan{}, err
-	}
 	declared := make(map[ir.ModelIdentity]ir.Model)
 	var changes [][][]graphChange
 	start := 0
@@ -42,7 +38,6 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			return MigrationGraphPlan{}, err
 		}
 		plan.phases = append(plan.phases, CatalogPhase{Start: start, End: end, Graph: phase})
-		changes = append(changes, steps)
 		plan.operations = append(plan.operations, phase.operations...)
 		plan.storage = append(plan.storage, phase.storage...)
 		for _, origin := range phase.inputs {
@@ -85,24 +80,22 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			seen[id] = true
 			final[id] = model
 		}
-		for pos := start; pos < end; pos++ {
-			updates := at[pos]
-			if len(updates) == 0 {
-				continue
-			}
+		if updates := at[end-1]; len(updates) != 0 {
 			applied, err := applyCatalogAt(app, updates, final, seen, declared)
 			if err != nil {
 				return MigrationGraphPlan{}, err
 			}
-			steps[pos-start] = append(steps[pos-start], applied...)
+			steps = append(steps, applied)
 			for _, change := range applied {
 				if change.Before.Name != change.After.Name || change.Before.DBTable != change.After.DBTable {
 					plan.storage = append(plan.storage, ModelChange{Before: change.Before.Clone(), After: change.After.Clone()})
 				}
 			}
 		}
+		changes = append(changes, steps)
 		start = end
 	}
+	var err error
 	if plan.initial, err = migrationGraphBoundary(initial); err != nil {
 		return MigrationGraphPlan{}, fmt.Errorf("migration catalog initial boundary: %w", err)
 	}
@@ -143,19 +136,39 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 	return plan, nil
 }
 
-// Each declaration belongs to a physical SQL position in execution order.
+// Each declaration belongs to a physical boundary in execution order.
 // Validate the inventory before reconstructing either direction.
-func catalogChangesByPosition(intent MigrationIntent) (map[int][]CatalogChange, error) {
+func catalogChangesByPosition(app string, intent MigrationIntent) (map[int][]CatalogChange, error) {
+	if len(intent.FinalCatalog) == 0 {
+		return nil, nil
+	}
 	at := make(map[int][]CatalogChange)
 	for i, change := range intent.FinalCatalog {
 		if i > 0 {
 			prior := intent.FinalCatalog[i-1]
-			if prior.SQLPosition > change.SQLPosition || (prior.SQLPosition == change.SQLPosition && prior.Before.Name >= change.Before.Name) {
-				return nil, fmt.Errorf("catalog changes must be ordered by SQL position and unique source name")
+			if prior.AfterOperation > change.AfterOperation || (prior.AfterOperation == change.AfterOperation && prior.Before.Name >= change.Before.Name) {
+				return nil, fmt.Errorf("catalog changes must be ordered by physical position and unique source name")
 			}
 		}
-		pos := change.SQLPosition
-		if pos < 0 || pos >= len(intent.Operations) || !intent.Operations[pos].SeparatedSQL {
+		pos := change.AfterOperation
+		if pos < 0 || pos >= len(intent.Operations) {
+			return nil, fmt.Errorf("catalog change is outside the physical operation inventory")
+		}
+		if change.StateOnly {
+			if pos+1 == len(intent.Operations) {
+				return nil, fmt.Errorf("a state-only catalog alias requires a following consumer")
+			}
+			rename := MigrationOperation{Kind: MigrationRenameModel, Before: change.Before, After: change.After}
+			tables, err := rename.StorageChanges(app)
+			if err != nil {
+				return nil, fmt.Errorf("state-only catalog alias: %w", err)
+			}
+			for _, table := range tables {
+				if table.Before.DBTable != table.After.DBTable {
+					return nil, fmt.Errorf("state-only catalog alias changes its physical table")
+				}
+			}
+		} else if !intent.Operations[pos].SeparatedSQL {
 			return nil, fmt.Errorf("catalog change requires separated SQL at its declared position")
 		}
 		if change.After.Name == "" && !reflect.DeepEqual(change.After, ir.Model{}) {

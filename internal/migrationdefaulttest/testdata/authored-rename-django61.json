@@ -272,5 +272,142 @@
       ],
       "unique": true
     }
+  },
+  "state_only": {
+    "applied": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "before": {
+      "model": "entry",
+      "primary": true,
+      "reads": [],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "forward_rollback": {
+      "model": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reapplied": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reverse_rollback": {
+      "model": "record",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "kept"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reversed": {
+      "model": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "kept"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    }
   }
 }
