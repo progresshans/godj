@@ -36,8 +36,8 @@ const (
 // backends and pure SQL renderers consume detached copies of the same intent.
 type MigrationIntent struct {
 	Operations []MigrationOperation
-	// FinalCatalog describes a previously observed model whose final shape
-	// is changed by a later separate SQL group with an explicit state change.
+	// FinalCatalog carries each SQL group's declared change to a previously
+	// observed model. A renamed model may itself be consumed later in the step.
 	FinalCatalog []CatalogChange `json:",omitempty"`
 }
 

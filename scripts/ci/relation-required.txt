@@ -249,6 +249,8 @@ github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/backfi
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/authored_sql_transaction
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/separate_database_and_state
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/mixed_catalog_checkpoints
+github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/authored_table_rename
+github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/authored_fixed_table_rename
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/separate_physical_history
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/separate_physical_dependencies
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/mixed_transaction_and_scope

@@ -27,7 +27,11 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 	initial := make(map[ir.ModelIdentity]ir.Model)
 	final := make(map[ir.ModelIdentity]ir.Model)
 	seen := make(map[ir.ModelIdentity]bool)
-	lastObserved := make(map[ir.ModelIdentity]int)
+	at, err := catalogChangesByPosition(intent)
+	if err != nil {
+		return MigrationGraphPlan{}, err
+	}
+	declared := make(map[ir.ModelIdentity]ir.Model)
 	var changes [][][]graphChange
 	start := 0
 	for _, end := range append(starts, len(intent.Operations)) {
@@ -51,6 +55,10 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 		// verification must still detect changes to unrelated tables made by
 		// opaque SQL, including re-created tables from an earlier deletion.
 		for id, model := range phase.initial.models {
+			if expected, known := declared[id]; known && !expected.Equal(model) {
+				return MigrationGraphPlan{}, fmt.Errorf("next observation of %s.%s differs from the declared catalog change", id.AppLabel, id.ModelName)
+			}
+			delete(declared, id)
 			if !seen[id] {
 				initial[id] = model
 			}
@@ -58,6 +66,13 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			delete(final, id)
 		}
 		for _, change := range phase.storage {
+			if change.Before.Name == "" && change.After.Name != "" {
+				id := ir.ModelIdentity{AppLabel: app, ModelName: change.After.Name}
+				if existing, known := declared[id]; known && existing.Name != "" {
+					return MigrationGraphPlan{}, fmt.Errorf("migration creates model %s.%s already declared by separated SQL", app, id.ModelName)
+				}
+				delete(declared, id)
+			}
 			for _, model := range []ir.Model{change.Before, change.After} {
 				if model.Name != "" {
 					id := ir.ModelIdentity{AppLabel: app, ModelName: model.Name}
@@ -69,22 +84,27 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 		for id, model := range phase.final.models {
 			seen[id] = true
 			final[id] = model
-			lastObserved[id] = end - 1
+		}
+		for pos := start; pos < end; pos++ {
+			updates := at[pos]
+			if len(updates) == 0 {
+				continue
+			}
+			applied, err := applyCatalogAt(app, updates, final, seen, declared)
+			if err != nil {
+				return MigrationGraphPlan{}, err
+			}
+			steps[pos-start] = append(steps[pos-start], applied...)
+			for _, change := range applied {
+				if change.Before.Name != change.After.Name || change.Before.DBTable != change.After.DBTable {
+					plan.storage = append(plan.storage, ModelChange{Before: change.Before.Clone(), After: change.After.Clone()})
+				}
+			}
 		}
 		start = end
 	}
-	var err error
 	if plan.initial, err = migrationGraphBoundary(initial); err != nil {
 		return MigrationGraphPlan{}, fmt.Errorf("migration catalog initial boundary: %w", err)
-	}
-	finalChanges, err := applyFinalCatalog(app, intent, final, lastObserved)
-	if err != nil {
-		return MigrationGraphPlan{}, err
-	}
-	for _, change := range finalChanges {
-		if change.Before.DBTable != change.After.DBTable {
-			plan.storage = append(plan.storage, ModelChange{Before: change.Before.Clone(), After: change.After.Clone()})
-		}
 	}
 	if plan.final, err = migrationGraphBoundary(final); err != nil {
 		return MigrationGraphPlan{}, fmt.Errorf("migration catalog final boundary: %w", err)
@@ -100,39 +120,63 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			if previous, ok := visible[id]; !ok || !previous.Equal(model) {
 				refreshed = append(refreshed, graphChange{id.AppLabel, ModelChange{Before: previous, After: model}})
 			}
-			delete(visible, id)
+			visible[id] = model
 		}
 		chronology = append(chronology, refreshed)
-		chronology = append(chronology, changes[i]...)
-		maps.Copy(visible, phase.Graph.final.models)
+		for _, step := range changes[i] {
+			chronology = append(chronology, step)
+			for _, change := range step {
+				if change.Before.Name != "" {
+					delete(visible, ir.ModelIdentity{AppLabel: change.app, ModelName: change.Before.Name})
+				}
+			}
+			for _, change := range step {
+				if change.After.Name != "" {
+					visible[ir.ModelIdentity{AppLabel: change.app, ModelName: change.After.Name}] = change.After
+				}
+			}
+		}
 	}
-	chronology = append(chronology, finalChanges)
 	if err := plan.checkFieldNames(chronology); err != nil {
 		return MigrationGraphPlan{}, err
 	}
 	return plan, nil
 }
 
-// Apply only declarations attached to SQL after the last typed observation.
-// Removing all old identities first permits an explicitly declared rename.
-func applyFinalCatalog(app string, intent MigrationIntent, final map[ir.ModelIdentity]ir.Model, lastObserved map[ir.ModelIdentity]int) ([]graphChange, error) {
-	var changes []graphChange
+// Each declaration belongs to a physical SQL position in execution order.
+// Validate the inventory before reconstructing either direction.
+func catalogChangesByPosition(intent MigrationIntent) (map[int][]CatalogChange, error) {
+	at := make(map[int][]CatalogChange)
 	for i, change := range intent.FinalCatalog {
-		id := ir.ModelIdentity{AppLabel: app, ModelName: change.Before.Name}
-		if current, ok := final[id]; !ok || !current.Equal(change.Before) {
-			return nil, fmt.Errorf("final catalog model %s.%s differs from its last observation", app, id.ModelName)
-		}
-		if i > 0 && intent.FinalCatalog[i-1].Before.Name >= id.ModelName {
-			return nil, fmt.Errorf("final catalog model names must be unique and sorted")
+		if i > 0 {
+			prior := intent.FinalCatalog[i-1]
+			if prior.SQLPosition > change.SQLPosition || (prior.SQLPosition == change.SQLPosition && prior.Before.Name >= change.Before.Name) {
+				return nil, fmt.Errorf("catalog changes must be ordered by SQL position and unique source name")
+			}
 		}
 		pos := change.SQLPosition
-		if pos <= lastObserved[id] || pos >= len(intent.Operations) || !intent.Operations[pos].SeparatedSQL {
-			return nil, fmt.Errorf("final catalog model %s.%s requires subsequent separated SQL", app, id.ModelName)
+		if pos < 0 || pos >= len(intent.Operations) || !intent.Operations[pos].SeparatedSQL {
+			return nil, fmt.Errorf("catalog change requires separated SQL at its declared position")
 		}
 		if change.After.Name == "" && !reflect.DeepEqual(change.After, ir.Model{}) {
-			return nil, fmt.Errorf("invalid final catalog removal for %s.%s", app, id.ModelName)
+			return nil, fmt.Errorf("invalid catalog removal for %s", change.Before.Name)
 		}
-		delete(final, id)
+		at[pos] = append(at[pos], change)
+	}
+	return at, nil
+}
+
+// The prior typed scope must actually have observed the source. Retire the
+// old identity here so a later read can legitimately introduce the new name.
+func applyCatalogAt(app string, updates []CatalogChange, visible map[ir.ModelIdentity]ir.Model, seen map[ir.ModelIdentity]bool, declared map[ir.ModelIdentity]ir.Model) ([]graphChange, error) {
+	var changes []graphChange
+	for _, change := range updates {
+		id := ir.ModelIdentity{AppLabel: app, ModelName: change.Before.Name}
+		if current, ok := visible[id]; !ok || !current.Equal(change.Before) {
+			return nil, fmt.Errorf("catalog model %s.%s differs from its preceding observation", app, id.ModelName)
+		}
+		delete(visible, id)
+		declared[id] = ir.Model{}
 		changes = append(changes, graphChange{app, change.ModelChange})
 	}
 	for _, change := range changes {
@@ -140,10 +184,10 @@ func applyFinalCatalog(app string, intent MigrationIntent, final map[ir.ModelIde
 			continue
 		}
 		id := ir.ModelIdentity{AppLabel: app, ModelName: change.After.Name}
-		if _, exists := final[id]; exists {
-			return nil, fmt.Errorf("final catalog change collides with %s.%s", app, id.ModelName)
+		if _, exists := visible[id]; exists {
+			return nil, fmt.Errorf("catalog change collides with existing model %s.%s", app, id.ModelName)
 		}
-		final[id] = change.After
+		visible[id], declared[id], seen[id] = change.After, change.After, true
 	}
 	return changes, nil
 }

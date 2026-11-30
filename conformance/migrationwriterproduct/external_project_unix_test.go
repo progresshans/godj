@@ -435,6 +435,9 @@ replace github.com/progresshans/godj => %s
 			t.Run("atomic_catalog_checkpoints", func(t *testing.T) {
 				externalCheckMixedMigration(t, projectRoot, copyDB, nextChange.Key(), declaration.Models[0], run)
 			})
+			t.Run("historical_model_names", func(t *testing.T) {
+				externalCheckAuthoredRename(t, projectRoot, copyDB, nextChange.Key(), declaration.Models[0], run)
+			})
 			run(t, "migrate", "blog", "0001_initial")
 			if count(t, table) != -1 {
 				t.Fatal("physical reversal retained the separated model")

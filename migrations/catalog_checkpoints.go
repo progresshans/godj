@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ type loadedCatalogTracker struct {
 	app      string
 	observed map[string]ir.Model
 	pending  map[string]migrationgraph.CatalogChange
+	renames  []migrationgraph.CatalogChange
 }
 
 func (t *loadedCatalogTracker) observe(view loadedOperationView) {
@@ -25,7 +27,10 @@ func (t *loadedCatalogTracker) observe(view loadedOperationView) {
 	remember := func(app string, model ir.Model) {
 		if app == t.app && model.Name != "" {
 			t.observed[model.Name] = model
-			if change, ok := t.pending[model.Name]; ok && change.Before.Name == model.Name {
+			if change, ok := t.pending[model.Name]; ok {
+				if change.Before.Name != model.Name {
+					t.renames = append(t.renames, change)
+				}
 				delete(t.pending, model.Name)
 			}
 		}
@@ -35,6 +40,9 @@ func (t *loadedCatalogTracker) observe(view loadedOperationView) {
 	}
 	for i, target := range view.targets {
 		remember(view.sourceFields[i].Relation.Target.AppLabel, target.targetModel)
+	}
+	if view.beforeExists {
+		remember(view.appLabel, view.before)
 	}
 	if view.beforeExists && (!view.afterExists || view.before.Name != view.after.Name) {
 		delete(t.observed, view.before.Name)
@@ -107,12 +115,17 @@ func (t *loadedCatalogTracker) finishGroup(
 }
 
 func (t *loadedCatalogTracker) finalCatalog() []migrationgraph.CatalogChange {
-	var changes []migrationgraph.CatalogChange
+	changes := slices.Clone(t.renames)
 	for _, change := range t.pending {
 		if !change.Before.Equal(change.After) {
 			changes = append(changes, change)
 		}
 	}
-	slices.SortFunc(changes, func(a, b migrationgraph.CatalogChange) int { return strings.Compare(a.Before.Name, b.Before.Name) })
+	slices.SortFunc(changes, func(a, b migrationgraph.CatalogChange) int {
+		if order := cmp.Compare(a.SQLPosition, b.SQLPosition); order != 0 {
+			return order
+		}
+		return strings.Compare(a.Before.Name, b.Before.Name)
+	})
 	return changes
 }
