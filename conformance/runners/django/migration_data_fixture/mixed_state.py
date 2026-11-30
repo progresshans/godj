@@ -77,5 +77,12 @@ def observe_mixed_state():
     observations["reversed"] = view(before)
     observations["reapplied"] = view(run(mixed, before))
     run(mixed, before, reverse=True)
+    nested = change("nested", [migrations.SeparateDatabaseAndState(
+        database_operations=[separate, migrations.RunPython(write, reverse_code=migrations.RunPython.noop)],
+        state_operations=[add("code", "external_code")],
+    )])
+    observations["nested_applied"] = view(run(nested, before))
+    run(nested, before, reverse=True)
+    observations["nested_reversed"] = view(before)
     run(base, empty, reverse=True)
     return observations

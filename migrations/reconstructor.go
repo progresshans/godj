@@ -1583,7 +1583,7 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 	if migration.hasSeparatedOperations() {
 		catalog = &loadedCatalogTracker{app: migration.App, observed: make(map[string]ir.Model), pending: make(map[string]migrationgraph.CatalogChange)}
 	}
-	operationViews, requirements, err := r.materializeOperationViews(ctx, builder, historical, migration, step, budget, catalog)
+	operationViews, requirements, err := r.materializeOperationViews(ctx, builder, historical, migration, step, budget, catalog, 0)
 	if err != nil {
 		return loadedMaterializedStep{}, err
 	}
@@ -1725,6 +1725,7 @@ func (r loadedStateReconstructor) materializeOperationViews(
 	step PlanStep,
 	budget *loadedDerivedIntentBudget,
 	catalog *loadedCatalogTracker,
+	start int,
 ) ([]loadedOperationView, loadedRelationRequirements, error) {
 	indices := operationIndices(len(migration.Operations), step.Direction)
 	operationViews := make([]loadedOperationView, 0, len(indices))
@@ -1741,14 +1742,15 @@ func (r loadedStateReconstructor) materializeOperationViews(
 			)
 		}
 		if separated, ok := operation.(SeparateDatabaseAndState); ok {
-			views, needed, err := r.separatedViews(ctx, builder, historical, step, migration, separated, budget)
+			position := start + len(operationViews)
+			views, needed, err := r.separatedViews(ctx, builder, historical, step, migration, separated, budget, catalog, position)
 			if err != nil {
 				return nil, 0, separatedOperationError(step, migration, operationIndex, separated, err)
 			}
 			for i := range views {
 				views[i].index = operationIndex
 			}
-			if err := catalog.finishGroup(separated, step.Direction, len(operationViews), views, builder, budget); err != nil {
+			if err := catalog.finishGroup(separated, step.Direction, position, views, builder, budget); err != nil {
 				return nil, 0, loadedDerivedIntentError(step, migration, operationIndex, separated.Kind(), err)
 			}
 			operationViews = append(operationViews, views...)

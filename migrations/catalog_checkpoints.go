@@ -45,7 +45,14 @@ func (t *loadedCatalogTracker) observe(view loadedOperationView) {
 	}
 }
 
-func (t *loadedCatalogTracker) finishGroup(group SeparateDatabaseAndState, direction Direction, start int, views []loadedOperationView, state *loadedStateBuilder, budget *loadedDerivedIntentBudget) error {
+func (t *loadedCatalogTracker) finishGroup(
+	group SeparateDatabaseAndState,
+	direction Direction,
+	start int,
+	views []loadedOperationView,
+	state *loadedStateBuilder,
+	budget *loadedDerivedIntentBudget,
+) error {
 	if t == nil {
 		return nil
 	}
@@ -56,7 +63,6 @@ func (t *loadedCatalogTracker) finishGroup(group SeparateDatabaseAndState, direc
 		} else if _, sql := view.operation.(RunSQL); !sql {
 			onlySQL = false
 		}
-		t.observe(view)
 	}
 	if !onlySQL || position < 0 || len(t.observed) == 0 {
 		return nil

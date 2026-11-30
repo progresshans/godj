@@ -56,6 +56,41 @@
       "title": "title"
     }
   },
+  "nested_applied": {
+    "columns": [
+      "id",
+      "title",
+      "external_code"
+    ],
+    "rows": [
+      [
+        1,
+        "keep",
+        "same transaction"
+      ]
+    ],
+    "state_fields": {
+      "code": "external_code",
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "nested_reversed": {
+    "columns": [
+      "id",
+      "title"
+    ],
+    "rows": [
+      [
+        1,
+        "keep"
+      ]
+    ],
+    "state_fields": {
+      "id": "id",
+      "title": "title"
+    }
+  },
   "reapplied": {
     "columns": [
       "id",

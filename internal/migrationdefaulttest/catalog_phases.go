@@ -267,6 +267,17 @@ func checkMixedCatalog(t *testing.T, open func() Fixture) {
 	reopen()
 	observe("reversed", reverted)
 
+	wrapped := migrations.SeparateDatabaseAndState{AppLabel: app,
+		DatabaseOperations: []migrations.Operation{split, data}, StateOperations: []migrations.Operation{add["code"]}}
+	pair.Operations = []migrations.Operation{wrapped}
+	loaded = loadChanges(t, base, pair)
+	nested := apply(pair)
+	reopen()
+	observe("nested_applied", nested)
+	reverted = apply(base)
+	reopen()
+	observe("nested_reversed", reverted)
+
 	// A later state-only declaration is visible to the project but cannot
 	// retroactively change the physical postcondition of the preceding SQL.
 	noop := data
