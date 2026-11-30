@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · GoDj API explorer</title>
+  <link rel="stylesheet" href="{{.Style}}">
+  <script defer src="{{.Script}}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="identity"><strong>GoDj</strong><span>API explorer</span></div>
+    <a id="raw-document" href="{{(index .Documents 0).Path}}">OpenAPI JSON <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="workspace">
+    <aside aria-label="Operation navigation">
+      <label for="source">API document</label>
+      <select id="source">{{range .Documents}}<option value="{{.Path}}" data-forms="{{.Forms}}">{{.Label}}</option>{{end}}</select>
+      <h2>Operations</h2>
+      <label class="visually-hidden" for="filter">Filter operations</label>
+      <input id="filter" type="search" placeholder="Filter operations" autocomplete="off">
+      <nav id="operations" aria-label="Operations"></nav>
+    </aside>
+    <main>
+      <p class="document-title" id="document-title">{{.Title}}</p>
+      <p role="status" id="load-state">Loading the API document…</p>
+      <noscript>Enable JavaScript to browse the API and send requests.</noscript>
+      <section id="operation" hidden aria-labelledby="summary">
+        <h1 id="summary"></h1>
+        <div class="endpoint"><span class="method" id="method"></span><code id="path"></code></div>
+        <p id="description"></p>
+        <details class="contract"><summary>Operation documentation</summary><div id="contract"></div></details>
+        <p id="access-note" hidden>You can view this operation’s documentation. Your account lacks permission to send this request.</p>
+        <form id="request" autocomplete="off">
+          <h2>Request</h2>
+          <div id="parameters"></div>
+          <div id="json-input" hidden><label for="body">JSON body</label><textarea id="body" rows="6" spellcheck="false"></textarea></div>
+          <p id="request-note" role="status"></p>
+          <button class="send" type="submit" id="send">Send request</button>
+          <button class="cancel" type="button" id="cancel" hidden>Cancel request</button>
+        </form>
+        <section id="response" hidden aria-labelledby="response-heading">
+          <div class="response-heading"><h2 id="response-heading">Response</h2><output id="response-status" aria-live="polite"></output></div>
+          <dl id="headers"></dl><pre id="response-body" tabindex="0"></pre>
+          <div id="resource-links" class="resource-links"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

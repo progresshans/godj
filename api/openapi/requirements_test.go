@@ -3,6 +3,7 @@ package openapi_test
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/progresshans/godj/api/openapi"
@@ -101,6 +102,16 @@ func TestDocumentCompoundPermissionContract(t *testing.T) {
 	}
 	config.Operations[0].AlternativePermissions[0] = "links.other"
 	config.Operations[0].AdditionalPermissions[0] = "links.other"
+	access := document.OperationAccess()
+	if access[0].Name != config.Operations[0].Route.Name || !access[0].RequiresPrincipal ||
+		!slices.Equal(access[0].Policy.Required(), []auth.Permission{"links.scope", "links.manage"}) ||
+		!slices.Equal(access[0].Policy.Alternatives(), []auth.Permission{"links.view", "links.change"}) {
+		t.Fatal("a browser inspecting the same operation would evaluate different permissions")
+	}
+	access[0] = openapi.OperationAccess{}
+	if document.OperationAccess()[0].Name == "" {
+		t.Fatal("a caller modified the document's access declarations")
+	}
 	if !bytes.Equal(before, document.Bytes()) || authentication.requireCalls != 0 {
 		t.Fatal("document retained input or executed admission")
 	}
