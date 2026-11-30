@@ -18,6 +18,8 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 | 요청 제한과 버전 | 동시 요청, 같은 자원에 이르는 경로와 버전 선택이 정책을 일관되게 적용하는지 검사한다. 제한이 걸렸을 때 상태·헤더·오류를 생성 클라이언트에서도 읽는다. |
 | Browsable API와 문서 UI | 브라우저가 게시된 버전의 문서를 읽고 실제 읽기·쓰기 요청을 보낸다. 계정·객체 권한과 CSRF에 따른 성공·거절을 일반 API와 대조한다. |
 
+선택적 응답은 main `5ff58325`에서 SQLite·PostgreSQL의 인증된 페이지, 세 모드의 생성 Go 클라이언트와 Chromium의 필드 생략 검사를 통과했다. [PR 및 main 원본](../docs/status/TEST_EVIDENCE.md#a2-선택적-응답의-main-통합)
+
 ## TypeScript 패키지에서 실제 API 사용
 
 개발자는 애플리케이션이 게시한 문서에서 필요한 operation ID를 선택하고, 생성한 ES 모듈과 타입 선언을 패키징한다. [Helpdesk 예제](../examples/helpdesk/browser-client/README.md)의 독립 앱은 로그인한 세션으로 레이블 두 페이지를 읽고 집계가 없는 필드의 null과 생략된 페이지 번호를 구분한다. 티켓 요약의 양쪽 int64 경계는 JSON 숫자의 원래 자릿수에서 읽는다. [초기 읽기 패키지 검증](../docs/status/TEST_EVIDENCE.md#a2의-typescript-읽기-클라이언트)

@@ -3,6 +3,18 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 선택적 응답의 main 통합
+
+Helpdesk의 선택적 필드와 네이티브 소비자를 [PR #24](https://github.com/progresshans/godj/pull/24)로 통합했다.
+
+커밋 `97cc4a55`, 체크아웃 `f5c29e01`, 트리 `e768810a084e`의 pr 검사 131개가 통과했다. Linux 124개와 macOS 7개였고, 실제 경과 시간은 1시간 12분 35초, 러너 점유 시간 합은 38시간 41분 40초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46477560809)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 111개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15406952722) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15408847278) · [Chromium](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15406057950) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15411507703)
+
+커밋 `5ff58325`, 체크아웃 `5ff58325`, 트리 `e768810a084e`의 full 검사 140개가 통과했다. Linux 124개와 macOS 16개였고, 실제 경과 시간은 1시간 15분 37초, 러너 점유 시간 합은 41시간 18분 14초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46490984722)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 111개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15413425378) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15413659959) · [Chromium](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15411228950) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15419468185)
+
 ## A2의 브라우저 클라이언트로 레이블 쓰기
 
 Apple Silicon의 깨끗한 커밋 `168aabd2`에서 CI와 같은 Helpdesk 브라우저 검증기를 실행했다. Go 1.26.5로 fixture를 컴파일하고, 실행 중인 앱의 OpenAPI로 아홉 연산의 ES 모듈·타입 선언을 생성했다. 독립 앱에 설치한 tarball은 11,919바이트였고 SHA-256은 `aac69ec83b62f8c874da2094f0269bc8825d3ce363ae939c5d9c5baf958eb9e0`였다. Node 24.11.1·TypeScript 5.9.3에서 strict 타입 확인과 전송 검사 8개가 통과했다. 생성기 테스트는 실제 loopback HTTP 서버에서 양쪽 int64 경계, 배열의 null, 음의 0이 전송된 원문도 대조했다. [설치와 빌드](../../api/openapi/typescript/verify-client.mjs) · [전송 검사](../../api/openapi/typescript/generator.test.mjs)
