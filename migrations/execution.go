@@ -30,11 +30,11 @@ func (e DirectExecutor) ExecutePlan(
 	if err := ctx.Err(); err != nil {
 		return before.Clone(), executionContextError(PlanStep{}, err)
 	}
+	var direction Direction
+	if len(plan) != 0 {
+		direction = plan[0].Direction
+	}
 	if projectStateRequiresRelationLifecycle(before) || definitionsContainRelation(definitions) {
-		direction := Direction("")
-		if len(plan) != 0 {
-			direction = plan[0].Direction
-		}
 		unsupported := relationMigrationUnsupported(definitions, direction, errors.New("direct ExecutePlan relation execution is not loader-authorized"))
 		if err := ctx.Err(); err != nil {
 			return before.Clone(), executionContextError(PlanStep{}, err)
@@ -45,6 +45,9 @@ func (e DirectExecutor) ExecutePlan(
 	// Snapshot caller-owned slices and the built-in operation values before
 	// preflight. Operations are sealed by their package-private marker method;
 	// the known built-ins are deep-copied below.
+	if err := directSeparateError(definitions, direction); err != nil {
+		return before.Clone(), err
+	}
 	definitionSnapshot := cloneMigrationDefinitions(definitions)
 	planSnapshot := append([]PlanStep(nil), plan...)
 	if err := ctx.Err(); err != nil {
@@ -208,6 +211,13 @@ func cloneMigrationDefinitions(definitions []Migration) []Migration {
 
 func cloneMigrationOperation(operation Operation) Operation {
 	switch operation := operationValue(operation).(type) {
+	case SeparateDatabaseAndState:
+		if err := operation.Validate(); err != nil {
+			return nil
+		}
+		operation.DatabaseOperations = cloneOperationList(operation.DatabaseOperations)
+		operation.StateOperations = cloneOperationList(operation.StateOperations)
+		return operation
 	case RunSQL:
 		return operation.Clone()
 	case RunData:
@@ -263,6 +273,10 @@ func cloneMigrationOperation(operation Operation) Operation {
 // each caller's error policy rather than invoking methods on a nil receiver.
 func operationValue(operation Operation) Operation {
 	switch value := operation.(type) {
+	case *SeparateDatabaseAndState:
+		if value != nil {
+			return *value
+		}
 	case *RunSQL:
 		if value != nil {
 			return *value

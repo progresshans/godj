@@ -153,6 +153,19 @@ func visitOperationModels(op Operation, visit func(ir.ModelIdentity) error) erro
 	if isNilOperation(op) || loadedOperationWireKind(op) == "" {
 		return fmt.Errorf("unknown migration operation %T", op)
 	}
+	if group, ok := op.(SeparateDatabaseAndState); ok {
+		if err := group.Validate(); err != nil {
+			return err
+		}
+		for _, members := range [][]Operation{group.DatabaseOperations, group.StateOperations} {
+			for _, member := range members {
+				if err := visitOperationModels(operationValue(member), visit); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
 	app, name := operationSourceModel(op)
 	if name != "" {
 		if err := visit(ir.ModelIdentity{AppLabel: app, ModelName: name}); err != nil {

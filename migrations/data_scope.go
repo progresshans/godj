@@ -8,14 +8,25 @@ import (
 	"github.com/progresshans/godj/internal/migrationgraph"
 )
 
-// Data callbacks are replayable from their own dependency closure. An
-// unrelated applied branch must never supply a newer field or model to one.
-func containsRunData(migration Migration) bool {
-	return slices.ContainsFunc(migration.Operations, func(op Operation) bool { _, ok := operationValue(op).(RunData); return ok })
+// Data callbacks and separated database operations cannot borrow models from
+// unrelated applied branches. Raw SQL requires no historical model lookup.
+func needsOperationDependencyState(migration Migration) bool {
+	return slices.ContainsFunc(migration.Operations, func(op Operation) bool {
+		switch value := operationValue(op).(type) {
+		case RunData:
+			return true
+		case SeparateDatabaseAndState:
+			return slices.ContainsFunc(value.DatabaseOperations, func(member Operation) bool {
+				_, sql := operationValue(member).(RunSQL)
+				return !sql
+			})
+		}
+		return false
+	})
 }
 
 func (r loadedStateReconstructor) dataScopeBuilder(ctx context.Context, migration Migration, direction Direction) (*loadedStateBuilder, error) {
-	if !containsRunData(migration) {
+	if !needsOperationDependencyState(migration) {
 		return nil, nil
 	}
 	state := newLoadedStateBuilder()

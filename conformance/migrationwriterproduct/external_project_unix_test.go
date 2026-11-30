@@ -28,6 +28,7 @@ import (
 	"github.com/progresshans/godj/internal/testenv"
 	"github.com/progresshans/godj/migrations"
 	"github.com/progresshans/godj/migrations/definition"
+	"github.com/progresshans/godj/schema"
 	"github.com/progresshans/godj/schema/ir"
 )
 
@@ -350,38 +351,92 @@ replace github.com/progresshans/godj => %s
 		}
 		externalWriteFile(t, copyDB, contents, 0o600)
 		env := testenv.With(commandEnvironment, map[string]string{externalDatabaseEnvironment: copyDB, externalBackendMarker: filepath.Join(dir, "backend")})
-		run := func(args ...string) string {
+		run := func(t *testing.T, args ...string) string {
 			t.Helper()
 			result := externalRun(t, projectRoot, env, globalBinary, append(args, "--project", descriptor)...)
 			externalAssertSuccessAndRedacted(t, result, sensitive...)
 			return result.stdout
 		}
 		prefix := dbstate.CaptureSQLite(t, copyDB)
-		if got := run("sqlmigrate", "blog", name); got != "CREATE TABLE \"main\".run_sql_audit (note TEXT NOT NULL);\nINSERT INTO \"main\".run_sql_audit (note) VALUES ('it''s ready');\n" {
+		if got := run(t, "sqlmigrate", "blog", name); got != "CREATE TABLE \"main\".run_sql_audit (note TEXT NOT NULL);\nINSERT INTO \"main\".run_sql_audit (note) VALUES ('it''s ready');\n" {
 			t.Fatalf("forward SQL = %q", got)
 		}
-		if got := run("sqlmigrate", "blog", name, "--backwards"); got != "DROP TABLE \"main\".run_sql_audit;\n" {
+		if got := run(t, "sqlmigrate", "blog", name, "--backwards"); got != "DROP TABLE \"main\".run_sql_audit;\n" {
 			t.Fatalf("reverse SQL = %q", got)
 		}
 		if got := dbstate.CaptureSQLite(t, copyDB); got.Digest != prefix.Digest {
 			t.Fatal("SQL preview changed the database")
 		}
-		run("migrate", "blog", name)
-		count := func() int64 {
+		run(t, "migrate", "blog", name)
+		count := func(t *testing.T, table string) int64 {
 			for _, row := range dbstate.CaptureSQLite(t, copyDB).Counts {
-				if row.Table == "run_sql_audit" {
+				if row.Table == table {
 					return row.Count
 				}
 			}
 			return -1
 		}
-		if count() != 1 {
+		if count(t, "run_sql_audit") != 1 {
 			t.Fatal("authored SQL did not persist its row")
 		}
-		run("migrate", "blog", "0001_initial")
-		if count() != -1 {
+		run(t, "migrate", "blog", "0001_initial")
+		if count(t, "run_sql_audit") != -1 {
 			t.Fatal("reverse SQL retained its table")
 		}
+		t.Run("separate_database_and_state", func(t *testing.T) {
+			const table, next = "separated_audit", "0003_separated_audit"
+			declaration, err := schema.Build(schema.Definition{AppLabel: "blog", Models: []schema.Model{{
+				Name: table, GoName: "SeparatedAudit", DBTable: table, Fields: []schema.Field{schema.CharField("note", "Note", 24)},
+			}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			create := migrations.CreateModel{AppLabel: "blog", Model: declaration.Models[0]}
+			seed := migrations.RunSQL{AppLabel: "blog",
+				Forward: []migrations.SQLStatement{{SQL: "INSERT INTO {{schema}}.separated_audit (id,note) VALUES (1,'saved')"}},
+				Reverse: []migrations.SQLStatement{{SQL: "DELETE FROM {{schema}}.separated_audit WHERE id=1"}},
+			}
+			nextChange := migrations.Migration{App: "blog", Name: next, Dependencies: []migrations.MigrationKey{change.Key()},
+				Operations: []migrations.Operation{migrations.SeparateDatabaseAndState{AppLabel: "blog",
+					DatabaseOperations: []migrations.Operation{create, seed}, StateOperations: []migrations.Operation{create},
+				}},
+			}
+			encoded, err := definition.Encode(definition.Producer{Name: "external-project", Version: "1"}, nextChange)
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(projectRoot, "migrations", "blog_"+next+".godj.json")
+			externalWriteFile(t, path, encoded, 0o600)
+			t.Cleanup(func() {
+				if err := os.Remove(path); err != nil {
+					t.Error(err)
+				}
+			})
+			before := dbstate.CaptureSQLite(t, copyDB)
+			for _, backwards := range []bool{false, true} {
+				args := []string{"sqlmigrate", "blog", next}
+				first, second := "CREATE TABLE", "INSERT INTO"
+				if backwards {
+					args = append(args, "--backwards")
+					first, second = "DELETE FROM", "DROP TABLE"
+				}
+				body := run(t, args...)
+				if strings.Count(body, first) != 1 || strings.Count(body, second) != 1 || strings.Index(body, first) > strings.Index(body, second) {
+					t.Fatalf("physical operations out of order or duplicated: %s", body)
+				}
+			}
+			if dbstate.CaptureSQLite(t, copyDB).Digest != before.Digest {
+				t.Fatal("rendering a separated migration modified the database")
+			}
+			run(t, "migrate", "blog", next)
+			if count(t, table) != 1 {
+				t.Fatal("separated physical model and seed did not execute")
+			}
+			run(t, "migrate", "blog", "0001_initial")
+			if count(t, table) != -1 {
+				t.Fatal("physical reversal retained the separated model")
+			}
+		})
 	})
 	t.Run("authored_model_rename_and_generated_consumer", func(t *testing.T) {
 		// Rename and deletion start from the same populated history. Give the

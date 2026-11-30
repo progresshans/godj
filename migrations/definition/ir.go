@@ -18,6 +18,10 @@ func cloneField(field ir.Field) ir.Field {
 // snapshots contain only recognized value forms.
 func operationValue(operation migrations.Operation) migrations.Operation {
 	switch value := operation.(type) {
+	case *migrations.SeparateDatabaseAndState:
+		if value != nil {
+			return *value
+		}
 	case *migrations.RunSQL:
 		if value != nil {
 			return *value
@@ -84,6 +88,10 @@ func operationValue(operation migrations.Operation) migrations.Operation {
 
 func cloneOperation(operation migrations.Operation) migrations.Operation {
 	switch value := operationValue(operation).(type) {
+	case migrations.SeparateDatabaseAndState:
+		value.DatabaseOperations = cloneOperations(value.DatabaseOperations)
+		value.StateOperations = cloneOperations(value.StateOperations)
+		return value
 	case migrations.RunSQL:
 		return value.Clone()
 	case migrations.RunData:
@@ -138,13 +146,18 @@ func cloneMigration(migration migrations.Migration) migrations.Migration {
 		App:          migration.App,
 		Name:         migration.Name,
 		Dependencies: make([]migrations.MigrationKey, len(migration.Dependencies)),
-		Operations:   make([]migrations.Operation, len(migration.Operations)),
+		Operations:   cloneOperations(migration.Operations),
 	}
 	copy(clone.Dependencies, migration.Dependencies)
-	for index, operation := range migration.Operations {
-		clone.Operations[index] = cloneOperation(operation)
-	}
 	return clone
+}
+
+func cloneOperations(operations []migrations.Operation) []migrations.Operation {
+	cloned := make([]migrations.Operation, len(operations))
+	for index, operation := range operations {
+		cloned[index] = cloneOperation(operation)
+	}
+	return cloned
 }
 
 func cloneMigrations(definitions []migrations.Migration) []migrations.Migration {

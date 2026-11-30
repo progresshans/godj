@@ -3,6 +3,7 @@ package definition
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"unicode/utf8"
 
@@ -40,7 +41,6 @@ func Encode(producer Producer, migration migrations.Migration) ([]byte, error) {
 			App:          snapshot.App,
 			Name:         snapshot.Name,
 			Dependencies: make([]dependencyDocument, len(snapshot.Dependencies)),
-			Operations:   make([]any, len(snapshot.Operations)),
 		},
 	}
 	for index, dependency := range snapshot.Dependencies {
@@ -49,68 +49,10 @@ func Encode(producer Producer, migration migrations.Migration) ([]byte, error) {
 			Name: dependency.Name,
 		}
 	}
-	for index, operation := range snapshot.Operations {
-		switch value := operation.(type) {
-		case migrations.RunSQL:
-			body, err := appendCanonicalRunSQL(nil, value)
-			if err != nil {
-				return nil, err
-			}
-			document.Migration.Operations[index] = json.RawMessage(body)
-		case migrations.RunData:
-			doc, err := dataOperationDocument(value)
-			if err != nil {
-				return nil, err
-			}
-			document.Migration.Operations[index] = doc
-		case migrations.AddManyToMany, migrations.RemoveManyToMany, migrations.RenameManyToMany, migrations.AlterManyToMany:
-			document.Migration.Operations[index] = manyOperationDocument(operation)
-		case migrations.CreateModel:
-			document.Migration.Operations[index] = modelOperationDocument{
-				Kind:     "create_model",
-				AppLabel: value.AppLabel,
-				Model:    encodeModel(value.Model),
-			}
-		case migrations.RenameModel:
-			document.Migration.Operations[index] = renameModelDocument{Kind: "rename_model", AppLabel: value.AppLabel, Before: encodeModel(value.Before), After: encodeModel(value.After)}
-		case migrations.DeleteModel:
-			document.Migration.Operations[index] = modelOperationDocument{
-				Kind: "delete_model", AppLabel: value.AppLabel, Model: encodeModel(value.Model), BeforeModel: value.BeforeModel,
-			}
-		case migrations.AddField:
-			document.Migration.Operations[index] = addFieldDocument{
-				Kind:        "add_field",
-				AppLabel:    value.AppLabel,
-				ModelName:   value.ModelName,
-				Field:       encodeField(value.Field),
-				BeforeField: value.BeforeField,
-			}
-		case migrations.RemoveField:
-			document.Migration.Operations[index] = addFieldDocument{
-				Kind:        "remove_field",
-				AppLabel:    value.AppLabel,
-				ModelName:   value.ModelName,
-				Field:       encodeField(value.Field),
-				BeforeField: value.BeforeField,
-			}
-		case migrations.AddConstraint:
-			document.Migration.Operations[index] = constraintDocument{Kind: "add_constraint", AppLabel: value.AppLabel, ModelName: value.ModelName, Constraint: value.Constraint}
-		case migrations.RemoveConstraint:
-			document.Migration.Operations[index] = constraintDocument{Kind: "remove_constraint", AppLabel: value.AppLabel, ModelName: value.ModelName, Constraint: value.Constraint}
-		case migrations.RenameField:
-			document.Migration.Operations[index] = alterFieldDocument{Kind: "rename_field", AppLabel: value.AppLabel, ModelName: value.ModelName, Before: encodeField(value.Before), After: encodeField(value.After)}
-		case migrations.AlterField:
-			document.Migration.Operations[index] = alterFieldDocument{
-				Kind: "alter_field", AppLabel: value.AppLabel, ModelName: value.ModelName,
-				Before: encodeField(value.Before), After: encodeField(value.After),
-			}
-		default:
-			return nil, encodeFailure(
-				fmt.Sprintf("migration.operations[%d]", index),
-				"unsupported operation type %T",
-				operation,
-			)
-		}
+	var err error
+	document.Migration.Operations, err = encodeOperationList("migration.operations", snapshot.Operations)
+	if err != nil {
+		return nil, err
 	}
 
 	encoded, err := json.Marshal(document)
@@ -126,6 +68,21 @@ func Encode(producer Producer, migration migrations.Migration) ([]byte, error) {
 			MaxDocumentBytes,
 		)
 	}
+	if slices.ContainsFunc(snapshot.Operations, func(op migrations.Operation) bool {
+		_, separated := op.(migrations.SeparateDatabaseAndState)
+		return separated
+	}) {
+		// A valid collection of bounded child operations can still exceed
+		// the wire depth or aggregate JSON value count once nested.
+		parser := jsonParser{data: encoded}
+		if _, err := parser.parseValue(nil, 0); err != nil {
+			return nil, encodeFailure("document", "invalid nested operation encoding: %v", err)
+		}
+		if failure := parser.resourceFailure; failure != nil {
+			detail := materializeJSONFailure(*failure).context
+			return nil, encodeFailure(detail.JSONPointer, "%s resource limit exceeded: got %d, maximum %d", detail.Limit, detail.Actual, detail.Maximum)
+		}
+	}
 	return append(encoded, '\n'), nil
 }
 
@@ -136,6 +93,95 @@ func createModelFieldsLimitFailure(operationIndex, actual int) error {
 		actual,
 		MaxFieldsPerCreateModel,
 	)
+}
+
+type separateDocument struct {
+	Kind               string `json:"kind"`
+	AppLabel           string `json:"app_label"`
+	DatabaseOperations []any  `json:"database_operations"`
+	StateOperations    []any  `json:"state_operations"`
+}
+
+func encodeOperationList(path string, operations []migrations.Operation) ([]any, error) {
+	documents := make([]any, len(operations))
+	for index, operation := range operations {
+		value, err := encodeOperationDocument(fmt.Sprintf("%s[%d]", path, index), operation)
+		if err != nil {
+			return nil, err
+		}
+		documents[index] = value
+	}
+	return documents, nil
+}
+
+func encodeOperationDocument(path string, operation migrations.Operation) (any, error) {
+	switch value := operation.(type) {
+	case migrations.SeparateDatabaseAndState:
+		db, err := encodeOperationList(path+".database_operations", value.DatabaseOperations)
+		if err != nil {
+			return nil, err
+		}
+		state, err := encodeOperationList(path+".state_operations", value.StateOperations)
+		if err != nil {
+			return nil, err
+		}
+		return separateDocument{Kind: "separate_database_and_state", AppLabel: value.AppLabel, DatabaseOperations: db, StateOperations: state}, nil
+	case migrations.RunSQL:
+		body, err := appendCanonicalRunSQL(nil, value)
+		if err != nil {
+			return nil, err
+		}
+		return json.RawMessage(body), nil
+	case migrations.RunData:
+		return dataOperationDocument(value)
+	case migrations.AddManyToMany, migrations.RemoveManyToMany, migrations.RenameManyToMany, migrations.AlterManyToMany:
+		return manyOperationDocument(operation), nil
+	case migrations.CreateModel:
+		return modelOperationDocument{
+			Kind:     "create_model",
+			AppLabel: value.AppLabel,
+			Model:    encodeModel(value.Model),
+		}, nil
+	case migrations.RenameModel:
+		return renameModelDocument{Kind: "rename_model", AppLabel: value.AppLabel, Before: encodeModel(value.Before), After: encodeModel(value.After)}, nil
+	case migrations.DeleteModel:
+		return modelOperationDocument{
+			Kind: "delete_model", AppLabel: value.AppLabel, Model: encodeModel(value.Model), BeforeModel: value.BeforeModel,
+		}, nil
+	case migrations.AddField:
+		return addFieldDocument{
+			Kind:        "add_field",
+			AppLabel:    value.AppLabel,
+			ModelName:   value.ModelName,
+			Field:       encodeField(value.Field),
+			BeforeField: value.BeforeField,
+		}, nil
+	case migrations.RemoveField:
+		return addFieldDocument{
+			Kind:        "remove_field",
+			AppLabel:    value.AppLabel,
+			ModelName:   value.ModelName,
+			Field:       encodeField(value.Field),
+			BeforeField: value.BeforeField,
+		}, nil
+	case migrations.AddConstraint:
+		return constraintDocument{Kind: "add_constraint", AppLabel: value.AppLabel, ModelName: value.ModelName, Constraint: value.Constraint}, nil
+	case migrations.RemoveConstraint:
+		return constraintDocument{Kind: "remove_constraint", AppLabel: value.AppLabel, ModelName: value.ModelName, Constraint: value.Constraint}, nil
+	case migrations.RenameField:
+		return alterFieldDocument{Kind: "rename_field", AppLabel: value.AppLabel, ModelName: value.ModelName, Before: encodeField(value.Before), After: encodeField(value.After)}, nil
+	case migrations.AlterField:
+		return alterFieldDocument{
+			Kind: "alter_field", AppLabel: value.AppLabel, ModelName: value.ModelName,
+			Before: encodeField(value.Before), After: encodeField(value.After),
+		}, nil
+	default:
+		return nil, encodeFailure(
+			path,
+			"unsupported operation type %T",
+			operation,
+		)
+	}
 }
 
 func validateEncodingInput(producer Producer, migration migrations.Migration) error {
@@ -180,31 +226,45 @@ func validateEncodingInput(producer Producer, migration migrations.Migration) er
 		}
 	}
 
-	for index, operation := range migration.Operations {
-		path := fmt.Sprintf("migration.operations[%d]", index)
+	return validateEncodingOperations("migration.operations", migration.App, migration.Operations)
+}
+
+func validateEncodingOperations(ownerPath, app string, operations []migrations.Operation) error {
+	for index, operation := range operations {
+		path := fmt.Sprintf("%s[%d]", ownerPath, index)
 		switch value := operation.(type) {
+		case migrations.SeparateDatabaseAndState:
+			if value.App() != app {
+				return encodeFailure(path, "separated operation belongs to another application")
+			}
+			if err := validateEncodingOperations(path+".database_operations", app, value.DatabaseOperations); err != nil {
+				return err
+			}
+			if err := validateEncodingOperations(path+".state_operations", app, value.StateOperations); err != nil {
+				return err
+			}
 		case migrations.AddManyToMany, migrations.RemoveManyToMany, migrations.RenameManyToMany, migrations.AlterManyToMany:
 			doc := manyOperationDocument(operation)
-			if doc.AppLabel != migration.App || !validManyOperation(doc) {
+			if doc.AppLabel != app || !validManyOperation(doc) {
 				return encodeFailure(path, "ManyToMany requires exact normalized declarations and an unchanged rename binding")
 			}
 		case migrations.RunData:
-			if _, err := value.Normalized(); err != nil || value.App() != migration.App {
+			if _, err := value.Normalized(); err != nil || value.App() != app {
 				return encodeFailure(path, "invalid data operation or app identity")
 			}
 		case migrations.RunSQL:
-			if err := value.Validate(); err != nil || value.App() != migration.App {
+			if err := value.Validate(); err != nil || value.App() != app {
 				return encodeFailure(path, "invalid RunSQL or app identity")
 			}
 		case migrations.CreateModel:
-			if err := validateModelOperation(path, "model", migration.App, value.AppLabel, value.Model); err != nil {
+			if err := validateModelOperation(path, "model", app, value.AppLabel, value.Model); err != nil {
 				return err
 			}
 		case migrations.RenameModel:
-			if err := validateModelOperation(path, "before", migration.App, value.AppLabel, value.Before); err != nil {
+			if err := validateModelOperation(path, "before", app, value.AppLabel, value.Before); err != nil {
 				return err
 			}
-			if err := validateModelOperation(path, "after", migration.App, value.AppLabel, value.After); err != nil {
+			if err := validateModelOperation(path, "after", app, value.AppLabel, value.After); err != nil {
 				return err
 			}
 			if _, err := migrationgraph.NewModelRename(value.AppLabel, value.Before, value.After); err != nil {
@@ -214,12 +274,12 @@ func validateEncodingInput(producer Producer, migration migrations.Migration) er
 			if value.BeforeModel != "" && (!identifiers.SQL(value.BeforeModel) || value.BeforeModel == value.Model.Name) {
 				return encodeFailure(path+".before_model", "invalid model insertion anchor %q", value.BeforeModel)
 			}
-			if err := validateModelOperation(path, "model", migration.App, value.AppLabel, value.Model); err != nil {
+			if err := validateModelOperation(path, "model", app, value.AppLabel, value.Model); err != nil {
 				return err
 			}
 		case migrations.AddField:
-			if value.AppLabel != migration.App {
-				return encodeFailure(path+".app_label", "operation app %q does not match migration app %q", value.AppLabel, migration.App)
+			if value.AppLabel != app {
+				return encodeFailure(path+".app_label", "operation app %q does not match migration app %q", value.AppLabel, app)
 			}
 			if !identifiers.SQL(value.ModelName) {
 				return encodeFailure(path+".model_name", "invalid current model identity %q", value.ModelName)
@@ -234,8 +294,8 @@ func validateEncodingInput(producer Producer, migration migrations.Migration) er
 				return err
 			}
 		case migrations.RemoveField:
-			if value.AppLabel != migration.App {
-				return encodeFailure(path+".app_label", "operation app %q does not match migration app %q", value.AppLabel, migration.App)
+			if value.AppLabel != app {
+				return encodeFailure(path+".app_label", "operation app %q does not match migration app %q", value.AppLabel, app)
 			}
 			if !identifiers.SQL(value.ModelName) {
 				return encodeFailure(path+".model_name", "invalid current model identity %q", value.ModelName)
@@ -250,15 +310,15 @@ func validateEncodingInput(producer Producer, migration migrations.Migration) er
 				return err
 			}
 		case migrations.AddConstraint:
-			if value.AppLabel != migration.App || !validConstraintDefinition(value.ModelName, value.Constraint) {
+			if value.AppLabel != app || !validConstraintDefinition(value.ModelName, value.Constraint) {
 				return encodeFailure(path, "AddConstraint requires a model and named unique logical fields")
 			}
 		case migrations.RemoveConstraint:
-			if value.AppLabel != migration.App || !validConstraintDefinition(value.ModelName, value.Constraint) {
+			if value.AppLabel != app || !validConstraintDefinition(value.ModelName, value.Constraint) {
 				return encodeFailure(path, "RemoveConstraint requires the complete historical unique constraint")
 			}
 		case migrations.RenameField:
-			if value.AppLabel != migration.App || !identifiers.SQL(value.ModelName) || ir.ValidateFieldRename(value.Before, value.After) != nil {
+			if value.AppLabel != app || !identifiers.SQL(value.ModelName) || ir.ValidateFieldRename(value.Before, value.After) != nil {
 				return encodeFailure(path, "RenameField requires the same normalized field under a new identity")
 			}
 			if err := validateFieldWireRange(value.Before, path+".before"); err != nil {
@@ -268,7 +328,7 @@ func validateEncodingInput(producer Producer, migration migrations.Migration) er
 				return err
 			}
 		case migrations.AlterField:
-			if value.AppLabel != migration.App || !validAlterFieldDefinition(value) {
+			if value.AppLabel != app || !validAlterFieldDefinition(value) {
 				return encodeFailure(path, "AlterField requires exact normalized fields with a supported single-facet change")
 			}
 			if err := validateFieldWireRange(value.Before, path+".before"); err != nil {

@@ -160,6 +160,9 @@ func (e DirectExecutor) execute(ctx context.Context, before ProjectState, migrat
 		}
 		return before.Clone(), unsupported
 	}
+	if err := directSeparateError([]Migration{migration}, direction); err != nil {
+		return before.Clone(), err
+	}
 	migrationSnapshot := cloneMigrationDefinitions([]Migration{migration})[0]
 	if err := ctx.Err(); err != nil {
 		return before.Clone(), migrationError(CategoryExecution, CodeOperationFailed, direction, migrationSnapshot, NoOperation, "", err)

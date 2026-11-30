@@ -142,15 +142,14 @@ func knownMaxLengthLexicalCandidates(migration jsonValue, sourceID string) []fai
 		return nil
 	}
 	candidates := make([]failureCandidate, 0)
-	for operationIndex, operation := range operations.array {
+	visitWireOperations(operations, "/migration/operations", -1, func(_ int, operationPointer string, operation jsonValue) {
 		if operation.kind != jsonObject {
-			continue
+			return
 		}
 		kind, exists := operation.member("kind")
 		if !exists || kind.kind != jsonString {
-			continue
+			return
 		}
-		operationPointer := "/migration/operations/" + strconv.Itoa(operationIndex)
 		switch kind.string {
 		case "create_model", "delete_model", "rename_model":
 			for _, member := range modelMembers(kind.string) {
@@ -179,7 +178,7 @@ func knownMaxLengthLexicalCandidates(migration jsonValue, sourceID string) []fai
 				candidates = append(candidates, maxLengthLexicalCandidate(field, sourceID, operationPointer+"/field")...)
 			}
 		}
-	}
+	})
 	return candidates
 }
 
@@ -256,7 +255,10 @@ func semanticLimitCandidates(documents []parsedDocument) []failureCandidate {
 			continue
 		}
 		value, exists := migration.member("operations")
-		if exists && value.kind == jsonArray && len(value.array) > MaxOperationsPerMigration {
+		if !exists || value.kind != jsonArray {
+			continue
+		}
+		if count := wireOperationCount(value); count > MaxOperationsPerMigration {
 			app, name := migrationIdentity(migration)
 			operations = append(operations, semanticResourceFailure(
 				CodeInvalidOperation,
@@ -266,7 +268,7 @@ func semanticLimitCandidates(documents []parsedDocument) []failureCandidate {
 				name,
 				"operations_per_migration",
 				uint64(MaxOperationsPerMigration),
-				uint64(len(value.array)),
+				uint64(count),
 				-1,
 			))
 		}
@@ -287,13 +289,13 @@ func semanticLimitCandidates(documents []parsedDocument) []failureCandidate {
 			continue
 		}
 		app, name := migrationIdentity(migration)
-		for operationIndex, operation := range operationValues.array {
+		visitWireOperations(operationValues, "/migration/operations", -1, func(operationIndex int, pointer string, operation jsonValue) {
 			if operation.kind != jsonObject {
-				continue
+				return
 			}
 			kind, exists := operation.member("kind")
 			if !exists || kind.kind != jsonString {
-				continue
+				return
 			}
 			for _, member := range modelMembers(kind.string) {
 				model, exists := operation.member(member)
@@ -305,7 +307,7 @@ func semanticLimitCandidates(documents []parsedDocument) []failureCandidate {
 					fields = append(fields, semanticResourceFailure(
 						CodeInvalidIR,
 						document.source.sourceID,
-						"/migration/operations/"+strconv.Itoa(operationIndex)+"/"+member+"/fields",
+						pointer+"/"+member+"/fields",
 						app,
 						name,
 						"fields_per_create_model",
@@ -315,7 +317,7 @@ func semanticLimitCandidates(documents []parsedDocument) []failureCandidate {
 					))
 				}
 			}
-		}
+		})
 	}
 	sortFailureCandidates(fields)
 	return fields
@@ -487,18 +489,26 @@ func semanticReason(code ErrorCode) string {
 
 func collectOperationCandidates(value jsonValue, sourceID, app, name string, operationIndex int) []failureCandidate {
 	pointer := "/migration/operations/" + strconv.Itoa(operationIndex)
+	return collectOperationAt(value, sourceID, pointer, app, name, operationIndex)
+}
+
+func collectOperationAt(value jsonValue, sourceID, pointer, app, name string, operationIndex int) []failureCandidate {
 	if value.kind != jsonObject {
 		return []failureCandidate{semanticFailure(CodeInvalidOperation, sourceID, pointer, app, name, operationIndex, "invalid_operation")}
 	}
-	if kind, ok := value.member("kind"); ok && kind.kind == jsonString && kind.string == "run_data" {
-		return collectDataCandidates(value, sourceID, pointer, app, name, operationIndex)
-	}
-	if kind, ok := value.member("kind"); ok && kind.kind == jsonString && kind.string == "run_sql" {
-		return collectRunSQLCandidates(value, sourceID, pointer, app, name, operationIndex)
+	kind, exists := value.member("kind")
+	if kind.kind == jsonString {
+		switch kind.string {
+		case "run_data":
+			return collectDataCandidates(value, sourceID, pointer, app, name, operationIndex)
+		case "run_sql":
+			return collectRunSQLCandidates(value, sourceID, pointer, app, name, operationIndex)
+		case "separate_database_and_state":
+			return collectSeparateCandidates(value, sourceID, pointer, app, name, operationIndex)
+		}
 	}
 	commonFields := []string{"after", "app_label", "before", "before_field", "before_model", "constraint", "field", "kind", "model", "model_name"}
 	candidates := semanticUnknownCandidates(value, commonFields, sourceID, pointer, app, name, operationIndex, CodeInvalidOperation)
-	kind, exists := value.member("kind")
 	if !exists || kind.kind != jsonString {
 		return append(candidates, semanticFailure(CodeInvalidOperation, sourceID, pointer+"/kind", app, name, operationIndex, "invalid_operation"))
 	}
@@ -1209,7 +1219,7 @@ func decodeDocument(document parsedDocument) (decodedDocument, int, []failureCan
 			Dependencies: dependencies,
 			Operations:   operations,
 		},
-	}, len(operations), nil
+	}, wireOperationCount(operationsNode), nil
 }
 
 func materializeDependency(value jsonValue) (string, string, bool) {
@@ -1248,6 +1258,8 @@ func materializeOperation(value jsonValue, migrationApp string) (migrations.Oper
 		return materializeData(value, migrationApp)
 	case "run_sql":
 		return materializeRunSQL(value, migrationApp)
+	case "separate_database_and_state":
+		return materializeSeparate(value, migrationApp)
 	case "create_model", "delete_model":
 		modelValue, exists := value.member("model")
 		if !exists {

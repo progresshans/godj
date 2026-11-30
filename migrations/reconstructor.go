@@ -216,7 +216,7 @@ func onlyAppliedSteps(steps []PlanStep, applied AppliedState) []PlanStep {
 
 func cloneReconstructorOperation(operation Operation) (Operation, string, bool) {
 	switch operation := cloneMigrationOperation(operation).(type) {
-	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RunSQL, RenameField:
+	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RunSQL, RenameField, SeparateDatabaseAndState:
 		return operation, operation.Kind(), true
 	default:
 		return nil, "", false
@@ -287,6 +287,7 @@ type loadedRelationTargetView struct {
 
 type loadedOperationView struct {
 	index         int
+	intentIndex   int
 	operation     Operation
 	appLabel      string
 	before        ir.Model
@@ -588,23 +589,25 @@ func buildLoadedStateReconstructor(ctx context.Context, definitions []Migration,
 		return loadedStateReconstructor{}, executionContextError(PlanStep{}, err)
 	}
 
-	reconstructor := loadedStateReconstructor{planner: planner, definitions: cloned}
+	stateDefinitions, sourceIndices := separatedStateDefinitions(cloned)
+	reconstructor := loadedStateReconstructor{planner: planner, definitions: stateDefinitions}
 	reconstructor.ancestors = newLoadedAncestorIndex(planner.graph)
 	steps, err := reconstructor.fullForwardProjection()
 	if err != nil {
 		return loadedStateReconstructor{}, err
 	}
-	reconstructor.modelEvents, reconstructor.declarations, reconstructor.hasModelDeletions = collectLoadedStateGraph(steps, cloned)
-	reconstructor.automaticCreators = collectAutomaticCreators(planner.graph, cloned)
+	reconstructor.modelEvents, reconstructor.declarations, reconstructor.hasModelDeletions = collectLoadedStateGraph(steps, stateDefinitions)
+	reconstructor.automaticCreators = collectAutomaticCreators(planner.graph, stateDefinitions)
 	if err := reconstructor.validateChronology(); err != nil {
-		return loadedStateReconstructor{}, err
+		return loadedStateReconstructor{}, separatedSourceError(err, sourceIndices)
 	}
 	if err := ctx.Err(); err != nil {
 		return loadedStateReconstructor{}, executionContextError(PlanStep{}, err)
 	}
 	if err := reconstructor.validateReadiness(ctx, steps); err != nil {
-		return loadedStateReconstructor{}, err
+		return loadedStateReconstructor{}, separatedSourceError(err, sourceIndices)
 	}
+	reconstructor.definitions = cloned
 	return reconstructor, nil
 }
 
@@ -913,7 +916,7 @@ func (r loadedStateReconstructor) applyLoadedMigrationContext(
 		if err := ctx.Err(); err != nil {
 			return executionContextError(step, err)
 		}
-		if err := r.applyLoadedOperation(builder, migration, index, direction); err != nil {
+		if err := r.applyLoadedOperation(ctx, builder, migration, index, direction); err != nil {
 			return err
 		}
 	}
@@ -935,6 +938,7 @@ func (r loadedStateReconstructor) beginLoadedMigration(
 }
 
 func (r loadedStateReconstructor) applyLoadedOperation(
+	ctx context.Context,
 	builder *loadedStateBuilder,
 	migration Migration,
 	index int,
@@ -953,6 +957,12 @@ func (r loadedStateReconstructor) applyLoadedOperation(
 	hadMany := builder.manyCount != 0
 	var err error
 	switch value := operation.(type) {
+	case SeparateDatabaseAndState:
+		state := migration
+		state.Operations = value.StateOperations
+		if err := r.applyLoadedMigrationContext(ctx, builder, state, direction); err != nil {
+			return separatedOperationError(PlanStep{Key: migration.Key(), Direction: direction}, migration, index, value, err)
+		}
 	case RunData:
 		_, err = value.Normalized()
 	case RunSQL:
@@ -1559,166 +1569,20 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 		return loadedMaterializedStep{}, err
 	}
 
-	operationViews := make([]loadedOperationView, 0, len(indices))
-	var requirements loadedRelationRequirements
 	historical, err := r.dataScopeBuilder(ctx, migration, step.Direction)
 	if err != nil {
 		return loadedMaterializedStep{}, err
 	}
-	for intentIndex, operationIndex := range indices {
-		if err := ctx.Err(); err != nil {
-			return loadedMaterializedStep{}, executionContextError(step, err)
+	operationViews, requirements, err := r.materializeOperationViews(ctx, builder, historical, migration, step, budget)
+	if err != nil {
+		return loadedMaterializedStep{}, err
+	}
+	for i := range operationViews {
+		ordinal := i
+		if step.Direction == DirectionBackward {
+			ordinal = len(operationViews) - i - 1
 		}
-		operation := migration.Operations[operationIndex]
-		if isNilOperation(operation) {
-			return loadedMaterializedStep{}, migrationError(
-				CategoryState, CodeInvalidState, step.Direction, migration,
-				operationIndex, "", errors.New("operation is nil"),
-			)
-		}
-		if sql, ok := operation.(RunSQL); ok {
-			if err := migrationsql.Charge(&budget.Budget, "run_sql", sql.statements(step.Direction)); err != nil {
-				return loadedMaterializedStep{}, loadedDerivedIntentError(step, migration, operationIndex, sql.Kind(), err)
-			}
-			operationViews = append(operationViews, loadedOperationView{index: operationIndex, operation: sql, appLabel: sql.App()})
-			requirements |= loadedRequiresRunSQL
-			continue
-		}
-		if data, ok := operation.(RunData); ok {
-			models, err := dataScopeModels(ctx, historical, builder, data)
-			if err != nil {
-				return loadedMaterializedStep{}, migrationError(CategoryState, CodeInvalidState, step.Direction, migration, operationIndex, data.Kind(), err)
-			}
-			if err := budget.scanOperation(intentIndex, ir.Model{}, ir.Model{}, nil, nil, models); err != nil {
-				return loadedMaterializedStep{}, loadedDerivedIntentError(step, migration, operationIndex, data.Kind(), err)
-			}
-			operationViews = append(operationViews, loadedOperationView{index: operationIndex, operation: data, appLabel: data.App(), relatedModels: migrationgraph.CloneMigrationModels(models)})
-			requirements |= loadedRequiresHistoricalData
-			continue
-		}
-		if historical != nil {
-			if err := r.applyLoadedOperation(historical, migration, operationIndex, step.Direction); err != nil {
-				return loadedMaterializedStep{}, err
-			}
-		}
-		appLabel, modelName := operationSourceModel(operation)
-		afterName := modelName
-		if rename, ok := operation.(RenameModel); ok {
-			old, next := rename.models(step.Direction == DirectionBackward)
-			modelName, afterName = old.Name, next.Name
-		}
-		beforeModel, beforeExists := loadedBuilderModelView(builder, loadedModelIdentity{app: appLabel, model: modelName})
-		changedRelationFields := operationRelationFieldViews(operation)
-		if err := r.applyLoadedOperation(builder, migration, operationIndex, step.Direction); err != nil {
-			return loadedMaterializedStep{}, err
-		}
-		afterModel, afterExists := loadedBuilderModelView(builder, loadedModelIdentity{app: appLabel, model: afterName})
-		kind, err := loadedBackendOperationKind(operation, step.Direction)
-		if err != nil {
-			return loadedMaterializedStep{}, migrationError(
-				CategoryState, CodeInvalidState, step.Direction, migration,
-				operationIndex, operation.Kind(), err,
-			)
-		}
-		sourceModel := afterModel
-		sourceExists := afterExists
-		// The physical mutation determines the authority boundary. A forward
-		// RemoveField uses Before just like a reversed AddField; its reversal
-		// uses After. Direction alone cannot distinguish these operations.
-		if kind == loadedRelationDeleteModel || kind == loadedRelationRemoveField ||
-			isManyOperation(operation) && len(beforeModel.ManyToMany) > len(afterModel.ManyToMany) {
-			sourceModel, sourceExists = beforeModel, beforeExists
-		}
-		targets, relatedModels, err := loadedBuilderRelationGraph(ctx, builder, migration, operationIndex, step.Direction, sourceModel)
-		if err != nil {
-			return loadedMaterializedStep{}, err
-		}
-		if len(targets) != 0 && !sourceExists {
-			return loadedMaterializedStep{}, migrationError(
-				CategoryState, CodeInvalidState, step.Direction, migration,
-				operationIndex, operation.Kind(), fmt.Errorf("relation source model %s.%s is missing", appLabel, modelName),
-			)
-		}
-		sourceFields := make([]ir.Field, len(targets))
-		for targetIndex := range targets {
-			sourceField, fieldExists := loadedModelFieldView(sourceModel, targets[targetIndex].sourceFieldName)
-			if !fieldExists || !fieldContainsRelation(sourceField) {
-				return loadedMaterializedStep{}, migrationError(
-					CategoryState, CodeInvalidState, step.Direction, migration,
-					operationIndex, operation.Kind(), fmt.Errorf("relation source field %s.%s.%s is missing", appLabel, modelName, targets[targetIndex].sourceFieldName),
-				)
-			}
-			sourceFields[targetIndex] = sourceField
-		}
-		if err := budget.scanOperation(
-			intentIndex,
-			loadedOptionalModelView(beforeModel, beforeExists),
-			loadedOptionalModelView(afterModel, afterExists),
-			sourceFields,
-			targets,
-			relatedModels,
-		); err != nil {
-			return loadedMaterializedStep{}, loadedDerivedIntentError(step, migration, operationIndex, operation.Kind(), err)
-		}
-		// Capability bits describe the operation's mutation, not retained
-		// relations that are carried only to seal the complete model boundary.
-		// A scalar Add/Remove on a relation-bearing model therefore transports
-		// target authority without requiring a relation Add/Remove capability.
-		// UniqueConstraints additionally requires validating retained constraints
-		// on the complete physical model boundary; those bits are collected below.
-		if alteration, ok := operation.(AlterField); ok {
-			alteration, err = alteration.normalized()
-			if err != nil {
-				return loadedMaterializedStep{}, migrationError(CategoryState, CodeInvalidState, step.Direction, migration, operationIndex, operation.Kind(), err)
-			}
-			change, err := ir.ClassifyFieldChange(alteration.Before, alteration.After)
-			if err != nil {
-				return loadedMaterializedStep{}, migrationError(CategoryState, CodeInvalidState, step.Direction, migration, operationIndex, operation.Kind(), err)
-			}
-			if change == ir.ChangeRelation {
-				requirements |= loadedRequiresAlterFieldRelation
-			}
-			if change == ir.ChangeNullability {
-				requirements |= loadedRequiresAlterFieldNullability
-			}
-			if alteration.Before.Unique != alteration.After.Unique {
-				requirements |= loadedRequiresUniqueConstraints
-			} else if change == ir.ChangeDecimalPrecision {
-				requirements |= loadedRequiresAlterFieldDecimalPrecision
-			} else if change == ir.ChangeStringSemantics || change == ir.ChangeIndex &&
-				(alteration.Before.Kind != alteration.After.Kind || alteration.Before.AllowUnicode != alteration.After.AllowUnicode ||
-					alteration.Before.WidthField != alteration.After.WidthField || alteration.Before.HeightField != alteration.After.HeightField) {
-				requirements |= loadedRequiresAlterFieldStringSemantics
-			} else if change == ir.ChangeEditable || change == ir.ChangeBinaryLength {
-				requirements |= loadedRequiresAlterFieldInputPolicy
-			} else if change == ir.ChangeBlank {
-				requirements |= loadedRequiresAlterFieldBlank
-			} else if change == ir.ChangeChoices {
-				requirements |= loadedRequiresAlterFieldChoices
-			}
-		} else if _, ok := operation.(RenameModel); ok {
-			requirements |= loadedRequiresRenameModel
-		} else if _, ok := operation.(DeleteModel); ok {
-			requirements |= loadedRequiresDeleteModel | loadedRequirementsForSourceFields(kind, changedRelationFields)
-		} else if _, ok := operation.(RenameField); ok {
-			requirements |= loadedRequiresRenameField
-		} else if _, ok := operation.(AlterManyToMany); ok {
-			requirements |= loadedRequiresAlterFieldBlank
-		} else {
-			requirements |= loadedRequirementsForSourceFields(kind, changedRelationFields)
-		}
-		operationViews = append(operationViews, loadedOperationView{
-			index:         operationIndex,
-			operation:     operation,
-			appLabel:      appLabel,
-			before:        beforeModel,
-			beforeExists:  beforeExists,
-			after:         afterModel,
-			afterExists:   afterExists,
-			sourceFields:  sourceFields,
-			targets:       targets,
-			relatedModels: relatedModels,
-		})
+		operationViews[i].intentIndex = ordinal
 	}
 	if err := validateLoadedRelationMutationAuthorities(step, migration, operationViews); err != nil {
 		return loadedMaterializedStep{}, err
@@ -1768,7 +1632,7 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 				}
 			}
 			intent.operations[viewIndex] = loadedRelationOperation{
-				operationIndex: view.index,
+				operationIndex: view.intentIndex,
 				kind:           kind,
 				before:         loadedOptionalModel(view.before, view.beforeExists),
 				after:          loadedOptionalModel(view.after, view.afterExists),
@@ -1784,6 +1648,15 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 		}
 	}
 
+	// Both native backends require one continuous physical graph per
+	// transaction. Diagnose a separated sequence at plan time as well as
+	// during SQL preview, before a preceding migration can be committed.
+	if !includeExecutionState && migration.hasSeparatedOperations() {
+		_, err := migrationgraph.ResolveMigrationGraphPlan(step.Key.App, step.Key.Name, step.Direction == DirectionBackward, loadedBackendRelationIntent(intent))
+		if err != nil {
+			return loadedMaterializedStep{}, loadedRelationCapabilityError(step, migration, "separated physical operation graph: "+err.Error())
+		}
+	}
 	stateUnchanged := includeExecutionState && len(indices) == 0
 	var after ProjectState
 	if includeExecutionState && !stateUnchanged {
@@ -1824,6 +1697,186 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 	}, nil
 }
 
+func (r loadedStateReconstructor) materializeOperationViews(
+	ctx context.Context,
+	builder, historical *loadedStateBuilder,
+	migration Migration,
+	step PlanStep,
+	budget *loadedDerivedIntentBudget,
+) ([]loadedOperationView, loadedRelationRequirements, error) {
+	indices := operationIndices(len(migration.Operations), step.Direction)
+	operationViews := make([]loadedOperationView, 0, len(indices))
+	var requirements loadedRelationRequirements
+	for intentIndex, operationIndex := range indices {
+		if err := ctx.Err(); err != nil {
+			return nil, 0, executionContextError(step, err)
+		}
+		operation := migration.Operations[operationIndex]
+		if isNilOperation(operation) {
+			return nil, 0, migrationError(
+				CategoryState, CodeInvalidState, step.Direction, migration,
+				operationIndex, "", errors.New("operation is nil"),
+			)
+		}
+		if separated, ok := operation.(SeparateDatabaseAndState); ok {
+			views, needed, err := r.separatedViews(ctx, builder, historical, step, migration, separated, budget)
+			if err != nil {
+				return nil, 0, separatedOperationError(step, migration, operationIndex, separated, err)
+			}
+			for i := range views {
+				views[i].index = operationIndex
+			}
+			operationViews = append(operationViews, views...)
+			requirements |= needed
+			continue
+		}
+		if sql, ok := operation.(RunSQL); ok {
+			if err := migrationsql.Charge(&budget.Budget, "run_sql", sql.statements(step.Direction)); err != nil {
+				return nil, 0, loadedDerivedIntentError(step, migration, operationIndex, sql.Kind(), err)
+			}
+			operationViews = append(operationViews, loadedOperationView{index: operationIndex, operation: sql, appLabel: sql.App()})
+			requirements |= loadedRequiresRunSQL
+			continue
+		}
+		if data, ok := operation.(RunData); ok {
+			models, err := dataScopeModels(ctx, historical, builder, data)
+			if err != nil {
+				return nil, 0, migrationError(CategoryState, CodeInvalidState, step.Direction, migration, operationIndex, data.Kind(), err)
+			}
+			if err := budget.scanOperation(intentIndex, ir.Model{}, ir.Model{}, nil, nil, models); err != nil {
+				return nil, 0, loadedDerivedIntentError(step, migration, operationIndex, data.Kind(), err)
+			}
+			operationViews = append(operationViews, loadedOperationView{index: operationIndex, operation: data, appLabel: data.App(), relatedModels: migrationgraph.CloneMigrationModels(models)})
+			requirements |= loadedRequiresHistoricalData
+			continue
+		}
+		if historical != nil {
+			if err := r.applyLoadedOperation(ctx, historical, migration, operationIndex, step.Direction); err != nil {
+				return nil, 0, err
+			}
+		}
+		appLabel, modelName := operationSourceModel(operation)
+		afterName := modelName
+		if rename, ok := operation.(RenameModel); ok {
+			old, next := rename.models(step.Direction == DirectionBackward)
+			modelName, afterName = old.Name, next.Name
+		}
+		beforeModel, beforeExists := loadedBuilderModelView(builder, loadedModelIdentity{app: appLabel, model: modelName})
+		changedRelationFields := operationRelationFieldViews(operation)
+		if err := r.applyLoadedOperation(ctx, builder, migration, operationIndex, step.Direction); err != nil {
+			return nil, 0, err
+		}
+		afterModel, afterExists := loadedBuilderModelView(builder, loadedModelIdentity{app: appLabel, model: afterName})
+		kind, err := loadedBackendOperationKind(operation, step.Direction)
+		if err != nil {
+			return nil, 0, migrationError(
+				CategoryState, CodeInvalidState, step.Direction, migration,
+				operationIndex, operation.Kind(), err,
+			)
+		}
+		sourceModel := afterModel
+		sourceExists := afterExists
+		// The physical mutation determines the authority boundary. A forward
+		// RemoveField uses Before just like a reversed AddField; its reversal
+		// uses After. Direction alone cannot distinguish these operations.
+		if kind == loadedRelationDeleteModel || kind == loadedRelationRemoveField ||
+			isManyOperation(operation) && len(beforeModel.ManyToMany) > len(afterModel.ManyToMany) {
+			sourceModel, sourceExists = beforeModel, beforeExists
+		}
+		targets, relatedModels, err := loadedBuilderRelationGraph(ctx, builder, migration, operationIndex, step.Direction, sourceModel)
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(targets) != 0 && !sourceExists {
+			return nil, 0, migrationError(
+				CategoryState, CodeInvalidState, step.Direction, migration,
+				operationIndex, operation.Kind(), fmt.Errorf("relation source model %s.%s is missing", appLabel, modelName),
+			)
+		}
+		sourceFields := make([]ir.Field, len(targets))
+		for targetIndex := range targets {
+			sourceField, fieldExists := loadedModelFieldView(sourceModel, targets[targetIndex].sourceFieldName)
+			if !fieldExists || !fieldContainsRelation(sourceField) {
+				return nil, 0, migrationError(
+					CategoryState, CodeInvalidState, step.Direction, migration,
+					operationIndex, operation.Kind(), fmt.Errorf("relation source field %s.%s.%s is missing", appLabel, modelName, targets[targetIndex].sourceFieldName),
+				)
+			}
+			sourceFields[targetIndex] = sourceField
+		}
+		if err := budget.scanOperation(
+			intentIndex,
+			loadedOptionalModelView(beforeModel, beforeExists),
+			loadedOptionalModelView(afterModel, afterExists),
+			sourceFields,
+			targets,
+			relatedModels,
+		); err != nil {
+			return nil, 0, loadedDerivedIntentError(step, migration, operationIndex, operation.Kind(), err)
+		}
+		// Capability bits describe the operation's mutation, not retained
+		// relations that are carried only to seal the complete model boundary.
+		// A scalar Add/Remove on a relation-bearing model therefore transports
+		// target authority without requiring a relation Add/Remove capability.
+		// UniqueConstraints additionally requires validating retained constraints
+		// on the complete physical model boundary; those bits are collected below.
+		if alteration, ok := operation.(AlterField); ok {
+			alteration, err = alteration.normalized()
+			if err != nil {
+				return nil, 0, migrationError(CategoryState, CodeInvalidState, step.Direction, migration, operationIndex, operation.Kind(), err)
+			}
+			change, err := ir.ClassifyFieldChange(alteration.Before, alteration.After)
+			if err != nil {
+				return nil, 0, migrationError(CategoryState, CodeInvalidState, step.Direction, migration, operationIndex, operation.Kind(), err)
+			}
+			if change == ir.ChangeRelation {
+				requirements |= loadedRequiresAlterFieldRelation
+			}
+			if change == ir.ChangeNullability {
+				requirements |= loadedRequiresAlterFieldNullability
+			}
+			if alteration.Before.Unique != alteration.After.Unique {
+				requirements |= loadedRequiresUniqueConstraints
+			} else if change == ir.ChangeDecimalPrecision {
+				requirements |= loadedRequiresAlterFieldDecimalPrecision
+			} else if change == ir.ChangeStringSemantics || change == ir.ChangeIndex &&
+				(alteration.Before.Kind != alteration.After.Kind || alteration.Before.AllowUnicode != alteration.After.AllowUnicode ||
+					alteration.Before.WidthField != alteration.After.WidthField || alteration.Before.HeightField != alteration.After.HeightField) {
+				requirements |= loadedRequiresAlterFieldStringSemantics
+			} else if change == ir.ChangeEditable || change == ir.ChangeBinaryLength {
+				requirements |= loadedRequiresAlterFieldInputPolicy
+			} else if change == ir.ChangeBlank {
+				requirements |= loadedRequiresAlterFieldBlank
+			} else if change == ir.ChangeChoices {
+				requirements |= loadedRequiresAlterFieldChoices
+			}
+		} else if _, ok := operation.(RenameModel); ok {
+			requirements |= loadedRequiresRenameModel
+		} else if _, ok := operation.(DeleteModel); ok {
+			requirements |= loadedRequiresDeleteModel | loadedRequirementsForSourceFields(kind, changedRelationFields)
+		} else if _, ok := operation.(RenameField); ok {
+			requirements |= loadedRequiresRenameField
+		} else if _, ok := operation.(AlterManyToMany); ok {
+			requirements |= loadedRequiresAlterFieldBlank
+		} else {
+			requirements |= loadedRequirementsForSourceFields(kind, changedRelationFields)
+		}
+		operationViews = append(operationViews, loadedOperationView{
+			index:         operationIndex,
+			operation:     operation,
+			appLabel:      appLabel,
+			before:        beforeModel,
+			beforeExists:  beforeExists,
+			after:         afterModel,
+			afterExists:   afterExists,
+			sourceFields:  sourceFields,
+			targets:       targets,
+			relatedModels: relatedModels,
+		})
+	}
+	return operationViews, requirements, nil
+}
+
 // validateLoadedRelationMutationAuthorities validates the complete relation
 // graph in both the whole-plan dry pass and execution rematerialization. The
 // backend repeats this check against detached, sealed intent before any I/O.
@@ -1845,7 +1898,7 @@ func validateLoadedRelationMutationAuthorities(
 			}
 		}
 		physical := migrationgraph.MigrationOperation{
-			OperationIndex: view.index, Kind: migrationgraph.MigrationOperationKind(kind),
+			OperationIndex: view.intentIndex, Kind: migrationgraph.MigrationOperationKind(kind),
 			Before:  loadedOptionalModelView(view.before, view.beforeExists),
 			After:   loadedOptionalModelView(view.after, view.afterExists),
 			Targets: targets, RelatedModels: view.relatedModels,
@@ -2392,9 +2445,15 @@ func scanLoadedDefinitionResources(definitions []Migration) (loadedResourceScanC
 			if budget.nodeOverflow {
 				break
 			}
+			remainingOperations := maxLoadedOperations - len(definition.Operations)
 			for operationIndex, operation := range definition.Operations {
 				if budget.nodeOverflow {
 					break
+				}
+				if separated, ok := operationValue(operation).(SeparateDatabaseAndState); ok {
+					if err := separated.checkChildren(0, &remainingOperations); err != nil {
+						return budget.scan, invalidLoadedState(definition, operationIndex, separated.Kind(), err)
+					}
 				}
 				loadedScanOperationResource(&budget, definition, operationIndex, operation)
 			}
@@ -2430,7 +2489,7 @@ func loadedScanOperationResource(budget *loadedResourceBudget, migration Migrati
 	// without invoking any methods on an embedding wrapper while scanning.
 	operation = operationValue(operation)
 	switch operation.(type) {
-	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RunSQL, RenameField:
+	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RunSQL, RenameField, SeparateDatabaseAndState:
 	default:
 		return
 	}
@@ -2439,6 +2498,16 @@ func loadedScanOperationResource(budget *loadedResourceBudget, migration Migrati
 	loadedConsumeString(budget, migration, index, kind, fmt.Sprintf("operations[%d].kind", index), wireKind, false)
 	loadedConsumeString(budget, migration, index, kind, fmt.Sprintf("operations[%d].app_label", index), operation.App(), false)
 	switch value := operationValue(operation).(type) {
+	case SeparateDatabaseAndState:
+		for _, members := range [][]Operation{value.DatabaseOperations, value.StateOperations} {
+			loadedConsumeNodes(budget, uint64(len(members)))
+			for _, member := range members {
+				if budget.nodeOverflow {
+					return
+				}
+				loadedScanOperationResource(budget, migration, index, member)
+			}
+		}
 	case RunSQL:
 		for _, list := range [][]SQLStatement{value.Forward, value.Reverse} {
 			nodes, size, err := migrationsql.Resources(list)
@@ -2516,6 +2585,8 @@ func loadedScanFieldTransition(budget *loadedResourceBudget, migration Migration
 
 func loadedOperationWireKind(operation Operation) string {
 	switch operation.(type) {
+	case SeparateDatabaseAndState, *SeparateDatabaseAndState:
+		return "separate_database_and_state"
 	case RunData, *RunData:
 		return "run_data"
 	case RunSQL, *RunSQL:

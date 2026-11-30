@@ -313,27 +313,34 @@ func (e Executor) prepareLoadedLifecycle(
 
 func irreversibleOperation(migration Migration) int {
 	for index := len(migration.Operations) - 1; index >= 0; index-- {
-		switch op := migration.Operations[index].(type) {
-		case RunData:
-			if op.Reverse == DataIrreversible {
-				return index
-			}
-		case RunSQL:
-			if op.Reverse == nil {
-				return index
-			}
+		if irreversibleCode(migration.Operations[index]) != "" {
+			return index
 		}
 	}
 	return NoOperation
 }
 
+func irreversibleCode(operation Operation) ErrorCode {
+	var code ErrorCode
+	visitSeparatedLeaves(operation, SeparateDatabaseAndState.databaseMembers, DirectionBackward, func(member Operation) bool {
+		switch op := member.(type) {
+		case RunData:
+			if op.Reverse == DataIrreversible {
+				code = CodeIrreversibleData
+			}
+		case RunSQL:
+			if op.Reverse == nil {
+				code = CodeIrreversibleSQL
+			}
+		}
+		return code == ""
+	})
+	return code
+}
+
 func irreversibleOperationError(migration Migration, index int) *Error {
 	op := migration.Operations[index]
-	code := CodeIrreversibleData
-	if _, ok := op.(RunSQL); ok {
-		code = CodeIrreversibleSQL
-	}
-	return migrationError(CategoryPlan, code, DirectionBackward, migration, index, op.Kind(), errors.New("migration operation has no reverse action"))
+	return migrationError(CategoryPlan, irreversibleCode(op), DirectionBackward, migration, index, op.Kind(), errors.New("migration operation has no reverse action"))
 }
 
 // These field operations can use historical declarations to rewrite existing
@@ -342,7 +349,7 @@ func irreversibleOperationError(migration Migration, index int) *Error {
 func needsNewOperationReceipt(migration Migration) bool {
 	for _, op := range migration.Operations {
 		switch op.(type) {
-		case RunData, RunSQL, RenameField, DeleteModel, RenameModel:
+		case RunData, RunSQL, SeparateDatabaseAndState, RenameField, DeleteModel, RenameModel:
 			return true
 		}
 	}
@@ -352,7 +359,7 @@ func needsNewOperationReceipt(migration Migration) bool {
 func needsDefinitionHistory(migration Migration) bool {
 	for _, operation := range migration.Operations {
 		switch op := operation.(type) {
-		case RunData, RunSQL, RenameField, DeleteModel, RenameModel:
+		case RunData, RunSQL, SeparateDatabaseAndState, RenameField, DeleteModel, RenameModel:
 			return true
 		case AlterField:
 			if op.Before.Nullable != op.After.Nullable {
@@ -705,10 +712,10 @@ func executeLoadedMigrationBody(
 		var err error
 		switch op := operation.operation.(type) {
 		case RunData:
-			err = registry.execute(ctx, transaction, operation.index, op, direction)
+			err = registry.execute(ctx, transaction, operation.intentIndex, op, direction)
 		case RunSQL:
 			if tx, ok := transaction.(backend.SQLTransaction); ok {
-				err = tx.RunSQL(ctx, operation.index)
+				err = tx.RunSQL(ctx, operation.intentIndex)
 			} else {
 				err = backend.NewCapabilityError("run_sql", "transaction cannot execute sealed SQL", nil)
 			}
@@ -721,7 +728,11 @@ func executeLoadedMigrationBody(
 		}
 		if err != nil {
 			category, code := operationErrorClass(err)
-			return migrationError(category, code, direction, migration, operation.index, operation.operation.Kind(), err)
+			source := migration.Operations[operation.index]
+			if _, separated := source.(SeparateDatabaseAndState); separated {
+				err = fmt.Errorf("database operation %d (%s): %w", operation.intentIndex, operation.operation.Kind(), err)
+			}
+			return migrationError(category, code, direction, migration, operation.index, source.Kind(), err)
 		}
 		if err := ctx.Err(); err != nil {
 			return migrationError(
@@ -730,7 +741,7 @@ func executeLoadedMigrationBody(
 				direction,
 				migration,
 				operation.index,
-				operation.operation.Kind(),
+				migration.Operations[operation.index].Kind(),
 				err,
 			)
 		}

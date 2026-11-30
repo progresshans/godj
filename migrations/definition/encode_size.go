@@ -87,14 +87,38 @@ func preflightEncodingResources(producer Producer, migration migrations.Migratio
 		}
 	}
 
-	for index, operation := range migration.Operations {
-		path := fmt.Sprintf("migration.operations[%d]", index)
+	return scanner.scanOperations("migration.operations", migration.Operations, 0)
+}
+
+func (scanner *encodingSizeScanner) scanOperations(ownerPath string, operations []migrations.Operation, depth int) error {
+	if len(operations) > MaxOperationsPerMigration-scanner.operations {
+		return encodeFailure(ownerPath, "operations_per_migration resource limit exceeded")
+	}
+	scanner.operations += len(operations)
+	for index, operation := range operations {
+		path := fmt.Sprintf("%s[%d]", ownerPath, index)
 		if index != 0 {
 			if err := scanner.addStructural(path, 1); err != nil {
 				return err
 			}
 		}
 		switch value := operationValue(operation).(type) {
+		case migrations.SeparateDatabaseAndState:
+			if depth >= MaxJSONDepth/2 {
+				return encodeFailure(path, "separated operation depth exceeds the definition limit")
+			}
+			if err := scanner.addStructural(path, uint64(len(`{"app_label":"","database_operations":[],"kind":"separate_database_and_state","state_operations":[]}`))); err != nil {
+				return err
+			}
+			if err := scanner.addString(path+".app_label", value.AppLabel); err != nil {
+				return err
+			}
+			if err := scanner.scanOperations(path+".database_operations", value.DatabaseOperations, depth+1); err != nil {
+				return err
+			}
+			if err := scanner.scanOperations(path+".state_operations", value.StateOperations, depth+1); err != nil {
+				return err
+			}
 		case migrations.RunSQL:
 			if err := scanner.scanRunSQL(path, value); err != nil {
 				return err
@@ -181,6 +205,7 @@ func preflightEncodingResources(producer Producer, migration migrations.Migratio
 }
 
 type encodingSizeScanner struct {
+	operations int
 	lowerBound uint64
 }
 
