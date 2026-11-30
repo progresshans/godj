@@ -20,7 +20,7 @@ Helpdesk 기간별 기한 집계의 `helpdesk_deadline_calendar`는 보존한 Ti
 두 역할의 실제 generated HTTP와 대조한다. `generated_deadline_calendar_wire`는 기간 enum, 날짜와 offset-bearing
 instant의 별도 query 형식, 정확한 int64·Date/DateTime·required nullable 값·오류 응답·단일 요청을 검사한다.
 외부 RFC3339Nano decoder가 offset과 submicrosecond를 보존하는 범위와 실제 서버의 UTC microsecond 계약을 구분한다.
-기존 여섯 profile 재생성·독립 build·HTTP 실행은 같은 부모 검증에서 요구하며, 기간 확장의 실제 실행은
+프로필별 재생성·독립 build·HTTP 실행은 같은 부모 검증에서 요구하며, 기간 확장의 실제 실행은
 [TEST_EVIDENCE](../../../docs/status/TEST_EVIDENCE.md)에 기록하기 전까지 완료로 간주하지 않는다.
 
 `helpdesk_zoned_deadline_calendar`는 원래 여섯 Ticket을 보존하고 due_at fixture만 별도 PATCH로 준비한다.
@@ -33,7 +33,7 @@ instant의 별도 query 형식, 정확한 int64·Date/DateTime·required nullabl
 Helpdesk 비용 미리보기의 `helpdesk_cost_preview`는 보존한 Ticket 응답을 표준 라이브러리 유리수로 계산해
 정확한 결과·NULL·음수/zero 배율·최소값·순서·페이지/총수를 실제 generated HTTP와 읽기 전용 역할에서 대조한다.
 `generated_cost_preview_wire`는 문자열 query·원본보다 큰 exact 결과·큰 int64·required nullable 출력·잘못된 응답과
-403/plain 500의 단일 요청을 검사한다. 원본 문서 여섯 profile과 고정 생성물을 함께 검증하며 실행 상태는 TEST_EVIDENCE를 따른다.
+403/plain 500의 단일 요청을 검사한다. 프로필별 원본 문서와 고정 생성물을 함께 검증하며 실행 상태는 TEST_EVIDENCE를 따른다.
 
 Helpdesk 라벨 사용 현황의 `helpdesk_label_usage` receipt는 보존한 Ticket 응답의 라벨 ID·closed·numeric 값에서
 독립적으로 집계를 계산한다. 각 present 비용에 factor/delta를 적용한 뒤 표준 라이브러리 유리수로 합산해
@@ -83,7 +83,7 @@ Helpdesk summary는 같은 generated 응답에 `expected_cost_total`·`effort_av
 `testdata/client`에는 framework module을 import하거나 replace하는 연결이 없다. 생성기와 client runtime 버전은
 그 디렉터리의 `go.mod`·`go.sum`이 고정한다. 네트워크를 사용하는 의존성 준비는 `make api-client-dependencies`가 소유하며,
 부모 테스트의 생성·build는 준비된 module cache를 사용해 offline으로 실행한다.
-SDK build는 `-trimpath`를 사용한다. 새 임시 module에서 빌드한 뒤 같은 소스의 원래 module에서 여섯 library의
+SDK build는 `-trimpath`를 사용한다. 새 임시 module에서 빌드한 뒤 같은 소스의 원래 module에서 일곱 library의
 `go list` staleness를 확인해 경로가 바뀌어도 compile cache가 재사용되는지 검사한다. 이 조회는 새로 컴파일하지 않는다.
 
 DateTime은 표준 `format: date-time`과 `x-ogen-time-format` RFC3339Nano를 사용한다. 고정 ogen v1.24.0의 기본 encoder가
@@ -217,9 +217,9 @@ schema_update_dir="$(mktemp -d "${TMPDIR:-/tmp}/godj-openapi-update.XXXXXX")"
 go run ./api/openapi/consumertest/testdata/export -out "$schema_update_dir/specs"
 ```
 
-명령은 실제 API adapter와 builtin authentication profile에서 `articlebearer.json`, `articlesession.json`,
+명령은 실제 API adapter와 builtin authentication profile에서 `articlebearer.json`, `articlesession.json`, `articlev2session.json`,
 `helpdesksession.json`, `identitysession.json`, `identitybearer.json`, `accountsession.json`을 구성한다. 격리된 메모리 SQLite와 실제 선택 계정 owner를 사용한다. Runtime 생성의 제한된 dummy hash 준비 외에 서버·migration·credential 검증·권한 callback·메일 전송을 실행하지 않는다.
-여섯 문서의 구성이 모두 성공한 뒤 파일을 쓰며 기존 파일은 덮어쓰지 않는다. 파일 쓰기 자체가 실패하면 해당 임시 디렉터리를
+일곱 문서의 구성이 모두 성공한 뒤 파일을 쓰며 기존 파일은 덮어쓰지 않는다. 파일 쓰기 자체가 실패하면 해당 임시 디렉터리를
 확인한 뒤 새 빈 디렉터리에서 다시 실행한다. `testdata` 아래의 유지보수 명령이므로 기본 `go test ./...` 대상에는 포함되지 않는다.
 
 ## 검토할 생성물 준비
@@ -238,8 +238,10 @@ mkdir "$schema_update_dir/generated"
   set -eu
   cd "$schema_update_dir/client"
   export GOENV=off GOWORK=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly
-  for profile in articlebearer articlesession helpdesksession identitysession identitybearer accountsession; do
-    go tool ogen -loglevel warn -config ogen.yml \
+  for profile in articlebearer articlesession articlev2session helpdesksession identitysession identitybearer accountsession; do
+    schema_config=ogen.yml
+    if [ "$profile" = articlev2session ]; then schema_config=ogen-articlev2.yml; fi
+    go tool ogen -loglevel warn -config "$schema_config" \
       -target "$schema_update_dir/generated/$profile" -package "$profile" "specs/$profile.json"
     rm -rf "$schema_update_dir/client/$profile"
     cp -R "$schema_update_dir/generated/$profile" "$schema_update_dir/client/$profile"
@@ -250,17 +252,18 @@ mkdir "$schema_update_dir/generated"
 cmp "$schema_client_dir/go.mod" "$schema_update_dir/client/go.mod"
 cmp "$schema_client_dir/go.sum" "$schema_update_dir/client/go.sum"
 cmp "$schema_client_dir/ogen.yml" "$schema_update_dir/client/ogen.yml"
+cmp "$schema_client_dir/ogen-articlev2.yml" "$schema_update_dir/client/ogen-articlev2.yml"
 diff -ru "$schema_client_dir/specs" "$schema_update_dir/client/specs"
 ```
 
-`diff`의 종료 코드 1은 차이가 있다는 뜻이다. 여섯 generated package도 각각 `diff -ru`로 비교하여
+`diff`의 종료 코드 1은 차이가 있다는 뜻이다. 일곱 generated package도 각각 `diff -ru`로 비교하여
 operation·필드·null/생략·응답 타입의 변경이 의도와 맞는지 확인한다. 생성 파일을 직접 고쳐 차이를 맞추지 않는다.
 새 API 의미에 따라 `cmd/consumer`의 HTTP 호출이나 확인 항목을 바꿔야 한다면 그 변경도 별도로 구현하고 검토한다.
 생성기·의존성 버전 변경은 이 문서 갱신과 구별해서 `go.mod`·`go.sum`·`ogen.yml`을 검토한다.
 
 ## 확정한 파일 반영과 검증
 
-검토를 마친 뒤 아래 명령은 문서 여섯 개와 generated package 여섯 개만 반영한다.
+검토를 마친 뒤 아래 명령은 문서 일곱 개와 generated package 일곱 개만 반영한다.
 기존 package 안에 예상하지 않은 파일이나 symlink가 있으면 중단한다. 생성기가 제거한 파일도 반영되도록 package를 교체한다.
 
 ```sh
@@ -270,7 +273,7 @@ import shutil
 import sys
 
 destination, candidate = map(Path, sys.argv[1:])
-profiles = ('articlebearer', 'articlesession', 'helpdesksession', 'identitysession', 'identitybearer', 'accountsession')
+profiles = ('articlebearer', 'articlesession', 'articlev2session', 'helpdesksession', 'identitysession', 'identitybearer', 'accountsession')
 for root in (destination, candidate):
     for profile in profiles:
         package = root / profile
@@ -366,3 +369,5 @@ storage 오류의 단일 요청 처리를 검증한다. 합성 wire 응답은 na
 정수 basis point를 표준 라이브러리로 계산해 대조하며, `min_open_basis_points`의 6666/6667 경계·0..10000 범위와
 필터 뒤 total/행을 확인한다. Wire 검사는 필수 필드 누락·NULL/소수·범위 초과와 query echo 오류를 별도로 거부한다.
 Client는 실제 export schema와 고정 ogen으로 다시 생성하며 native HTTP 검증 상태는 TEST_EVIDENCE를 따른다.
+
+버전별 Article 소비자는 세션으로 `/api/v2/openapi.json`을 읽고, 그 문서와 일치하는 설정에서 목록 GET 하나를 생성한다. 두 번째 페이지까지 필수 `page`·`page_size`, 행과 버전별 링크를 검사한다. 상세·쓰기 경로는 기존 SDK와 두 DB의 네이티브 API 검증이 담당한다. [생성 범위](testdata/client/ogen-articlev2.yml) · [외부 클라이언트](testdata/client/cmd/consumer/article_version.go)

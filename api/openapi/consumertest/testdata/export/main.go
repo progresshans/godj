@@ -96,6 +96,17 @@ func documents(ctx context.Context) (files []schemaFile, err error) {
 			return nil, fmt.Errorf("describe %s API: %w", profile.name, err)
 		}
 		files = append(files, schemaFile{name: profile.name + ".json", data: document.Bytes()})
+		if profile.name == "articlesession" {
+			v2, err := application.Version("v2")
+			if err != nil {
+				return nil, err
+			}
+			versioned, err := v2.OpenAPI()
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, schemaFile{name: "articlev2session.json", data: versioned.Bytes()})
+		}
 	}
 	helpdeskFile, err := helpdeskDocument(ctx, backend, guard, session)
 	if err != nil {
