@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,9 @@ from helpdesk_browser import result_document
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "examples/article/testdata/browser/explorer_probe.js"
+VERSION_PROBE = PROBE.with_name("version_client_probe.js")
 SCHEMA = ROOT / "api/openapi/consumertest/testdata/client/specs/articlesession.json"
+SDK = ROOT / "examples/article/browser-client"
 PACKAGE = "github.com/progresshans/godj/examples/article/internal/siteapp"
 TEST = "TestArticleExplorerInChromium"
 
@@ -39,7 +42,9 @@ def require(condition, message):
 
 def execute(tools, output, fixture):
     require(re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}", fixture["origin"]), "expected the local Article fixture")
-    require(set(fixture) == {"origin", "editor", "reader"}, "unexpected fixture configuration")
+    require(set(fixture) == {"origin", "editor", "reader", "assets"}, "unexpected fixture configuration")
+    assets = Path(fixture["assets"]).resolve(strict=True)
+    require(assets.is_dir() and not list(assets.iterdir()), "expected the independent browser app's empty build directory")
     output.mkdir(exist_ok=True, parents=True)
     require(not (output / "browser.json").exists(), "browser evidence already exists")
     modules = tools.resolve(strict=True) / "node_modules"
@@ -59,8 +64,6 @@ def execute(tools, output, fixture):
         config.write_text(json.dumps({"browser": {"browserName": "chromium", "isolated": True,
             "launchOptions": {"executablePath": chromium, "headless": True}, "contextOptions": {"viewport": {"width": 1440, "height": 1000}}},
             "outputDir": str(scratch), "outputMode": "stdout", "timeouts": {"action": 10000, "navigation": 20000}}))
-        probe = scratch / "run.js"
-        probe.write_text("async (page) => (" + PROBE.read_text() + ")(page, " + json.dumps(fixture) + ")")
 
         def browser(*args):
             completed = subprocess.run(["node", str(cli), "-s=" + name, *map(str, args)], cwd=scratch,
@@ -76,11 +79,27 @@ def execute(tools, output, fixture):
                 raise ValueError("Chromium " + str(args[0]) + " failed: " + detail)
             return text
 
+        def probe(source, options):
+            script = scratch / "run.js"
+            script.write_text("async (page) => (" + source.read_text() + ")(page, " + json.dumps(options) + ")")
+            return result_document(browser("run-code", "--filename", script))
+
         try:
             browser("open", fixture["origin"] + "/admin/login/", "--config=" + str(config))
             browser("snapshot")
-            result = result_document(browser("run-code", "--filename", probe))
+            result = probe(PROBE, {k: fixture[k] for k in ("origin", "editor", "reader")})
             require(result["browser_version"] == expected, "actual Chromium version differs")
+            versions = probe(VERSION_PROBE, {"phase": "prepare"})
+            (output / "openapi-v1.json").write_bytes(versions.pop("v1_document").encode("utf-8"))
+            (assets / "openapi.json").write_bytes(versions.pop("document").encode("utf-8"))
+            typescript = Path(os.environ.get("GODJ_BROWSER_TYPESCRIPT_TOOLS", ROOT / "api/openapi/typescript"))
+            package = json.loads(subprocess.check_output(
+                ["node", typescript / "verify-client.mjs", ROOT, assets, "article"], cwd=ROOT, text=True, timeout=150))
+            require(package["schema_sha256"] == digest(assets / "openapi.json"), "package did not use the live v2 schema")
+            for name, artifact in (("openapi.json", "openapi-v2.json"), ("client.tgz", "client.tgz"), ("consumer.js", "consumer.js")):
+                shutil.copyfile(assets / name, output / artifact)
+            result["versions"] = versions | probe(VERSION_PROBE, {"phase": "consume", "v1_id": versions["v1_id"]})
+            result["package"] = package
             browser("snapshot")
             browser("screenshot", "--filename=" + str(output / "desktop.png"))
             browser("resize", "390", "844")
@@ -99,19 +118,28 @@ def execute(tools, output, fixture):
     for screenshot in ("desktop.png", "mobile.png"):
         require((output / screenshot).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "missing screenshot")
     receipt = {"source_checkout": git("HEAD"), "source_tree": git("HEAD^{tree}"), "cli_version": cli_version, "core_version": core_version,
-               "probe_sha256": digest(PROBE), "browser_closed": True, "mobile_form": True,
-               "files": {p: digest(output / p) for p in ("openapi.json", "desktop.png", "mobile.png")}, **result}
+               "probe_sha256": digest(PROBE), "version_probe_sha256": digest(VERSION_PROBE), "browser_closed": True, "mobile_form": True,
+               "files": {p: digest(output / p) for p in ("openapi.json", "openapi-v1.json", "openapi-v2.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png")}, **result}
     (output / "browser.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
 def verify(output):
     row, receipt = read(output / "native.json"), read(output / "browser.json")
     require((receipt["source_checkout"], receipt["source_tree"]) == (git("HEAD"), git("HEAD^{tree}")), "browser executed a different tree")
-    require(receipt["probe_sha256"] == digest(PROBE) and receipt["browser_closed"] is True and receipt["mobile_form"] is True,
+    require(receipt["probe_sha256"] == digest(PROBE) and receipt["version_probe_sha256"] == digest(VERSION_PROBE) and
+            receipt["browser_closed"] is True and receipt["mobile_form"] is True,
             "browser run is incomplete")
-    require(set(receipt["files"]) == {"openapi.json", "desktop.png", "mobile.png"} and
+    require(set(receipt["files"]) == {"openapi.json", "openapi-v1.json", "openapi-v2.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
             all(digest(output / p) == wanted for p, wanted in receipt["files"].items()), "browser files differ")
     require((output / "openapi.json").read_bytes() == SCHEMA.read_bytes(), "served schema differs from the SDK input")
+    require((output / "openapi-v2.json").read_bytes() == SCHEMA.with_name("articlev2session.json").read_bytes() and
+            read(output / "openapi-v1.json")["info"]["version"] == "v1", "wrong version document")
+    package, versions = receipt["package"], receipt["versions"]
+    require(package["name"] == "@godj-example/article-client" and package["operations"] == read(SDK / "operations.json") and
+            package["operations_sha256"] == digest(SDK / "operations.json") and package["source_sha256"] == digest(SDK / "src/client.ts") and
+            package["schema_sha256"] == digest(output / "openapi-v2.json") and package["package_sha256"] == digest(output / "client.tgz") and
+            package["bundle_sha256"] == digest(output / "consumer.js") and package["wire_checks"] ==
+            ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields"], "installed browser package differs")
     reference = read(ROOT / "api/openapi/browse/testdata/session-forms-drf318.json")
     require(receipt["guest"] == [reference["anonymous_status"]] * 2 and receipt["roles"] == reference["roles"] and
             receipt["missing_csrf"] == {"status": 403, "code": "csrf_rejected"}, "browser and DRF form or admission outcomes differ")
@@ -119,7 +147,14 @@ def verify(output):
     ids = [edited["id"], removed, paging]
     require(all(type(value) is int and value > 0 for value in ids) and len(set(ids)) == 3 and
             edited["title"] == "Article from API explorer" and edited["published"] is True and edited["summary"] is None and
-            row == {k: edited[k] for k in ("id", "title", "published", "summary")} | {"total": 1}, "wrong persisted Article")
+            row["rows"][edited["title"]] == edited["id"], "wrong persisted Article")
+    sdk = versions["sdk"]
+    v1, v2 = row["rows"]["Version one from explorer"], row["rows"]["Version two from installed client"]
+    require(row["total"] == len(row["rows"]) == len(set(row["rows"].values())) == 3 and
+            versions["versions"] == ["v1", "v2", "Unversioned"] and versions["v1_id"] == sdk["v1_id"] == str(v1) and
+            sdk["v2_id"] == str(v2) and versions["location"] == f"/api/v1/articles/{v1}/" and sdk["location"] == f"/api/v2/articles/{v2}/" and
+            sdk["pages"] == ["1", "2"] and sdk["count"] == "3" and versions["v1_status"] == versions["v2_status"] == sdk["denied"] == 429 and
+            versions["retry_after"] == sdk["retry_after"] == "60", "versioned HTTP, generated client or durable rows differ")
     articles = "/api/articles/"
     detail, discarded = articles + str(edited["id"]) + "/", articles + str(removed) + "/"
     expected = [("reader", "GET", articles, 200), ("reader", "POST", articles, 403), ("editor", "POST", articles, 400),

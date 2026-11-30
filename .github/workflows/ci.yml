@@ -466,6 +466,7 @@ jobs:
         env:
           GODJ_BROWSER_TOOLS: ${{ runner.temp }}/helpdesk-browser-tools
           GODJ_BROWSER_EVIDENCE: ${{ runner.temp }}/article-api-browser
+          GODJ_BROWSER_TYPESCRIPT_TOOLS: ${{ runner.temp }}/godj-typescript-tools
         run: |
           set -o pipefail
           mkdir "$GODJ_BROWSER_EVIDENCE"

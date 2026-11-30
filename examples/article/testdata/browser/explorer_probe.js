@@ -17,9 +17,13 @@ async (page, fixture) => {
       page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/admin/login/" && response.status() === 302),
       page.getByRole("button", {name: "Sign in", exact: true}).click(),
     ]);
-    const loading = page.waitForResponse(response => response.url() === origin + raw && response.request().resourceType() === "fetch");
+    const loading = page.waitForResponse(response => response.url() === origin + "/api/v1/openapi.json" && response.request().resourceType() === "fetch");
     roles[role].html = (await page.goto(origin + docs)).status();
-    const fetched = await loading;
+    check((await loading).ok() && await page.getByLabel("API document").inputValue() === "/api/v1/openapi.json",
+      "The explorer did not select the default version.");
+    const switching = page.waitForResponse(response => response.url() === origin + raw && response.request().resourceType() === "fetch");
+    await page.getByLabel("API document").selectOption(raw);
+    const fetched = await switching;
     check(fetched.ok(), "Published document did not load for " + role);
     await page.getByRole("button", {name: "Send request", exact: true}).waitFor();
     check((await page.getByRole("link", {name: "OpenAPI JSON"}).getAttribute("href")) === raw, "Wrong raw document link.");

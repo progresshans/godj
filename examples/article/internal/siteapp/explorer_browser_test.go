@@ -7,11 +7,15 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/db/sqlite"
 	"github.com/progresshans/godj/examples/article/articleapp"
@@ -82,12 +86,30 @@ func TestArticleExplorerInChromium(t *testing.T) {
 		t.Fatal(err)
 	}
 	provisionExplorerReader(t, backend, editor, reader)
-	site, err := New(t.Context(), NewConfig(backend).WithLoopbackAuthentication())
+	quota, err := api.NewAccountThrottle(api.AccountThrottleConfig{
+		Requests: 6, Period: time.Minute, MaxEntries: 24, Clock: func() time.Time { return time.Unix(100, 0) },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := newSiteAppTestServer(t, site)
-	config, err := json.Marshal(map[string]string{"origin": server.URL, "editor": editor, "reader": reader})
+	site, err := New(t.Context(), NewConfig(backend).WithLoopbackAuthentication().WithArticleCreationThrottle(quota))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assets := t.TempDir()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /__article_client/index.html", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'")
+		_, _ = fmt.Fprint(w, `<!doctype html><title>Independent Article client</title><script src="consumer.js"></script>`)
+	})
+	mux.HandleFunc("GET /__article_client/consumer.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		http.ServeFile(w, r, filepath.Join(assets, "consumer.js"))
+	})
+	mux.Handle("/", site)
+	server := newSiteAppTestServer(t, mux)
+	config, err := json.Marshal(map[string]string{"origin": server.URL, "editor": editor, "reader": reader, "assets": assets})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,14 +132,22 @@ func checkExplorerRows(t *testing.T, ctx context.Context, backend *sqlite.Backen
 		t.Fatal(err)
 	}
 	page, err := repository.List(ctx, articleapp.ListOptions{Limit: 10})
-	if err != nil || page.Total != 1 || len(page.Articles) != 1 {
+	if err != nil || page.Total != 3 || len(page.Articles) != 3 {
 		t.Fatal("unexpected durable Article count", page.Total, err)
 	}
-	row := page.Articles[0]
-	if row.ID <= 0 || row.Title != "Article from API explorer" || !row.Published || row.Summary != nil {
-		t.Fatal("the browser's edited Article was not committed")
+	rows := make(map[string]int64)
+	for _, row := range page.Articles {
+		published := row.Title == "Article from API explorer"
+		if row.ID <= 0 || row.Summary != nil || row.Published != published ||
+			(!published && row.Title != "Version one from explorer" && row.Title != "Version two from installed client") {
+			t.Fatal("the browser or installed client committed an unexpected Article")
+		}
+		rows[row.Title] = row.ID
 	}
-	receipt, err := json.Marshal(map[string]any{"id": row.ID, "title": row.Title, "published": row.Published, "summary": row.Summary, "total": page.Total})
+	if len(rows) != 3 {
+		t.Fatal("durable titles are duplicated")
+	}
+	receipt, err := json.Marshal(map[string]any{"rows": rows, "total": page.Total})
 	if err != nil {
 		t.Fatal(err)
 	}
