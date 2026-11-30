@@ -326,12 +326,21 @@ class ProjectReferenceReaderTests(unittest.TestCase):
         target = self.directory / 'project-reload-darwin-arm64-race-2'
         path = target / 'darwin-native-sqlite-inputs.json'
         record = document(path)
-        for mutation in ('duplicate', 'missing', 'hash', 'arch', 'cgo'):
+        mutations = ['duplicate', 'missing', 'misclassified', 'hash', 'arch', 'cgo']
+        if record['other_test_files']:
+            mutations.append('missing-omitted')
+        for mutation in mutations:
             changed = copy.deepcopy(record)
             if mutation == 'duplicate':
                 changed['inactive_go_files'].append(changed['product_go_files'][0])
             elif mutation == 'missing':
+                changed['tests'].pop(darwin_boundary.SQLITE_TEST_FILES[0])
+            elif mutation == 'missing-omitted':
                 changed['other_test_files'].pop()
+            elif mutation == 'misclassified':
+                name = darwin_boundary.SQLITE_TEST_FILES[0]
+                changed['tests'].pop(name)
+                changed['other_test_files'].append(name)
             elif mutation == 'arch':
                 changed['goarch'] = 'amd64'
             elif mutation == 'cgo':

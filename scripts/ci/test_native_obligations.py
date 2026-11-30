@@ -4,6 +4,7 @@ from collections import Counter
 from copy import deepcopy
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 import tempfile
@@ -165,14 +166,20 @@ class NativeObligationsTests(unittest.TestCase):
                 sqlite_test_inputs(package, {'../outside_test.go'})
 
     def test_intel_sqlite_requires_the_active_sources_for_its_own_coordinate(self):
-        from darwin_boundary import SQLITE_TEST_FILES, expected_sqlite_inputs, verify_sqlite_inputs
+        from darwin_boundary import SQLITE_TEST_FILES, expected_sqlite_inputs, sqlite_listing, verify_sqlite_inputs
 
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             path = directory / 'darwin-native-sqlite-inputs.json'
             for mode in ('normal', 'cgo0'):
                 original = expected_sqlite_inputs('amd64', mode)
-                self.assertEqual(set(original['tests']), set(SQLITE_TEST_FILES))
+                env = {**os.environ, 'GOOS': 'darwin', 'GOARCH': 'amd64', 'CGO_ENABLED': '0' if mode == 'cgo0' else '1'}
+                listing = sqlite_listing(mode, env)
+                active = set(listing.get('TestGoFiles', []) + listing.get('XTestGoFiles', []))
+                kept, omitted = set(original['tests']), set(original['other_test_files'])
+                self.assertEqual(kept | omitted, active)
+                self.assertTrue(kept.isdisjoint(omitted))
+                self.assertEqual(kept, set(SQLITE_TEST_FILES) if omitted else active)
                 path.write_text(json.dumps(original))
                 verify_sqlite_inputs(directory, mode, 'amd64')
                 for field, wrong in [('goarch', 'arm64'), ('goos', 'linux'), ('mode', 'race'),
