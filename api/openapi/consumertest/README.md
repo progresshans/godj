@@ -41,9 +41,12 @@ Helpdesk 라벨 사용 현황의 `helpdesk_label_usage` receipt는 보존한 Tic
 적용하고 정확한 분수 합계를 독립적으로 half-even 반올림한다. 중간 반올림과 최종 반올림을 구분하며 Decimal 0.1/0.3,
 음수·±0·기본값과 required nullable 조정 시간을 대조한다. 별도의 사용하지 않은 라벨을 함께 준비해 all/used/unused·끝난 페이지·NULL/0,
 조회 전용 권한과 query 거부를 실제 generated HTTP로 확인하고 조회 전후 Label·Ticket 응답을 비교한다.
+선택적 페이지 번호는 생략 여부와 실제 값을 구분한다. 외부 Go 소비자가 빈 페이지에서 이전 번호를 읽는 경우와 잘못된 null·범위를 거부하는 경우도 검사한다.
 `generated_label_usage_wire`는 exact Decimal query·int64·required 비용/시간 배율과 divisor, nullable Decimal/Float/Duration·범위·잘못된 응답과
 403/plain 500의 단일 전송을 검사한다. 두 권한의 개별 누락, 물리적인 외부 Category 연결과 snapshot/cursor 실패·audit 보존은
 Helpdesk 양 DB suite가 소유한다. 생성 코드만 있거나 synthetic wire가 성공한 것을 native 검증으로 계산하지 않는다.
+
+Hosted integration 작업은 자식 프로세스가 출력한 검증 이름과 race 모드를 검사하고 DB 상태를 대조한 뒤 같은 원본을 `openapi-client.json`으로 게시한다. 일반·race·CGO=0 실행은 각자의 portable artifact에서 확인할 수 있다.
 
 Helpdesk report status의 `helpdesk_report_status` receipt는 기존 fixture의 보고서 생성/변경 응답과 보존한 Ticket에서
 독립적으로 completion/closure/matched를 계산한다. 실제 read-only 권한의 generated HTTP로 all/same/different·기본값·
