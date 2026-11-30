@@ -19,6 +19,8 @@ Apple Silicon에서 고정 CPython 3.14.10·Django 6.1을 SQLite 3.53.1과 Postg
 
 [PR #22](https://github.com/progresshans/godj/pull/22)의 제출 `e644fccd`와 병합 커밋 `354f83e9`의 트리는 같다. PR 실행 46411114753에서 Linux 124개와 macOS 7개 작업이 모두 통과했다. 전체 경과 시간은 1시간 18분 17초, 러너 점유 시간 합은 38시간 31분 55초였다. 관련 원본 17개의 출처와 해시, 필수 테스트 실행 78건을 대조했다. [SQLite](https://github.com/progresshans/godj/actions/runs/46411114753/artifacts/15376747860) · [PostgreSQL과 두 Django 관측](https://github.com/progresshans/godj/actions/runs/46411114753/artifacts/15376301008) · [외부 CLI](https://github.com/progresshans/godj/actions/runs/46411114753/artifacts/15375322022) · [main full 실행](https://github.com/progresshans/godj/actions/runs/46423708029)
 
+병합 커밋의 main full 첫 시도에서는 macOS 26 race의 `missing-generated-file`이 2분 후 중단됐다. 같은 검사에 이전 두 main 실행에서는 각각 85.8초·89.46초가 걸렸다. 이번 첫 시도는 중단 전 컴파일 단계를 기록하지 않았다. 재현 원본을 기준으로 세 거부 사례를 각각 필수 관측에 넣고 선언 빌드 준비 진단을 연결했다. [실패 작업](https://github.com/progresshans/godj/actions/runs/46423708029/job/141865231499) · [실패 원본](https://github.com/progresshans/godj/actions/runs/46423708029/artifacts/15384307985) · [같은 커밋의 재실행](https://github.com/progresshans/godj/actions/runs/46423708029/attempts/2)
+
 ## M1의 물리 변경과 역사 상태
 
 `SeparateDatabaseAndState`의 기준 결과는 Apple Silicon에서 CPython 3.14.10·Django 6.1·SQLite 3.53.1로 생성했다. 직접 작성한 물리 DDL과 역사 `AddField`가 한 열을 만들고, 후속 데이터 작업이 논리 필드로 실제 행을 갱신했다. 중간 오류·재접속, 적용·역적용·재적용의 열 목록, 모델 필드와 물리 이름, 실제 행을 여섯 시점에서 기록했다. [실제 Django 관측기](../../conformance/runners/django/migration_data_fixture/separate_state.py) · [관측 결과](../../internal/migrationdefaulttest/testdata/separate-state-django61.json)
