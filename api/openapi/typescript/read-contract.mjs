@@ -3,6 +3,9 @@ import { parseTree } from "jsonc-parser";
 const schemaRoot = "#/components/schemas/";
 const int64 = /^-?(?:0|[1-9][0-9]*)$/;
 const comparison = ["minimum", "maximum"];
+const annotations = new Set(["title", "description", "default", "examples", "example", "deprecated", "readOnly", "writeOnly"]);
+const facets = new Set(["type", "format", "$ref", "anyOf", "properties", "additionalProperties", "required", "items",
+  "minItems", "maxItems", "minimum", "maximum", "enum", "pattern", "minLength", "maxLength"]);
 
 class NumericToken {
   constructor(text) { this.text = text; }
@@ -50,28 +53,30 @@ function lengthBounds(source, keys, path) {
 // Compile the OpenAPI shapes used by these responses. Local component names
 // stay references so repeated models share one plan.
 function shape(source, path, useModel) {
-  if (!source || typeof source !== "object") throw new Error(`Missing schema at ${path}`);
+  if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error(`Missing schema at ${path}`);
+  const keys = Object.keys(source).filter(key => !annotations.has(key) && !key.startsWith("x-"));
+  for (const key of keys) if (!facets.has(key)) throw new Error(`Unsupported ${key} at ${path}`);
+  if (source.enum !== undefined && source.type !== "string") throw new Error(`Unsupported enum at ${path}`);
   if (source.$ref !== undefined) {
-    if (typeof source.$ref !== "string" || !source.$ref.startsWith(schemaRoot) || Object.keys(source).length !== 1) {
+    if (typeof source.$ref !== "string" || !source.$ref.startsWith(schemaRoot) || keys.length !== 1) {
       throw new Error(`Unsupported schema reference at ${path}`);
     }
     const name = source.$ref.slice(schemaRoot.length);
     useModel(name);
     return { kind: "ref", name };
   }
-  for (const key of ["allOf", "oneOf", "not", "if", "patternProperties", "unevaluatedProperties", "prefixItems", "const"]) {
-    if (Object.hasOwn(source, key)) throw new Error(`Unsupported ${key} at ${path}`);
-  }
   if (source.anyOf !== undefined) {
     const alternatives = source.anyOf;
-    if (!Array.isArray(alternatives) || alternatives.length !== 2 || alternatives.filter(s => s.type === "null").length !== 1) {
+    if (keys.length !== 1 || !Array.isArray(alternatives) || alternatives.length !== 2 || alternatives.filter(s => s.type === "null").length !== 1) {
       throw new Error(`Expected a nullable value at ${path}`);
     }
     return { kind: "nullable", item: shape(alternatives.find(s => s.type !== "null"), path, useModel) };
   }
   switch (source.type) {
     case "object": {
-      if (source.additionalProperties !== false || !source.properties) throw new Error(`Expected a closed object at ${path}`);
+      if (source.additionalProperties !== false || !source.properties || typeof source.properties !== "object" || Array.isArray(source.properties)) {
+        throw new Error(`Expected a closed object at ${path}`);
+      }
       const fields = Object.fromEntries(Object.entries(source.properties).map(([key, child]) =>
         [key, shape(child, `${path}.${key}`, useModel)]));
       const required = source.required ?? [];
@@ -93,6 +98,7 @@ function shape(source, path, useModel) {
       return plan;
     }
     case "string": {
+      if (source.format !== undefined) throw new Error(`Unsupported string format at ${path}`);
       const plan = { kind: "string", ...lengthBounds(source, ["minLength", "maxLength", "x-godj-max-bytes"], path) };
       if (source.enum !== undefined) {
         if (!Array.isArray(source.enum) || source.enum.some(v => typeof v !== "string")) throw new Error(`Invalid string enum at ${path}`);
@@ -103,6 +109,18 @@ function shape(source, path, useModel) {
         plan.pattern = source.pattern;
       }
       if (source["x-godj-no-nul"] === true) plan.noNul = true;
+      const decimal = source["x-godj-decimal"];
+      if (decimal && Object.hasOwn(decimal, "maxSignificantDigits")) {
+        if (decimal.representation !== "canonical-decimal-string") throw new Error(`Unsupported decimal representation at ${path}`);
+        const limits = ["maxSignificantDigits", "minimumAdjustedExponent", "maximumAdjustedExponent"]
+          .map(key => Number(numberText(decimal[key], true, path)));
+        if (!limits.every(Number.isSafeInteger) || limits[0] < 1 || limits[1] > limits[2]) throw new Error(`Invalid decimal limits at ${path}`);
+        plan.decimal = { digits: limits[0], minExponent: limits[1], maxExponent: limits[2] };
+      }
+      if (source["x-godj-duration"] !== undefined) {
+        if (source["x-godj-duration"] !== "normalized-days-and-microseconds") throw new Error(`Unsupported duration at ${path}`);
+        plan.duration = true;
+      }
       return plan;
     }
     case "boolean":

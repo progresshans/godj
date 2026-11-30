@@ -6,7 +6,8 @@ type Shape =
   | { kind: "object"; fields: Record<string, Shape>; required: string[] }
   | { kind: "array"; item: Shape; minItems?: number; maxItems?: number }
   | { kind: "int64" | "double"; minimum?: string; maximum?: string }
-  | { kind: "string"; enum?: string[]; pattern?: string; minLength?: number; maxLength?: number; "x-godj-max-bytes"?: number; noNul?: boolean }
+  | { kind: "string"; enum?: string[]; pattern?: string; minLength?: number; maxLength?: number; "x-godj-max-bytes"?: number; noNul?: boolean;
+      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean }
   | { kind: "boolean" | "null" };
 
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
@@ -51,6 +52,7 @@ function decodeValue(node: JSONNode, schema: Shape, models: ReadContract["models
     case "string": {
       if (node.type !== "string") return wireError(path, "string");
       const value: string = node.value;
+      if (/[\uD800-\uDFFF]/u.test(value)) return wireError(path, "Unicode scalar values");
       if (schema.enum && !schema.enum.includes(value)) return wireError(path, "a declared string value");
       if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) return wireError(path, "the declared string pattern");
       if (schema.minLength !== undefined || schema.maxLength !== undefined) {
@@ -60,6 +62,19 @@ function decodeValue(node: JSONNode, schema: Shape, models: ReadContract["models
       if (schema.noNul && value.includes("\0")) return wireError(path, "a string without NUL");
       const bytes = schema["x-godj-max-bytes"];
       if (bytes !== undefined && utf8.encode(value).length > bytes) return wireError(path, "the declared byte length");
+      if (schema.decimal) {
+        const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
+        const digits = whole! + fraction;
+        const first = digits.search(/[1-9]/);
+        if (first >= 0) {
+          const exponent = whole!.length - first - 1;
+          const significant = digits.slice(first).replace(/0+$/, "").length;
+          if (significant > schema.decimal.digits || exponent < schema.decimal.minExponent || exponent > schema.decimal.maxExponent) {
+            return wireError(path, "the declared exact decimal range");
+          }
+        }
+      }
+      if (schema.duration && value.endsWith(".000000")) return wireError(path, "a normalized duration");
       return value;
     }
     case "int64": {
@@ -129,6 +144,7 @@ async function readText(response: Response, maximum: number): Promise<string> {
 async function requestRead(contract: ReadContract, operation: string, query: object, options: ReadOptions) {
   if (!Object.hasOwn(contract.operations, operation)) throw new TypeError("Unknown API operation");
   const route = contract.operations[operation]!;
+  if (!query || typeof query !== "object" || Array.isArray(query)) throw new TypeError("Expected query parameters as an object");
   const origin = options.baseURL ?? globalThis.location?.origin;
   if (!origin) throw new TypeError("A baseURL is required outside a browser");
   const url = new URL(route.path, origin);
@@ -148,6 +164,7 @@ async function requestRead(contract: ReadContract, operation: string, query: obj
   }
   const maximum = options.maxResponseBytes ?? (1 << 20);
   if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > (8 << 20)) throw new RangeError("Invalid maxResponseBytes");
+  options.signal?.throwIfAborted();
   const send = options.fetch ?? globalThis.fetch;
   const response = await send(url, { method: "GET", headers: { Accept: "application/json" },
     credentials: "same-origin", redirect: "error", signal: options.signal ?? null });

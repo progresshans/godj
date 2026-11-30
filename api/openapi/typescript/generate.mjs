@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import openapiTS, { astToString } from "openapi-typescript";
@@ -10,12 +10,24 @@ import { parseDocument, readContract } from "./read-contract.mjs";
 // and components selected for this particular browser application.
 function documentForTypes(source, contract) {
   const paths = {};
+  const auth = new Set();
   for (const { path } of Object.values(contract.operations)) {
-    paths[path] = { get: source.paths[path].get };
+    const get = source.paths[path].get;
+    paths[path] = { get };
+    for (const entry of get.security ?? source.security ?? []) for (const name of Object.keys(entry)) auth.add(name);
   }
   const schemas = Object.fromEntries(Object.keys(contract.models).map(name => [name, source.components.schemas[name]]));
-  return { openapi: source.openapi, info: source.info, paths,
-    components: { schemas, securitySchemes: source.components?.securitySchemes ?? {} } };
+  const securitySchemes = Object.fromEntries([...auth].map(name => [name, source.components.securitySchemes[name]]));
+  const selected = { openapi: source.openapi, info: source.info, paths, components: { schemas, securitySchemes } };
+  function checkReferences(value) {
+    if (!value || typeof value !== "object") return;
+    if (Object.hasOwn(value, "$ref") && !(typeof value.$ref === "string" && value.$ref.startsWith("#/"))) {
+      throw new Error("The browser generator accepts local document references");
+    }
+    for (const child of Object.values(value)) checkReferences(child);
+  }
+  checkReferences(selected);
+  return selected;
 }
 
 function signatures(contract) {
@@ -30,7 +42,11 @@ function signatures(contract) {
 
 export async function generate(input, output, operations) {
   if (!input || !output || !operations.length) throw new Error("Usage: godj-openapi-typescript OPENAPI.json OUTPUT.ts OPERATION_ID...");
-  if (resolve(input) === resolve(output)) throw new Error("Input and generated output paths must differ");
+  const inputInfo = await stat(input);
+  const outputInfo = await stat(output).catch(error => { if (error.code !== "ENOENT") throw error; });
+  if (outputInfo && inputInfo.dev === outputInfo.dev && inputInfo.ino === outputInfo.ino) {
+    throw new Error("Input and generated output paths must differ");
+  }
   const text = await readFile(input, "utf8");
   // Numeric schema bounds need the source token too. A JS number rounds the
   // legal int64 maximum up before the generated client ever receives a response.
