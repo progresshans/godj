@@ -7,7 +7,9 @@ import (
 	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/openapi"
+	"github.com/progresshans/godj/api/viewset"
 	"github.com/progresshans/godj/examples/article/articleapp"
+	articlemodels "github.com/progresshans/godj/examples/article/models"
 	"github.com/progresshans/godj/serializers"
 	"github.com/progresshans/godj/web"
 )
@@ -151,23 +153,19 @@ func (a *Application) buildOperations(authentication api.Authentication) ([]open
 		operation.Route.Handler = handler
 		operations = append(operations, operation)
 	}
-	fullUpdate, err := a.typedUpdate(authentication, serializers.ModeFull, bodyLimits+" Title is required. Omitted published defaults to false. Omitted summary preserves its current value; explicit null clears it.", updateOrder)
+	articles, err := viewset.Model(articlemodels.ArticleObjects, viewset.Config{Namespace: Namespace, Prefix: ListPath},
+		a.updateAction(serializers.ModeFull, bodyLimits+" Title is required. Omitted published defaults to false. Omitted summary preserves its current value; explicit null clears it.", updateOrder),
+		a.updateAction(serializers.ModePartial, bodyLimits+" Only supplied fields change. An empty object is accepted. Explicit null clears summary; an empty string remains distinct from null.", updateOrder),
+		a.bulkCreateAction(endpoint.JSONBody("ArticleCreate", a.body, serializers.ModeFull, bodyLimits)), a.deleteAction(),
+	)
 	if err != nil {
 		return nil, err
 	}
-	partialUpdate, err := a.typedUpdate(authentication, serializers.ModePartial, bodyLimits+" Only supplied fields change. An empty object is accepted. Explicit null clears summary; an empty string remains distinct from null.", updateOrder)
+	router, err := viewset.New(authentication, articles)
 	if err != nil {
 		return nil, err
 	}
-	bulk, err := a.bulkCreateEndpoint(authentication, endpoint.JSONBody("ArticleCreate", a.body, serializers.ModeFull, bodyLimits))
-	if err != nil {
-		return nil, err
-	}
-	remove, err := a.deleteEndpoint(authentication)
-	if err != nil {
-		return nil, err
-	}
-	typed, schemas, err := endpoint.Collect([]endpoint.Endpoint{fullUpdate, partialUpdate, bulk, remove})
+	typed, schemas, err := endpoint.Collect(router.Endpoints())
 	if err != nil {
 		return nil, err
 	}

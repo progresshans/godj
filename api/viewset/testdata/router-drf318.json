@@ -1,0 +1,228 @@
+{
+  "allow": {
+    "detail": [
+      "DELETE",
+      "GET",
+      "HEAD",
+      "OPTIONS",
+      "PATCH",
+      "PUT"
+    ],
+    "list": [
+      "GET",
+      "HEAD",
+      "OPTIONS",
+      "POST"
+    ],
+    "publish": [
+      "OPTIONS",
+      "POST"
+    ],
+    "published": [
+      "GET",
+      "HEAD",
+      "OPTIONS"
+    ]
+  },
+  "django": "6.1",
+  "drf": "3.18.0",
+  "duplicate_basename": "ImproperlyConfigured",
+  "observations": [
+    {
+      "case": "create",
+      "rows": [
+        [
+          1,
+          "draft",
+          false,
+          null
+        ]
+      ],
+      "status": 201
+    },
+    {
+      "case": "list",
+      "rows": [
+        [
+          1,
+          "draft",
+          false,
+          null
+        ]
+      ],
+      "status": 200
+    },
+    {
+      "case": "retrieve",
+      "rows": [
+        [
+          1,
+          "draft",
+          false,
+          null
+        ]
+      ],
+      "status": 200
+    },
+    {
+      "case": "patch",
+      "rows": [
+        [
+          1,
+          "draft",
+          false,
+          "partial"
+        ]
+      ],
+      "status": 200
+    },
+    {
+      "case": "update",
+      "rows": [
+        [
+          1,
+          "replaced",
+          false,
+          "partial"
+        ]
+      ],
+      "status": 200
+    },
+    {
+      "case": "detail_action",
+      "rows": [
+        [
+          1,
+          "replaced",
+          true,
+          "partial"
+        ]
+      ],
+      "status": 200
+    },
+    {
+      "case": "collection_action",
+      "rows": [
+        [
+          1,
+          "replaced",
+          true,
+          "partial"
+        ]
+      ],
+      "status": 200
+    },
+    {
+      "case": "action_permission",
+      "rows": [
+        [
+          1,
+          "replaced",
+          true,
+          "partial"
+        ]
+      ],
+      "status": 403
+    },
+    {
+      "case": "invalid_filter",
+      "rows": [
+        [
+          1,
+          "replaced",
+          true,
+          "partial"
+        ]
+      ],
+      "status": 400
+    },
+    {
+      "case": "wrong_collection_method",
+      "rows": [
+        [
+          1,
+          "replaced",
+          true,
+          "partial"
+        ]
+      ],
+      "status": 405
+    },
+    {
+      "case": "wrong_detail_method",
+      "rows": [
+        [
+          1,
+          "replaced",
+          true,
+          "partial"
+        ]
+      ],
+      "status": 405
+    },
+    {
+      "case": "head",
+      "rows": [
+        [
+          1,
+          "replaced",
+          true,
+          "partial"
+        ]
+      ],
+      "status": 200
+    },
+    {
+      "case": "delete",
+      "rows": [],
+      "status": 204
+    },
+    {
+      "case": "deleted_detail",
+      "rows": [],
+      "status": 404
+    }
+  ],
+  "python": "3.14.10",
+  "routes": {
+    "detail": {
+      "actions": {
+        "delete": "destroy",
+        "get": "retrieve",
+        "patch": "partial_update",
+        "put": "update"
+      },
+      "url": "/api/articles/1/"
+    },
+    "list": {
+      "actions": {
+        "get": "list",
+        "post": "create"
+      },
+      "url": "/api/articles/"
+    },
+    "publish": {
+      "actions": {
+        "post": "publish"
+      },
+      "url": "/api/articles/1/publish/"
+    },
+    "published": {
+      "actions": {
+        "get": "published"
+      },
+      "url": "/api/articles/published/"
+    },
+    "staff": {
+      "actions": {
+        "get": "staff"
+      },
+      "url": "/api/articles/staff/"
+    }
+  },
+  "source_sha256": {
+    "routers": "3e2e69b585c4a1875c01be6a295bb906465ce70aa34f34a4ec49820da945fe8c",
+    "serializers": "9be844341dc7b2bde6a3808122840417b7d39aa9966a22136f416607248ba8b0",
+    "viewsets": "b04849914e1733f41cf33496b597ff8c1f30eb769436fa321e06f9e240b0b9a3"
+  }
+}

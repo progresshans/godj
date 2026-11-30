@@ -8,6 +8,7 @@ import (
 	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/output"
+	"github.com/progresshans/godj/api/viewset"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/examples/article/articleapp"
 	articlemodels "github.com/progresshans/godj/examples/article/models"
@@ -18,10 +19,10 @@ import (
 	"github.com/progresshans/godj/web"
 )
 
-func (a *Application) typedUpdate(authentication api.Authentication, mode serializers.Mode, bodyDescription, orderDescription string) (endpoint.Endpoint, error) {
-	name, method, summary, component := Namespace+":article-update", http.MethodPut, "Update an Article", "ArticleReplace"
+func (a *Application) updateAction(mode serializers.Mode, bodyDescription, orderDescription string) viewset.Binding {
+	action, summary, component := viewset.Update.Named("update"), "Update an Article", "ArticleReplace"
 	if mode == serializers.ModePartial {
-		name, method, summary, component = Namespace+":article-partial-update", http.MethodPatch, "Partially update an Article", "ArticlePatch"
+		action, summary, component = viewset.PartialUpdate.Named("partial-update"), "Partially update an Article", "ArticlePatch"
 	}
 	// DRF's target lookup precedes body I/O. Permission/CSRF remain outside
 	// both stages, and the write rechecks current state in its own transaction.
@@ -44,8 +45,8 @@ func (a *Application) typedUpdate(authentication api.Authentication, mode serial
 		}
 		return value, nil
 	})
-	return endpoint.New(authentication, endpoint.Config[endpoint.Pair[articlemodels.Article, orm.ModelInput[articlemodels.Article]], articlemodels.Article]{
-		Route: web.Route{Name: name, Method: method, Path: DetailPath}, Summary: summary, Description: orderDescription,
+	return viewset.Bind(action, endpoint.Config[endpoint.Pair[articlemodels.Article, orm.ModelInput[articlemodels.Article]], articlemodels.Article]{
+		Summary: summary, Description: orderDescription,
 		Admission: endpoint.All(articleapp.ArticleChangePermission), Input: endpoint.Sequence(current, body), Output: a.response,
 		Success: []endpoint.Status{{Code: http.StatusOK, Description: "The updated Article."}},
 		Errors: []endpoint.Status{

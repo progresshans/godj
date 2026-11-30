@@ -6,9 +6,9 @@ import (
 	"net/http"
 
 	"github.com/progresshans/godj/admin"
-	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/output"
+	"github.com/progresshans/godj/api/viewset"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/db"
 	"github.com/progresshans/godj/examples/helpdesk/models"
@@ -118,9 +118,8 @@ func (a *Application) labelEnsureCommands(form forms.Spec) []admin.CollectionCom
 	}}
 }
 
-func (a *Application) labelEnsureEndpoint(authentication api.Authentication, appendAudit appendLabelAudit) (endpoint.Endpoint, error) {
-	return endpoint.New(authentication, endpoint.Config[orm.ModelInput[models.Label], labelEnsureResponse]{
-		Route:       web.Route{Name: "helpdesk:label-ensure", Method: http.MethodPost, Path: "/api/labels/ensure/"},
+func (a *Application) labelEnsureAction(appendAudit appendLabelAudit) viewset.Binding {
+	return viewset.Bind(viewset.Custom{Name: "ensure", Path: "ensure", Method: http.MethodPost}, endpoint.Config[orm.ModelInput[models.Label], labelEnsureResponse]{
 		Summary:     "Find or create a category label",
 		Description: "Authentication, both add and view permissions, and CSRF precede parsing. Accepts the same normalized name as ordinary creation; category and id remain server-owned. Query parameters are rejected. The current assigned category is checked in the parent transaction. An exact (category, name) match returns 200 with created=false; a new label returns 201 with created=true only after the row and its single add audit event commit together. Reuse does not append an audit event. A concurrent native unique conflict is rolled back to a savepoint before one fresh lookup. Output, audit, cancellation and uncertain transaction failures do not publish a result or trigger automatic retries. Ordinary creation continues to reject duplicates.",
 		Admission:   endpoint.All(AddLabel, ViewLabel),

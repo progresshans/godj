@@ -6,6 +6,7 @@ import (
 	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/output"
+	"github.com/progresshans/godj/api/viewset"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/examples/helpdesk/models"
 	"github.com/progresshans/godj/orm"
@@ -14,10 +15,10 @@ import (
 	"github.com/progresshans/godj/web"
 )
 
-func (a *Application) labelUpdateEndpoint(authentication api.Authentication, mode serializers.Mode) (endpoint.Endpoint, error) {
-	name, method, summary, component := "helpdesk:label-update", http.MethodPut, "Update a category label", "LabelUpdate"
+func (a *Application) labelUpdateAction(mode serializers.Mode) viewset.Binding {
+	action, summary, component := viewset.Update, "Update a category label", "LabelUpdate"
 	if mode == serializers.ModePartial {
-		name, method, summary, component = "helpdesk:label-patch", http.MethodPatch, "Partially update a category label", "LabelPatch"
+		action, summary, component = viewset.PartialUpdate, "Partially update a category label", "LabelPatch"
 	}
 	id := endpoint.Resolve(endpoint.PathInt64("id"), func(_ *web.Request, _ auth.Principal, id int64) (int64, error) {
 		if id <= 0 {
@@ -27,8 +28,8 @@ func (a *Application) labelUpdateEndpoint(authentication api.Authentication, mod
 	})
 	// Only the positive-key check precedes parsing here. Missing/scoped target
 	// lookup remains inside updateLabel, after full body validation.
-	return endpoint.New(authentication, endpoint.Config[endpoint.Pair[int64, orm.ModelInput[models.Label]], models.Label]{
-		Route: web.Route{Name: name, Method: method, Path: "/api/labels/<int64:id>/"}, Summary: summary, Description: labelWritePolicy,
+	return viewset.Bind(action, endpoint.Config[endpoint.Pair[int64, orm.ModelInput[models.Label]], models.Label]{
+		Summary: summary, Description: labelWritePolicy,
 		Admission: endpoint.All(ChangeLabel), Input: endpoint.Sequence(id, endpoint.JSONBody(component, a.labelInput, mode, "")), Output: a.responses.label,
 		Success: []endpoint.Status{{Code: 200, Description: "The saved label."}},
 		Errors: []endpoint.Status{
