@@ -58,7 +58,7 @@ def execute(tools, output, fixture):
     chromium = subprocess.check_output(["node", "-e", "process.stdout.write(require(process.argv[1]).chromium.executablePath())",
                                         str(modules / "playwright")], text=True).strip()
     require(Path(chromium).is_file(), "pinned Chromium is not installed")
-    name = "godj-article-" + secrets.token_hex(5)
+    session_name = "godj-article-" + secrets.token_hex(5)
     with tempfile.TemporaryDirectory(prefix="article-explorer-") as temporary:
         scratch = Path(temporary)
         config = scratch / "cli.json"
@@ -67,17 +67,20 @@ def execute(tools, output, fixture):
             "outputDir": str(scratch), "outputMode": "stdout", "timeouts": {"action": 10000, "navigation": 20000}}))
 
         def browser(*args):
-            completed = subprocess.run(["node", str(cli), "-s=" + name, *map(str, args)], cwd=scratch,
+            completed = subprocess.run(["node", str(cli), "-s=" + session_name, *map(str, args)], cwd=scratch,
                                        env=os.environ | {"CI": "1", "NO_UPDATE_NOTIFIER": "1"},
                                        capture_output=True, text=True, timeout=100)
             text = completed.stdout
             if completed.returncode or re.search(r"^### Error\b", text, re.MULTILINE):
                 # The CLI can echo the run-code source. Only publish the error
                 # section, with the two disposable passwords removed.
-                detail = text.partition("### Error")[2].split("### ")[0][:800] or completed.stderr[:400]
+                detail = text.partition("### Error")[2].partition("### Ran Playwright code")[0].strip()
+                if not detail:
+                    detail = completed.stderr.strip() or text.partition("### Ran Playwright code")[0].strip()
+                detail = detail[:1200]
                 for key in ("editor", "reader"):
                     detail = detail.replace(fixture[key], "(redacted)")
-                raise ValueError("Chromium " + str(args[0]) + " failed: " + detail)
+                raise ValueError(f"Chromium {args[0]} exited {completed.returncode} (stdout {len(text)}, stderr {len(completed.stderr)}): {detail}")
             return text
 
         def probe(source, options):
@@ -104,8 +107,8 @@ def execute(tools, output, fixture):
             package = json.loads(subprocess.check_output(
                 ["node", typescript / "verify-client.mjs", ROOT, assets, "article"], cwd=ROOT, text=True, timeout=150))
             require(package["schema_sha256"] == digest(assets / "openapi.json"), "package did not use the live v2 schema")
-            for name, artifact in (("openapi.json", "openapi-v2.json"), ("client.tgz", "client.tgz"), ("consumer.js", "consumer.js")):
-                shutil.copyfile(assets / name, output / artifact)
+            for generated, artifact in (("openapi.json", "openapi-v2.json"), ("client.tgz", "client.tgz"), ("consumer.js", "consumer.js")):
+                shutil.copyfile(assets / generated, output / artifact)
             result["versions"] = versions | probe(VERSION_PROBE, {"phase": "consume", "v1_id": versions["v1_id"]})
             result["package"] = package
             browser("snapshot")
