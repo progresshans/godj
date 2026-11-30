@@ -205,6 +205,8 @@ PostgreSQL은 detached intent 전체를 preflight와 완료 시 검증하고, SQ
 SQL 출력 전에 오류를 반환한다. `RunSQL`은 명시된 방향의 문장과 매개변수를 정의 해시에 묶는다. 실행기는 현재 연산 번호로 봉인된 문장 묶음을 요청하고, backend는 기존 트랜잭션과 값 바인딩을 사용한다. 미리보기는 같은 문장에서 backend의 값 리터럴을 사용한다. 내장 renderer는 DB 연결이나 적용 이력을 읽지 않는다. 실제 실행기는 backend capability와 현재 이력을 다시 검증한다.
 
 `SeparateDatabaseAndState`는 물리·상태 연산 목록과 순서를 같은 정의 해시에 포함한다. 관계의 생성·삭제 순서와 후속 데이터 함수의 역사 모델은 상태 연산을 따른다. 물리 연산은 자신의 임시 모델 상태에서 실행 계획을 만들고 기존 backend의 스키마 검사와 같은 revision 트랜잭션을 사용한다. 역적용은 그룹 직전 상태에서 물리 연산의 중간 단계를 복원한 뒤 역순으로 실행한다. [양방향의 상태 재구성](../migrations/separate.go)
+
+같은 migration에서 분리한 SQL과 모델·데이터 연산이 만나는 지점에는 중간 카탈로그 검사가 있다. 계획은 전체 자원 한도, 정방향·역방향의 연산 번호, 각 구간의 모델과 관계 이름 소유권을 검증한다. 실행 중에는 직전 구간이 만든 테이블 구조를 확인하고 다음 구간의 입력을 같은 트랜잭션에서 읽는다. SQL 뒤에 다시 검사할 연산이 없으면, 앞서 관측한 모델에 대해 SQL 그룹의 명시적 상태 변경을 마지막 검사에 반영한다. 다른 테이블의 검증 책임은 커밋 전까지 유지한다. SQLite의 지연 외래 키는 전체 migration 끝에서 확인한다. PostgreSQL은 각 구간에서 테이블의 실제 식별자와 열을 다시 확인하고 잠금을 트랜잭션 종료까지 보유한다. [카탈로그와 모델 이력](../internal/migrationgraph/catalog_phases.go) · [SQLite](../db/sqlite/migration_relation.go) · [PostgreSQL](../db/postgres/migration_schema.go)
 Backend renderer는 operation마다 ordered statement group을 반환한다. Root는 metadata-only의 빈 group과 필수 물리 SQL을
 구분하고 group 수·전체 statement 수·총 byte 한도를 검사한 뒤 flat SQL 목록으로 복사한다. Group의 일부가 잘못되거나 취소되면
 출력 전체가 실패한다. [SQL projection 계약](adr/0055-project-linked-deterministic-migration-sql-projection.md)을 따른다.

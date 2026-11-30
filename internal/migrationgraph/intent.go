@@ -3,6 +3,10 @@
 package migrationgraph
 
 import (
+	"fmt"
+	"slices"
+
+	"github.com/progresshans/godj/internal/irresource"
 	"github.com/progresshans/godj/internal/migrationsql"
 	"github.com/progresshans/godj/schema/ir"
 )
@@ -32,6 +36,44 @@ const (
 // backends and pure SQL renderers consume detached copies of the same intent.
 type MigrationIntent struct {
 	Operations []MigrationOperation
+	// FinalCatalog describes a previously observed model whose final shape
+	// is changed by a later separate SQL group with an explicit state change.
+	FinalCatalog []CatalogChange `json:",omitempty"`
+}
+
+// CatalogChange binds the final shape of one previously observed model to
+// its separated SQL position in execution order. A zero After retires it.
+type CatalogChange struct {
+	SQLPosition int
+	ModelChange
+}
+
+func CloneCatalogChanges(changes []CatalogChange) []CatalogChange {
+	result := slices.Clone(changes)
+	for i, change := range result {
+		result[i].ModelChange = ModelChange{Before: change.Before.Clone(), After: change.After.Clone()}
+	}
+	return result
+}
+
+// ChargeFinalCatalog counts caller-supplied catalog snapshots in the same
+// aggregate bound as the operations before any backend detaches the intent.
+func (intent MigrationIntent) ChargeFinalCatalog(budget *irresource.Budget) error {
+	if len(intent.FinalCatalog) > migrationGraphMaxModels {
+		return fmt.Errorf("migration final catalog exceeds its model limit")
+	}
+	if err := budget.ConsumeNodes("final_catalog", len(intent.FinalCatalog)); err != nil {
+		return err
+	}
+	for _, change := range intent.FinalCatalog {
+		if err := budget.ScanModel("final_catalog.before", change.Before); err != nil {
+			return err
+		}
+		if err := budget.ScanModel("final_catalog.after", change.After); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // MigrationOperation carries the exact before/after model snapshots
@@ -49,6 +91,9 @@ type MigrationOperation struct {
 	RelatedModels []MigrationModel
 	// Statements carries the ordered SQL for this direction only.
 	Statements []migrationsql.Statement `json:",omitempty"`
+	// SeparatedSQL marks SQL from a SeparateDatabaseAndState database list.
+	// The next typed operation must see the catalog produced by this list.
+	SeparatedSQL bool `json:",omitempty"`
 }
 
 // MigrationTarget binds a source ForeignKey field to the exact target
@@ -62,10 +107,11 @@ type MigrationTarget struct {
 // Clone returns a detached execution-intent snapshot. Nil and empty slices
 // remain distinct because the intent validators use nil as a missing value.
 func (intent MigrationIntent) Clone() MigrationIntent {
+	clone := MigrationIntent{FinalCatalog: CloneCatalogChanges(intent.FinalCatalog)}
 	if intent.Operations == nil {
-		return MigrationIntent{}
+		return clone
 	}
-	clone := MigrationIntent{Operations: make([]MigrationOperation, len(intent.Operations))}
+	clone.Operations = make([]MigrationOperation, len(intent.Operations))
 	for index, operation := range intent.Operations {
 		operation.Before = cloneIntentModel(operation.Before)
 		operation.After = cloneIntentModel(operation.After)

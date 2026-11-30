@@ -44,7 +44,19 @@ func (schema *postgresMigrationSchema) Preflight(
 	if err := validateSchemaIdentifier(namespace); err != nil {
 		return postgresMigrationIntentIntegrity("migration schema namespace is invalid", err)
 	}
+	if len(schema.phases) > 0 {
+		if err := schema.phases[0].schema.Preflight(ctx, executor, namespace); err != nil {
+			return err
+		}
+	} else if err := schema.preflightCatalog(ctx, executor, namespace); err != nil {
+		return err
+	}
+	schema.namespace = namespace
+	schema.preflight = true
+	return nil
+}
 
+func (schema *postgresMigrationSchema) preflightCatalog(ctx context.Context, executor migrationSQLExecutor, namespace string) error {
 	existing, absent, err := schema.postgresMigrationPreflightTables()
 	if err != nil {
 		return err
@@ -135,9 +147,22 @@ func (schema *postgresMigrationSchema) Preflight(
 		return err
 	}
 
-	schema.namespace = namespace
-	schema.preflight = true
 	return nil
+}
+
+func (schema *postgresMigrationSchema) advanceCatalog(ctx context.Context, executor migrationSQLExecutor) error {
+	if schema.phase+1 >= len(schema.phases) || schema.cursor != schema.phases[schema.phase].end {
+		return nil
+	}
+	current := schema.phases[schema.phase].schema
+	if err := current.verifySeal(); err != nil {
+		return err
+	}
+	if err := current.verifyFinalCatalog(ctx, executor); err != nil {
+		return err
+	}
+	schema.phase++
+	return schema.phases[schema.phase].schema.Preflight(ctx, executor, schema.namespace)
 }
 
 func validatePostgresMigrationAttributeCapacity(table string, physicalSlots, pendingAdds int) error {
@@ -291,7 +316,17 @@ func (schema *postgresMigrationSchema) VerifyComplete(
 			nil,
 		)
 	}
+	if len(schema.phases) > 0 && schema.phase != len(schema.phases)-1 {
+		return postgresMigrationIntentIntegrity("migration catalog phases are incomplete", nil)
+	}
+	if err := schema.verifyFinalCatalog(ctx, executor); err != nil {
+		return err
+	}
+	schema.verified = true
+	return nil
+}
 
+func (schema *postgresMigrationSchema) verifyFinalCatalog(ctx context.Context, executor migrationSQLExecutor) error {
 	finalByTable := make(map[string]postgresMigrationPreflightTable, len(schema.final.models))
 	for identity, model := range schema.final.models {
 		entry := postgresMigrationPreflightTable{
@@ -314,6 +349,9 @@ func (schema *postgresMigrationSchema) VerifyComplete(
 		}
 	}
 	removed := make(map[string]ir.Model)
+	for _, change := range schema.intent.FinalCatalog {
+		removed[change.Before.DBTable] = change.Before
+	}
 	for _, model := range schema.initial.models {
 		removed[model.DBTable] = model
 	}
@@ -340,7 +378,6 @@ func (schema *postgresMigrationSchema) VerifyComplete(
 			return postgresMigrationCatalogDrift(table, "still exists after its sealed removal or rename")
 		}
 	}
-	schema.verified = true
 	return nil
 }
 

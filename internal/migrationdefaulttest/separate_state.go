@@ -2,7 +2,6 @@ package migrationdefaulttest
 
 import (
 	"context"
-	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -90,49 +89,7 @@ func checkSeparateState(t *testing.T, open func() Fixture) {
 	}
 	observe := func(phase string, state migrations.ProjectState) {
 		t.Helper()
-		note, found := state.Model(app, "note")
-		if !found {
-			t.Fatal("missing historical note")
-		}
-		fields := make(map[string]string, len(note.Fields))
-		for _, field := range note.Fields {
-			fields[field.Name] = field.Column
-		}
-		rows := f.tableRows(t, table, "id")
-		defer rows.Close()
-		columns, err := rows.Columns()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(columns) != 2 && len(columns) != 3 {
-			t.Fatal("unexpected physical columns", columns)
-		}
-		var values [][]any
-		for rows.Next() {
-			var id int64
-			var title string
-			var code sql.NullString
-			targets := []any{&id, &title}
-			if len(columns) == 3 {
-				targets = append(targets, &code)
-			}
-			if err := rows.Scan(targets...); err != nil {
-				t.Fatal(err)
-			}
-			row := []any{id, title}
-			if len(columns) == 3 {
-				value, err := code.Value()
-				if err != nil {
-					t.Fatal(err)
-				}
-				row = append(row, value)
-			}
-			values = append(values, row)
-		}
-		if err := rows.Err(); err != nil {
-			t.Fatal(err)
-		}
-		oracle.check(t, phase, map[string]any{"state_fields": fields, "columns": columns, "rows": values})
+		oracle.check(t, phase, observeMigrationTable(t, f, table, state, app, "note"))
 	}
 	initial := apply(base)
 	if _, err := f.SQL.ExecContext(ctx, "INSERT INTO "+f.table(table)+" (id,title) VALUES (1,'keep')"); err != nil {
@@ -140,29 +97,6 @@ func checkSeparateState(t *testing.T, open func() Fixture) {
 	}
 	observe("before", initial)
 	before := history()
-	// Raw schema SQL has no inferred model delta. When typed operations on
-	// either side require incompatible snapshots, even planning must refuse.
-	another := func(name, goName string) migrations.AddField {
-		field := code.Clone()
-		field.Name, field.GoName, field.Column = name, goName, name
-		return migrations.AddField{AppLabel: app, ModelName: "note", Field: field}
-	}
-	mixed := good
-	mixed.Operations = []migrations.Operation{another("first", "First"), split, another("last", "Last")}
-	mixedSet := loadChanges(t, base, mixed)
-	_, planErr := executor().Plan(ctx, mixedSet, dataRequest(mixed))
-	body, previewErr := migrations.RenderMigrationSQL(ctx, mixedSet, mixed.Key(), migrations.DirectionForward, f.Renderer)
-	_, executionErr := executor().Migrate(ctx, mixedSet, dataRequest(mixed))
-	for _, err := range []error{planErr, previewErr, executionErr} {
-		var failure *migrations.Error
-		if !errors.As(err, &failure) || failure.Code != migrations.CodeUnsupported {
-			t.Fatal("discontinuous physical schema did not report a capability error", err)
-		}
-	}
-	if len(body) != 0 || !reflect.DeepEqual(before, history()) {
-		t.Fatal("unsupported composition returned partial SQL or changed history")
-	}
-	observe("before", initial)
 	failed := split
 	failed.DatabaseOperations = append(slices.Clone(split.DatabaseOperations), migrations.RunSQL{AppLabel: app,
 		Forward: []migrations.SQLStatement{{SQL: "INSERT INTO {{schema}}.m1_split_notes (id,title) VALUES (1,'duplicate')"}}, Reverse: []migrations.SQLStatement{}})

@@ -288,6 +288,7 @@ type loadedRelationTargetView struct {
 type loadedOperationView struct {
 	index         int
 	intentIndex   int
+	separatedSQL  bool
 	operation     Operation
 	appLabel      string
 	before        ir.Model
@@ -354,6 +355,7 @@ const (
 	loadedRequiresDeleteModel
 	loadedRequiresRenameModel
 	loadedRequiresRunSQL
+	loadedRequiresCatalogCheckpoints
 )
 
 const (
@@ -387,12 +389,14 @@ const (
 )
 
 type loadedRelationIntent struct {
-	operations []loadedRelationOperation
+	operations   []loadedRelationOperation
+	finalCatalog []migrationgraph.CatalogChange
 }
 
 type loadedRelationOperation struct {
 	data           *RunData
 	statements     []SQLStatement
+	separatedSQL   bool
 	operationIndex int
 	kind           loadedRelationOperationKind
 	before         ir.Model
@@ -424,17 +428,19 @@ type loadedMaterializedStep struct {
 }
 
 type loadedStepSealPayload struct {
-	Direction    Direction                     `json:"direction"`
-	App          string                        `json:"app"`
-	Migration    string                        `json:"migration"`
-	BeforeFormat int                           `json:"before_format"`
-	AfterFormat  int                           `json:"after_format"`
-	Operations   []loadedRelationOperationSeal `json:"operations"`
+	Direction    Direction                      `json:"direction"`
+	App          string                         `json:"app"`
+	Migration    string                         `json:"migration"`
+	BeforeFormat int                            `json:"before_format"`
+	AfterFormat  int                            `json:"after_format"`
+	Operations   []loadedRelationOperationSeal  `json:"operations"`
+	FinalCatalog []migrationgraph.CatalogChange `json:"final_catalog,omitempty"`
 }
 
 type loadedRelationOperationSeal struct {
 	Data           *RunData                        `json:"data,omitempty"`
 	Statements     []SQLStatement                  `json:"statements,omitempty"`
+	SeparatedSQL   bool                            `json:"separated_sql,omitempty"`
 	OperationIndex int                             `json:"operation_index"`
 	Kind           loadedRelationOperationKind     `json:"kind"`
 	Before         ir.Model                        `json:"before"`
@@ -1573,22 +1579,36 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 	if err != nil {
 		return loadedMaterializedStep{}, err
 	}
-	operationViews, requirements, err := r.materializeOperationViews(ctx, builder, historical, migration, step, budget)
+	var catalog *loadedCatalogTracker
+	if migration.hasSeparatedOperations() {
+		catalog = &loadedCatalogTracker{app: migration.App, observed: make(map[string]ir.Model), pending: make(map[string]migrationgraph.CatalogChange)}
+	}
+	operationViews, requirements, err := r.materializeOperationViews(ctx, builder, historical, migration, step, budget, catalog, 0)
 	if err != nil {
 		return loadedMaterializedStep{}, err
 	}
+	var hasSeparatedSQL, hasTyped bool
 	for i := range operationViews {
+		_, sql := operationViews[i].operation.(RunSQL)
+		hasSeparatedSQL = hasSeparatedSQL || operationViews[i].separatedSQL
+		hasTyped = hasTyped || !sql
 		ordinal := i
 		if step.Direction == DirectionBackward {
 			ordinal = len(operationViews) - i - 1
 		}
 		operationViews[i].intentIndex = ordinal
 	}
+	if hasSeparatedSQL && hasTyped {
+		requirements |= loadedRequiresCatalogCheckpoints
+	}
 	if err := validateLoadedRelationMutationAuthorities(step, migration, operationViews); err != nil {
 		return loadedMaterializedStep{}, err
 	}
 
 	intent := loadedRelationIntent{}
+	if requirements&loadedRequiresCatalogCheckpoints != 0 {
+		intent.finalCatalog = catalog.finalCatalog()
+	}
 	if len(operationViews) != 0 {
 		intent.operations = make([]loadedRelationOperation, len(operationViews))
 		for viewIndex := range operationViews {
@@ -1633,6 +1653,7 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 			}
 			intent.operations[viewIndex] = loadedRelationOperation{
 				operationIndex: view.intentIndex,
+				separatedSQL:   view.separatedSQL,
 				kind:           kind,
 				before:         loadedOptionalModel(view.before, view.beforeExists),
 				after:          loadedOptionalModel(view.after, view.afterExists),
@@ -1648,9 +1669,8 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 		}
 	}
 
-	// Both native backends require one continuous physical graph per
-	// transaction. Diagnose a separated sequence at plan time as well as
-	// during SQL preview, before a preceding migration can be committed.
+	// Prove each declared physical history before execution. Catalog checks
+	// around separated SQL use the live migration transaction.
 	if !includeExecutionState && migration.hasSeparatedOperations() {
 		_, err := migrationgraph.ResolveMigrationGraphPlan(step.Key.App, step.Key.Name, step.Direction == DirectionBackward, loadedBackendRelationIntent(intent))
 		if err != nil {
@@ -1676,6 +1696,7 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 		BeforeFormat: beforeFormat,
 		AfterFormat:  StateFormatVersion,
 		Operations:   loadedRelationSealOperations(intent),
+		FinalCatalog: intent.finalCatalog,
 	})
 	if err != nil {
 		return loadedMaterializedStep{}, migrationError(
@@ -1703,6 +1724,8 @@ func (r loadedStateReconstructor) materializeOperationViews(
 	migration Migration,
 	step PlanStep,
 	budget *loadedDerivedIntentBudget,
+	catalog *loadedCatalogTracker,
+	start int,
 ) ([]loadedOperationView, loadedRelationRequirements, error) {
 	indices := operationIndices(len(migration.Operations), step.Direction)
 	operationViews := make([]loadedOperationView, 0, len(indices))
@@ -1719,12 +1742,16 @@ func (r loadedStateReconstructor) materializeOperationViews(
 			)
 		}
 		if separated, ok := operation.(SeparateDatabaseAndState); ok {
-			views, needed, err := r.separatedViews(ctx, builder, historical, step, migration, separated, budget)
+			position := start + len(operationViews)
+			views, needed, err := r.separatedViews(ctx, builder, historical, step, migration, separated, budget, catalog, position)
 			if err != nil {
 				return nil, 0, separatedOperationError(step, migration, operationIndex, separated, err)
 			}
 			for i := range views {
 				views[i].index = operationIndex
+			}
+			if err := catalog.finishGroup(separated, step.Direction, position, views, builder, budget); err != nil {
+				return nil, 0, loadedDerivedIntentError(step, migration, operationIndex, separated.Kind(), err)
 			}
 			operationViews = append(operationViews, views...)
 			requirements |= needed
@@ -1747,6 +1774,7 @@ func (r loadedStateReconstructor) materializeOperationViews(
 				return nil, 0, loadedDerivedIntentError(step, migration, operationIndex, data.Kind(), err)
 			}
 			operationViews = append(operationViews, loadedOperationView{index: operationIndex, operation: data, appLabel: data.App(), relatedModels: migrationgraph.CloneMigrationModels(models)})
+			catalog.observe(operationViews[len(operationViews)-1])
 			requirements |= loadedRequiresHistoricalData
 			continue
 		}
@@ -1873,6 +1901,7 @@ func (r loadedStateReconstructor) materializeOperationViews(
 			targets:       targets,
 			relatedModels: relatedModels,
 		})
+		catalog.observe(operationViews[len(operationViews)-1])
 	}
 	return operationViews, requirements, nil
 }
@@ -2265,6 +2294,7 @@ func loadedRelationSealOperations(intent loadedRelationIntent) []loadedRelationO
 		operations[operationIndex] = loadedRelationOperationSeal{
 			Data:           operation.data,
 			Statements:     operation.statements,
+			SeparatedSQL:   operation.separatedSQL,
 			OperationIndex: operation.operationIndex,
 			Kind:           operation.kind,
 			Before:         operation.before.Clone(),

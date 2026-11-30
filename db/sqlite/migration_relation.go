@@ -54,6 +54,7 @@ func (*Backend) MigrationCapabilities() migrationbackend.MigrationCapabilities {
 		DefinitionHistory:                 true,
 		HistoricalData:                    true,
 		RunSQL:                            true,
+		CatalogCheckpoints:                true,
 		RenameField:                       true,
 		DeleteModel:                       true,
 		RenameModel:                       true,
@@ -71,6 +72,12 @@ type sqliteRelationIntentSeal struct {
 	intent    migrationbackend.MigrationIntent
 	digest    [sha256.Size]byte
 	graphPlan migrationbackend.MigrationGraphPlan
+	phases    []sqliteCatalogPhase
+}
+
+type sqliteCatalogPhase struct {
+	end  int
+	seal sqliteRelationIntentSeal
 }
 
 type sqliteRelationFencedState struct {
@@ -78,6 +85,7 @@ type sqliteRelationFencedState struct {
 	remakes       map[int]sqliteRelationRemakePlan
 	remakeDigest  [sha256.Size]byte
 	cursor        int
+	phase         int
 	finalVerified bool
 }
 
@@ -315,19 +323,11 @@ func (session *sqliteRevisionFencedSession) BeginMigration(
 		bootstrap:          !session.token.initialized,
 		relation:           &sqliteRelationFencedState{seal: seal},
 	}
-	remakes, remakeDigest, err := preflightSQLiteRelationIntent(
-		ctx,
-		transaction.connection,
-		transition,
-		&transaction.relation.seal,
-	)
-	if err != nil {
+	if err := transaction.relation.preflight(ctx, transaction.connection, transition); err != nil {
 		cleanupErr := transaction.rollbackWithoutSession(ctx)
 		session.state = revisionSessionPoisoned
 		return nil, errors.Join(err, cleanupErr)
 	}
-	transaction.relation.remakes = remakes
-	transaction.relation.remakeDigest = remakeDigest
 	if len(transaction.relation.seal.intent.Operations) == 0 {
 		if err := verifySQLiteRelationFinalState(ctx, transaction.connection, &transaction.relation.seal); err != nil {
 			cleanupErr := transaction.rollbackWithoutSession(ctx)
@@ -381,11 +381,33 @@ func validateAndSealSQLiteRelationIntent(
 	if err != nil {
 		return sqliteRelationIntentSeal{}, relationIntentIntegrity("seal relation migration intent: %v", err)
 	}
-	return sqliteRelationIntentSeal{
+	seal := sqliteRelationIntentSeal{
 		intent:    pinned,
 		digest:    digest,
 		graphPlan: graphPlan,
-	}, nil
+	}
+	for _, phase := range graphPlan.CatalogPhases() {
+		part := migrationbackend.MigrationIntent{Operations: pinned.Operations[phase.Start:phase.End:phase.End]}
+		digest, err := hashSQLiteRelationIntent(part)
+		if err != nil {
+			return sqliteRelationIntentSeal{}, relationIntentIntegrity("seal SQLite catalog phase: %v", err)
+		}
+		seal.phases = append(seal.phases, sqliteCatalogPhase{end: phase.End,
+			seal: sqliteRelationIntentSeal{intent: part, digest: digest, graphPlan: phase.Graph}})
+	}
+	return seal, nil
+}
+
+func (state *sqliteRelationFencedState) preflight(ctx context.Context, executor migrationSQLExecutor, transition migrationbackend.HistoryTransition) error {
+	seal := &state.seal
+	if len(seal.phases) != 0 {
+		seal = &seal.phases[state.phase].seal
+	}
+	remakes, digest, err := preflightSQLiteRelationIntent(ctx, executor, transition, seal)
+	if err == nil {
+		state.remakes, state.remakeDigest = remakes, digest
+	}
+	return err
 }
 
 func scanSQLiteRelationIntentResources(
@@ -401,6 +423,9 @@ func scanSQLiteRelationIntentResources(
 		return fmt.Errorf("relation intent has %d operations, maximum %d", len(intent.Operations), sqliteRelationMaxOperations)
 	}
 	budget := irresource.New(irresource.Limits{Fields: sqliteRelationMaxFields, StringBytes: sqliteRelationMaxStringBytes, Nodes: sqliteRelationMaxNodes, Bytes: sqliteRelationMaxAggregateBytes})
+	if err := intent.ChargeFinalCatalog(&budget); err != nil {
+		return err
+	}
 	if err := budget.ConsumeNodes("transition", 1); err != nil {
 		return err
 	}
@@ -465,12 +490,24 @@ func scanSQLiteRelationIntentResources(
 
 func hashSQLiteRelationIntent(intent migrationbackend.MigrationIntent) ([sha256.Size]byte, error) {
 	hash := sha256.New()
+	if len(intent.FinalCatalog) > 0 {
+		writeRelationString(hash, "final_catalog")
+		writeRelationInt(hash, len(intent.FinalCatalog))
+		for _, change := range intent.FinalCatalog {
+			writeRelationInt(hash, change.SQLPosition)
+			writeRelationModel(hash, change.Before)
+			writeRelationModel(hash, change.After)
+		}
+	}
 	writeRelationSliceHeader(hash, intent.Operations == nil, len(intent.Operations))
 	for operationIndex := range intent.Operations {
 		operation := intent.Operations[operationIndex]
 		writeRelationInt(hash, operation.OperationIndex)
 		writeRelationInt(hash, int(operation.Kind))
 		if operation.Kind == migrationbackend.MigrationRunSQL {
+			if operation.SeparatedSQL {
+				writeRelationString(hash, "separated_sql")
+			}
 			statements, err := json.Marshal(operation.Statements)
 			if err != nil {
 				return [sha256.Size]byte{}, err
@@ -1205,8 +1242,26 @@ func (transaction *sqliteRevisionFencedTransaction) completeRelationOperationIfL
 	executor migrationSQLExecutor,
 ) error {
 	state := transaction.relation
-	if state == nil || state.cursor != len(state.seal.intent.Operations) {
+	if state == nil {
 		return nil
+	}
+	if state.cursor != len(state.seal.intent.Operations) {
+		phases := state.seal.phases
+		if len(phases) == 0 || state.cursor != phases[state.phase].end {
+			return nil
+		}
+		current := &phases[state.phase].seal
+		if err := verifySQLiteRelationIntentSeal(current); err != nil {
+			return err
+		}
+		if err := verifySQLiteRelationFinalCatalog(ctx, executor, current); err != nil {
+			return err
+		}
+		state.phase++
+		return state.preflight(ctx, executor, transaction.transition)
+	}
+	if len(state.seal.phases) > 0 && state.phase != len(state.seal.phases)-1 {
+		return relationIntentIntegrity("SQLite migration catalog phases are incomplete")
 	}
 	if err := verifySQLiteRelationIntentSeal(&state.seal); err != nil {
 		return err
@@ -2368,6 +2423,13 @@ func verifySQLiteRelationFinalState(
 	executor migrationSQLExecutor,
 	seal *sqliteRelationIntentSeal,
 ) error {
+	if err := verifySQLiteRelationFinalCatalog(ctx, executor, seal); err != nil {
+		return err
+	}
+	return runSQLiteRelationForeignKeyCheck(ctx, executor)
+}
+
+func verifySQLiteRelationFinalCatalog(ctx context.Context, executor migrationSQLExecutor, seal *sqliteRelationIntentSeal) error {
 	catalog, err := loadSQLiteRelationCatalog(ctx, executor)
 	if err != nil {
 		return err
@@ -2404,7 +2466,7 @@ func verifySQLiteRelationFinalState(
 		}
 	}
 
-	return runSQLiteRelationForeignKeyCheck(ctx, executor)
+	return nil
 }
 
 type sqliteRelationPhysicalColumn struct {

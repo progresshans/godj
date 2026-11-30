@@ -1,0 +1,118 @@
+package migrations
+
+import (
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/progresshans/godj/internal/migrationgraph"
+	"github.com/progresshans/godj/schema/ir"
+)
+
+// A separated SQL group can change the final catalog of a model already
+// consumed in this migration. Capture its state at the group boundary:
+// later state-only declarations may deliberately differ from physical storage.
+type loadedCatalogTracker struct {
+	app      string
+	observed map[string]ir.Model
+	pending  map[string]migrationgraph.CatalogChange
+}
+
+func (t *loadedCatalogTracker) observe(view loadedOperationView) {
+	if t == nil {
+		return
+	}
+	remember := func(app string, model ir.Model) {
+		if app == t.app && model.Name != "" {
+			t.observed[model.Name] = model
+			if change, ok := t.pending[model.Name]; ok && change.Before.Name == model.Name {
+				delete(t.pending, model.Name)
+			}
+		}
+	}
+	for _, item := range view.relatedModels {
+		remember(item.AppLabel, item.Model)
+	}
+	for i, target := range view.targets {
+		remember(view.sourceFields[i].Relation.Target.AppLabel, target.targetModel)
+	}
+	if view.beforeExists && (!view.afterExists || view.before.Name != view.after.Name) {
+		delete(t.observed, view.before.Name)
+		delete(t.pending, view.before.Name)
+	}
+	if view.afterExists {
+		remember(view.appLabel, view.after)
+	}
+}
+
+func (t *loadedCatalogTracker) finishGroup(
+	group SeparateDatabaseAndState,
+	direction Direction,
+	start int,
+	views []loadedOperationView,
+	state *loadedStateBuilder,
+	budget *loadedDerivedIntentBudget,
+) error {
+	if t == nil {
+		return nil
+	}
+	position, onlySQL := -1, true
+	for i, view := range views {
+		if view.separatedSQL {
+			position = start + i
+		} else if _, sql := view.operation.(RunSQL); !sql {
+			onlySQL = false
+		}
+	}
+	if !onlySQL || position < 0 || len(t.observed) == 0 {
+		return nil
+	}
+	affected := make(map[string]bool)
+	visitSeparatedLeaves(group, SeparateDatabaseAndState.stateMembers, direction, func(op Operation) bool {
+		_, source := operationSourceModel(op)
+		target := source
+		if rename, ok := op.(RenameModel); ok {
+			before, after := rename.models(direction == DirectionBackward)
+			source, target = before.Name, after.Name
+		}
+		change, tracked := t.pending[source]
+		if !tracked {
+			model, ok := t.observed[source]
+			if !ok {
+				return true
+			}
+			change.Before = model
+		}
+		change.SQLPosition = position
+		delete(t.pending, source)
+		delete(affected, source)
+		t.pending[target] = change
+		affected[target] = true
+		return true
+	})
+	for _, name := range slices.Sorted(maps.Keys(affected)) {
+		change := t.pending[name]
+		change.After = ir.Model{}
+		if model, exists := state.model(loadedModelIdentity{app: t.app, model: name}); exists {
+			change.After = model.value
+		}
+		entry := migrationgraph.MigrationIntent{FinalCatalog: []migrationgraph.CatalogChange{change}}
+		if err := entry.ChargeFinalCatalog(&budget.Budget); err != nil {
+			return err
+		}
+		change.Before, change.After = change.Before.Clone(), change.After.Clone()
+		t.pending[name] = change
+	}
+	return nil
+}
+
+func (t *loadedCatalogTracker) finalCatalog() []migrationgraph.CatalogChange {
+	var changes []migrationgraph.CatalogChange
+	for _, change := range t.pending {
+		if !change.Before.Equal(change.After) {
+			changes = append(changes, change)
+		}
+	}
+	slices.SortFunc(changes, func(a, b migrationgraph.CatalogChange) int { return strings.Compare(a.Before.Name, b.Before.Name) })
+	return changes
+}

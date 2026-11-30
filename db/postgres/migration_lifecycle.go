@@ -86,6 +86,7 @@ func (*Backend) MigrationCapabilities() migrationbackend.MigrationCapabilities {
 		DefinitionHistory:                 true,
 		HistoricalData:                    true,
 		RunSQL:                            true,
+		CatalogCheckpoints:                true,
 		RenameField:                       true,
 		DeleteModel:                       true,
 		RenameModel:                       true,
@@ -603,7 +604,10 @@ func (transaction *postgresRevisionFencedTransaction) executeSchema(
 		if transaction.recorderCalled {
 			return postgresRevisionIntegrity("PostgreSQL schema operation was called after the recorder transition", nil)
 		}
-		return operation(executor)
+		if err := operation(executor); err != nil {
+			return err
+		}
+		return transaction.schema.advanceCatalog(ctx, executor)
 	})
 }
 
