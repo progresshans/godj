@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Helpdesk 문서 화면과 객체 범위
+
+Apple Silicon 커밋 `8c3ba023`에서 Chromium 155.0.8059.12이 로그인한 Helpdesk의 `/docs/api/`를 열었다. 화면은 `/api/openapi.json`에서 37개 연산을 읽었다. 그 HTTP 응답을 입력으로 독립 TypeScript 패키지를 생성하고 설치했다. 문서 SHA-256은 `c8af881febad645ac12f0534e424a5e4b1c72a4b119f766a579099ab891e47a7`, tarball SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`다. [공개 경로](../../examples/helpdesk/api_documentation.go) · [설치와 브라우저 실행](../../scripts/ci/helpdesk_browser.py)
+
+읽기 DB에서 화면과 일반 API를 통해 HTTP 관측 8건을 대조했다. 선택 카테고리의 레이블 25개가 목록에 있었고 ID 1의 조회는 200이었다. 별도 카테고리의 실제 ID 26을 조회하거나 올바른 CSRF로 수정하면 두 경로에서 404였다. CSRF를 생략한 수정은 403이었다. 다른 쓰기 DB에서 화면이 ID 5를 생성·수정한 뒤 직접 조회로 새 이름을 읽고 삭제했다. 쓰기 관측은 5건이다. 서버 종료 후 새 SQLite 연결로 읽기 DB의 26개 레이블·27개 연결, 쓰기 DB에서 ID 5와 SDK가 삭제한 ID 3의 부재, SDK가 확보한 ID 4와 그 감사 기록을 확인했다. 설치형 SDK의 읽기 8건·쓰기 10건·전송 검사 8건도 통과했다. Helpdesk 브라우저 검증은 56.863초였고 원본 기록 SHA-256은 `2d5d21880ae17ad3e54d8d030b25f437a9c60def5933d8e2519c9c4e74114127`다. [실제 요청](../../examples/helpdesk/testdata/browser/explorer_probe.js) · [네이티브 행과 대조하는 검증기](../../scripts/ci/helpdesk_explorer.py)
+
+고정한 Python 3.14.10·Django 6.1·DRF 3.18.0의 SQLite ORM에서 기존 행 두 개 중 한 행만 보이는 queryset을 사용했다. JSON·HTML 상세의 200/404, 선택 행의 PATCH 200과 외부 행의 PATCH 404, 토큰을 생략한 403을 관측하고 두 행의 최종 이름을 읽었다. 참조 SHA-256은 `61d8a1fec4fceb78c272b276301147346d1a56bdfdb47e7c014bb8b1dfb7614b`다. Go는 SQLite와 PostgreSQL 17.10 양쪽에서 보호된 페이지·문서, 같은 모델의 두 카테고리와 새 연결의 행을 확인했다. Go 이벤트 SHA-256은 `b2927a1b1053d582d830f1f93bf02e591a7caafffffcc61ab9437aad9747db33`다. PostgreSQL 검증은 HTTP 핸들러를 직접 실행했고 Chromium은 SQLite 앱을 사용했다. [DRF 관측기](../../conformance/runners/django/browsable_reference.py) · [관측 원본](../../api/openapi/browse/testdata/object-scope-drf318.json) · [두 DB의 HTTP 검사](../../examples/helpdesk/api_documentation_test.go)
+
+같은 소스에서 Article의 양쪽 계정 양식, v1·v2 페이지, 실제 SDK의 429와 재시도 헤더, 재접속한 SQLite 행도 다시 확인했다. 두 SDK는 런타임 패키지의 레지스트리 메타데이터가 없는 캐시로 설치했다. Article 패키지 SHA-256은 `db01897dc3b87f1b3e5d09726b15ef5d035b85c4ac1146d5ad728a1c6a7bf741`다. 이 브랜치의 Hosted CI와 main 통합은 남아 있다. [Article의 브라우저·DB 검증기](../../scripts/ci/article_browser.py)
+
 ## A2의 버전별 문서 화면과 브라우저 클라이언트
 
 제품 커밋 `3b71d79f`, 트리 `343f97cf0c67`를 Apple Silicon·Go 1.26.5에서 실행했다. Chromium 155.0.8059.12의 Article 화면은 로그인한 읽기 계정의 생성 양식을 숨겼으며 정상 CSRF 토큰을 가진 직접 POST도 403이었다. 쓰기 계정은 양식에서 201, 두 계정 모두 토큰 없이 403을 받았다. CPython 3.14.10·Django 6.1·DRF 3.18.0의 직접 실행과 일치했다. 문서의 연산 11개, 생성 응답의 위치와 다음·이전 페이지로 가는 실제 GET 세 건, 데스크톱과 모바일 화면도 확인했다. [고정 DRF 원본](../../api/openapi/browse/testdata/session-forms-drf318.json) · [실제 브라우저와 SQLite](../../examples/article/internal/siteapp/explorer_browser_test.go)
