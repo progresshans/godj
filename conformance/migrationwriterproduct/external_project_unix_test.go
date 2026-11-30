@@ -845,12 +845,33 @@ import (
 	"github.com/progresshans/godj/db/sqlite"
 	"github.com/progresshans/godj/migrations"
 	"github.com/progresshans/godj/migrations/definition"
+	"github.com/progresshans/godj/orm"
 	"github.com/progresshans/godj/project"
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema/ir"
 )
 
 const databaseEnvironment = "GODJ_EXTERNAL_SQLITE_DATABASE"
+
+func historicalNoteChange(name, model, before, after string) migrations.DataRegistration {
+	change := func(from, to string) migrations.DataCallback {
+		return func(ctx context.Context, history migrations.HistoricalModels) error {
+			rows, err := history.Model(ctx, "blog", model)
+			if err != nil { return err }
+			row, err := rows.Get(ctx, 1)
+			if err != nil { return err }
+			if value, ok := row["note"].String(); !ok || value != from {
+				return fmt.Errorf("historical note differs at %s", name)
+			}
+			n, err := rows.Update(ctx, 1, orm.Record{"note": query.String(to)})
+			if err != nil { return err }
+			if n != 1 { return fmt.Errorf("expected one historical row for %s", name) }
+			return nil
+		}
+	}
+	return migrations.DataRegistration{Key: migrations.DataKey{App:"blog", Name:name, Version:1},
+		Forward: change(before, after), Reverse: change(after, before)}
+}
 
 func main() {
  if handled, err := compatibility.Serve(context.Background(), os.Args[1:], os.Stdout); handled {
@@ -866,7 +887,14 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "verify-base" { verifyBase(); return }
 	if len(os.Args) == 2 && os.Args[1] == "verify-restored-post" { verifyRestoredPost(); return }
+	registry, err := migrations.NewDataRegistry(
+		historicalNoteChange("prepare_note", "separated_audit", "saved", "checked"),
+		historicalNoteChange("publish_sql_note", "archived_audit", "archived", "published"),
+		historicalNoteChange("publish_fixed_note", "archived_audit", "checked", "published"),
+	)
+	if err != nil { fatal() }
 	config := project.Config{
+		DataMigrations: registry,
 		MigrationSQLRenderer: sqlite.NewMigrationSQLRenderer(),
 		MigrationDefinitionRoots: []string{"migrations"},
 		LoadProjectSpec: loadProjectSpec,

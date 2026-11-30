@@ -94,31 +94,31 @@ func externalCheckAuthoredRename(t *testing.T, root, database string, parent mig
 	t.Helper()
 	next := old.Clone()
 	next.Name, next.GoName = "archived_audit", "ArchivedAudit"
-	read := func(model ir.Model) migrations.RunData {
-		return migrations.RunData{Key: migrations.DataKey{App: parent.App, Name: "read_" + model.Name, Version: 1},
-			Models: []ir.ModelIdentity{{AppLabel: parent.App, ModelName: model.Name}}, Forward: migrations.DataNoop, Reverse: migrations.DataNoop}
+	edit := func(model ir.Model, name string) migrations.RunData {
+		return migrations.RunData{Key: migrations.DataKey{App: parent.App, Name: name, Version: 1},
+			Models: []ir.ModelIdentity{{AppLabel: parent.App, ModelName: model.Name}}, Forward: migrations.DataCall, Reverse: migrations.DataCall}
 	}
-	update := func(value string) []migrations.SQLStatement {
-		return []migrations.SQLStatement{{SQL: `UPDATE {{schema}}."separated_audit" SET note=%s WHERE id=1`,
-			Params: []*ir.Scalar{{Kind: ir.ScalarString, String: value}}}}
+	update := func(from, to string) []migrations.SQLStatement {
+		return []migrations.SQLStatement{{SQL: `UPDATE {{schema}}."separated_audit" SET note=%s WHERE id=1 AND note=%s`,
+			Params: []*ir.Scalar{{Kind: ir.ScalarString, String: to}, {Kind: ir.ScalarString, String: from}}}}
 	}
 	split := migrations.SeparateDatabaseAndState{AppLabel: parent.App,
-		DatabaseOperations: []migrations.Operation{migrations.RunSQL{AppLabel: parent.App, Forward: update("archived"), Reverse: update("saved")}},
+		DatabaseOperations: []migrations.Operation{migrations.RunSQL{AppLabel: parent.App, Forward: update("checked", "archived"), Reverse: update("archived", "checked")}},
 		StateOperations:    []migrations.Operation{migrations.RenameModel{AppLabel: parent.App, Before: old, After: next}}}
-	expected := "archived"
+	publish := "publish_sql_note"
 	if stateOnly {
 		split.DatabaseOperations = nil
-		expected = "saved"
+		publish = "publish_fixed_note"
 	}
 	mixed := migrations.Migration{App: parent.App, Name: "0004_authored_rename", Dependencies: []migrations.MigrationKey{parent},
-		Operations: []migrations.Operation{read(old), split, read(next)}}
+		Operations: []migrations.Operation{edit(old, "prepare_note"), split, edit(next, publish)}}
 	externalWriteMigration(t, root, mixed)
 	before := dbstate.CaptureSQLite(t, database)
 	for _, backwards := range []bool{false, true} {
 		args := []string{"sqlmigrate", mixed.App, mixed.Name}
-		value := "'archived'"
+		value := `SET note='archived' WHERE id=1 AND note='checked'`
 		if backwards {
-			args, value = append(args, "--backwards"), "'saved'"
+			args, value = append(args, "--backwards"), `SET note='checked' WHERE id=1 AND note='archived'`
 		}
 		lines := strings.Split(strings.TrimSpace(run(t, args...)), "\n")
 		if stateOnly {
@@ -135,7 +135,7 @@ func externalCheckAuthoredRename(t *testing.T, root, database string, parent mig
 		t.Fatal("preview executed the authored rename")
 	}
 	run(t, "migrate", mixed.App, mixed.Name)
-	if got := externalSQLiteString(t, database, `SELECT note FROM separated_audit WHERE id=1`); got != expected {
+	if got := externalSQLiteString(t, database, `SELECT note FROM separated_audit WHERE id=1`); got != "published" {
 		t.Fatal("new historical name lost the original row", got)
 	}
 	run(t, "migrate", parent.App, parent.Name)
