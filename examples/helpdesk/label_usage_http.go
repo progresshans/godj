@@ -89,10 +89,10 @@ func (page *LabelUsage) get(request *web.Request, actor auth.Principal) (web.Res
 	link := func(number int) string {
 		return LabelUsagePath + "?p=" + strconv.Itoa(number) + "&usage=" + input.usage + "&factor=" + url.QueryEscape(input.factor.String()) + "&delta=" + url.QueryEscape(input.delta.String()) + "&elapsed_factor=" + url.QueryEscape(input.elapsedFactor.String()) + "&elapsed_divisor=" + url.QueryEscape(input.elapsedDivisor.String())
 	}
-	if input.page > 1 {
+	if result.hasPreviousPage() {
 		previous = link(input.page - 1)
 	}
-	if input.page < labelUsageMaximumPage && int64(input.page*labelUsagePageSize) < result.labels.Total {
+	if result.hasNextPage() {
 		next = link(input.page + 1)
 	}
 	values, err := templates.NewContext(map[string]templates.Value{

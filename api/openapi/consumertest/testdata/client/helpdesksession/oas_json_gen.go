@@ -7536,6 +7536,18 @@ func (s *LabelUsage) encodeFields(e *jx.Encoder) {
 		e.Int64(s.PageSize)
 	}
 	{
+		if s.PreviousPage.Set {
+			e.FieldStart("previous_page")
+			s.PreviousPage.Encode(e)
+		}
+	}
+	{
+		if s.NextPage.Set {
+			e.FieldStart("next_page")
+			s.NextPage.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("usage")
 		e.Str(s.Usage)
 	}
@@ -7569,17 +7581,19 @@ func (s *LabelUsage) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLabelUsage = [10]string{
-	0: "category",
-	1: "page",
-	2: "page_size",
-	3: "usage",
-	4: "factor",
-	5: "delta",
-	6: "elapsed_factor",
-	7: "elapsed_divisor",
-	8: "total_labels",
-	9: "results",
+var jsonFieldsNameOfLabelUsage = [12]string{
+	0:  "category",
+	1:  "page",
+	2:  "page_size",
+	3:  "previous_page",
+	4:  "next_page",
+	5:  "usage",
+	6:  "factor",
+	7:  "delta",
+	8:  "elapsed_factor",
+	9:  "elapsed_divisor",
+	10: "total_labels",
+	11: "results",
 }
 
 // Decode decodes LabelUsage from json.
@@ -7625,8 +7639,28 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"page_size\"")
 			}
+		case "previous_page":
+			if err := func() error {
+				s.PreviousPage.Reset()
+				if err := s.PreviousPage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"previous_page\"")
+			}
+		case "next_page":
+			if err := func() error {
+				s.NextPage.Reset()
+				if err := s.NextPage.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"next_page\"")
+			}
 		case "usage":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.Usage = string(v)
@@ -7638,7 +7672,7 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"usage\"")
 			}
 		case "factor":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Str()
 				s.Factor = string(v)
@@ -7650,7 +7684,7 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"factor\"")
 			}
 		case "delta":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Delta = string(v)
@@ -7662,7 +7696,7 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"delta\"")
 			}
 		case "elapsed_factor":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.ElapsedFactor = string(v)
@@ -7674,7 +7708,7 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"elapsed_factor\"")
 			}
 		case "elapsed_divisor":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.ElapsedDivisor = string(v)
@@ -7686,7 +7720,7 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"elapsed_divisor\"")
 			}
 		case "total_labels":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int64()
 				s.TotalLabels = int64(v)
@@ -7698,7 +7732,7 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"total_labels\"")
 			}
 		case "results":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				s.Results = make([]LabelUsageResultsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -7725,8 +7759,8 @@ func (s *LabelUsage) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11111111,
-		0b00000011,
+		0b11100111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

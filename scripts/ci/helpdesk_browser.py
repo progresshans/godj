@@ -82,6 +82,7 @@ REPORT_STATUS_CHECKS = (
 
 LABEL_USAGE_CHECKS = (
     'label usage navigation',
+    'browser follows only present label page numbers',
     'twenty label rows and scoped total',
     'label collection metrics exclude missing values',
     'label name is escaped',

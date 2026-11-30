@@ -1,0 +1,15 @@
+{
+  "django": "6.1",
+  "drf": "3.18.0",
+  "python": "3.14.10",
+  "source_sha256": {
+    "fields": "c0c1540aacc5b4b9d9ee972cae322b0a0a10823d017ea3ffc0d3b85d500143d6",
+    "renderers": "ded88dfb5dcf205877654ed1daf5e5484ef3d07fa6996d6cc7c1123e5239612f",
+    "serializers": "9be844341dc7b2bde6a3808122840417b7d39aa9966a22136f416607248ba8b0"
+  },
+  "wire": {
+    "absent": "{\"id\":9223372036854775807}",
+    "empty_and_false": "{\"note\":\"\",\"id\":9223372036854775807,\"open\":false}",
+    "null_and_false": "{\"note\":null,\"id\":9223372036854775807,\"open\":false}"
+  }
+}

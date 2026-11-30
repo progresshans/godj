@@ -13,14 +13,14 @@ import (
 )
 
 func checkGeneratedLabelUsageWire(ctx context.Context) error {
-	const body = `{"category":{"id":9223372036854775807,"name":"wire"},"page":50001,"page_size":20,"usage":"all","factor":"1.25","delta":"0.1","elapsed_factor":"0.5","elapsed_divisor":"1","total_labels":9223372036854775807,"results":[{"id":9223372036854775807,"name":"wire","total":3,"open":2,"closed":1,"expected_cost_total":"10999999999999.89","adjusted_cost_total":"13750000000000.1625","effort_average":1.5,"elapsed_total":"-999999999 00:00:00","adjusted_elapsed_total":"-500000000 12:00:00"},{"id":9007199254740993,"name":"zero","total":1,"open":0,"closed":1,"expected_cost_total":"0","adjusted_cost_total":"0.1","effort_average":0,"elapsed_total":"00:00:00","adjusted_elapsed_total":"00:00:00"},{"id":1,"name":"unused","total":0,"open":0,"closed":0,"expected_cost_total":null,"adjusted_cost_total":null,"effort_average":null,"elapsed_total":null,"adjusted_elapsed_total":null}]}`
+	const body = `{"category":{"id":9223372036854775807,"name":"wire"},"page":50001,"previous_page":50000,"page_size":20,"usage":"all","factor":"1.25","delta":"0.1","elapsed_factor":"0.5","elapsed_divisor":"1","total_labels":9223372036854775807,"results":[{"id":9223372036854775807,"name":"wire","total":3,"open":2,"closed":1,"expected_cost_total":"10999999999999.89","adjusted_cost_total":"13750000000000.1625","effort_average":1.5,"elapsed_total":"-999999999 00:00:00","adjusted_elapsed_total":"-500000000 12:00:00"},{"id":9007199254740993,"name":"zero","total":1,"open":0,"closed":1,"expected_cost_total":"0","adjusted_cost_total":"0.1","effort_average":0,"elapsed_total":"00:00:00","adjusted_elapsed_total":"00:00:00"},{"id":1,"name":"unused","total":0,"open":0,"closed":0,"expected_cost_total":null,"adjusted_cost_total":null,"effort_average":null,"elapsed_total":null,"adjusted_elapsed_total":null}]}`
 	params := hs.HelpdeskLabelUsageParams{P: hs.NewOptInt64(50001), Usage: hs.NewOptHelpdeskLabelUsageUsage(hs.HelpdeskLabelUsageUsageAll), Factor: hs.NewOptString("1.25"), Delta: hs.NewOptString("0.1"), ElapsedFactor: hs.NewOptString("0.5"), ElapsedDivisor: hs.NewOptString("1")}
 	calls := 0
-	client := func(status int, payload string) (*hs.Client, error) {
+	client := func(status int, payload, requestedPage string) (*hs.Client, error) {
 		return hs.NewClient("https://probe.invalid", wireHelpdeskSecurity{}, hs.WithClient(&http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
 			calls++
 			values := request.URL.Query()
-			if request.Method != http.MethodGet || request.URL.Host != "probe.invalid" || request.URL.Path != "/api/labels/usage/" || len(values) != 6 || values.Get("p") != "50001" || values.Get("usage") != "all" || values.Get("factor") != "1.25" || values.Get("delta") != "0.1" || values.Get("elapsed_factor") != "0.5" || values.Get("elapsed_divisor") != "1" {
+			if request.Method != http.MethodGet || request.URL.Host != "probe.invalid" || request.URL.Path != "/api/labels/usage/" || len(values) != 6 || values.Get("p") != requestedPage || values.Get("usage") != "all" || values.Get("factor") != "1.25" || values.Get("delta") != "0.1" || values.Get("elapsed_factor") != "0.5" || values.Get("elapsed_divisor") != "1" {
 				return nil, fail("label usage exact query wire")
 			}
 			media := "application/json"
@@ -30,18 +30,30 @@ func checkGeneratedLabelUsageWire(ctx context.Context) error {
 			return &http.Response{StatusCode: status, Header: http.Header{"Content-Type": []string{media}}, Body: io.NopCloser(strings.NewReader(payload)), Request: request}, nil
 		})}))
 	}
-	valid, err := client(200, body)
+	valid, err := client(200, body, "50001")
 	if err != nil {
 		return err
 	}
 	response, err := valid.HelpdeskLabelUsage(ctx, params)
 	page, ok := response.(*hs.LabelUsageHeaders)
-	if err != nil || !ok || calls != 1 || page.Response.Category.ID != 9223372036854775807 || page.Response.Page != 50001 || page.Response.PageSize != 20 || page.Response.Usage != "all" || page.Response.Factor != "1.25" || page.Response.Delta != "0.1" || page.Response.ElapsedFactor != "0.5" || page.Response.ElapsedDivisor != "1" || page.Response.TotalLabels != 9223372036854775807 || len(page.Response.Results) != 3 {
+	if err != nil || !ok || calls != 1 || page.Response.Category.ID != 9223372036854775807 || page.Response.Page != 50001 || page.Response.PreviousPage != hs.NewOptInt64(50000) || page.Response.NextPage.Set || page.Response.PageSize != 20 || page.Response.Usage != "all" || page.Response.Factor != "1.25" || page.Response.Delta != "0.1" || page.Response.ElapsedFactor != "0.5" || page.Response.ElapsedDivisor != "1" || page.Response.TotalLabels != 9223372036854775807 || len(page.Response.Results) != 3 {
 		return fail("label usage exact int64 envelope")
 	}
 	first, zero, missing := page.Response.Results[0], page.Response.Results[1], page.Response.Results[2]
 	if first.ID != 9223372036854775807 || first.Total != 3 || first.Open != 2 || first.Closed != 1 || first.ExpectedCostTotal.Null || first.ExpectedCostTotal.Value != "10999999999999.89" || first.AdjustedCostTotal.Null || first.AdjustedCostTotal.Value != "13750000000000.1625" || first.EffortAverage.Null || first.EffortAverage.Value != 1.5 || first.ElapsedTotal.Null || first.ElapsedTotal.Value != "-999999999 00:00:00" || first.AdjustedElapsedTotal.Null || first.AdjustedElapsedTotal.Value != "-500000000 12:00:00" || zero.AdjustedElapsedTotal.Null || zero.AdjustedElapsedTotal.Value != "00:00:00" || !missing.AdjustedElapsedTotal.Null || zero.ID != 9007199254740993 || zero.ExpectedCostTotal.Null || zero.ExpectedCostTotal.Value != "0" || zero.AdjustedCostTotal.Null || zero.AdjustedCostTotal.Value != "0.1" || zero.EffortAverage.Null || zero.EffortAverage.Value != 0 || zero.ElapsedTotal.Null || zero.ElapsedTotal.Value != "00:00:00" || !missing.ExpectedCostTotal.Null || !missing.AdjustedCostTotal.Null || !missing.EffortAverage.Null || !missing.ElapsedTotal.Null {
 		return fail("label usage exact nullable numeric values")
+	}
+	firstBody := strings.Replace(body, `"page":50001,"previous_page":50000`, `"page":1,"next_page":2`, 1)
+	firstClient, err := client(200, firstBody, "1")
+	if err != nil {
+		return err
+	}
+	firstParams := params
+	firstParams.P = hs.NewOptInt64(1)
+	response, err = firstClient.HelpdeskLabelUsage(ctx, firstParams)
+	firstPage, ok := response.(*hs.LabelUsageHeaders)
+	if err != nil || !ok || calls != 2 || firstPage.Response.PreviousPage.Set || firstPage.Response.NextPage != hs.NewOptInt64(2) {
+		return fail("generated response lost omitted previous or present next page")
 	}
 	invalid := []struct {
 		payload string
@@ -61,6 +73,8 @@ func checkGeneratedLabelUsageWire(ctx context.Context) error {
 		{`"results":[`, `"results":null,"extra":[`, false}, {`"total":3`, `"total":3.0`, false}, {`"total":3`, `"total":-1`, true},
 		{`"id":9007199254740993`, `"id":9223372036854775808`, false}, {`"id":9007199254740993`, `"id":0`, true},
 		{`"open":2`, `"open":null`, false}, {`"usage":"all"`, `"usage":null`, false}, {`"page_size":20`, `"page_size":21`, true}, {`"page":50001`, `"page":50002`, true},
+		{`"previous_page":50000`, `"previous_page":null`, false}, {`"previous_page":50000`, `"previous_page":0`, true},
+		{`"previous_page":50000`, `"next_page":1`, true}, {`"previous_page":50000`, `"next_page":50002`, true},
 		{`"expected_cost_total":"10999999999999.89"`, `"expected_cost_total":10999999999999.89`, false},
 		{`"expected_cost_total":"10999999999999.89"`, `"expected_cost_total":"1.00"`, true},
 		{`"factor":"1.25"`, `"factor":1.25`, false}, {`"factor":"1.25"`, `"factor":null`, false},
@@ -83,7 +97,7 @@ func checkGeneratedLabelUsageWire(ctx context.Context) error {
 	}
 	for _, test := range invalid {
 		calls = 0
-		malformed, err := client(200, test.payload)
+		malformed, err := client(200, test.payload, "50001")
 		if err != nil {
 			return err
 		}
@@ -95,7 +109,7 @@ func checkGeneratedLabelUsageWire(ctx context.Context) error {
 		}
 	}
 	calls = 0
-	forbidden, err := client(403, `{"code":"permission_denied","errors":[]}`)
+	forbidden, err := client(403, `{"code":"permission_denied","errors":[]}`, "50001")
 	if err != nil {
 		return err
 	}
@@ -104,7 +118,7 @@ func checkGeneratedLabelUsageWire(ctx context.Context) error {
 		return fail("label usage generated permission response")
 	}
 	calls = 0
-	failed, err := client(500, "Internal Server Error\n")
+	failed, err := client(500, "Internal Server Error\n", "50001")
 	if err != nil {
 		return err
 	}

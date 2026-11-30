@@ -43,6 +43,7 @@ subject·표시명·필드 값은 저장하지 않는다. 감사 실패는 전�
 `p`는 기본 1, 정규 decimal 1..50001이다. Query는 128 byte 이하의 닫힌 입력이며 중복·빈 값·잘못된 encoding·
 선택값·페이지를 거부한다. 응답의 `category`, `page`, `page_size`, `usage`, `factor`, `delta`,
 `elapsed_factor`, `elapsed_divisor`, `total_labels`, `results`는 required다.
+이전 페이지가 있으면 `previous_page`, 필터에 맞는 다음 페이지가 있으면 `next_page`를 숫자로 제공한다. 첫 페이지에는 `previous_page`를, 마지막 페이지에는 `next_page`를 생략한다. 같은 필터에서 HTML의 이동 링크도 같은 조건을 사용한다.
 20건 페이지와 총 라벨 수는 한 집계 statement에서 읽고 Category와 같은 snapshot을 사용한다.
 
 각 행은 `id`, `name`, `total`, `open`, `closed`, `expected_cost_total`, `adjusted_cost_total`,

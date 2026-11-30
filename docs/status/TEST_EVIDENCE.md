@@ -3,6 +3,18 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 선택적 응답 필드
+
+Apple Silicon에서 구현 커밋 `18ef026f`의 Go 1.26.5 테스트 4개를 실행했다. 생략·명시적 null·빈 값·거짓·정수 경계, 제외한 getter의 미실행, 동시 요청의 독립성과 오류·취소 시 응답 처리를 확인했다. CPython 3.14.10, Django 6.1, DRF 3.18.0에서 관측기를 다시 실행해 저장된 세 응답 원문과 의존성 소스 해시를 대조했다. Go JSON 실행 로그의 SHA-256은 `858999c9a8c174efa6554ef2814dffe2a0fc9dac1210d12c8cb77e1a89ffbbbd`다. [출력 검사](../../api/output/optional_test.go) · [직렬화 경계](../../serializers/filtered_projection_test.go) · [DRF 원본](../../api/output/testdata/field-presence-drf318.json)
+
+## M1의 main 통합 검증
+
+[PR #23](https://github.com/progresshans/godj/pull/23)의 head `9dec8f31`에서 PR 검사 131개가 통과했다. 같은 소스 트리 `9e221bc11403`를 병합한 main 커밋 `1f3445f2`에서는 full 검사 140개가 첫 시도에 모두 통과했다. Linux 124개와 macOS 16개가 실행됐다. 워크플로 생성부터 마지막 작업 종료까지 1시간 13분 31초, 각 작업의 러너 점유 시간 합은 40시간 36분 39초였다. [PR 실행](https://github.com/progresshans/godj/actions/runs/46448027365) · [main full](https://github.com/progresshans/godj/actions/runs/46463259819) · [플랫폼 집계](https://github.com/progresshans/godj/actions/runs/46463259819/artifacts/15405143216)
+
+원본 31개의 실행 출처와 SHA-256을 대조했다. 그중 M1 수용 조건을 담당한 16개에서 16개 환경·담당 작업별로 지정한 테스트의 시작과 성공 601건을 확인했다. Linux amd64·arm64의 SQLite 세 모드와 Apple Silicon 일반 모드, PostgreSQL 세 모드에서 기존 행·키·제약의 변경, 같은 마이그레이션에서 이름 변경 전후의 역사 모델 조회, 실패·재접속·역방향을 확인했다. [SQLite 이벤트](https://github.com/progresshans/godj/actions/runs/46463259819/artifacts/15401978904) · [PostgreSQL과 Django 관측](https://github.com/progresshans/godj/actions/runs/46463259819/artifacts/15400163926) · [독립 관측 비교](https://github.com/progresshans/godj/actions/runs/46463259819/artifacts/15406470709)
+
+SQLite 외부 CLI를 실행한 9개 작업에서 읽기 전용 계획·새 프로세스의 재계산과 재개를 포함해 필수 이름 15개를 확인했다. 작업 로그에 남은 해당 패키지의 성공은 합계 333건, skip은 0건이다. SQLite 작성기와 PostgreSQL CLI에서도 실제 행·이력을 갱신하는 테스트의 시작·성공 원본을 대조했다. [SQLite CLI 작업](https://github.com/progresshans/godj/actions/runs/46463259819/job/142005072491) · [SQLite 작성기 원본](https://github.com/progresshans/godj/actions/runs/46463259819/artifacts/15401250546) · [PostgreSQL CLI 원본](https://github.com/progresshans/godj/actions/runs/46463259819/artifacts/15399663153) · [M1 수용 조건](../../work/0139-authored-migrations.md#수용-결과)
+
 ## M1의 이름 변경 전후 역사 모델
 
 Apple Silicon에서 CPython 3.14.10·Django 6.1을 SQLite 3.53.1과 PostgreSQL 17.10에 각각 연결했다. 물리 테이블 이름 변경, 고정 테이블에서의 SQL 갱신, 같은 테이블의 상태 전용 모델 이름 변경을 적용·역적용했다. 두 DB에서 세 방식 각각의 초기 상태, 정방향 실패, 적용, 역방향 실패, 역적용, 재적용을 기록했다. 원래 키, 물리 PK·고유·외래 키, 다른 앱과의 조인 행, 한쪽 구간에서만 실행한 외래 키 읽기가 일치했다. [Django 관측기](../../conformance/runners/django/migration_data_fixture/authored_model_rename.py) · [18개 시점](../../internal/migrationdefaulttest/testdata/authored-rename-django61.json)

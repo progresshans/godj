@@ -10803,6 +10803,8 @@ type LabelUsage struct {
 	Category       CategorySummary         `json:"category"`
 	Page           int64                   `json:"page"`
 	PageSize       int64                   `json:"page_size"`
+	PreviousPage   OptInt64                `json:"previous_page"`
+	NextPage       OptInt64                `json:"next_page"`
 	Usage          string                  `json:"usage"`
 	Factor         string                  `json:"factor"`
 	Delta          string                  `json:"delta"`
@@ -10825,6 +10827,16 @@ func (s *LabelUsage) GetPage() int64 {
 // GetPageSize returns the value of PageSize.
 func (s *LabelUsage) GetPageSize() int64 {
 	return s.PageSize
+}
+
+// GetPreviousPage returns the value of PreviousPage.
+func (s *LabelUsage) GetPreviousPage() OptInt64 {
+	return s.PreviousPage
+}
+
+// GetNextPage returns the value of NextPage.
+func (s *LabelUsage) GetNextPage() OptInt64 {
+	return s.NextPage
 }
 
 // GetUsage returns the value of Usage.
@@ -10875,6 +10887,16 @@ func (s *LabelUsage) SetPage(val int64) {
 // SetPageSize sets the value of PageSize.
 func (s *LabelUsage) SetPageSize(val int64) {
 	s.PageSize = val
+}
+
+// SetPreviousPage sets the value of PreviousPage.
+func (s *LabelUsage) SetPreviousPage(val OptInt64) {
+	s.PreviousPage = val
+}
+
+// SetNextPage sets the value of NextPage.
+func (s *LabelUsage) SetNextPage(val OptInt64) {
+	s.NextPage = val
 }
 
 // SetUsage sets the value of Usage.

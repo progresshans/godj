@@ -116,6 +116,14 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	verifyDatabase(t)
+	if dir := os.Getenv("GODJ_PORTABLE_EVIDENCE_DIR"); dir != "" && !t.Failed() {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "openapi-client.json"), output, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func verifyGeneratedClientBuildReuse(t *testing.T, ctx context.Context, original string, environment, profiles []string) {

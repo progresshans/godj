@@ -1,0 +1,21 @@
+# GDJ-0140 API 응답과 클라이언트
+
+[A2](../docs/EXECUTION_PLAN.md#모델-성장과-사용자-표현)는 [모델 중심 조립](0135-model-centered-form-admin-api.md)과 [프로젝트 기동](0137-project-core-startup.md)을 기반으로 한다. 개발자가 하나의 응답 선언을 바꿨을 때 실제 HTTP, OpenAPI와 소비자가 같은 의미를 읽어야 한다.
+
+## 첫 사용 사례
+
+Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으로 볼 수 있는 합계를 사용해 이전·다음 페이지 번호를 선택적으로 제공한다. 집계할 값이 없는 레이블은 기존의 필수 지표를 명시적인 null로 보낸다. 조건과 값은 [typed 출력](../api/output/README.md)이 소유하고 [페이지 정책](../examples/helpdesk/label_usage.go)은 HTML과 API가 공유한다. 고정한 [DRF 관측](../conformance/runners/django/optional_output_reference.py)은 필드 생략, null, 빈 문자열, 거짓을 실제 응답으로 기록한다.
+
+확인할 경로는 두 네이티브 DB의 [인증된 HTTP 조회](../examples/helpdesk/label_usage_test.go), [생성 Go 클라이언트](../api/openapi/consumertest/testdata/client/cmd/consumer/label_usage.go), [Chromium의 다음 페이지 요청](../examples/helpdesk/testdata/browser/label_usage_probe.js)이다. 페이지 이동이 추가 SQL을 만들거나 다른 카테고리의 행을 노출하는지도 함께 검사한다.
+
+## A2 수용 범위
+
+| 요구 | 실제 소비자에서 확인할 값 |
+|---|---|
+| 선택적 출력 | 생략·null·빈 값·0·거짓·int64 경계가 HTTP, schema, 생성 클라이언트에서 구분된다. 선언을 공유하는 동시 요청과 취소 시 일부 응답을 게시하지 않는 동작을 검증한다. |
+| 모델 viewset과 router | Article과 관계형 Helpdesk가 같은 공개 경로로 CRUD와 업무 endpoint를 등록한다. 경로 충돌, method, 모델별 권한과 객체 범위, 필터·페이지를 실제 요청으로 확인한다. |
+| Go와 브라우저 TypeScript 클라이언트 | Go는 고정 ogen으로 생성한 SDK를 외부 모듈에서 사용한다. TypeScript는 브라우저에서 설치 가능한 패키지를 사용해 요청·응답·오류와 헤더를 읽는다. 두 소비자에서 세션과 CSRF, 숫자 정밀도, 생략·null을 확인한다. 생성 도구와 패키지 형식, 그 밖에 지원할 언어는 [Q-016](../docs/OPEN_QUESTIONS.md)에 근거를 남기고 각각 실행한다. |
+| 요청 제한과 버전 | 동시 요청, 같은 자원에 이르는 경로와 버전 선택이 정책을 일관되게 적용하는지 검사한다. 제한이 걸렸을 때 상태·헤더·오류를 생성 클라이언트에서도 읽는다. |
+| Browsable API와 문서 UI | 브라우저가 게시된 버전의 문서를 읽고 실제 읽기·쓰기 요청을 보낸다. 계정·객체 권한과 CSRF에 따른 성공·거절을 일반 API와 대조한다. |
+
+첫 변경의 통합 뒤에는 브라우저 TypeScript 소비자가 실제 API에서 페이지 번호와 정확한 정수를 읽는 경로를 진행한다. 일반 JavaScript 탐색 기록과 TypeScript 패키지를 통해 실행한 결과를 각각 기록한다.

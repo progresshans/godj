@@ -166,6 +166,10 @@ func checkHelpdeskLabelUsage(ctx context.Context, client, readOnly *hs.Client, t
 					if err != nil || !ok || viewer.transport.lastStatus() != http.StatusOK || !page.XGodjCsrftoken.Set || !viewer.state.ready(page.XGodjCsrftoken.Value) {
 						return fail("label usage generated read-only success and CSRF response")
 					}
+					previous, set := page.Response.PreviousPage.Get()
+					if set != (number > 1) || set && previous != number-1 || page.Response.NextPage.Set {
+						return fail("label usage generated optional page numbers differ from the two-label result")
+					}
 					if page.Response.Category.ID != category || page.Response.Category.Name != "Hardware & repairs" || page.Response.Page != number || page.Response.PageSize != 20 || page.Response.Usage != name || page.Response.Factor != factor || page.Response.Delta != delta || page.Response.ElapsedFactor != elapsedFactor || page.Response.ElapsedDivisor != elapsedDivisor || page.Response.TotalLabels != int64(len(filtered)) || !reflect.DeepEqual(page.Response.Results, wanted) {
 						return fail("label usage generated exact per-ticket adjusted metrics, NULLs, filters and page total")
 					}

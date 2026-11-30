@@ -31,11 +31,28 @@ if err != nil {
 완전한 조합은 [Helpdesk 출력 선언](../../examples/helpdesk/api_output.go)과
 [operation 구성](../../examples/helpdesk/api.go)에 있다. `Encode(ctx, value)`는 응답 대신 완성된 JSON bytes를 반환한다.
 
-모든 객체 필드는 필수다. `Nullable`의 nil은 `null`, non-nil은 원래 타입의 값이며 필드를 생략하지 않는다.
+`Field`가 선언한 속성은 필수다. `OptionalField`는 조건이 참인 속성만 JSON에 넣는다. `Nullable`은 속성이 있을 때 nil을 `null`로 표현한다.
 `Array`의 nil slice는 `[]`다. 정수는 exact int64이고 범위는 양 끝을 포함한다. 배열 길이 범위도 같은 방식으로
 실제 출력과 schema에 적용한다. String·Boolean은 입력 trimming·default·choices를 적용하지 않는다.
 명시적인 `StringChoices("day", "week", ...)`는 허용 문자열을 소유하고 같은 OpenAPI enum과 실제 출력에 적용한다.
 빈 목록·중복·잘못된 UTF-8 선언은 초기화에서, 선언에 없는 출력은 응답 게시 전에 거부한다. 선택값으로 명시한 빈 문자열은 허용한다.
+
+예를 들어 요청이 상세 설명을 포함할 때만 `note`를 공개하는 DTO는 아래처럼 선언한다.
+
+```go
+type Detail struct {
+    IncludeNote bool
+    Note        *string
+}
+
+note := output.OptionalField("note", output.Nullable(output.String()),
+    func(v Detail) bool { return v.IncludeNote },
+    func(v Detail) *string { return v.Note },
+)
+shape := output.Object(note)
+```
+
+`IncludeNote`가 거짓이면 결과는 `{}`다. 참이면 nil은 `{"note":null}`, 빈 문자열은 `{"note":""}`로 출력한다. OpenAPI의 `properties`에는 같은 nullable 문자열이 들어가며 `required`에는 포함되지 않는다. 조건과 getter는 순수 함수다. 인코더는 객체마다 조건을 한 번씩 평가한 뒤 포함할 속성의 getter를 선언 순서로 호출한다. 생략한 속성은 JSON member·값·깊이 예산을 쓰지 않는다. 조건 검사 자체는 객체당 최대 16,384개 후보, 한 문서에서 최대 65,536개 후보로 제한한다. [실제 조건부 페이지 번호](../../examples/helpdesk/label_usage_output.go)
 
 `Float()`는 finite binary64 JSON 숫자이며 ORM의 NaN/Infinity를 이 출력 경계에서 거부한다.
 `Decimal()`은 원본 field precision과 독립된 전역 Decimal의 canonical 문자열을 출력한다. OpenAPI는
@@ -81,5 +98,5 @@ schema가 아닌 zero 값이다. `Encode`/`JSON`으로 사용하거나 204 외 �
 고정 응답은 쓰기 전에 준비할 수 있다. 성공한 삭제/commit을 확인한 뒤에만 반환하고 오류에는 준비 결과를 버린다.
 실제 사용은 [Article 삭제](../../examples/article/apiapp/typed_delete.go)와 [Label 삭제](../../examples/helpdesk/label_delete_endpoint.go)에 있다.
 
-입력 binder, 선택적 필드 생략, arbitrary struct/schema/encoder 연결과 순환 schema는 이 출력 API의 지원 범위가 아니다.
+출력에는 비순환 shape와 그 shape가 소유한 encoder를 사용한다. 입력의 생략·null·값 바인딩은 [typed 입력](../input/README.md)에서 다룬다.
 기존의 명시적 `api.JSON`, `serializers.Value`와 수동 OpenAPI 선언도 사용할 수 있다.

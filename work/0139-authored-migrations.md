@@ -10,13 +10,11 @@ M1은 데이터가 있는 앱에서 모델과 데이터를 바꾸고, 실패하�
 
 [PR #22](https://github.com/progresshans/godj/pull/22)에서 수동 DDL로 열을 추가한 직후 같은 트랜잭션의 데이터 함수와 모델 연산이 그 열을 사용하도록 통합했다. 잘못된 중간 스키마, 취소·오류의 전체 롤백, 지연 외래 키의 커밋 시점과 중첩 그룹의 순서를 다룬다. [사용 예](../docs/DEVELOPER_EXPERIENCE.md#물리-변경과-역사-모델-상태를-따로-선언하기) · [실행 근거](../docs/status/TEST_EVIDENCE.md#m1의-트랜잭션-중간-스키마-확인)
 
-## 현재 작업
+[PR #23](https://github.com/progresshans/godj/pull/23)은 직접 관리하는 SQL, 고정 테이블을 유지하는 상태 전용 변경에서 이전·새 모델 이름의 유효 구간을 구분한다. 외래 키를 가진 앱이 한쪽 구간에서만 행을 읽어도 양방향의 물리 테이블과 논리 대상이 일치해야 한다. [프로젝트 사용 예](../docs/DEVELOPER_EXPERIENCE.md#한-마이그레이션에서-모델-이름-변경-전후의-행-읽기) · [관측과 실행](../docs/status/TEST_EVIDENCE.md#m1의-이름-변경-전후-역사-모델)
 
-직접 관리하는 SQL, 고정 테이블을 유지하는 상태 전용 변경에서 이전·새 모델 이름의 유효 구간을 구분한다. 외래 키를 가진 앱이 한쪽 구간에서만 행을 읽어도 양방향의 물리 테이블과 논리 대상이 일치해야 한다. [프로젝트 사용 예](../docs/DEVELOPER_EXPERIENCE.md#한-마이그레이션에서-모델-이름-변경-전후의-행-읽기) · [관측과 실행](../docs/status/TEST_EVIDENCE.md#m1의-이름-변경-전후-역사-모델)
+## 수용 결과
 
-## 다음 작업
-
-통합 커밋의 full CI에서 아래 실행을 확인해 M1 수용 여부를 기록한다.
+main 커밋 `1f3445f2`에서 아래 네 조건의 네이티브 DB·외부 CLI·Django 관측을 대조해 M1을 수용했다. [검증 환경과 원본](../docs/status/TEST_EVIDENCE.md#m1의-main-통합-검증)
 
 | 수용 조건 | 실제 소비자와 확인할 값 |
 |---|---|
@@ -25,4 +23,4 @@ M1은 데이터가 있는 앱에서 모델과 데이터를 바꾸고, 실패하�
 | 실패·재개·역방향 | [네이티브 오류 주입](../internal/migrationgraphtest/field_removal.go)은 실제 커밋 후 응답 유실을 모사한다. 재접속 후 행·기록·revision과 재시도를 확인하고, 공개 실행의 중간 실패에서 앞서 커밋된 범위가 보존되는지 대조한다. |
 | 수동 SQL·데이터 함수 | [중간 스키마](../internal/migrationdefaulttest/catalog_phases.go)와 [이름 변경](../internal/migrationdefaulttest/authored_rename.go)의 필수 하위 실행, 양 DB의 관측 원본과 외부 CLI의 실제 갱신을 확인한다. |
 
-M1 수용 후에는 A1·C1을 선행 조건으로 하는 A2에서 응답 필드의 생략과 명시적 null을 HTTP·OpenAPI·클라이언트로 추적한다. DB adoption·repair·fake·squash와 다중 DB는 [M2](../docs/EXECUTION_PLAN.md)에 배정돼 있다.
+[다음 작업 A2](0140-api-clients-and-routing.md)에서는 응답 필드의 생략과 명시적 null을 HTTP·OpenAPI·클라이언트로 추적한다. DB adoption·repair·fake·squash와 다중 DB는 [M2](../docs/EXECUTION_PLAN.md)에 배정돼 있다.
