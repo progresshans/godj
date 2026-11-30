@@ -3,6 +3,12 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 브라우저 SDK의 빈 npm 캐시 검증
+
+[PR #25](https://github.com/progresshans/godj/pull/25)의 제출 `c239c939`에서 Linux 일반 통합 작업이 실패했다. Node 22.23.5가 SDK tarball을 만든 뒤 독립 앱에 오프라인 설치할 때 `jsonc-parser`의 레지스트리 메타데이터를 찾지 못했다. 이 실행은 브라우저 검증을 통과하지 못했다. [실패한 작업](https://github.com/progresshans/godj/actions/runs/46505129603/job/142153352215) · [패키징 로그 원본](https://github.com/progresshans/godj/actions/runs/46505129603/artifacts/15419859579)
+
+Apple Silicon에서 Node 22.12.0/npm 10.9.0과 Node 24.11.1/npm 11.6.2 각각 빈 캐시에 잠긴 도구를 준비했다. 두 환경에서 기존 검증기는 같은 오류를 냈다. 수정한 검증기는 SDK 잠금 파일의 런타임 tarball 주소와 무결성 값을 독립 앱의 잠금 파일에 전달했다. npm은 패키지 본문에서 의존성을 찾아 오프라인 설치했고 아홉 연산과 전송 검사 여덟 개를 포함한 독립 번들을 만들었다. 설치한 두 tarball의 SHA-256은 `aac69ec83b62f8c874da2094f0269bc8825d3ce363ae939c5d9c5baf958eb9e0`였다. tarball의 런타임 의존성 선언을 뺀 대조군은 두 환경에서 모두 실행에 실패했다. [패키징 검증기](../../api/openapi/typescript/verify-client.mjs) · [SDK 잠금 파일](../../examples/helpdesk/browser-client/package-lock.json)
+
 ## A2 선택적 응답의 main 통합
 
 Helpdesk의 선택적 필드와 네이티브 소비자를 [PR #24](https://github.com/progresshans/godj/pull/24)로 통합했다.

@@ -45,8 +45,19 @@ try {
   }
 
   const tarball = join(workspace, packed.filename);
-  await writeFile(join(external, "package.json"), JSON.stringify({ name: "external-helpdesk-browser", private: true, type: "module" }));
-  command("npm", ["install", ...install, "--no-package-lock", tarball], external);
+  const manifest = { name: "external-helpdesk-browser", private: true, type: "module" };
+  await writeFile(join(external, "package.json"), JSON.stringify(manifest));
+  // A fresh npm ci caches the locked tarballs without fetching registry
+  // metadata. Let npm resolve the packed SDK's own dependencies offline
+  // using those tarball URLs and integrity hashes.
+  const sdkLock = JSON.parse(await readFile(join(sdk, "package-lock.json"), "utf8"));
+  const runtimePackages = Object.fromEntries(Object.entries(sdkLock.packages).filter(([path, entry]) => path && !entry.dev));
+  await writeFile(join(external, "package-lock.json"), JSON.stringify({
+    name: manifest.name, lockfileVersion: sdkLock.lockfileVersion, requires: true,
+    packages: { "": { name: manifest.name }, ...runtimePackages },
+  }));
+  command("npm", ["install", ...install, tarball], external);
+  command("npm", ["ls", "--offline", "--omit=dev", "--all", "--json"], external);
   const installed = join(external, "node_modules", pkg);
   if (!(await lstat(installed)).isDirectory()) throw new Error("Expected an unpacked SDK");
   for (const file of ["dist/client.js", "dist/client.d.ts"]) {
