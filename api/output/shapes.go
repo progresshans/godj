@@ -116,32 +116,50 @@ func Array[T any](items Shape[T], minimum, maximum int) Shape[[]T] {
 	}}
 }
 
-// Property connects one required output member to a typed, pure getter.
+// Property connects a declared output member to a typed, pure getter.
 // Nil, duplicate and invalid declarations are rejected by New before reads.
 type Property[T any] struct {
-	name    string
-	node    *node
-	project func(T) (serializers.Projection, error)
+	name     string
+	node     *node
+	project  func(T) (serializers.Projection, error)
+	required bool
+	include  func(T) bool
 }
 
 func Field[T, V any](name string, shape Shape[V], get func(T) V) Property[T] {
-	property := Property[T]{name: name, node: shape.node}
+	property := Property[T]{name: name, node: shape.node, required: true}
 	if get != nil && shape.project != nil {
 		property.project = func(value T) (serializers.Projection, error) { return shape.project(get(value)) }
 	}
 	return property
 }
 
-// Object emits exactly its declared fields in declaration order. Properties
-// are copied and cannot be changed by later slice mutations. Each getter is
-// read once when its field is reached; no getter runs during preparation.
+// OptionalField emits the property when include returns true. Its getter then
+// supplies the value, including explicit null through Nullable. An absent
+// property's getter never runs.
+func OptionalField[T, V any](name string, shape Shape[V], include func(T) bool, get func(T) V) Property[T] {
+	property := Field(name, shape, get)
+	property.required, property.include = false, include
+	return property
+}
+
+// Object emits present fields in declaration order. It owns its property
+// slice. During encoding it determines presence, then calls each admitted
+// getter once. Creating a declaration invokes no application callbacks.
 func Object[T any](properties ...Property[T]) Shape[T] {
 	properties = slices.Clone(properties)
 	n := &node{children: make([]*node, len(properties))}
 	schemas := make([]openapi.Property, len(properties))
+	hasOptional := false
 	for index, property := range properties {
 		n.children[index] = property.node
-		schemas[index] = openapi.Property{Name: property.name, Schema: schemaOf(property.node), Required: true}
+		schemas[index] = openapi.Property{Name: property.name, Schema: schemaOf(property.node), Required: property.required}
+		if !property.required {
+			hasOptional = true
+			if property.include == nil {
+				n.err = configError("optional object field has a nil presence predicate", nil)
+			}
+		}
 		if property.project == nil {
 			n.err = configError("object field has a nil getter or invalid shape", nil)
 		}
@@ -152,11 +170,19 @@ func Object[T any](properties ...Property[T]) Shape[T] {
 		n.err = err
 	}
 	return Shape[T]{node: n, project: func(value T) (serializers.Projection, error) {
-		return serializers.ObjectProjection(len(properties), func(_ context.Context, index int) (string, serializers.Projection, error) {
+		read := func(_ context.Context, index int) (string, serializers.Projection, error) {
 			property := properties[index]
 			child, err := property.project(value)
 			return property.name, child, err
-		}), nil
+		}
+		if hasOptional {
+			include := func(_ context.Context, index int) bool {
+				property := properties[index]
+				return property.required || property.include(value)
+			}
+			return serializers.FilteredObjectProjection(len(properties), include, read), nil
+		}
+		return serializers.ObjectProjection(len(properties), read), nil
 	}}
 }
 

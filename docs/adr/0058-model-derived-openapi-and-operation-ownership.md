@@ -66,7 +66,7 @@ Article은 authenticated loopback site의 `GET /api/openapi.json`에 Article vie
 
 GDJ-0113의 `api/output`은 업무 DTO의 공개 property와 typed getter를 한 번 선언하는 닫힌 `Shape[T]`를 제공한다.
 `New`가 nested 선언·nil reader·중복 이름·자원 설정·schema graph를 검증한 뒤 불변 `Output[T]`를 반환한다.
-Object의 필드는 항상 required이고 pointer Nullable은 nil/null과 값을 구분하며, nil slice Array는 빈 배열이다.
+Object의 `Field`는 required다. `OptionalField`는 프로젝트의 명시적 조건으로 JSON 멤버의 존재와 OpenAPI required 여부를 연결한다. pointer Nullable은 존재하는 멤버의 nil/null과 값을 구분하며, nil slice Array는 빈 배열이다. [조건부 출력 계약](../../api/output/README.md)
 int64 범위와 배열 길이는 같은 선언에서 실제 출력과 schema에 적용한다. 잘못된 DTO·getter/field·출력 타입은 compile 오류다.
 임의 schema와 encoder를 짝짓거나 struct reflection으로 공개 범위를 늘리는 escape hatch는 제공하지 않는다.
 

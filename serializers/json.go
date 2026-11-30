@@ -352,10 +352,11 @@ func EncodeObject(object Object, limits Limits) ([]byte, error) {
 }
 
 type encodeState struct {
-	ctx      context.Context
-	limits   Limits
-	values   int
-	document []byte
+	ctx             context.Context
+	limits          Limits
+	values          int
+	selectionChecks int
+	document        []byte
 }
 
 func (s *encodeState) appendValue(value Value, depth int) error {
