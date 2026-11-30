@@ -119,14 +119,21 @@ func (op RunData) databaseBackward(ctx context.Context, editor backend.SchemaEdi
 
 func (registry DataRegistry) validate(migration Migration) error {
 	for index, operation := range migration.Operations {
-		op, ok := operationValue(operation).(RunData)
-		if !ok {
-			continue
-		}
-		entry := registry.entries[op.Key]
-		if op.Forward == DataCall && entry.Forward == nil || op.Reverse == DataCall && entry.Reverse == nil {
-			return migrationError(CategoryState, CodeMissingDataCallback, "", migration, index, op.Kind(),
-				fmt.Errorf("missing data function for %s.%s version %d", op.Key.App, op.Key.Name, op.Key.Version))
+		var failure error
+		visitSeparatedLeaves(operation, SeparateDatabaseAndState.databaseMembers, DirectionForward, func(member Operation) bool {
+			op, ok := member.(RunData)
+			if !ok {
+				return true
+			}
+			entry := registry.entries[op.Key]
+			if op.Forward == DataCall && entry.Forward == nil || op.Reverse == DataCall && entry.Reverse == nil {
+				failure = migrationError(CategoryState, CodeMissingDataCallback, "", migration, index, op.Kind(),
+					fmt.Errorf("missing data function for %s.%s version %d", op.Key.App, op.Key.Name, op.Key.Version))
+			}
+			return failure == nil
+		})
+		if failure != nil {
+			return failure
 		}
 	}
 	return nil

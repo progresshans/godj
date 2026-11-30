@@ -120,21 +120,26 @@ func appendCanonicalMigration(output []byte, current migrations.Migration) ([]by
 	if err != nil {
 		return nil, err
 	}
-	output = append(output, `,"operations":[`...)
-	for operationIndex, operation := range current.Operations {
-		if operationIndex != 0 {
-			output = append(output, ',')
-		}
-		output, err = appendCanonicalOperation(output, operation)
-		if err != nil {
-			return nil, err
-		}
+	output, err = appendCanonicalOperations(append(output, `,"operations":`...), current.Operations)
+	if err != nil {
+		return nil, err
 	}
-	return append(output, ']', '}'), nil
+	return append(output, '}'), nil
 }
 
 func appendCanonicalOperation(output []byte, operation migrations.Operation) ([]byte, error) {
 	switch value := operation.(type) {
+	case migrations.SeparateDatabaseAndState:
+		out, err := appendCanonicalString(append(output, `{"app_label":`...), value.AppLabel)
+		if err != nil {
+			return nil, err
+		}
+		out, err = appendCanonicalOperations(append(out, `,"database_operations":`...), value.DatabaseOperations)
+		if err != nil {
+			return nil, err
+		}
+		out, err = appendCanonicalOperations(append(out, `,"kind":"separate_database_and_state","state_operations":`...), value.StateOperations)
+		return append(out, '}'), err
 	case migrations.RunSQL:
 		return appendCanonicalRunSQL(output, value)
 	case migrations.RunData:

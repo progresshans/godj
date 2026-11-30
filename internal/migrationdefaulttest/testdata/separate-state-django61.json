@@ -1,0 +1,107 @@
+{
+  "applied": {
+    "columns": [
+      "id",
+      "title",
+      "external_code"
+    ],
+    "rows": [
+      [
+        1,
+        "keep",
+        null
+      ]
+    ],
+    "state_fields": {
+      "code": "external_code",
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "before": {
+    "columns": [
+      "id",
+      "title"
+    ],
+    "rows": [
+      [
+        1,
+        "keep"
+      ]
+    ],
+    "state_fields": {
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "following": {
+    "columns": [
+      "id",
+      "title",
+      "external_code"
+    ],
+    "rows": [
+      [
+        1,
+        "keep",
+        "followup"
+      ]
+    ],
+    "state_fields": {
+      "code": "external_code",
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "reapplied": {
+    "columns": [
+      "id",
+      "title",
+      "external_code"
+    ],
+    "rows": [
+      [
+        1,
+        "keep",
+        null
+      ]
+    ],
+    "state_fields": {
+      "code": "external_code",
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "reversed": {
+    "columns": [
+      "id",
+      "title"
+    ],
+    "rows": [
+      [
+        1,
+        "keep"
+      ]
+    ],
+    "state_fields": {
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "rolled_back": {
+    "columns": [
+      "id",
+      "title"
+    ],
+    "rows": [
+      [
+        1,
+        "keep"
+      ]
+    ],
+    "state_fields": {
+      "id": "id",
+      "title": "title"
+    }
+  }
+}

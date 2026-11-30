@@ -277,6 +277,31 @@ op := migrations.RunSQL{
 
 SQL은 프로젝트 작성자가 관리한다. `INSERT`, `UPDATE`, `DELETE`, `SELECT`, `WITH`, `CREATE`, `ALTER`, `DROP`으로 시작하는 개별 문장을 지원한다. 식별자에는 표준 큰따옴표를 쓰고 세미콜론·제어 문자가 있는 값은 매개변수로 전달한다. 문장마다 한 명령을 작성하고 값은 따옴표 밖의 `%s`에 바인딩한다. `nil` 매개변수는 SQL NULL이다. `{{schema}}`는 SQLite의 `"main"`, PostgreSQL의 설정된 schema 식별자로 확장한다. 트랜잭션 시작·종료와 recorder 갱신은 실행기가 소유한다. SQL의 물리적 변경은 모델의 역사 상태를 자동으로 갱신하지 않는다. [실행·재접속 소비자](../internal/migrationdefaulttest/run_sql.go) · [Django 6.1 RunSQL](https://docs.djangoproject.com/en/6.1/ref/migration-operations/#runsql)
 
+### 물리 변경과 역사 모델 상태를 따로 선언하기
+
+직접 작성한 SQL로 열을 추가하고 다음 migration의 Go 데이터 함수에서 그 열을 모델 필드로 읽으려면 `migrations.SeparateDatabaseAndState`를 사용한다. 다음 예제의 `reviewCode`는 모델 선언에서 정규화한 nullable 문자열 필드다. 논리 이름은 `code`, 물리 열 이름은 `review_code`, 최대 길이는 24다.
+
+```go
+change := migrations.SeparateDatabaseAndState{
+    AppLabel: "blog",
+    DatabaseOperations: []migrations.Operation{
+        migrations.RunSQL{AppLabel: "blog",
+            Forward: []migrations.SQLStatement{{SQL: `ALTER TABLE {{schema}}."blog_post" ADD COLUMN "review_code" VARCHAR(24) NULL`}},
+            Reverse: []migrations.SQLStatement{{SQL: `ALTER TABLE {{schema}}."blog_post" DROP COLUMN "review_code"`}},
+        },
+    },
+    StateOperations: []migrations.Operation{
+        migrations.AddField{AppLabel: "blog", ModelName: "post", Field: reviewCode},
+    },
+}
+```
+
+`migrate`는 물리 연산을 순서대로 실행하고 다음 migration에 상태 연산의 결과를 전달한다. `sqlmigrate`는 물리 연산의 SQL을 표시한다. 역방향에는 물리 연산의 순서와 방향을 뒤집는다. 상태 목록만 지정하면 기존 물리 테이블에 모델을 연결할 수 있고, 물리 목록만 지정하면 프로젝트가 관리하는 보조 테이블을 만들 수 있다.
+
+모델로 사용할 테이블에 직접 DDL을 쓰면 실제 열 타입·NULL·제약이 해당 backend의 모델 선언과 일치해야 한다. SQLite는 표준 renderer가 만드는 열 선언과 테이블 구조를 대조한다. 원하는 모델 연산의 SQL은 `sqlmigrate`에서 확인할 수 있다. [양 DB에서 후속 데이터 함수가 필드를 사용하는 예](../internal/migrationdefaulttest/separate_state.go) · [Django의 상태와 데이터베이스 연산](https://docs.djangoproject.com/en/6.1/ref/migration-operations/#separatedatabaseandstate)
+
+수동 DDL이 만든 새 열을 데이터 함수에서 사용하려면 후속 migration이 해당 변경에 의존하도록 선언한다. 한 migration 안에서 같은 테이블의 모델 연산 두 개 사이에 수동 DDL을 넣으면 실행기는 물리 스키마 이력을 연결할 수 없는 조합을 `unsupported_operation`으로 거부한다. 또한 DB에 아직 없는 열을 같은 migration의 데이터 함수가 요구하면 트랜잭션 시작 시점의 카탈로그 검사가 거부할 수 있다. 두 migration에 나누면 각각 별도의 커밋과 revision을 갖는다. [같은 트랜잭션 지원의 후속 범위](../work/0139-authored-migrations.md#다음-작업)
+
 ## 선택 계정 구성
 
 Article와 새 scaffold는 `modeldef`에서 계정 역할을 선택한다. 기본 User·Group·Permission의 기존 migration과 독립

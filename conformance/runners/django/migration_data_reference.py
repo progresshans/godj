@@ -24,6 +24,7 @@ from .migration_data_fixture.field_contract import observe_blank_tightening
 from .migration_data_fixture.model_deletion import observe_model_deletion
 from .migration_data_fixture.model_rename import observe_model_rename
 from .migration_data_fixture.run_sql import observe_run_sql
+from .migration_data_fixture.separate_state import observe_separate_state
 
 APP = "migration_data_fixture"
 MIGRATIONS = ["0001_initial", "0002_expand", "0003_backfill", "0004_contract", "0005_freeze", "0006_tail"]
@@ -244,7 +245,8 @@ def observe():
                     "database_version": version, "django_commit": UPSTREAM, "upstream_sha256": SOURCE_SHA256,
                     "input_sha256": sources, "observations": observations, "command_output": commands,
                     "blank_tightening": observe_blank_tightening(), "model_deletion": observe_model_deletion(),
-                    "model_rename": observe_model_rename(), "run_sql": observe_run_sql()}
+                    "model_rename": observe_model_rename(), "run_sql": observe_run_sql(),
+                    "separate_state": observe_separate_state()}
         finally:
             connections.close_all()
 

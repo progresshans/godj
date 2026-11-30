@@ -129,6 +129,9 @@ func historicalTickets(t *testing.T, f Fixture) []ticketRow {
 
 func RunHistoricalData(t *testing.T, database func(*testing.T) func() Fixture, constraint func(error) string) {
 	t.Run("authored_sql_transaction", func(t *testing.T) { checkRunSQL(t, database(t)) })
+	t.Run("separate_database_and_state", func(t *testing.T) { checkSeparateState(t, database(t)) })
+	t.Run("separate_physical_history", func(t *testing.T) { checkSeparatePhysicalHistory(t, database(t)) })
+	t.Run("separate_physical_dependencies", func(t *testing.T) { checkSeparatePhysicalDependencies(t, database(t)) })
 	t.Run("rename_model_and_incoming_relations", func(t *testing.T) { checkModelRename(t, database(t), false, constraint) })
 	t.Run("rename_model_with_fixed_table", func(t *testing.T) { checkModelRename(t, database(t), true, constraint) })
 	t.Run("delete_model_and_restore_empty_storage", func(t *testing.T) { checkModelDeletion(t, database(t), constraint) })
