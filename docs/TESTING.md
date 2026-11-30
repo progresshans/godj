@@ -119,6 +119,7 @@ Operator fixture의 module 준비·global build·generated project 검증은 com
 준비 단계별 시작/완료 시간과 timeout·일반 종료 실패·출력 한도를 구분한다. 실제 제품 명령/PTY와 취소·잠금/cleanup
 시나리오의 별도 짧은 제한은 유지하며, 준비 timeout도 소유 process tree를 회수한다.
 Runserver의 readiness 전 준비에는 declaration/runtime 두 readonly 빌드와 생성물 검사가 포함되므로 별도 5분 예산을 둔다.
+생성 파일이 빠지거나 수정됐거나 publication이 중단된 프로젝트도 선언 runner를 먼저 빌드한다. 세 거부 사례는 같은 준비 예산과 단계 진단을 사용한다. 서버가 준비됐다고 알리면 즉시 실패로 처리한다. 기대한 오류와 종료 코드, 런타임 빌드·DB 생성 여부, 프로젝트 트리와 작업 디렉터리를 각 사례에서 확인한다.
 인증된 Article의 최초 계정도 첫 입력 prompt 전에 선언·commands runtime을 준비하므로 같은 5분 예산과 Go audit를 사용한다.
 그 뒤의 입력·저장·출력 drain·자손 회수 제한은 별도로 유지한다.
 Go audit는 시작 시각을 기록하고 준비 진단은 고정 phase 이름·명령 시작 수·경과 시간만 표시한다. 시작 기록을 완료로

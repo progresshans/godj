@@ -283,7 +283,7 @@ func runStaleCopiedArticle(
 	environment []string,
 ) (string, string, int) {
 	t.Helper()
-	stdout := testprocess.NewBuffer(maximumRunserverOutput)
+	stdout := testprocess.NewReadinessBuffer(maximumRunserverOutput, articleReadinessPrefix)
 	stderr := testprocess.NewBuffer(maximumRunserverOutput)
 	command := exec.Command(globalBinary, "runserver", "--project", descriptor, "--addr", address)
 	command.Dir = repository
@@ -297,7 +297,11 @@ func runStaleCopiedArticle(
 	}
 	waited := make(chan error, 1)
 	go func() { waited <- command.Wait() }()
-	timer := time.NewTimer(2 * time.Minute)
+	// The stale check builds the declaration runner before it can compare the
+	// generated bundle. A server announcing readiness is already a failure.
+	stop := observeRunserverPreparation(t, environment)
+	defer stop()
+	timer := time.NewTimer(runserverPreparationTimeout)
 	defer timer.Stop()
 	select {
 	case waitErr := <-waited:
@@ -312,9 +316,12 @@ func runStaleCopiedArticle(
 			t.Fatal("stale runserver exceeded output limit")
 		}
 		return stdout.String(), stderr.String(), exitError.ExitCode()
+	case <-stdout.Ready():
+		cleanup := interruptAndWaitRunserver(command, waited, 20*time.Second)
+		t.Fatalf("stale copied Article reached runtime readiness: cleanup=%+v", cleanup)
 	case <-timer.C:
 		cleanup := interruptAndWaitRunserver(command, waited, 20*time.Second)
-		t.Fatalf("stale copied Article timed out: cleanup=%+v stdout=%q stderr=%q", cleanup, stdout.String(), stderr.String())
+		t.Fatalf("stale copied Article did not report a generation result within %s: cleanup=%+v stdout_bytes=%d stderr_bytes=%d", runserverPreparationTimeout, cleanup, len(stdout.String()), len(stderr.String()))
 		return "", "", -1
 	}
 }
