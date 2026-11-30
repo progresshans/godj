@@ -1,6 +1,6 @@
 # Helpdesk 브라우저 클라이언트
 
-레이블 사용량과 티켓 요약을 같은 origin의 Helpdesk 세션으로 읽는 TypeScript 패키지다. 저장소 루트에서 다음 명령을 실행하면 ES 모듈과 타입 선언을 포함한 `.tgz` 파일이 이 디렉터리에 생긴다.
+레이블 CRUD·확보, 레이블 사용량과 티켓 요약을 같은 origin의 Helpdesk 세션으로 호출하는 TypeScript 패키지다. 저장소 루트에서 다음 명령을 실행하면 `examples/helpdesk/browser-client/`에 ES 모듈과 타입 선언을 담은 tarball이 생긴다.
 
 ```sh
 npm ci --prefix examples/helpdesk/browser-client
@@ -8,16 +8,21 @@ npm run build --prefix examples/helpdesk/browser-client
 (cd examples/helpdesk/browser-client && npm pack)
 ```
 
-브라우저 앱에서 tarball을 `npm install ./godj-example-helpdesk-read-client-0.0.0.tgz`로 설치한다. 앱 번들러에서 다음처럼 사용한다.
+브라우저 앱에서 `npm install ./godj-example-helpdesk-client-0.0.0.tgz`로 설치하고 앱 번들러에서 모듈을 가져온다. 로그인한 사용자가 기존 레이블을 조회하고 이름을 바꾸는 예다.
 
 ```ts
-import { get } from "@godj-example/helpdesk-read-client";
+import { request } from "@godj-example/helpdesk-client";
 
-const first = await get("helpdesk:label-usage", { usage: "all" });
-if (first.status === 200 && first.body.next_page !== undefined) {
-  const next = await get("helpdesk:label-usage", { p: first.body.next_page });
-  if (next.status === 200) console.log(next.body.results);
+const path = { id: 1n };
+const current = await request("helpdesk:label-detail", { path });
+if (current.status === 200) {
+  const csrfToken = current.headers.get("X-Godj-Csrftoken");
+  if (!csrfToken) throw new Error("Missing CSRF token");
+  const saved = await request("helpdesk:label-patch", {
+    path, csrfToken, body: { name: "Support" },
+  });
+  if (saved.status === 200) console.log(saved.body.name);
 }
 ```
 
-`int64` 값은 `bigint`이고, 집계 대상이 없는 필수 지표는 `null`이다. 존재하는 상태 코드로 응답을 좁히면 성공 데이터, JSON 오류 또는 문자열 오류를 해당 타입으로 읽을 수 있다. 요청 취소에는 세 번째 인자의 `signal`을 사용한다.
+`int64`는 `bigint`이므로 큰 식별자도 그대로 전달할 수 있다. 레이블 사용량에서 집계할 값이 없는 필수 지표는 `null`이고 다음 페이지가 없으면 `next_page` 필드를 생략한다. 입력 오류는 400, 권한·CSRF 거부는 403 응답으로 받는다. 성공한 DELETE는 204와 빈 본문을 돌려준다. 요청 취소에는 세 번째 인자의 `signal`을 사용한다. [지원 연산](operations.json) · [소스 생성 방법](../../../api/openapi/typescript/README.md)

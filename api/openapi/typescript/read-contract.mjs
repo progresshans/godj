@@ -80,7 +80,7 @@ function shape(source, path, useModel) {
       const fields = Object.fromEntries(Object.entries(source.properties).map(([key, child]) =>
         [key, shape(child, `${path}.${key}`, useModel)]));
       const required = source.required ?? [];
-      if (!Array.isArray(required) || new Set(required).size !== required.length || required.some(k => !Object.hasOwn(fields, k))) {
+      if (!Array.isArray(required) || new Set(required).size !== required.length || required.some(k => typeof k !== "string" || !Object.hasOwn(fields, k))) {
         throw new Error(`Invalid required properties at ${path}`);
       }
       return { kind: "object", fields, required };
@@ -131,8 +131,115 @@ function shape(source, path, useModel) {
   }
 }
 
+const methods = new Set(["get", "post", "put", "patch", "delete"]);
+
+function pathVariables(path) {
+  if (!path.startsWith("/") || path.startsWith("//")) throw new Error(`Invalid API path: ${path}`);
+  const segments = path === "/" ? [] : path.replace(/\/$/, "").slice(1).split("/");
+  const variables = new Set();
+  for (const segment of segments) {
+    const parameter = /^\{([A-Za-z_][A-Za-z_0-9]*)\}$/.exec(segment);
+    if (parameter) {
+      if (variables.has(parameter[1])) throw new Error(`Repeated path parameter: ${path}`);
+      variables.add(parameter[1]);
+    } else if (!/^[A-Za-z0-9._~-]+$/.test(segment) || segment === "." || segment === "..") {
+      throw new Error(`Unsupported API path: ${path}`);
+    }
+  }
+  return variables;
+}
+
+function parameters(path, route, op, useModel) {
+  const declared = new Map();
+  for (const group of [route.parameters ?? [], op.parameters ?? []]) {
+    const local = new Set();
+    for (const p of group) {
+      const key = JSON.stringify([p.in, p.name]);
+      if (!["query", "path"].includes(p.in) || typeof p.name !== "string" || !p.name || local.has(key) || p.allowReserved) {
+        throw new Error(`Unsupported or duplicate parameter at ${op.operationId}`);
+      }
+      local.add(key);
+      declared.set(key, p);
+    }
+  }
+  const variables = pathVariables(path);
+  const query = new Map(), segments = new Map();
+  for (const p of declared.values()) {
+    const field = shape(p.schema, p.name, useModel);
+    if (p.in === "path") {
+      if (!variables.delete(p.name) || p.required !== true || (p.style && p.style !== "simple") || !["int64", "string"].includes(field.kind)) {
+        throw new Error(`Invalid path parameter at ${op.operationId}: ${p.name}`);
+      }
+      segments.set(p.name, field);
+    } else {
+      if ((p.style && p.style !== "form") || !["int64", "string", "boolean"].includes(field.kind)) {
+        throw new Error(`Unsupported query parameter at ${op.operationId}: ${p.name}`);
+      }
+      query.set(p.name, { kind: field.kind, required: p.required === true });
+    }
+  }
+  if (variables.size) throw new Error(`Missing path parameters at ${op.operationId}`);
+  return { pathParameters: Object.fromEntries(segments), query: Object.fromEntries(query) };
+}
+
+// GoDj publishes the masked header and its companion HttpOnly cookie together.
+// Session state belongs to the browser and the caller supplies a token per write.
+function csrfHeader(document, op, method) {
+  const groups = op.security ?? document.security ?? [];
+  if (!Array.isArray(groups) || groups.length > 1) throw new Error(`Unsupported authentication alternatives for ${op.operationId}`);
+  const group = groups.length ? groups[0] : {};
+  if (!group || typeof group !== "object" || Array.isArray(group)) throw new Error(`Invalid security requirement for ${op.operationId}`);
+  let header;
+  for (const [key, scopes] of Object.entries(group)) {
+    const scheme = document.components?.securitySchemes?.[key];
+    if (!Array.isArray(scopes) || scopes.length || scheme?.type !== "apiKey" || typeof scheme.name !== "string" || !scheme.name) {
+      throw new Error(`Unsupported authentication for ${op.operationId}`);
+    }
+    if (scheme.in === "cookie") continue;
+    if (scheme.in !== "header" || key !== "csrfHeader" || !/^x-[!#$%&'*+.^_`|~0-9a-z-]+$/i.test(scheme.name) ||
+        /^x-(forwarded-|real-ip$)/i.test(scheme.name)) throw new Error(`Unsupported authentication header for ${op.operationId}`);
+    header = scheme.name;
+  }
+  if (Object.hasOwn(group, "csrfCookie") !== Boolean(header) || (header && method === "get")) {
+    throw new Error(`Invalid CSRF cookie and header at ${op.operationId}`);
+  }
+  return header;
+}
+
+function requestBody(op, method, useModel) {
+  if (!op.requestBody) return;
+  const body = op.requestBody;
+  const media = Object.keys(body.content ?? {});
+  if (method === "get" || media.length !== 1 || media[0] !== "application/json") {
+    throw new Error(`Unsupported request body for ${op.operationId}`);
+  }
+  return { required: body.required === true, shape: shape(body.content[media[0]].schema, op.operationId + " request", useModel) };
+}
+
+function responses(op, useModel) {
+  const result = new Map();
+  for (const [status, response] of Object.entries(op.responses ?? {})) {
+    if (!/^[1-5][0-9]{2}$/.test(status)) throw new Error(`Unsupported status at ${op.operationId}`);
+    const media = Object.keys(response.content ?? {});
+    if (status === "204" || status === "205") {
+      if (media.length) throw new Error(`Unexpected body at ${op.operationId} ${status}`);
+      result.set(status, { media: null });
+      continue;
+    }
+    if (media.length !== 1 || !["application/json", "text/plain"].includes(media[0])) {
+      throw new Error(`Unsupported response at ${op.operationId} ${status}`);
+    }
+    const body = shape(response.content[media[0]].schema, `${op.operationId} ${status}`, useModel);
+    if (media[0] === "text/plain" && body.kind !== "string") throw new Error("Expected text/plain string");
+    result.set(status, { media: media[0], body });
+  }
+  if (!result.size) throw new Error(`No responses for ${op.operationId}`);
+  return Object.fromEntries(result);
+}
+
 export function readContract(document, names) {
-  if (!document.openapi?.startsWith("3.1.") || !names.length || new Set(names).size !== names.length) {
+  if (!document.openapi?.startsWith("3.1.") || !Array.isArray(names) || !names.length ||
+      names.some(name => typeof name !== "string" || !name) || new Set(names).size !== names.length) {
     throw new Error("Select distinct operation IDs from an OpenAPI 3.1 document");
   }
   const schemas = document.components?.schemas ?? {};
@@ -140,45 +247,24 @@ export function readContract(document, names) {
   const visiting = new Set();
   function useModel(name) {
     if (models.has(name)) return;
-    if (!Object.hasOwn(schemas, name) || visiting.has(name)) throw new Error(`Unknown or recursive response schema: ${name}`);
+    if (!Object.hasOwn(schemas, name) || visiting.has(name)) throw new Error(`Unknown or recursive schema: ${name}`);
     visiting.add(name);
     models.set(name, shape(schemas[name], name, useModel));
     visiting.delete(name);
   }
   const operations = new Map();
   for (const [path, route] of Object.entries(document.paths)) {
-    const op = route.get;
-    if (!op || !names.includes(op.operationId)) continue;
-    if (operations.has(op.operationId) || !/^\/(?!\/)/.test(path) || /[{}?#\\]/.test(path) || route.parameters || op.requestBody) {
-      throw new Error(`Expected a unique literal GET route for ${op.operationId}`);
-    }
-    const security = op.security ?? document.security ?? [];
-    if (!Array.isArray(security) || security.some(group => Object.keys(group).some(name => {
-      const scheme = document.components?.securitySchemes?.[name];
-      return scheme?.type !== "apiKey" || scheme.in !== "cookie";
-    }))) throw new Error(`Unsupported browser authentication for ${op.operationId}`);
-    const query = new Map();
-    for (const p of op.parameters ?? []) {
-      if (p.in !== "query" || !p.name || query.has(p.name) || (p.style && p.style !== "form") || p.allowReserved) {
-        throw new Error(`Unsupported query parameter for ${op.operationId}`);
+    for (const [method, op] of Object.entries(route)) {
+      if (!op || !names.includes(op.operationId)) continue;
+      if (!methods.has(method) || operations.has(op.operationId)) throw new Error(`Unsupported or repeated operation: ${op.operationId}`);
+      const servers = op.servers ?? route.servers ?? document.servers ?? [];
+      if (!Array.isArray(servers) || servers.some(server => server.url !== "/")) {
+        throw new Error(`Expected root-relative same-origin routes at ${op.operationId}`);
       }
-      const arg = shape(p.schema, p.name, useModel);
-      if (!["int64", "string", "boolean"].includes(arg.kind)) throw new Error(`Unsupported query value at ${p.name}`);
-      query.set(p.name, { kind: arg.kind, required: p.required === true });
+      operations.set(op.operationId, { path, method, ...parameters(path, route, op, useModel),
+        csrfHeader: csrfHeader(document, op, method), request: requestBody(op, method, useModel), responses: responses(op, useModel) });
     }
-    const responses = new Map();
-    for (const [status, response] of Object.entries(op.responses)) {
-      const media = Object.keys(response.content ?? {});
-      if (!/^[1-5][0-9]{2}$/.test(status) || media.length !== 1 || !["application/json", "text/plain"].includes(media[0])) {
-        throw new Error(`Unsupported response at ${op.operationId} ${status}`);
-      }
-      const body = shape(response.content[media[0]].schema, `${op.operationId} ${status}`, useModel);
-      if (media[0] === "text/plain" && body.kind !== "string") throw new Error("Expected text/plain string");
-      responses.set(status, { media: media[0], body });
-    }
-    if (!responses.size) throw new Error(`No responses for ${op.operationId}`);
-    operations.set(op.operationId, { path, query: Object.fromEntries(query), responses: Object.fromEntries(responses) });
   }
-  for (const name of names) if (!operations.has(name)) throw new Error(`Unknown or unsupported GET operation: ${name}`);
+  for (const name of names) if (!operations.has(name)) throw new Error(`Unknown operation: ${name}`);
   return { operations: Object.fromEntries(operations), models: Object.fromEntries(models) };
 }

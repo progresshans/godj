@@ -8,7 +8,7 @@ import unittest
 
 from helpdesk_browser import SERVICE_PREVIEW_CHECKS, verify_service_preview, expected_service_values, DEADLINE_CALENDAR_CHECKS, verify_deadline_calendar, DEADLINE_PREVIEW_CHECKS, verify_deadline_preview, COST_PREVIEW_CHECKS, verify_cost_preview, LABEL_USAGE_CHECKS, verify_label_usage, REPORT_STATUS_CHECKS, SUMMARY_CHECKS, result_document, verify_committed, verify_report_status, verify_summary
 from helpdesk_browser import BROWSER_PERMISSIONS, verify_selected_account
-from helpdesk_browser import FIXTURE, ROOT, TYPESCRIPT_CHECKS, TYPESCRIPT_WIRE_CHECKS, verify_typescript
+from helpdesk_browser import FIXTURE, ROOT, TYPESCRIPT_CHECKS, TYPESCRIPT_OPERATIONS, TYPESCRIPT_WIRE_CHECKS, TYPESCRIPT_WRITE_CHECKS, verify_client_writes, verify_typescript
 
 
 def selected_account():
@@ -26,8 +26,8 @@ class BrowserEvidenceTest(unittest.TestCase):
             assets = Path(directory)
             (assets / 'openapi.json').write_text('{}')
             (assets / 'consumer.js').write_text('application')
-            package = {'name': '@godj-example/helpdesk-read-client', 'version': '0.0.0', 'files': files,
-                       'operations': ['helpdesk:label-usage', 'helpdesk:ticket-summary'], 'wire_checks': wire}
+            package = {'name': '@godj-example/helpdesk-client', 'version': '0.0.0', 'files': files,
+                       'operations': sorted(TYPESCRIPT_OPERATIONS), 'wire_checks': wire}
             with tarfile.open(assets / 'client.tgz', 'w:gz') as archive:
                 for name in files:
                     data = name.encode()
@@ -35,6 +35,7 @@ class BrowserEvidenceTest(unittest.TestCase):
                     member.size = len(data)
                     archive.addfile(member, io.BytesIO(data))
             for key, path in {
+                'operations_sha256': ROOT / 'examples/helpdesk/browser-client/operations.json',
                 'schema_sha256': assets / 'openapi.json', 'bundle_sha256': assets / 'consumer.js',
                 'package_sha256': assets / 'client.tgz', 'source_sha256': ROOT / 'examples/helpdesk/browser-client/src/client.ts',
                 'consumer_sha256': FIXTURE / 'typescript_consumer.ts', 'types_sha256': FIXTURE / 'typescript_types.ts',
@@ -53,6 +54,26 @@ class BrowserEvidenceTest(unittest.TestCase):
                            {'bundle_sha256': ''}, {'module_sha256': ''}, {'declarations_sha256': ''}):
                 with self.subTest(change=change), self.assertRaises(ValueError):
                     verify_typescript({'cases': cases}, package | change, assets)
+
+    def test_browser_writes_require_exact_persisted_rows_and_actor_audit(self):
+        account = selected_account()
+        cases = sorted(TYPESCRIPT_WRITE_CHECKS)
+        result = {'cases': cases, 'deleted_id': '3', 'retained_id': '4'}
+        event = {'domain': account['domain'], 'actor_id': account['actor_id'], 'model': 'helpdesk.label',
+                 'action': 'add', 'object_id': 4, 'sequence': 7, 'changed_fields': []}
+        rows = [{'id': 1, 'category': 1, 'name': 'Desk & <one>', 'audit': []},
+                {'id': 2, 'category': 1, 'name': 'Spare __prefix__', 'audit': []},
+                {'id': 4, 'category': 1, 'name': 'SDK retained', 'audit': [event]}]
+        native = {'selected_account': account, 'labels': rows, 'label_audit_count': 1, 'ticket_count': 1, 'link_count': 0}
+        self.assertEqual(verify_client_writes(result, native), result)
+        for change in ({'cases': cases[:-1]}, {'deleted_id': '4'}, {'retained_id': '5'}, {'deleted_id': True}):
+            with self.subTest(result=change), self.assertRaises(ValueError):
+                verify_client_writes(result | change, native)
+        for change in ({'label_audit_count': 2}, {'label_audit_count': True}, {'labels': rows[:-1]},
+                       {'labels': rows + [dict(rows[-1], id=3)]}, {'link_count': 1},
+                       {'labels': rows[:-1] + [dict(rows[-1], audit=[dict(event, actor_id='unrelated')])]}):
+            with self.subTest(native=change), self.assertRaises(ValueError):
+                verify_client_writes(result, native | change)
 
     def test_native_account_proof_rejects_legacy_unbound_or_superuser_substitutes(self):
         valid = selected_account()

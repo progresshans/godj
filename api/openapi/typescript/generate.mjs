@@ -11,14 +11,16 @@ import { parseDocument, readContract } from "./read-contract.mjs";
 function documentForTypes(source, contract) {
   const paths = {};
   const auth = new Set();
-  for (const { path } of Object.values(contract.operations)) {
-    const get = source.paths[path].get;
-    paths[path] = { get };
-    for (const entry of get.security ?? source.security ?? []) for (const name of Object.keys(entry)) auth.add(name);
+  for (const { path, method } of Object.values(contract.operations)) {
+    const route = source.paths[path];
+    const operation = route[method];
+    paths[path] ??= route.parameters ? { parameters: route.parameters } : {};
+    paths[path][method] = operation;
+    for (const entry of operation.security ?? source.security ?? []) for (const name of Object.keys(entry)) auth.add(name);
   }
   const schemas = Object.fromEntries(Object.keys(contract.models).map(name => [name, source.components.schemas[name]]));
   const securitySchemes = Object.fromEntries([...auth].map(name => [name, source.components.securitySchemes[name]]));
-  const selected = { openapi: source.openapi, info: source.info, paths, components: { schemas, securitySchemes } };
+  const selected = { openapi: source.openapi, info: source.info, security: source.security, paths, components: { schemas, securitySchemes } };
   function checkReferences(value) {
     if (!value || typeof value !== "object") return;
     if (Object.hasOwn(value, "$ref") && !(typeof value.$ref === "string" && value.$ref.startsWith("#/"))) {
@@ -33,15 +35,24 @@ function documentForTypes(source, contract) {
 function signatures(contract) {
   return Object.entries(contract.operations).map(([name, route]) => {
     const id = JSON.stringify(name);
-    const params = `NonNullable<operations[${id}]["parameters"]["query"]>`;
-    const query = Object.keys(route.query).length ? params : "Record<string, never>";
-    const optional = Object.values(route.query).some(p => p.required) ? "" : "?";
-    return `export function get(operation: ${id}, query${optional}: ${query}, options?: ReadOptions): Promise<ReadResponse<operations[${id}]["responses"]>>;`;
+    const op = `operations[${id}]`;
+    const fields = [];
+    const hasPath = Object.keys(route.pathParameters).length > 0;
+    const needsQuery = Object.values(route.query).some(p => p.required);
+    if (hasPath) fields.push(`path: NonNullable<${op}["parameters"]["path"]>`);
+    if (Object.keys(route.query).length) {
+      fields.push(`query${needsQuery ? "" : "?"}: NonNullable<${op}["parameters"]["query"]>`);
+    }
+    if (route.request) fields.push(`body${route.request.required ? "" : "?"}: NonNullable<${op}["requestBody"]>["content"]["application/json"]`);
+    if (route.csrfHeader) fields.push("csrfToken: string");
+    const required = hasPath || needsQuery || route.request?.required || route.csrfHeader;
+    const input = fields.length ? `{ ${fields.join("; ")} }` : "Record<string, never>";
+    return `export function request(operation: ${id}, input${required ? "" : "?"}: ${input}, options?: ClientOptions): Promise<ClientResponse<${op}["responses"]>>;`;
   }).join("\n");
 }
 
 export async function generate(input, output, operations) {
-  if (!input || !output || !operations.length) throw new Error("Usage: godj-openapi-typescript OPENAPI.json OUTPUT.ts OPERATION_ID...");
+  if (!input || !output) throw new Error("Usage: godj-openapi-typescript OPENAPI.json OUTPUT.ts OPERATION_ID... | --operations FILE.json");
   const inputInfo = await stat(input);
   const outputInfo = await stat(output).catch(error => { if (error.code !== "ENOENT") throw error; });
   if (outputInfo && inputInfo.dev === outputInfo.dev && inputInfo.ino === outputInfo.ino) {
@@ -65,10 +76,10 @@ export async function generate(input, output, operations) {
   const runtime = await readFile(new URL("./runtime.ts", import.meta.url), "utf8");
   const result = [
     "// Code generated from OpenAPI by GoDj. DO NOT EDIT.", astToString(ast), runtime.trimEnd(),
-    `const readRoutes: ReadContract = JSON.parse(${plan});`,
+    `const routes: ClientContract = JSON.parse(${plan});`,
     signatures(contract) + `
-export async function get(operation: string, query: object = {}, options: ReadOptions = {}) {
-  return requestRead(readRoutes, operation, query, options);
+export async function request(operation: string, input: OperationInput = {}, options: ClientOptions = {}) {
+  return sendRequest(routes, operation, input, options);
 }
 `,
   ].join("\n\n");
@@ -84,7 +95,12 @@ export async function get(operation: string, query: object = {}, options: ReadOp
 
 if (process.argv[1] && pathToFileURL(await realpath(process.argv[1])).href === import.meta.url) {
   try {
-    const [input, output, ...operations] = process.argv.slice(2);
+    const [input, output, ...args] = process.argv.slice(2);
+    let operations = args;
+    if (args[0] === "--operations") {
+      if (args.length !== 2) throw new Error("Expected --operations and a JSON file of operation IDs");
+      operations = JSON.parse(await readFile(args[1], "utf8"));
+    }
     await generate(input, output, operations);
   } catch (error) {
     console.error(error.message);

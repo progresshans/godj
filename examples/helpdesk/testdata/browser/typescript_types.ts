@@ -1,14 +1,28 @@
-import { get } from "@godj-example/helpdesk-read-client";
+import { request } from "@godj-example/helpdesk-client";
 
 // Compile-only examples for the independent application's API contract.
 export async function typeChecks() {
   // @ts-expect-error An int64 query value must retain all its digits.
-  await get("helpdesk:label-usage", { p: 1 });
+  await request("helpdesk:label-usage", { query: { p: 1 } });
   // @ts-expect-error The query enum comes from the operation's schema.
-  await get("helpdesk:label-usage", { usage: "orphan" });
+  await request("helpdesk:label-usage", { query: { usage: "orphan" } });
   // @ts-expect-error Unknown operations have no overload.
-  await get("helpdesk:missing");
-  const reply = await get("helpdesk:label-usage", { p: 2n });
+  await request("helpdesk:missing");
+  // @ts-expect-error Authenticated writes require a CSRF token.
+  await request("helpdesk:label-create", { body: { name: "Desk" } });
+  // @ts-expect-error The server owns the category and generated ID.
+  await request("helpdesk:label-create", { csrfToken: "token", body: { name: "Desk", category: 1n } });
+  // @ts-expect-error A PUT must supply the required name.
+  await request("helpdesk:label-update", { path: { id: 1n }, csrfToken: "token", body: {} });
+  // @ts-expect-error Path identifiers use bigint.
+  await request("helpdesk:label-detail", { path: { id: 1 } });
+  await request("helpdesk:label-patch", { path: { id: 1n }, csrfToken: "token", body: {} });
+  const removed = await request("helpdesk:label-delete", { path: { id: 1n }, csrfToken: "token" });
+  if (removed.status === 204) {
+    const empty: undefined = removed.body;
+    return empty;
+  }
+  const reply = await request("helpdesk:label-usage", { query: { p: 2n } });
   if (reply.status === 200) {
     const page: bigint | undefined = reply.body.previous_page;
     const average: number | null = reply.body.results[0]!.effort_average;

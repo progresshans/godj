@@ -14,8 +14,8 @@ const sdkExample = join(repository, "examples/helpdesk/browser-client");
 const browserTests = join(repository, "examples/helpdesk/testdata/browser");
 const tools = dirname(fileURLToPath(import.meta.url));
 const spec = join(fixture, "openapi.json");
-const imports = ["helpdesk:label-usage", "helpdesk:ticket-summary"];
-const pkg = "@godj-example/helpdesk-read-client";
+const operations = JSON.parse(await readFile(join(sdkExample, "operations.json"), "utf8"));
+const pkg = "@godj-example/helpdesk-client";
 const workspace = await mkdtemp(join(fixture, ".pack-"));
 const hash = async path => createHash("sha256").update(await readFile(path)).digest("hex");
 function command(name, args, cwd) {
@@ -32,7 +32,7 @@ try {
     await copyFile(join(sdkExample, file), join(sdk, file));
   }
   const generated = join(sdk, "src/client.ts");
-  await generate(spec, generated, imports);
+  await generate(spec, generated, operations);
   if (!(await readFile(generated)).equals(await readFile(join(sdkExample, "src/client.ts")))) {
     throw new Error("The generated SDK differs from the live application's OpenAPI document");
   }
@@ -63,7 +63,8 @@ try {
   const result = await build({ absWorkingDir: external, entryPoints: ["typescript_consumer.ts"], outfile: bundle, bundle: true,
     metafile: true, platform: "browser", format: "iife", globalName: "GoDjHelpdeskConsumer", target: "es2022", logLevel: "silent" });
   if (!Object.hasOwn(result.metafile.inputs, "node_modules/" + pkg + "/dist/client.js")) throw new Error("Bundle did not use the installed SDK");
-  const receipt = { name: packed.name, version: packed.version, files, operations: imports, wire_checks: wireChecks,
+  const receipt = { name: packed.name, version: packed.version, files, operations, wire_checks: wireChecks,
+    operations_sha256: await hash(join(sdkExample, "operations.json")),
     schema_sha256: await hash(spec), source_sha256: await hash(generated), package_sha256: await hash(tarball),
     module_sha256: await hash(join(installed, "dist/client.js")), declarations_sha256: await hash(join(installed, "dist/client.d.ts")),
     consumer_sha256: await hash(join(external, "typescript_consumer.ts")), types_sha256: await hash(join(external, "typescript_types.ts")),

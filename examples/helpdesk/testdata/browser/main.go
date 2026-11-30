@@ -50,7 +50,12 @@ func run() error {
 		return err
 	}
 	defer os.RemoveAll(directory)
-	backend, err := sqlite.Open(ctx, "file:"+filepath.Join(directory, "fixture.sqlite3")+"?_busy_timeout=5000")
+	databaseURL := "file:" + filepath.Join(directory, "fixture.sqlite3") + "?_busy_timeout=5000"
+	writeClient := os.Getenv("GODJ_BROWSER_CLIENT_WRITES") == "1"
+	if writeClient && (os.Getenv("GODJ_BROWSER_SUMMARY") == "1" || os.Getenv("GODJ_BROWSER_CLIENT_DIR") == "") {
+		return errors.New("the browser client write fixture requires its own database and client assets")
+	}
+	backend, err := sqlite.Open(ctx, databaseURL)
 	if err != nil {
 		return err
 	}
@@ -225,7 +230,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	handler, err := browserClientHandler(app, api, os.Getenv("GODJ_BROWSER_CLIENT_DIR"))
+	handler, err := browserClientHandler(app, api, os.Getenv("GODJ_BROWSER_CLIENT_DIR"), writeClient)
 	if err != nil {
 		return err
 	}
@@ -249,6 +254,13 @@ func run() error {
 		}
 		if err = <-finished; !errors.Is(err, http.ErrServerClosed) {
 			return err
+		}
+		if writeClient {
+			selected, err := browserAccountEvidence(shutdown, runtime, actor)
+			if err != nil {
+				return err
+			}
+			return writeBrowserClientEvidence(shutdown, databaseURL, actor, selected)
 		}
 		// Read committed rows and durable audit independently of browser claims.
 		rows, err := models.TicketObjects.Using(backend).OrderBy(models.TicketFields.ID.Asc()).All(shutdown)

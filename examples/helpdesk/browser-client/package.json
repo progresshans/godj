@@ -1,5 +1,5 @@
 {
-  "name": "@godj-example/helpdesk-read-client",
+  "name": "@godj-example/helpdesk-client",
   "version": "0.0.0",
   "private": true,
   "type": "module",

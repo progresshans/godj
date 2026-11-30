@@ -29,6 +29,19 @@ TYPESCRIPT_WIRE_CHECKS = {
     'canonical decimals durations and Unicode scalar strings',
     'declared error status and representation', 'streams bounded UTF-8 before publishing a result',
     'invalid query and pre-cancelled calls make no request',
+    'writes use exact path segments JSON CSRF and bodyless responses',
+    'invalid write input and byte budgets stop before transport',
+}
+TYPESCRIPT_WRITE_CHECKS = {
+    'server refuses an invalid write token', 'server returns typed field validation',
+    'create normalizes the name and assigns the category', 'detail reads the created row',
+    'ensure reuses the existing scoped label', 'PATCH preserves an omitted name', 'PUT updates the same row',
+    'ensure returns the newly committed label', 'DELETE returns no content and a fresh detail returns not found',
+    'filtered list contains only the retained label',
+}
+TYPESCRIPT_OPERATIONS = {
+    'helpdesk:label-usage', 'helpdesk:ticket-summary', 'helpdesk:label-list', 'helpdesk:label-detail',
+    'helpdesk:label-create', 'helpdesk:label-ensure', 'helpdesk:label-patch', 'helpdesk:label-update', 'helpdesk:label-delete',
 }
 BROWSER_PERMISSIONS = (
     'godj.admin.access', 'helpdesk.view_category',
@@ -460,22 +473,27 @@ def verify_committed(value):
 
 
 
+def require_client_cases(actual, expected):
+    if (not isinstance(actual, list) or len(actual) != len(expected)
+            or not all(isinstance(v, str) for v in actual) or set(actual) != expected):
+        raise ValueError('external TypeScript client omitted or duplicated a required entry')
+
+
 def verify_typescript(result, package, assets):
     cases = result.get('cases')
-    for actual, expected in [(cases, TYPESCRIPT_CHECKS), (package.get('wire_checks'), TYPESCRIPT_WIRE_CHECKS)]:
-        if (not isinstance(actual, list) or len(actual) != len(expected)
-                or not all(isinstance(v, str) for v in actual) or set(actual) != expected):
-            raise ValueError('external TypeScript client omitted or duplicated a check')
+    require_client_cases(cases, TYPESCRIPT_CHECKS)
+    require_client_cases(package.get('wire_checks'), TYPESCRIPT_WIRE_CHECKS)
+    require_client_cases(package.get('operations'), TYPESCRIPT_OPERATIONS)
     artifacts = {
+        'operations_sha256': ROOT / 'examples/helpdesk/browser-client/operations.json',
         'schema_sha256': assets / 'openapi.json', 'package_sha256': assets / 'client.tgz',
         'bundle_sha256': assets / 'consumer.js', 'source_sha256': ROOT / 'examples/helpdesk/browser-client/src/client.ts',
         'consumer_sha256': FIXTURE / 'typescript_consumer.ts', 'types_sha256': FIXTURE / 'typescript_types.ts',
         'wire_sha256': FIXTURE / 'typescript_wire.mjs',
     }
     files = ['README.md', 'dist/client.d.ts', 'dist/client.js', 'package.json']
-    if (package.get('name') != '@godj-example/helpdesk-read-client' or package.get('version') != '0.0.0'
+    if (package.get('name') != '@godj-example/helpdesk-client' or package.get('version') != '0.0.0'
             or package.get('files') != files
-            or package.get('operations') != ['helpdesk:label-usage', 'helpdesk:ticket-summary']
             or any(package.get(key) != hashlib.sha256(path.read_bytes()).hexdigest() for key, path in artifacts.items())):
         raise ValueError('TypeScript SDK package or browser bundle differs from the verified input')
     with tarfile.open(assets / 'client.tgz', 'r:gz') as archive:
@@ -487,6 +505,103 @@ def verify_typescript(result, package, assets):
                 if hashlib.sha256(stream.read()).hexdigest() != package.get(key):
                     raise ValueError('installed SDK differs from the module in the tarball')
     return {'cases': cases, 'package': package}
+
+
+def verify_client_writes(result, native):
+    require_client_cases(result.get('cases'), TYPESCRIPT_WRITE_CHECKS)
+    verify_selected_account(native)
+    ids = [result.get(key) for key in ('deleted_id', 'retained_id')]
+    if any(not isinstance(value, str) or not re.fullmatch(r'[1-9][0-9]{0,18}', value) for value in ids):
+        raise ValueError('invalid object ID from the browser client')
+    deleted, retained = (int(value) for value in ids)
+    if deleted == retained or any(n <= 2 or n >= 1 << 63 for n in (deleted, retained)):
+        raise ValueError('browser writes did not create two distinct labels')
+    for field, expected in [('label_audit_count', 1), ('ticket_count', 1), ('link_count', 0)]:
+        if type(native.get(field)) is not int or native[field] != expected:
+            raise ValueError('unexpected committed ' + field)
+    rows = native.get('labels')
+    expected = [(1, 'Desk & <one>'), (2, 'Spare __prefix__'), (retained, 'SDK retained')]
+    if not isinstance(rows, list) or len(rows) != len(expected):
+        raise ValueError('unexpected committed labels')
+    for row, (pk, name) in zip(rows, expected):
+        if (not isinstance(row, dict) or type(row.get('id')) is not int or row['id'] != pk or row.get('name') != name
+                or type(row.get('category')) is not int or row['category'] != 1 or not isinstance(row.get('audit'), list)
+                or len(row['audit']) != int(pk == retained)):
+            raise ValueError('browser response and committed label differ')
+    event = rows[-1]['audit'][0]
+    account = native['selected_account']
+    if (not isinstance(event, dict) or event.get('domain') != account['domain'] or event.get('actor_id') != account['actor_id']
+            or event.get('model') != 'helpdesk.label' or event.get('object_id') != retained or event.get('action') != 'add'
+            or event.get('changed_fields') not in (None, []) or type(event.get('sequence')) is not int or event['sequence'] <= 0):
+        raise ValueError('missing durable label creation audit for the selected account')
+    return result
+
+
+
+def start_fixture(binary, environment, stdout, stderr):
+    with stdout.open('wb') as out, stderr.open('wb') as err:
+        return subprocess.Popen([str(binary)], cwd=ROOT, env=environment, stdout=out, stderr=err)
+
+
+def fixture_address(process, stdout):
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        lines = stdout.read_text().splitlines()
+        if (len(lines) >= 2 and re.fullmatch(r'http://127\.0\.0\.1:[0-9]+/admin/tickets/', lines[0])
+                and lines[1] == 'fixture_pid=' + str(process.pid)):
+            return lines[0]
+        if process.poll() is not None:
+            raise ValueError('browser fixture stopped before readiness')
+        time.sleep(.1)
+    raise ValueError('browser fixture readiness timed out')
+
+
+def stop_fixture(process):
+    if process.poll() is None:
+        process.send_signal(signal.SIGTERM)
+    try:
+        return process.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        raise
+
+
+def exercise_writing_client(binary, environment, assets, config, expected_browser, output, browser):
+    with tempfile.TemporaryDirectory(prefix='helpdesk-client-writes-', dir=binary.parent) as directory:
+        directory = Path(directory)
+        fixture_tmp, client = directory / 'fixture', directory / 'client'
+        fixture_tmp.mkdir()
+        client.mkdir()
+        shutil.copyfile(assets / 'consumer.js', client / 'consumer.js')
+        stdout, stderr = output / 'client-write-fixture.stdout', output / 'client-write-fixture.stderr'
+        process = start_fixture(binary, environment | {'GODJ_BROWSER_SUMMARY': '0', 'GODJ_BROWSER_CLIENT_WRITES': '1',
+            'GODJ_BROWSER_CLIENT_DIR': str(client), 'TMPDIR': str(fixture_tmp)}, stdout, stderr)
+        opened = False
+        try:
+            address = fixture_address(process, stdout)
+            if (client / 'openapi.json').read_bytes() != (assets / 'openapi.json').read_bytes():
+                raise ValueError('read and write fixtures published different OpenAPI documents')
+            opened = True
+            browser('open', 'open', address, '--config=' + str(config))
+            browser('initial-snapshot', 'snapshot')
+            login = result_document(browser('login', 'run-code', '--filename', str(FIXTURE / 'login_probe.js')))
+            if login != {'authenticated': True, 'browser_version': expected_browser}:
+                raise ValueError('write fixture login or Chromium version differs')
+            result = result_document(browser('client', 'run-code', '--filename', str(FIXTURE / 'typescript_probe.js')))
+        finally:
+            try:
+                if opened:
+                    browser('close', 'close')
+            finally:
+                code = stop_fixture(process)
+        if code != 0 or stderr.stat().st_size or list(fixture_tmp.iterdir()):
+            raise ValueError('write fixture shutdown or database cleanup failed')
+        native = json.loads(stdout.read_text().splitlines()[-1])
+        proof = verify_client_writes(result, native)
+        return {'browser_closed': True, 'fixture_database_removed': True, 'fixture_exit_code': code,
+                'schema_sha256': hashlib.sha256((client / 'openapi.json').read_bytes()).hexdigest(),
+                'bundle_sha256': hashlib.sha256((client / 'consumer.js').read_bytes()).hexdigest(), **proof}
 
 
 def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
@@ -549,6 +664,9 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
     def browser(name, *arguments):
         return command(name, ['node', str(cli), '-s=' + session_name, *arguments])
 
+    def write_browser(name, *arguments):
+        return command('client-write-' + name, ['node', str(cli), '-s=' + session_name + '-write', *arguments])
+
     failure = None
     process = None
     opened = False
@@ -572,24 +690,14 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                                           'outputDir': str(output), 'outputMode': 'stdout',
                                           'timeouts': {'action': 10000, 'navigation': 20000}}))
             stdout, stderr = output / 'fixture.stdout', output / 'fixture.stderr'
-            with stdout.open('wb') as out, stderr.open('wb') as err:
-                process = subprocess.Popen([str(binary)], cwd=ROOT, env=environment | {'GODJ_BROWSER_SUMMARY': '1',
-                    'GODJ_BROWSER_CLIENT_DIR': str(client_assets), 'TMPDIR': str(fixture_tmp)}, stdout=out, stderr=err)
-            deadline = time.monotonic() + 60
-            while time.monotonic() < deadline:
-                lines = stdout.read_text().splitlines()
-                if len(lines) >= 2 and re.fullmatch(r'http://127\.0\.0\.1:[0-9]+/admin/tickets/', lines[0]) and lines[1] == 'fixture_pid=' + str(process.pid):
-                    break
-                if process.poll() is not None:
-                    raise ValueError('browser fixture stopped before readiness')
-                time.sleep(.1)
-            else:
-                raise ValueError('browser fixture readiness timed out')
+            process = start_fixture(binary, environment | {'GODJ_BROWSER_SUMMARY': '1', 'GODJ_BROWSER_CLIENT_WRITES': '0',
+                'GODJ_BROWSER_CLIENT_DIR': str(client_assets), 'TMPDIR': str(fixture_tmp)}, stdout, stderr)
+            address = fixture_address(process, stdout)
             package = json.loads(command('package-typescript-client', [
                 'node', str(typescript_tools / 'verify-client.mjs'), str(ROOT), str(client_assets)], 180))
             # Even a failed open may have started the named session.
             opened = True
-            browser('open', 'open', lines[0], '--config=' + str(config))
+            browser('open', 'open', address, '--config=' + str(config))
             browser('initial-snapshot', 'snapshot')
             login = result_document(browser('login', 'run-code', '--filename', str(FIXTURE / 'login_probe.js')))
             if login != {'authenticated': True, 'browser_version': expected_browser}:
@@ -650,13 +758,9 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                     receipt['browser_closed'] = False
                     failure = failure or error
             if process is not None:
-                if process.poll() is None:
-                    process.send_signal(signal.SIGTERM)
                 try:
-                    receipt['fixture_exit_code'] = process.wait(timeout=20)
+                    receipt['fixture_exit_code'] = stop_fixture(process)
                 except subprocess.TimeoutExpired as error:
-                    process.kill()
-                    process.wait()
                     failure = failure or error
                 if receipt.get('fixture_exit_code') != 0:
                     failure = failure or ValueError('browser fixture did not finish successfully')
@@ -669,6 +773,12 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                 receipt['fixture_database_removed'] = True
             except Exception as error:
                 failure = failure or error
+        if failure is None:
+            try:
+                receipt['typescript_writes'] = exercise_writing_client(binary, environment, client_assets, config,
+                    expected_browser, output, write_browser)
+            except Exception as error:
+                failure = error
     receipt['pass'] = failure is None
     receipt['files'] = {str(path.relative_to(output)): hashlib.sha256(path.read_bytes()).hexdigest()
                         for path in sorted(output.rglob('*')) if path.is_file()}

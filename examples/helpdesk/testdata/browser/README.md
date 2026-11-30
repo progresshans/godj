@@ -41,6 +41,8 @@ UUID 별칭 중복 거부와 전체 rollback, 수정 후 함께 commit된 scalar
 Chromium으로 별도 `GODJ_BROWSER_SUMMARY=1` fixture를 실행한다. `login_probe.js`로 실제 로그인한 뒤
 `summary_probe.js`, `report_status_probe.js`, `label_usage_probe.js`에 등록한 실제 요청을 검사한다.
 같은 fixture의 OpenAPI로 생성한 [TypeScript 패키지](../../browser-client/README.md)를 독립 앱에 설치하고 `/_browser_client/`에서 실행한다. 실제 session·익명 응답, 필터 오류, 양쪽 int64 경계와 선택적 페이지를 확인한다. CI artifact의 `typescript/`에 실제 문서·설치한 tarball·브라우저에서 실행한 JavaScript 번들을 보관한다. `receipt.json`에서 각각의 해시와 실행 결과를 확인할 수 있다.
+
+읽기 fixture 종료와 원본 행 검증이 끝나면 같은 바이너리와 번들을 새 SQLite DB·새 브라우저 세션에서 실행한다. 별도 로그인으로 얻은 CSRF 헤더를 사용해 레이블 생성·상세·PATCH·PUT·삭제와 `ensure`의 재사용·생성을 확인한다. 잘못된 토큰과 빈 이름은 거부돼야 한다. 종료 후 연 새 DB 연결에서 원래 레이블 두 개, 새로 확보한 한 개, 해당 객체와 로그인 계정에 속한 add 감사 기록 한 개를 대조한다. [브라우저 요청](typescript_consumer.ts) · [네이티브 조회](client.go)
 라벨 사용 현황은 탐색·20건 페이지·all/used/unused·빈 관계의 0/NULL·Category 범위·정확한 숫자 지표·입력 거부를 다룬다.
 CLI exit code가 0이어도 tool error, 누락/중복 result와 불완전한 check 목록은 실패다.
 

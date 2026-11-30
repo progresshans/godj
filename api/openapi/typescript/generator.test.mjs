@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -53,6 +56,66 @@ test("failed generation preserves the previous module and an aliased input", asy
     assert.equal(await readFile(input, "utf8"), wire);
     assert.deepEqual(await readFile(output), expected);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("sends signed int64 JSON and a schema-named CSRF header over HTTP", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "godj-ts-http-"));
+  const seen = [];
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = Buffer.concat(chunks).toString("utf8");
+    seen.push({ method: req.method, path: req.url, token: req.headers["x-project-csrf"], media: req.headers["content-type"], body });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(body);
+  });
+  try {
+    const number = { type: "integer", format: "int64" };
+    const ref = { $ref: "#/components/schemas/Measurement" };
+    const content = { "application/json": { schema: ref } };
+    const put = { operationId: "meter:save", security: [{ csrfCookie: [], csrfHeader: [], sessionAuth: [] }],
+      requestBody: { required: true, content }, responses: { 200: { description: "Saved", content } } };
+    const spec = { openapi: "3.1.1", info: { title: "Meter", version: "test" }, paths: { "/meter/{id}/": {
+      parameters: [{ in: "path", name: "id", required: true, schema: number }], put } }, components: {
+      securitySchemes: { csrfHeader: { type: "apiKey", in: "header", name: "X-Project-CSRF" },
+        csrfCookie: { type: "apiKey", in: "cookie", name: "project-csrf" }, sessionAuth: { type: "apiKey", in: "cookie", name: "project-session" } },
+      schemas: { Measurement: { type: "object", additionalProperties: false, required: ["value", "samples", "ratio"],
+        properties: { value: number, samples: { type: "array", items: { anyOf: [number, { type: "null" }] } },
+          ratio: { type: "number", format: "double" }, caption: { type: "string" } } } },
+    } };
+    const input = join(dir, "schema.json"), output = join(dir, "client.ts"), module = join(dir, "client.mjs");
+    await writeFile(input, JSON.stringify(spec));
+    await generate(input, output, ["meter:save"]);
+    await build({ entryPoints: [output], outfile: module, format: "esm", platform: "browser", target: "es2022", bundle: true,
+      nodePaths: [fileURLToPath(new URL("./node_modules", import.meta.url))], logLevel: "silent" });
+    const { request } = await import(pathToFileURL(module).href);
+    await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+    const baseURL = "http://127.0.0.1:" + server.address().port;
+    const min = -(1n << 63n), max = (1n << 63n) - 1n;
+    const body = { value: min, samples: [max, null], ratio: -0 };
+    const args = { path: { id: max }, csrfToken: "fixture-token", body };
+    const reply = await request("meter:save", args, { baseURL });
+    assert.equal(reply.status, 200);
+    assert.deepEqual(reply.body, body);
+    assert.deepEqual(seen, [{ method: "PUT", path: "/meter/9223372036854775807/", token: "fixture-token", media: "application/json",
+      body: '{"value":-9223372036854775808,"samples":[9223372036854775807,null],"ratio":-0}' }]);
+    for (const changed of [{ value: Number(min) }, { value: max + 1n }, { samples: [undefined] }, { ratio: Infinity }, { caption: undefined }]) {
+      await assert.rejects(() => request("meter:save", { ...args, body: { ...body, ...changed } }, { baseURL }), TypeError);
+    }
+    assert.equal(seen.length, 1);
+    for (const invalid of [
+      { ...put, security: [{ csrfHeader: [] }] },
+      { ...put, responses: { 204: { description: "No body", content } } },
+      { ...put, requestBody: { content: { "image/jpeg": { schema: { type: "string" } } } } },
+      { ...put, servers: [{ url: "/another-base" }] },
+    ]) {
+      spec.paths["/meter/{id}/"].put = invalid;
+      assert.throws(() => readContract(parseDocument(JSON.stringify(spec)), ["meter:save"]));
+    }
+  } finally {
+    if (server.listening) await new Promise(resolve => server.close(resolve));
     await rm(dir, { recursive: true, force: true });
   }
 });

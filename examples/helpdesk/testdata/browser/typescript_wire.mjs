@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { get } from "@godj-example/helpdesk-read-client";
+import { request } from "@godj-example/helpdesk-client";
 
 const id = "helpdesk:label-usage";
 const wire = '{"category":{"id":-9223372036854775808,"name":"서비스"},"page":1,"page_size":20,"next_page":2,"usage":"all","factor":"1","delta":"0","elapsed_factor":"1","elapsed_divisor":"1","total_labels":9223372036854775807,"results":[]}';
 const checks = [];
 async function respond(body, status = 200, type = "application/json; charset=utf-8", options = {}) {
-  return get(id, { p: 1n }, { baseURL: "https://example.invalid", fetch: async (input, init) => {
+  return request(id, { query: { p: 1n } }, { baseURL: "https://example.invalid", fetch: async (input, init) => {
     assert.equal(input.href, "https://example.invalid/api/labels/usage/?p=1");
     assert.equal(init.method, "GET");
     assert.equal(init.credentials, "same-origin");
@@ -60,12 +60,54 @@ await assert.rejects(() => respond(new Uint8Array([0xff])), TypeError);
 checks.push("streams bounded UTF-8 before publishing a result");
 let sent = false;
 const options = { baseURL: "https://example.invalid", fetch: async () => { sent = true; throw new Error("unexpected request"); } };
-await assert.rejects(() => get(id, { p: 1 }, options), TypeError);
-await assert.rejects(() => get(id, { p: 1n << 63n }, options), TypeError);
-await assert.rejects(() => get(id, { unknown: "field" }, options), TypeError);
-await assert.rejects(() => get(id, null, options), TypeError);
-await assert.rejects(() => get(id, [], options), TypeError);
-await assert.rejects(() => get(id, {}, { ...options, signal: AbortSignal.abort() }), { name: "AbortError" });
+await assert.rejects(() => request(id, { query: { p: 1 } }, options), TypeError);
+await assert.rejects(() => request(id, { query: { p: 1n << 63n } }, options), TypeError);
+await assert.rejects(() => request(id, { query: { unknown: "field" } }, options), TypeError);
+await assert.rejects(() => request(id, null, options), TypeError);
+await assert.rejects(() => request(id, [], options), TypeError);
+await assert.rejects(() => request(id, {}, { ...options, signal: AbortSignal.abort() }), { name: "AbortError" });
 assert.equal(sent, false);
 checks.push("invalid query and pre-cancelled calls make no request");
+const write = { path: { id: 9223372036854775807n }, csrfToken: "test-token", body: { name: "책🗂" } };
+let writes = 0;
+const transport = { baseURL: options.baseURL, fetch: async (url, init) => {
+  writes++;
+  assert.equal(url.pathname, "/api/labels/9223372036854775807/");
+  assert.equal(init.credentials, "same-origin");
+  assert.equal(init.redirect, "error");
+  assert.equal(init.headers.get("X-Godj-Csrftoken"), "test-token");
+  if (init.method === "DELETE") {
+    assert.equal(init.body, null);
+    assert.equal(init.headers.has("Content-Type"), false);
+    return new Response(null, { status: 204 });
+  }
+  assert.equal(init.method, "PATCH");
+  assert.equal(init.headers.get("Content-Type"), "application/json");
+  assert.equal(init.body, JSON.stringify(write.body));
+  return new Response('{"id":9223372036854775807,"name":"책🗂","category":1}', { headers: { "Content-Type": "application/json" } });
+} };
+const bytesSent = new TextEncoder().encode(JSON.stringify(write.body)).length;
+assert.equal((await request("helpdesk:label-patch", write, { ...transport, maxRequestBytes: bytesSent })).body.id, write.path.id);
+const empty = await request("helpdesk:label-delete", { path: write.path, csrfToken: write.csrfToken }, transport);
+assert.equal(empty.status, 204);
+assert.equal(empty.body, undefined);
+// As observed in Chromium, an actual 204 may still expose a stream.
+function streamed204(bytes) {
+  const response = new Response(bytes);
+  Object.defineProperty(response, "status", { value: 204 });
+  return request("helpdesk:label-delete", { path: write.path, csrfToken: write.csrfToken },
+    { ...transport, fetch: async () => response });
+}
+assert.equal((await streamed204(new Uint8Array())).body, undefined);
+await assert.rejects(() => streamed204(new Uint8Array([0xef, 0xbb, 0xbf])), TypeError);
+checks.push("writes use exact path segments JSON CSRF and bodyless responses");
+await assert.rejects(() => request("helpdesk:label-patch", write, { ...transport, maxRequestBytes: bytesSent - 1 }), RangeError);
+for (const invalid of [{ body: { name: undefined } }, { body: { name: "Desk", category: 1n } }, { body: null },
+  { path: { id: -1n } }, { path: { id: 42 } }, { path: { unknown: 1n } }, { csrfToken: "" }]) {
+  await assert.rejects(() => request("helpdesk:label-patch", { ...write, ...invalid }, transport), TypeError);
+}
+await assert.rejects(() => request("helpdesk:label-update", { ...write, body: {} }, transport), TypeError);
+await assert.rejects(() => request("helpdesk:label-delete", write, transport), TypeError);
+assert.equal(writes, 2);
+checks.push("invalid write input and byte budgets stop before transport");
 console.log(JSON.stringify(checks));
