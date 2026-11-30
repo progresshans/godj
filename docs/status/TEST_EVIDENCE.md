@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## M1의 명시적 SQL
+
+기준 `main@cad77e68`은 PR #1 병합 커밋이다. 이 커밋의 [main push full 실행](https://github.com/progresshans/godj/actions/runs/46349855300)에서 Linux 124개·macOS 16개와 [최종 집계](https://github.com/progresshans/godj/actions/runs/46349855300/job/141645009348)가 통과했다. M1의 새 실행은 이 기준 이후의 제품 소스에서 확인한다.
+
+[RunSQL 제품 소스](https://github.com/progresshans/godj/commit/9bb619c2f2bc9234de9d5f6d04116fc1a77a7a98)에 포함된 [공유 관측값](../../internal/migrationdefaulttest/testdata/run-sql-django61.json)은 macOS ARM64에서 CPython 3.14.10·Django 6.1·SQLite 3.53.1로 실제 생성했다. 기존 행, 두 번째 SQL 실패와 롤백, 재접속 후 적용, 역방향 무동작, 역적용, 비가역 거부의 여섯 상태를 보관한다. Python 관측 원본은 CI에서 SQLite와 PostgreSQL 17.10으로 각각 생성한다. [고정 Django 관측기](../../conformance/runners/django/migration_data_fixture/run_sql.py) · [양 DB 원본 판독기](../../scripts/ci/migration_data_reference.py)
+
+[Go 양 DB 테스트](../../internal/migrationdefaulttest/run_sql.go)는 같은 여섯 결과와 GoDj의 recorder·revision·정의 해시를 읽는다. [외부 프로젝트 테스트](../../conformance/migrationwriterproduct/external_project_unix_test.go)는 공개 `sqlmigrate`의 두 방향 출력과 읽기 전용 동작, 별도 `migrate` 호출 뒤의 물리 테이블을 확인한다. 원격 실행 ID·검사 대상과 최종 결과는 [RunSQL PR](https://github.com/progresshans/godj/pulls?q=is%3Apr+head%3Afeature%2Fm1-run-sql)의 검증 항목에서 확인한다.
+
 ## a665d0a3 초기 통합 후보와 I1 수용
 
 2026-11-30에 PR #1 제출 `a665d0a3d88e3fc34f88dfd68ad8b1ccb9e10d23`과 base `f8a5e20c0211a81ee7d3ef002f2f34bcbbb6c821`을 대조했다. [full 46149649137, 시도 1](https://github.com/progresshans/godj/actions/runs/46149649137)의 실제 PR checkout은 `f2761fb28824942a65812a5351a5fef3e626c20f`다. 두 부모를 확인했고 제출과 checkout의 Git tree는 `9ef15f4d044911f0278f59842868f9517c18868a`로 같았다. Linux 124개·macOS 16개가 성공했고 실행 생성부터 마지막 job 종료까지 1시간 9분 48초가 걸렸다. [CI result](https://github.com/progresshans/godj/actions/runs/46149649137/job/141011069395)

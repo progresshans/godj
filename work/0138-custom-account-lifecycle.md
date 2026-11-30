@@ -1,7 +1,7 @@
 # GDJ-0138: 사용자 정의 계정과 계정 수명
 
 - 상태: 제품 소스 `a665d0a3`에서 I1-01~08 수용. [초기 통합 후보의 실행 근거](../docs/status/TEST_EVIDENCE.md#a665d0a3-초기-통합-후보와-i1-수용)
-- 통합: [PR #8](https://github.com/progresshans/godj/pull/8)의 merge `86c4ce01`과 관리 JSON `11349e45`를 포함한 [Draft PR #1](https://github.com/progresshans/godj/pull/1)이 초기 개발 기준 후보다. 병합 이후의 변경은 최신 `main`에서 작업 단위 PR로 시작한다.
+- 통합: [PR #8](https://github.com/progresshans/godj/pull/8)의 merge `86c4ce01`과 관리 JSON `11349e45`를 포함한 [PR #1](https://github.com/progresshans/godj/pull/1)을 `cad77e68`에서 통합했다. [main 검증](https://github.com/progresshans/godj/actions/runs/46349855300)
 - 시작: 2026-10-24
 - 출발 source: `b19aeeddcfdf6ac2aef5bbf0102d5f13c8a0e1e0`
 - 선행: A1·F1·C1의 완료 근거는 [TEST_EVIDENCE](../docs/status/TEST_EVIDENCE.md)를 따른다.
