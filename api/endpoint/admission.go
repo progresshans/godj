@@ -13,6 +13,7 @@ type Admission struct {
 	kind         admissionKind
 	policy       api.PermissionPolicy
 	sessionProof bool
+	throttle     api.AccountThrottle
 	err          error
 }
 
@@ -52,7 +53,7 @@ func CSRFOnly(requireSessionProof bool) Admission {
 
 func (admission Admission) describe(operation *openapi.Operation) error {
 	if admission.err != nil {
-		return configError("admission", "permission declaration is invalid", admission.err)
+		return configError("admission", "admission declaration is invalid", admission.err)
 	}
 	switch admission.kind {
 	case permissionPolicy:
@@ -78,10 +79,20 @@ func (admission Admission) describe(operation *openapi.Operation) error {
 	default:
 		return configError("admission", "admission is zero or unsupported", nil)
 	}
+	if admission.throttle != nil {
+		response, err := throttleResponseDeclaration()
+		if err != nil {
+			return err
+		}
+		operation.Responses = append(operation.Responses, response)
+	}
 	return nil
 }
 
 func (admission Admission) wrap(authentication api.Authentication, handler api.AuthenticatedHandler) (web.Handler, error) {
+	if admission.throttle != nil {
+		handler = chargeAccount(admission.throttle, handler)
+	}
 	switch admission.kind {
 	case permissionPolicy:
 		required, alternatives := admission.policy.Required(), admission.policy.Alternatives()
