@@ -59,7 +59,7 @@ type Invoker interface {
 	GodjConformanceArticleDetailHead(ctx context.Context, params GodjConformanceArticleDetailHeadParams) (GodjConformanceArticleDetailHeadRes, error)
 	// GodjConformanceArticleDetailOptions invokes godj_conformance:article-detail-options operation.
 	//
-	// Describe Article detail methods.
+	// No Article lookup is performed.
 	//
 	// OPTIONS /api/articles/{id}/
 	GodjConformanceArticleDetailOptions(ctx context.Context, params GodjConformanceArticleDetailOptionsParams) (GodjConformanceArticleDetailOptionsRes, error)
@@ -655,7 +655,7 @@ func (c *Client) sendGodjConformanceArticleDetailHead(ctx context.Context, param
 
 // GodjConformanceArticleDetailOptions invokes godj_conformance:article-detail-options operation.
 //
-// Describe Article detail methods.
+// No Article lookup is performed.
 //
 // OPTIONS /api/articles/{id}/
 func (c *Client) GodjConformanceArticleDetailOptions(ctx context.Context, params GodjConformanceArticleDetailOptionsParams) (GodjConformanceArticleDetailOptionsRes, error) {

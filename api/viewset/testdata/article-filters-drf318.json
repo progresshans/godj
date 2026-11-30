@@ -1,0 +1,113 @@
+{
+  "cases": [
+    {
+      "diagnostics": [
+        {
+          "code": "unknown",
+          "field": "aa"
+        },
+        {
+          "code": "unknown",
+          "field": "zz"
+        }
+      ],
+      "name": "unknown_names",
+      "query": "zz=1&aa=2&zz=3",
+      "status": 400
+    },
+    {
+      "diagnostics": [
+        {
+          "code": "duplicate",
+          "field": "page"
+        }
+      ],
+      "name": "duplicate_page",
+      "query": "page=1&page=2",
+      "status": 400
+    },
+    {
+      "diagnostics": [
+        {
+          "code": "duplicate",
+          "field": "search"
+        }
+      ],
+      "name": "duplicate_search",
+      "query": "search=a&search=b",
+      "status": 400
+    },
+    {
+      "diagnostics": [
+        {
+          "code": "invalid",
+          "field": "published"
+        }
+      ],
+      "name": "published",
+      "query": "published=yes",
+      "status": 400
+    },
+    {
+      "diagnostics": [
+        {
+          "code": "invalid_choice",
+          "field": "ordering"
+        }
+      ],
+      "name": "ordering",
+      "query": "ordering=title",
+      "status": 400
+    },
+    {
+      "diagnostics": [
+        {
+          "code": "max_length",
+          "field": "search"
+        }
+      ],
+      "name": "search_bytes",
+      "query": "search=%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C%ED%95%9C",
+      "status": 400
+    },
+    {
+      "detail_code": "not_found",
+      "diagnostics": [],
+      "name": "zero_page",
+      "query": "page=0",
+      "status": 404
+    },
+    {
+      "detail_code": "not_found",
+      "diagnostics": [],
+      "name": "past_end",
+      "query": "page=9999",
+      "status": 404
+    },
+    {
+      "diagnostics": [],
+      "name": "empty_page",
+      "query": "page=",
+      "status": 200
+    },
+    {
+      "diagnostics": [],
+      "name": "leading_zero",
+      "query": "page=0001",
+      "status": 200
+    },
+    {
+      "diagnostics": [],
+      "name": "literal_semicolon",
+      "query": "search=missing;article",
+      "status": 200
+    }
+  ],
+  "django": "6.1",
+  "drf": "3.18.0",
+  "python": "3.14.10",
+  "source_sha256": {
+    "article": "da2fed922b0fb0f56dfe3252b4fc216bd513470a6d2304c76bf9e70c25020c97",
+    "pagination": "1632bfd7bed73a5702346bcb573c7333a92ab74774e0a796686d9a147586b2c3"
+  }
+}

@@ -1,13 +1,51 @@
 """Observe Django REST Framework's public model router, actions and live SQLite rows."""
+import argparse
 import hashlib
 import inspect
 import json
 import platform
 from pathlib import Path
 from types import ModuleType
+from urllib.parse import quote
 
 
-def observe():
+def filter_observations(client, collection, article, viewset):
+    from django import get_version
+    from rest_framework import VERSION
+    from rest_framework.pagination import PageNumberPagination
+
+    saved = client.post(collection, {"title": "filter sample"}, format="json")
+    if saved.status_code != 201:
+        raise AssertionError("could not prepare the filter reference row")
+    before = list(article.objects.order_by("id").values("id", "title", "published", "summary"))
+    cases = []
+    for name, query in [
+        ("unknown_names", "zz=1&aa=2&zz=3"), ("duplicate_page", "page=1&page=2"),
+        ("duplicate_search", "search=a&search=b"), ("published", "published=yes"),
+        ("ordering", "ordering=title"), ("search_bytes", "search=" + quote("한" * 22)),
+        ("zero_page", "page=0"), ("past_end", "page=9999"),
+        ("empty_page", "page="), ("leading_zero", "page=0001"),
+        ("literal_semicolon", "search=missing;article"),
+    ]:
+        response = client.get(collection + "?" + query)
+        row = {"name": name, "query": query, "status": response.status_code, "diagnostics": []}
+        if response.status_code == 400:
+            row["diagnostics"] = [{"field": field, "code": value.code}
+                                  for field, values in response.data.items() for value in values]
+        elif response.status_code == 404:
+            row["detail_code"] = response.data["detail"].code
+        elif response.status_code != 200:
+            raise AssertionError((name, response.status_code))
+        cases.append(row)
+    if before != list(article.objects.order_by("id").values("id", "title", "published", "summary")):
+        raise AssertionError("filter requests changed storage")
+    return {"python": platform.python_version(), "django": get_version(), "drf": VERSION,
+            "source_sha256": {name: hashlib.sha256(Path(inspect.getfile(cls)).read_bytes()).hexdigest()
+                              for name, cls in {"article": viewset, "pagination": PageNumberPagination}.items()},
+            "cases": cases}
+
+
+def observe(filters=False):
     import django
     from django.conf import settings
 
@@ -64,6 +102,11 @@ def observe():
     urlconf.urlpatterns = [path("api/", include(router.urls))]
     with connection.schema_editor() as editor:
         editor.create_model(Article)
+    if filters:
+        try:
+            return filter_observations(APIClient(), reverse("article-list"), Article, ArticleViewSet)
+        finally:
+            connection.close()
     routes = {}
     for name, detail in [("list", False), ("detail", True), ("published", False), ("publish", True), ("staff", False)]:
         url = reverse("article-" + name, kwargs={"pk": 1} if detail else {})
@@ -108,4 +151,6 @@ def observe():
 
 
 if __name__ == "__main__":
-    print(json.dumps(observe(), indent=2, sort_keys=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--filters", action="store_true")
+    print(json.dumps(observe(parser.parse_args().filters), indent=2, sort_keys=True))

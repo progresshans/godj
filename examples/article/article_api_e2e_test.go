@@ -245,6 +245,7 @@ func runArticleAPIAdminSessionUserFlow(t *testing.T, backend articleapp.Backend)
 	if got := articleAPIArticleCount(t, fixture.repository); got != 5 {
 		t.Fatalf("repeated delete changed Article count to %d", got)
 	}
+	t.Run("model_router_methods_and_filters", func(t *testing.T) { verifyArticleModelRouter(t, fixture, viewer) })
 	t.Run("typed_bulk", func(t *testing.T) { verifyArticleBulkSession(t, fixture, viewer, freshCSRF, viewerCSRF) })
 	t.Run("admin_mutation_outcomes", func(t *testing.T) { verifyArticleAdminMutationOutcomes(t, backend) })
 }

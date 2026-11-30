@@ -933,7 +933,7 @@ func decodeGodjConformanceArticleDetailResponse(resp *http.Response) (res GodjCo
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GodjConformanceArticleDetailForbidden
+			var response GoDjAPIError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -959,7 +959,47 @@ func decodeGodjConformanceArticleDetailResponse(resp *http.Response) (res GodjCo
 			}(); err != nil {
 				return res, errors.Wrap(err, "validate")
 			}
-			return &response, nil
+			var wrapper GodjConformanceArticleDetailForbidden
+			wrapper.Response = response
+			h := uri.NewHeaderDecoder(resp.Header)
+			// Parse "X-Godj-Csrftoken" header.
+			{
+				cfg := uri.HeaderParameterDecodingConfig{
+					Name:    "X-Godj-Csrftoken",
+					Explode: false,
+				}
+				if err := func() error {
+					if err := h.HasParam(cfg); err == nil {
+						if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+							var wrapperDotXGodjCsrftokenVal string
+							if err := func() error {
+								val, err := d.DecodeValue()
+								if err != nil {
+									return err
+								}
+
+								c, err := conv.ToString(val)
+								if err != nil {
+									return err
+								}
+
+								wrapperDotXGodjCsrftokenVal = c
+								return nil
+							}(); err != nil {
+								return err
+							}
+							wrapper.XGodjCsrftoken.SetTo(wrapperDotXGodjCsrftokenVal)
+							return nil
+						}); err != nil {
+							return err
+						}
+					}
+					return nil
+				}(); err != nil {
+					return res, errors.Wrap(err, "parse X-Godj-Csrftoken header")
+				}
+			}
+			return &wrapper, nil
 		default:
 			return res, validate.InvalidContentType(ct)
 		}
@@ -1003,7 +1043,7 @@ func decodeGodjConformanceArticleDetailResponse(resp *http.Response) (res GodjCo
 			}(); err != nil {
 				return res, errors.Wrap(err, "validate")
 			}
-			var wrapper GoDjAPIErrorHeaders
+			var wrapper GodjConformanceArticleDetailNotFound
 			wrapper.Response = response
 			h := uri.NewHeaderDecoder(resp.Header)
 			// Parse "X-Godj-Csrftoken" header.
@@ -1061,7 +1101,7 @@ func decodeGodjConformanceArticleDetailResponse(resp *http.Response) (res GodjCo
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GodjConformanceArticleDetailNotAcceptable
+			var response GoDjAPIError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1160,7 +1200,46 @@ func decodeGodjConformanceArticleDetailHeadResponse(resp *http.Response) (res Go
 		return &wrapper, nil
 	case 403:
 		// Code 403.
-		return &GodjConformanceArticleDetailHeadForbidden{}, nil
+		var wrapper GodjConformanceArticleDetailHeadForbidden
+		h := uri.NewHeaderDecoder(resp.Header)
+		// Parse "X-Godj-Csrftoken" header.
+		{
+			cfg := uri.HeaderParameterDecodingConfig{
+				Name:    "X-Godj-Csrftoken",
+				Explode: false,
+			}
+			if err := func() error {
+				if err := h.HasParam(cfg); err == nil {
+					if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+						var wrapperDotXGodjCsrftokenVal string
+						if err := func() error {
+							val, err := d.DecodeValue()
+							if err != nil {
+								return err
+							}
+
+							c, err := conv.ToString(val)
+							if err != nil {
+								return err
+							}
+
+							wrapperDotXGodjCsrftokenVal = c
+							return nil
+						}(); err != nil {
+							return err
+						}
+						wrapper.XGodjCsrftoken.SetTo(wrapperDotXGodjCsrftokenVal)
+						return nil
+					}); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return res, errors.Wrap(err, "parse X-Godj-Csrftoken header")
+			}
+		}
+		return &wrapper, nil
 	case 404:
 		// Code 404.
 		var wrapper GodjConformanceArticleDetailHeadNotFound
@@ -1626,7 +1705,7 @@ func decodeGodjConformanceArticleListResponse(resp *http.Response) (res GodjConf
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GodjConformanceArticleListForbidden
+			var response GoDjAPIError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1652,7 +1731,47 @@ func decodeGodjConformanceArticleListResponse(resp *http.Response) (res GodjConf
 			}(); err != nil {
 				return res, errors.Wrap(err, "validate")
 			}
-			return &response, nil
+			var wrapper GodjConformanceArticleListForbidden
+			wrapper.Response = response
+			h := uri.NewHeaderDecoder(resp.Header)
+			// Parse "X-Godj-Csrftoken" header.
+			{
+				cfg := uri.HeaderParameterDecodingConfig{
+					Name:    "X-Godj-Csrftoken",
+					Explode: false,
+				}
+				if err := func() error {
+					if err := h.HasParam(cfg); err == nil {
+						if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+							var wrapperDotXGodjCsrftokenVal string
+							if err := func() error {
+								val, err := d.DecodeValue()
+								if err != nil {
+									return err
+								}
+
+								c, err := conv.ToString(val)
+								if err != nil {
+									return err
+								}
+
+								wrapperDotXGodjCsrftokenVal = c
+								return nil
+							}(); err != nil {
+								return err
+							}
+							wrapper.XGodjCsrftoken.SetTo(wrapperDotXGodjCsrftokenVal)
+							return nil
+						}); err != nil {
+							return err
+						}
+					}
+					return nil
+				}(); err != nil {
+					return res, errors.Wrap(err, "parse X-Godj-Csrftoken header")
+				}
+			}
+			return &wrapper, nil
 		default:
 			return res, validate.InvalidContentType(ct)
 		}
@@ -1754,7 +1873,7 @@ func decodeGodjConformanceArticleListResponse(resp *http.Response) (res GodjConf
 			}
 			d := jx.DecodeBytes(buf)
 
-			var response GodjConformanceArticleListNotAcceptable
+			var response GoDjAPIError
 			if err := func() error {
 				if err := response.Decode(d); err != nil {
 					return err
@@ -1895,7 +2014,46 @@ func decodeGodjConformanceArticleListHeadResponse(resp *http.Response) (res Godj
 		return &wrapper, nil
 	case 403:
 		// Code 403.
-		return &GodjConformanceArticleListHeadForbidden{}, nil
+		var wrapper GodjConformanceArticleListHeadForbidden
+		h := uri.NewHeaderDecoder(resp.Header)
+		// Parse "X-Godj-Csrftoken" header.
+		{
+			cfg := uri.HeaderParameterDecodingConfig{
+				Name:    "X-Godj-Csrftoken",
+				Explode: false,
+			}
+			if err := func() error {
+				if err := h.HasParam(cfg); err == nil {
+					if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+						var wrapperDotXGodjCsrftokenVal string
+						if err := func() error {
+							val, err := d.DecodeValue()
+							if err != nil {
+								return err
+							}
+
+							c, err := conv.ToString(val)
+							if err != nil {
+								return err
+							}
+
+							wrapperDotXGodjCsrftokenVal = c
+							return nil
+						}(); err != nil {
+							return err
+						}
+						wrapper.XGodjCsrftoken.SetTo(wrapperDotXGodjCsrftokenVal)
+						return nil
+					}); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return res, errors.Wrap(err, "parse X-Godj-Csrftoken header")
+			}
+		}
+		return &wrapper, nil
 	case 404:
 		// Code 404.
 		var wrapper GodjConformanceArticleListHeadNotFound

@@ -7,6 +7,23 @@ import unittest
 
 
 class ModelViewsetReferenceTests(unittest.TestCase):
+    def test_named_filter_diagnostics_and_pagination(self):
+        root = Path(__file__).resolve().parents[4]
+        capture = subprocess.run([sys.executable, "-W", "error", "-m",
+                                  "conformance.runners.django.model_viewset_reference", "--filters"],
+                                 cwd=root, check=True, capture_output=True, timeout=30)
+        self.assertEqual(capture.stderr, b"")
+        actual = json.loads(capture.stdout)
+        expected = json.loads((root / "api/viewset/testdata/article-filters-drf318.json").read_bytes())
+        self.assertEqual(actual.pop("python"), platform.python_version())
+        self.assertEqual(expected.pop("python"), "3.14.10")
+        self.assertEqual(actual, expected)
+        cases = {case["name"]: case for case in actual["cases"]}
+        self.assertEqual(len(cases), 11)
+        self.assertEqual(cases["unknown_names"]["diagnostics"], [
+            {"field": "aa", "code": "unknown"}, {"field": "zz", "code": "unknown"}])
+        self.assertEqual(cases["zero_page"]["detail_code"], "not_found")
+
     def test_article_crud_custom_actions_and_reversed_paths(self):
         root = Path(__file__).resolve().parents[4]
         observed = subprocess.run([sys.executable, "-W", "error", "-m", "conformance.runners.django.model_viewset_reference"],

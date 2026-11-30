@@ -41,16 +41,14 @@ const (
 // Application is an immutable Article API adapter. Routes returns detached
 // route declarations whose handlers share this read-only configuration.
 type Application struct {
-	repository     articleapp.Repository
-	selected       *selectedAccess
-	body           bodyinput.Body[orm.ModelInput[articlemodels.Article]]
-	response       output.Output[articlemodels.Article]
-	bulkResponse   output.Output[[]articlemodels.Article]
-	encoder        serializers.ModelEncoder[articlemodels.Article]
-	authentication api.Authentication
-	operations     []openapi.Operation
-	schemas        []openapi.NamedSchema
-	jsonPolicy     api.JSONPolicy
+	repository   articleapp.Repository
+	selected     *selectedAccess
+	body         bodyinput.Body[orm.ModelInput[articlemodels.Article]]
+	response     output.Output[articlemodels.Article]
+	bulkResponse output.Output[[]articlemodels.Article]
+	pageResponse output.Output[articlePage]
+	document     *openapi.Document
+	jsonPolicy   api.JSONPolicy
 }
 
 // New validates every construction dependency before publishing any route.
@@ -96,32 +94,31 @@ func New(backend articleapp.Backend, authentication api.Authentication) (*Applic
 	if err != nil {
 		return nil, fmt.Errorf("article api typed bulk output: %w", err)
 	}
+	pageResponse, err := newPageOutput(shape)
+	if err != nil {
+		return nil, fmt.Errorf("article api page output: %w", err)
+	}
 	application := &Application{
 		repository: repository,
 		body:       body, response: response, bulkResponse: bulkResponse,
-		encoder:        encoder,
-		authentication: authentication,
-		jsonPolicy:     jsonPolicy,
+		pageResponse: pageResponse,
+		jsonPolicy:   jsonPolicy,
 	}
-	operations, err := application.buildOperations(authentication)
+	document, err := application.buildDocument(authentication)
 	if err != nil {
 		return nil, err
 	}
-	application.operations = operations
+	application.document = &document
 	return application, nil
 }
 
 // Routes returns a detached declaration set. Every method has a unique name
 // because the lower router treats names as reverse identities, not resources.
 func (a *Application) Routes() []web.Route {
-	if a == nil {
+	if a == nil || a.document == nil {
 		return nil
 	}
-	routes := make([]web.Route, len(a.operations))
-	for index, operation := range a.operations {
-		routes[index] = operation.Route
-	}
-	return routes
+	return a.document.Routes()
 }
 
 func nilAuthentication(authentication api.Authentication) bool {
