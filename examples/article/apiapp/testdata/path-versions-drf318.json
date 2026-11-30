@@ -1,0 +1,161 @@
+{
+  "default": {
+    "detail": "/api/v1/articles/1/",
+    "version": "v1"
+  },
+  "django": "6.1",
+  "drf": "3.18.0",
+  "pages": [
+    {
+      "count": 3,
+      "fields": [
+        "count",
+        "next",
+        "previous",
+        "results"
+      ],
+      "first_page": null,
+      "name": "legacy",
+      "next": {
+        "path": "/api/articles/",
+        "query": {
+          "page": "2",
+          "search": "version-sample"
+        }
+      },
+      "previous_on_second": {
+        "path": "/api/articles/",
+        "query": {
+          "search": "version-sample"
+        }
+      },
+      "second_page": null,
+      "second_titles": [
+        "version-sample-gamma"
+      ],
+      "selection": null,
+      "size": null,
+      "status": 200,
+      "titles": [
+        "version-sample-alpha",
+        "version-sample-beta"
+      ],
+      "url": "/api/articles/"
+    },
+    {
+      "count": 3,
+      "fields": [
+        "count",
+        "next",
+        "previous",
+        "results"
+      ],
+      "first_page": null,
+      "name": "v1",
+      "next": {
+        "path": "/api/v1/articles/",
+        "query": {
+          "page": "2",
+          "search": "version-sample"
+        }
+      },
+      "previous_on_second": {
+        "path": "/api/v1/articles/",
+        "query": {
+          "search": "version-sample"
+        }
+      },
+      "second_page": null,
+      "second_titles": [
+        "version-sample-gamma"
+      ],
+      "selection": "v1",
+      "size": null,
+      "status": 200,
+      "titles": [
+        "version-sample-alpha",
+        "version-sample-beta"
+      ],
+      "url": "/api/v1/articles/"
+    },
+    {
+      "count": 3,
+      "fields": [
+        "count",
+        "next",
+        "page",
+        "page_size",
+        "previous",
+        "results"
+      ],
+      "first_page": 1,
+      "name": "v2",
+      "next": {
+        "path": "/api/v2/articles/",
+        "query": {
+          "page": "2",
+          "search": "version-sample"
+        }
+      },
+      "previous_on_second": {
+        "path": "/api/v2/articles/",
+        "query": {
+          "search": "version-sample"
+        }
+      },
+      "second_page": 2,
+      "second_titles": [
+        "version-sample-gamma"
+      ],
+      "selection": "v2",
+      "size": 2,
+      "status": 200,
+      "titles": [
+        "version-sample-alpha",
+        "version-sample-beta"
+      ],
+      "url": "/api/v2/articles/"
+    }
+  ],
+  "python": "3.14.10",
+  "source_sha256": {
+    "article": "da2fed922b0fb0f56dfe3252b4fc216bd513470a6d2304c76bf9e70c25020c97",
+    "reverse": "bde2cc3eaa34bfcd4d3f45fb27f23aac2aad8ab2660a7278f8c9b7fa53a005b6",
+    "versioning": "9dd5ad89f1bfc67252e46c77aba15ce683690cbbc6f7e414ed7c31030ea05d40"
+  },
+  "titles": [
+    "version-sample-alpha",
+    "version-sample-beta",
+    "version-sample-gamma"
+  ],
+  "unknown": [
+    {
+      "code": "not_found",
+      "status": 404,
+      "version": "v3"
+    },
+    {
+      "code": "not_found",
+      "status": 404,
+      "version": "V1"
+    }
+  ],
+  "writes": [
+    {
+      "id": 4,
+      "location": "/api/v1/articles/4/",
+      "other_status": 200,
+      "status": 201,
+      "title": "created-v1",
+      "version": "v1"
+    },
+    {
+      "id": 5,
+      "location": "/api/v2/articles/5/",
+      "other_status": 200,
+      "status": 201,
+      "title": "created-v2",
+      "version": "v2"
+    }
+  ]
+}
