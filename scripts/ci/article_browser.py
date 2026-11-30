@@ -13,6 +13,7 @@ import tempfile
 
 from go_test_events import inspect
 from helpdesk_browser import result_document
+from browser_client_package import verify_package
 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "examples/article/testdata/browser/explorer_probe.js"
@@ -81,8 +82,15 @@ def execute(tools, output, fixture):
 
         def probe(source, options):
             script = scratch / "run.js"
-            script.write_text("async (page) => (" + source.read_text() + ")(page, " + json.dumps(options) + ")")
-            return result_document(browser("run-code", "--filename", script))
+            script.write_text("async (page) => { try { return {result: await (" + source.read_text() + ")(page, " + json.dumps(options) +
+                              ")}; } catch (error) { return {reason: String(error.message).slice(0, 700)}; } }")
+            response = result_document(browser("run-code", "--filename", script))
+            if "result" not in response:
+                reason = response.get("reason", "missing result")
+                for key in ("editor", "reader"):
+                    reason = reason.replace(fixture[key], "(redacted)")
+                raise ValueError(source.name + " " + options.get("phase", "explore") + ": " + reason)
+            return response["result"]
 
         try:
             browser("open", fixture["origin"] + "/admin/login/", "--config=" + str(config))
@@ -135,10 +143,8 @@ def verify(output):
     require((output / "openapi-v2.json").read_bytes() == SCHEMA.with_name("articlev2session.json").read_bytes() and
             read(output / "openapi-v1.json")["info"]["version"] == "v1", "wrong version document")
     package, versions = receipt["package"], receipt["versions"]
-    require(package["name"] == "@godj-example/article-client" and package["operations"] == read(SDK / "operations.json") and
-            package["operations_sha256"] == digest(SDK / "operations.json") and package["source_sha256"] == digest(SDK / "src/client.ts") and
-            package["schema_sha256"] == digest(output / "openapi-v2.json") and package["package_sha256"] == digest(output / "client.tgz") and
-            package["bundle_sha256"] == digest(output / "consumer.js") and package["wire_checks"] ==
+    verify_package(package, SDK.parent, output, output / "openapi-v2.json")
+    require(package["operations"] == read(SDK / "operations.json") and package["wire_checks"] ==
             ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields"], "installed browser package differs")
     reference = read(ROOT / "api/openapi/browse/testdata/session-forms-drf318.json")
     require(receipt["guest"] == [reference["anonymous_status"]] * 2 and receipt["roles"] == reference["roles"] and

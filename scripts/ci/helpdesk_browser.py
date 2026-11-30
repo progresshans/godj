@@ -13,7 +13,7 @@ import re
 import shutil
 import signal
 import subprocess
-import tarfile
+from browser_client_package import verify_package
 import tempfile
 import time
 
@@ -484,26 +484,7 @@ def verify_typescript(result, package, assets):
     require_client_cases(cases, TYPESCRIPT_CHECKS)
     require_client_cases(package.get('wire_checks'), TYPESCRIPT_WIRE_CHECKS)
     require_client_cases(package.get('operations'), TYPESCRIPT_OPERATIONS)
-    artifacts = {
-        'operations_sha256': ROOT / 'examples/helpdesk/browser-client/operations.json',
-        'schema_sha256': assets / 'openapi.json', 'package_sha256': assets / 'client.tgz',
-        'bundle_sha256': assets / 'consumer.js', 'source_sha256': ROOT / 'examples/helpdesk/browser-client/src/client.ts',
-        'consumer_sha256': FIXTURE / 'typescript_consumer.ts', 'types_sha256': FIXTURE / 'typescript_types.ts',
-        'wire_sha256': FIXTURE / 'typescript_wire.mjs',
-    }
-    files = ['README.md', 'dist/client.d.ts', 'dist/client.js', 'package.json']
-    if (package.get('name') != '@godj-example/helpdesk-client' or package.get('version') != '0.0.0'
-            or package.get('files') != files
-            or any(package.get(key) != hashlib.sha256(path.read_bytes()).hexdigest() for key, path in artifacts.items())):
-        raise ValueError('TypeScript SDK package or browser bundle differs from the verified input')
-    with tarfile.open(assets / 'client.tgz', 'r:gz') as archive:
-        if (sorted(archive.getnames()) != ['package/' + name for name in files]
-                or any(not member.isfile() or member.size > (1 << 20) for member in archive.getmembers())):
-            raise ValueError('unexpected file in the browser SDK')
-        for name, key in [('dist/client.js', 'module_sha256'), ('dist/client.d.ts', 'declarations_sha256')]:
-            with archive.extractfile('package/' + name) as stream:
-                if hashlib.sha256(stream.read()).hexdigest() != package.get(key):
-                    raise ValueError('installed SDK differs from the module in the tarball')
+    verify_package(package, ROOT / 'examples/helpdesk', assets, assets / 'openapi.json')
     return {'cases': cases, 'package': package}
 
 
