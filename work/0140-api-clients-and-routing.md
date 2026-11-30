@@ -20,6 +20,15 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 선택적 응답은 main `5ff58325`에서 SQLite·PostgreSQL의 인증된 페이지, 세 모드의 생성 Go 클라이언트와 Chromium의 필드 생략 검사를 통과했다. [PR 및 main 원본](../docs/status/TEST_EVIDENCE.md#a2-선택적-응답의-main-통합)
 
+## 클라이언트별 배포와 사용 경로
+
+| 대상 | 생성·설치 방법 | 인증과 실제 사용 경로 |
+|---|---|---|
+| Go 서비스 | ogen v1.24.0으로 일곱 문서를 생성하고 별도 Go 모듈에서 빌드 | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [문서 원본](../api/openapi/consumertest/testdata/client/specs/) · [외부 모듈](../api/openapi/consumertest/README.md) |
+| 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 아홉 연산과 Article v2 네 연산을 사용한다. 정수 자릿수, 생략·null, 쓰기와 상태별 헤더를 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
+
+각 패키지가 제공하는 연산은 선택한 OpenAPI operation ID 목록에서 재현할 수 있다. 브라우저 생성기는 쿠키 인증과 공개 연산을 지원한다. 추가 클라이언트 언어와 해당 소비자·패키지 형식에 대한 결정은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+
 ## TypeScript 패키지에서 실제 API 사용
 
 개발자는 애플리케이션이 게시한 문서에서 필요한 operation ID를 선택하고, 생성한 ES 모듈과 타입 선언을 패키징한다. [Helpdesk 예제](../examples/helpdesk/browser-client/README.md)의 독립 앱은 로그인한 세션으로 레이블 두 페이지를 읽고 집계가 없는 필드의 null과 생략된 페이지 번호를 구분한다. 티켓 요약의 양쪽 int64 경계는 JSON 숫자의 원래 자릿수에서 읽는다. [초기 읽기 패키지 검증](../docs/status/TEST_EVIDENCE.md#a2의-typescript-읽기-클라이언트)

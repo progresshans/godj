@@ -112,6 +112,10 @@ Django-named reference corpus에 저장되어 있어도 GoDj 정책을 Django의
 [설정과 module lock](../api/openapi/consumertest/testdata/client/go.mod),
 [생성·검증 절차](../api/openapi/consumertest/README.md)에 실제 소비 경계를 둔다. 다른 generator의 지원을 추론하지 않는다.
 
+브라우저 SDK는 openapi-typescript 7.13.0(MIT)으로 문서의 타입을 생성하고 TypeScript 5.9.3(Apache-2.0)으로 ES 모듈과 타입 선언을 빌드한다. 런타임은 jsonc-parser 3.3.1(MIT)의 토큰 위치로 JSON 정수의 원문을 읽는다. 검증용 독립 앱의 번들러는 esbuild 0.28.2(MIT)다. [도구와 무결성 해시](../api/openapi/typescript/package-lock.json) · [openapi-typescript](https://github.com/openapi-ts/openapi-typescript) · [TypeScript](https://github.com/microsoft/TypeScript) · [jsonc-parser](https://github.com/microsoft/node-jsonc-parser) · [esbuild](https://github.com/evanw/esbuild)
+
+브라우저 양식과 객체 범위는 Django REST framework 3.18.0(BSD-3-Clause)의 BrowsableAPIRenderer, SessionAuthentication, 모델 권한과 GenericAPIView의 queryset을 실제 SQLite 앱에서 관측한다. 두 참조 파일에 각 관측에 사용한 Python·Django·DRF 버전과 upstream 모듈 해시가 있다. [관측기](../conformance/runners/django/browsable_reference.py) · [계정별 양식](../api/openapi/browse/testdata/session-forms-drf318.json) · [객체 범위](../api/openapi/browse/testdata/object-scope-drf318.json)
+
 TextField와 Form widget·빈 문자열 정책은 같은 고정 Django의 CharField/TextField·Char Form·textarea template을 참조한다.
 [ADR-0060](adr/0060-text-field-and-form-widget-semantics.md#출처와-제한), [실제 관찰 runner](../conformance/runners/django/text_field_reference.py)에 비교 범위와 출처를 둔다.
 
