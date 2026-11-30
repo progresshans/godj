@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/progresshans/godj/internal/irresource"
 	"github.com/progresshans/godj/schema/ir"
 )
 
@@ -14,6 +15,11 @@ import (
 type CatalogPhase struct {
 	Start, End int
 	Graph      MigrationGraphPlan
+}
+
+type catalogPhaseChanges struct {
+	steps [][]graphChange
+	names catalogNames
 }
 
 // CatalogPhases returns the intermediate catalog checks. An empty result
@@ -28,7 +34,9 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 	final := make(map[ir.ModelIdentity]ir.Model)
 	seen := make(map[ir.ModelIdentity]bool)
 	declared := make(map[ir.ModelIdentity]ir.Model)
-	var changes [][][]graphChange
+	origins := make(catalogNames)
+	budget := irresource.New(irresource.Limits{Fields: migrationGraphMaxFields, StringBytes: migrationGraphMaxStringBytes, Nodes: migrationGraphMaxNodes, Bytes: migrationGraphMaxBytes})
+	var changes []catalogPhaseChanges
 	start := 0
 	for _, end := range append(starts, len(intent.Operations)) {
 		part := MigrationIntent{Operations: intent.Operations[start:end]}
@@ -55,12 +63,21 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			}
 			delete(declared, id)
 			if !seen[id] {
-				initial[id] = model
+				prior, changed := ir.RebindModelReferences(model, origins)
+				if changed {
+					if err := budget.ScanModel("catalog.initial_reference", prior); err != nil {
+						return MigrationGraphPlan{}, err
+					}
+				}
+				initial[id] = prior
 			}
 			seen[id] = true
 			delete(final, id)
 		}
 		for _, change := range phase.storage {
+			if change.Before.Name != change.After.Name {
+				origins.advance([]graphChange{{app, change}})
+			}
 			if change.Before.Name == "" && change.After.Name != "" {
 				id := ir.ModelIdentity{AppLabel: app, ModelName: change.After.Name}
 				if existing, known := declared[id]; known && existing.Name != "" {
@@ -80,9 +97,14 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			seen[id] = true
 			final[id] = model
 		}
+		var renamed catalogNames
 		if updates := at[end-1]; len(updates) != 0 {
-			applied, err := applyCatalogAt(app, updates, final, seen, declared)
+			applied, err := catalogStorageChanges(app, updates, &budget)
 			if err != nil {
+				return MigrationGraphPlan{}, err
+			}
+			renamed = origins.advance(applied)
+			if err := applyCatalogAt(applied, renamed, final, seen, declared, &budget); err != nil {
 				return MigrationGraphPlan{}, err
 			}
 			steps = append(steps, applied)
@@ -92,7 +114,7 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 				}
 			}
 		}
-		changes = append(changes, steps)
+		changes = append(changes, catalogPhaseChanges{steps, renamed})
 		start = end
 	}
 	var err error
@@ -102,9 +124,16 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 	if plan.final, err = migrationGraphBoundary(final); err != nil {
 		return MigrationGraphPlan{}, fmt.Errorf("migration catalog final boundary: %w", err)
 	}
-	// Overlay the shapes consumed after SQL and preserve reverse names owned by
-	// every other model, even during a transient change in a later phase.
-	visible := maps.Clone(initial)
+	if err := plan.checkCatalogFieldNames(changes, &budget); err != nil {
+		return MigrationGraphPlan{}, err
+	}
+	return plan, nil
+}
+
+// Overlay the shapes consumed after SQL and preserve reverse names owned by
+// every other model, even during a transient change in a later phase.
+func (plan MigrationGraphPlan) checkCatalogFieldNames(changes []catalogPhaseChanges, budget *irresource.Budget) error {
+	visible := maps.Clone(plan.initial.models)
 	var chronology [][]graphChange
 	for i, phase := range plan.phases {
 		var refreshed []graphChange
@@ -116,13 +145,21 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			visible[id] = model
 		}
 		chronology = append(chronology, refreshed)
-		for _, step := range changes[i] {
-			chronology = append(chronology, step)
+		boundary := changes[i]
+		for j, step := range boundary.steps {
 			for _, change := range step {
 				if change.Before.Name != "" {
 					delete(visible, ir.ModelIdentity{AppLabel: change.app, ModelName: change.Before.Name})
 				}
 			}
+			if j == len(boundary.steps)-1 && len(boundary.names) != 0 {
+				peers, err := boundary.names.rebind(visible, budget)
+				if err != nil {
+					return err
+				}
+				step = append(step, peers...)
+			}
+			chronology = append(chronology, step)
 			for _, change := range step {
 				if change.After.Name != "" {
 					visible[ir.ModelIdentity{AppLabel: change.app, ModelName: change.After.Name}] = change.After
@@ -130,10 +167,7 @@ func resolveCatalogPhases(app string, unapply bool, intent MigrationIntent, star
 			}
 		}
 	}
-	if err := plan.checkFieldNames(chronology); err != nil {
-		return MigrationGraphPlan{}, err
-	}
-	return plan, nil
+	return plan.checkFieldNames(chronology)
 }
 
 // Each declaration belongs to a physical boundary in execution order.
@@ -144,6 +178,9 @@ func catalogChangesByPosition(app string, intent MigrationIntent) (map[int][]Cat
 	}
 	at := make(map[int][]CatalogChange)
 	for i, change := range intent.FinalCatalog {
+		if change.Before.Name == "" {
+			return nil, fmt.Errorf("catalog change requires a previously observed source")
+		}
 		if i > 0 {
 			prior := intent.FinalCatalog[i-1]
 			if prior.AfterOperation > change.AfterOperation || (prior.AfterOperation == change.AfterOperation && prior.Before.Name >= change.Before.Name) {
@@ -181,26 +218,37 @@ func catalogChangesByPosition(app string, intent MigrationIntent) (map[int][]Cat
 
 // The prior typed scope must actually have observed the source. Retire the
 // old identity here so a later read can legitimately introduce the new name.
-func applyCatalogAt(app string, updates []CatalogChange, visible map[ir.ModelIdentity]ir.Model, seen map[ir.ModelIdentity]bool, declared map[ir.ModelIdentity]ir.Model) ([]graphChange, error) {
-	var changes []graphChange
-	for _, change := range updates {
-		id := ir.ModelIdentity{AppLabel: app, ModelName: change.Before.Name}
+func applyCatalogAt(changes []graphChange, moves catalogNames, visible map[ir.ModelIdentity]ir.Model, seen map[ir.ModelIdentity]bool, declared map[ir.ModelIdentity]ir.Model, budget *irresource.Budget) error {
+	for _, change := range changes {
+		if change.Before.Name == "" {
+			continue
+		}
+		id := ir.ModelIdentity{AppLabel: change.app, ModelName: change.Before.Name}
 		if current, ok := visible[id]; !ok || !current.Equal(change.Before) {
-			return nil, fmt.Errorf("catalog model %s.%s differs from its preceding observation", app, id.ModelName)
+			return fmt.Errorf("catalog model %s.%s differs from its preceding observation", change.app, id.ModelName)
 		}
 		delete(visible, id)
 		declared[id] = ir.Model{}
-		changes = append(changes, graphChange{app, change.ModelChange})
+	}
+	peers, err := moves.rebind(visible, budget)
+	if err != nil {
+		return err
+	}
+	for _, peer := range peers {
+		id := ir.ModelIdentity{AppLabel: peer.app, ModelName: peer.After.Name}
+		if _, ok := declared[id]; ok {
+			declared[id] = peer.After
+		}
 	}
 	for _, change := range changes {
 		if change.After.Name == "" {
 			continue
 		}
-		id := ir.ModelIdentity{AppLabel: app, ModelName: change.After.Name}
+		id := ir.ModelIdentity{AppLabel: change.app, ModelName: change.After.Name}
 		if _, exists := visible[id]; exists {
-			return nil, fmt.Errorf("catalog change collides with existing model %s.%s", app, id.ModelName)
+			return fmt.Errorf("catalog change collides with existing model %s.%s", change.app, id.ModelName)
 		}
 		visible[id], declared[id], seen[id] = change.After, change.After, true
 	}
-	return changes, nil
+	return nil
 }

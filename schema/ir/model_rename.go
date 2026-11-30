@@ -47,7 +47,7 @@ func NewModelRename(app string, before, after Model) (ModelRename, error) {
 		}
 	}
 	want := before.Clone()
-	change.rebind(&want)
+	rebindModelTargets(&want, change.targets)
 	want.Name, want.GoName, want.DBTable = after.Name, after.GoName, after.DBTable
 	for i, f := range want.Fields {
 		other := after.Fields[i].Relation
@@ -87,7 +87,11 @@ func (change ModelRename) CheckOtherStorage(owner Model) error {
 
 // Target returns the identity after this rename, including unchanged targets.
 func (change ModelRename) Target(id ModelIdentity) ModelIdentity {
-	if next, found := change.targets[id]; found {
+	return renamedTarget(change.targets, id)
+}
+
+func renamedTarget(targets map[ModelIdentity]ModelIdentity, id ModelIdentity) ModelIdentity {
+	if next, found := targets[id]; found {
 		return next
 	}
 	return id
@@ -96,34 +100,44 @@ func (change ModelRename) Target(id ModelIdentity) ModelIdentity {
 // RebindReferences returns an owned copy only when this model refers to a
 // renamed identity. A declared through model keeps the same endpoint fields.
 func (change ModelRename) RebindReferences(model Model) (Model, bool) {
+	return RebindModelReferences(model, change.targets)
+}
+
+// RebindModelReferences maps stored and many-to-many relation targets in one
+// pass. Targets absent from the map retain their identity. A changed model is
+// detached from the input.
+func RebindModelReferences(model Model, targets map[ModelIdentity]ModelIdentity) (Model, bool) {
+	if len(targets) == 0 {
+		return model, false
+	}
 	for _, f := range model.Fields {
-		if f.Relation != nil && change.Target(f.Relation.Target) != f.Relation.Target {
+		if f.Relation != nil && renamedTarget(targets, f.Relation.Target) != f.Relation.Target {
 			model = model.Clone()
-			change.rebind(&model)
+			rebindModelTargets(&model, targets)
 			return model, true
 		}
 	}
 	for _, f := range model.ManyToMany {
-		if change.Target(f.Target) != f.Target || f.Through != nil && change.Target(f.Through.Model) != f.Through.Model {
+		if renamedTarget(targets, f.Target) != f.Target || f.Through != nil && renamedTarget(targets, f.Through.Model) != f.Through.Model {
 			model = model.Clone()
-			change.rebind(&model)
+			rebindModelTargets(&model, targets)
 			return model, true
 		}
 	}
 	return model, false
 }
 
-func (change ModelRename) rebind(model *Model) {
+func rebindModelTargets(model *Model, targets map[ModelIdentity]ModelIdentity) {
 	for _, f := range model.Fields {
 		if f.Relation != nil {
-			f.Relation.Target = change.Target(f.Relation.Target)
+			f.Relation.Target = renamedTarget(targets, f.Relation.Target)
 		}
 	}
 	for i := range model.ManyToMany {
 		f := &model.ManyToMany[i]
-		f.Target = change.Target(f.Target)
+		f.Target = renamedTarget(targets, f.Target)
 		if f.Through != nil {
-			f.Through.Model = change.Target(f.Through.Model)
+			f.Through.Model = renamedTarget(targets, f.Through.Model)
 		}
 	}
 }

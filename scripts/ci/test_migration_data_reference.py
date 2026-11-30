@@ -72,3 +72,7 @@ class MigrationDataReferenceTests(unittest.TestCase):
         other["model_rename"]["derived_table"]["reversed"] = other["model_rename"]["derived_table"]["renamed"]
         with self.assertRaisesRegex(ValueError, "model_rename"):
             runner.compare(self.report, other)
+        other = copy.deepcopy(self.report)
+        other["authored_rename"]["state_only"]["reversed"]["peer_fk"] = False
+        with self.assertRaisesRegex(ValueError, "authored_rename"):
+            runner.compare(self.report, other)

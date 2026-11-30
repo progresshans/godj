@@ -18,9 +18,25 @@ import (
 //go:embed testdata/authored-rename-django61.json
 var authoredRenameReference []byte
 
+// PostgreSQL's normal renderer includes the generated sequence and constraint
+// names. Use the exact SQL an application can obtain from its own backend.
+func authoredRenameSQL(t *testing.T, f Fixture, loaded migrations.LoadedDefinitionSet, key migrations.MigrationKey, direction migrations.Direction, fixed bool) []migrations.SQLStatement {
+	t.Helper()
+	statements, err := migrations.RenderMigrationSQL(t.Context(), loaded, key, direction, f.Renderer)
+	if err != nil || (len(statements) == 0) != fixed {
+		t.Fatal("native rename SQL", direction, statements, err)
+	}
+	list := make([]migrations.SQLStatement, len(statements))
+	for i, statement := range statements {
+		list[i].SQL = strings.ReplaceAll(statement, fmt.Sprintf("%q.", f.Namespace), "{{schema}}.")
+	}
+	return list
+}
+
 func checkAuthoredRename(t *testing.T, open func() Fixture, mode string, classify func(error) string) {
 	t.Helper()
 	const app = "m1_authored"
+	const peerApp = "m1_shelf"
 	fixed := mode != "derived_table"
 	table := ""
 	if fixed {
@@ -38,31 +54,28 @@ func checkAuthoredRename(t *testing.T, open func() Fixture, mode string, classif
 	}
 	old, next := model("entry", "Entry"), model("record", "Record")
 	base := migrations.Migration{App: app, Name: "0001_base", Operations: []migrations.Operation{migrations.CreateModel{AppLabel: app, Model: old}}}
-	rename := migrations.RenameModel{AppLabel: app, Before: old, After: next}
-	mixed := migrations.Migration{App: app, Name: "0002_rename", Dependencies: []migrations.MigrationKey{base.Key()}, Operations: []migrations.Operation{rename}}
-	ctx, f := t.Context(), open()
-	// A PostgreSQL authored rename must also preserve the names and ownership
-	// of the primary key, unique constraint and sequence of the generated table.
-	typed := loadChanges(t, base, mixed)
-	body := func(direction migrations.Direction) []migrations.SQLStatement {
-		t.Helper()
-		statements, err := migrations.RenderMigrationSQL(ctx, typed, mixed.Key(), direction, f.Renderer)
-		if err != nil || (len(statements) == 0) != fixed {
-			t.Fatal("native rename SQL", direction, statements, err)
-		}
-		list := make([]migrations.SQLStatement, len(statements))
-		for i, statement := range statements {
-			list[i].SQL = strings.ReplaceAll(statement, fmt.Sprintf("%q.", f.Namespace), "{{schema}}.")
-		}
-		return list
+	peerSchema, err := schema.Build(schema.Definition{AppLabel: peerApp, Models: []schema.Model{{
+		Name: "box", GoName: "Box", Fields: []schema.Field{
+			schema.ForeignKey("entry", "Entry", schema.Target(app, old.Name), schema.RelatedName("boxes"), schema.Protect),
+		},
+	}}})
+	if err != nil {
+		t.Fatal(err)
 	}
+	box := peerSchema.Models[0]
+	peer := migrations.Migration{App: peerApp, Name: "0001_boxes", Dependencies: []migrations.MigrationKey{base.Key()},
+		Operations: []migrations.Operation{migrations.CreateModel{AppLabel: peerApp, Model: box}}}
+	rename := migrations.RenameModel{AppLabel: app, Before: old, After: next}
+	mixed := migrations.Migration{App: app, Name: "0002_rename", Dependencies: []migrations.MigrationKey{base.Key(), peer.Key()}, Operations: []migrations.Operation{rename}}
+	ctx, f := t.Context(), open()
+	typed := loadChanges(t, base, peer, mixed)
 	update := func(title string) migrations.SQLStatement {
 		return migrations.SQLStatement{SQL: fmt.Sprintf("UPDATE {{schema}}.%q SET title=%%s WHERE id=1", next.DBTable),
 			Params: []*ir.Scalar{{Kind: ir.ScalarString, String: title}}}
 	}
 	raw := migrations.RunSQL{AppLabel: app,
-		Forward: append(body(migrations.DirectionForward), update("renamed")),
-		Reverse: append([]migrations.SQLStatement{update("kept")}, body(migrations.DirectionBackward)...)}
+		Forward: append(authoredRenameSQL(t, f, typed, mixed.Key(), migrations.DirectionForward, fixed), update("renamed")),
+		Reverse: append([]migrations.SQLStatement{update("kept")}, authoredRenameSQL(t, f, typed, mixed.Key(), migrations.DirectionBackward, fixed)...)}
 	split := migrations.SeparateDatabaseAndState{AppLabel: app, DatabaseOperations: []migrations.Operation{raw}, StateOperations: []migrations.Operation{rename}}
 	renamedTitle := "renamed"
 	if mode == "state_only" {
@@ -70,9 +83,18 @@ func checkAuthoredRename(t *testing.T, open func() Fixture, mode string, classif
 		renamedTitle = "kept"
 	}
 	reads := make([][]string, 0, 2)
+	peerReads := make([][]any, 0, 1)
+	peerReadName := old.Name
+	if mode == "fixed_table" {
+		peerReadName = next.Name
+	}
 	var registrations []migrations.DataRegistration
 	read := func(name string) migrations.RunData {
 		key := migrations.DataKey{App: app, Name: "read_" + name, Version: 1}
+		roots := []ir.ModelIdentity{{AppLabel: app, ModelName: name}}
+		if name == peerReadName {
+			roots = append(roots, ir.ModelIdentity{AppLabel: peerApp, ModelName: box.Name})
+		}
 		call := func(ctx context.Context, models migrations.HistoricalModels) error {
 			rows, err := models.Model(ctx, app, name)
 			if err != nil {
@@ -87,11 +109,26 @@ func checkAuthoredRename(t *testing.T, open func() Fixture, mode string, classif
 				return fmt.Errorf("historical %s.title is missing", name)
 			}
 			reads = append(reads, []string{name, title})
+			if name == peerReadName {
+				boxes, err := models.Model(ctx, peerApp, box.Name)
+				if err != nil {
+					return err
+				}
+				holder, err := boxes.Get(ctx, 1)
+				if err != nil {
+					return err
+				}
+				id, ok := holder["entry"].Integer()
+				if !ok {
+					return errors.New("historical box.entry is missing")
+				}
+				peerReads = append(peerReads, []any{name, id})
+			}
 			return nil
 		}
 		registrations = append(registrations, migrations.DataRegistration{Key: key, Forward: call, Reverse: call})
 		return migrations.RunData{Key: key, Forward: migrations.DataCall, Reverse: migrations.DataCall,
-			Models: []ir.ModelIdentity{{AppLabel: app, ModelName: name}}}
+			Models: roots}
 	}
 	faultSQL := func(name, phase string) []migrations.SQLStatement {
 		return []migrations.SQLStatement{{SQL: fmt.Sprintf(`INSERT INTO {{schema}}.%q (id,title) SELECT 1,'duplicate' FROM {{schema}}."rename_phase_fault" WHERE phase=%%s`, name),
@@ -107,10 +144,11 @@ func checkAuthoredRename(t *testing.T, open func() Fixture, mode string, classif
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded := loadChanges(t, base, mixed)
+	loaded := loadChanges(t, base, peer, mixed)
 	executor := func() migrations.Executor { return migrations.Executor{Backend: f.Backend, Data: registry} }
 	run := func(target migrations.Migration) (migrations.ProjectState, error) {
 		reads = reads[:0]
+		peerReads = peerReads[:0]
 		return executor().Migrate(ctx, loaded, dataRequest(target))
 	}
 	apply := func(target migrations.Migration) migrations.ProjectState {
@@ -146,16 +184,32 @@ func checkAuthoredRename(t *testing.T, open func() Fixture, mode string, classif
 		if !present || stale || !model.Equal(expected) {
 			t.Fatal("incorrect historical identities", phase, present, stale)
 		}
+		holder, ok := state.Model(peerApp, box.Name)
+		if !ok || holder.Fields[1].Relation == nil {
+			t.Fatal("missing historical owner of the incoming foreign key", phase)
+		}
 		var catalog [][]any
 		var primary int
+		var fk bool
 		if f.SQLite {
 			catalog = f.readRows(t, `SELECT name FROM sqlite_schema WHERE type='table' AND name GLOB 'm1_authored_*' ORDER BY name`)
 			err = f.SQL.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name='id' AND pk=1`, model.DBTable).Scan(&primary)
+			if err == nil {
+				err = f.SQL.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pragma_foreign_key_list(?) WHERE "table"=? AND "from"='entry_id' AND "to"='id')`, box.DBTable, model.DBTable).Scan(&fk)
+			}
 		} else {
 			catalog = f.readRows(t, `SELECT table_name::text FROM information_schema.tables WHERE table_schema=$1 AND starts_with(table_name::text,'m1_authored_') ORDER BY table_name`, f.Namespace)
 			err = f.SQL.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.table_constraints c
 JOIN information_schema.key_column_usage k USING (constraint_catalog,constraint_schema,constraint_name,table_schema,table_name)
 WHERE c.constraint_type='PRIMARY KEY' AND c.table_schema=$1 AND c.table_name=$2 AND k.column_name='id'`, f.Namespace, model.DBTable).Scan(&primary)
+			if err == nil {
+				err = f.SQL.QueryRowContext(ctx, `SELECT EXISTS(
+SELECT 1 FROM pg_catalog.pg_constraint c
+JOIN pg_catalog.pg_attribute a ON a.attrelid=c.conrelid AND c.conkey=ARRAY[a.attnum]
+JOIN pg_catalog.pg_attribute b ON b.attrelid=c.confrelid AND c.confkey=ARRAY[b.attnum]
+WHERE c.contype='f' AND c.conrelid=to_regclass($1) AND c.confrelid=to_regclass($2)
+AND a.attname='entry_id' AND b.attname='id')`, f.table(box.DBTable), f.table(model.DBTable)).Scan(&fk)
+			}
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -167,17 +221,31 @@ WHERE c.constraint_type='PRIMARY KEY' AND c.table_schema=$1 AND c.table_name=$2 
 		qualified := f.table(model.DBTable)
 		_, duplicate := f.SQL.ExecContext(ctx, "INSERT INTO "+qualified+" (id,title) SELECT 91,title FROM "+qualified+" WHERE id=1")
 		oracles[mode].check(t, phase, map[string]any{"model": model.Name, "tables": tables,
-			"rows": f.readRows(t, "SELECT id,title FROM "+qualified+" ORDER BY id"), "reads": reads, "primary": primary == 1, "unique": classify(duplicate) == "unique"})
+			"rows": f.readRows(t, "SELECT id,title FROM "+qualified+" ORDER BY id"), "reads": reads, "primary": primary == 1, "unique": classify(duplicate) == "unique",
+			"peer_target": holder.Fields[1].Relation.Target.ModelName, "peer_fk": fk, "peer_reads": peerReads,
+			"peer_rows": f.readRows(t, "SELECT b.id,b.entry_id,r.title FROM "+f.table(box.DBTable)+" b JOIN "+qualified+" r ON r.id=b.entry_id ORDER BY b.id")})
 	}
 	history := func() [][]string {
 		return [][]string{snapshot(t, f, "godj_migrations"), snapshot(t, f, "godj_migration_revision")}
 	}
-	initial := apply(base)
+	initial := apply(peer)
 	exec("INSERT INTO " + f.table(old.DBTable) + " (id,title) VALUES (1,'kept')")
+	exec("INSERT INTO " + f.table(box.DBTable) + " (id,entry_id) VALUES (1,1)")
 	fault := f.table("rename_phase_fault")
 	exec("CREATE TABLE " + fault + " (phase VARCHAR(12))")
 	observe("before", initial, old, next)
 	before := history()
+	// The peer is only in one callback's scope. A later unmodeled write must
+	// still roll back if it removes the table holding the incoming FK.
+	damaged := mixed
+	damaged.Operations = []migrations.Operation{firstRead, split, secondRead, migrations.RunSQL{AppLabel: app,
+		Forward: []migrations.SQLStatement{{SQL: `DROP TABLE {{schema}}."m1_shelf_box"`}}, Reverse: []migrations.SQLStatement{}}}
+	_, err = executor().Migrate(ctx, loadChanges(t, base, peer, damaged), dataRequest(damaged))
+	if err == nil || len(reads) != 2 || !reflect.DeepEqual(before, history()) {
+		t.Fatal("removing the peer table after both reads escaped final verification", err, reads)
+	}
+	reads, peerReads = reads[:0], peerReads[:0]
+	observe("before", initial, old, next)
 	steps, err := executor().Plan(ctx, loaded, dataRequest(mixed))
 	if err != nil || len(steps) != 1 || steps[0].Key != mixed.Key() {
 		t.Fatal("plan from the old name to the new one", steps, err)
@@ -237,7 +305,7 @@ WHERE c.constraint_type='PRIMARY KEY' AND c.table_schema=$1 AND c.table_name=$2 
 	}
 	chain := mixed
 	chain.Operations = []migrations.Operation{firstRead, split, secondRead, undo, firstRead}
-	loaded = loadChanges(t, base, chain)
+	loaded = loadChanges(t, base, peer, chain)
 	for _, target := range []migrations.Migration{chain, base} {
 		state := apply(target)
 		reopen()
@@ -264,7 +332,7 @@ WHERE c.constraint_type='PRIMARY KEY' AND c.table_schema=$1 AND c.table_name=$2 
 			}},
 			migrations.AddField{AppLabel: app, ModelName: next.Name, Field: last},
 		}
-		loaded = loadChanges(t, base, typedAlias)
+		loaded = loadChanges(t, base, peer, typedAlias)
 		state := apply(typedAlias)
 		reopen()
 		view := observeMigrationTable(t, f, table, state, app, next.Name)

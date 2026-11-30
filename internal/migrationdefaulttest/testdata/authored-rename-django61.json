@@ -2,6 +2,21 @@
   "derived_table": {
     "applied": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -26,6 +41,16 @@
     },
     "before": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [],
       "rows": [
@@ -41,6 +66,21 @@
     },
     "forward_rollback": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [
         [
@@ -65,6 +105,21 @@
     },
     "reapplied": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -89,6 +144,21 @@
     },
     "reverse_rollback": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -113,6 +183,21 @@
     },
     "reversed": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [
         [
@@ -139,6 +224,21 @@
   "fixed_table": {
     "applied": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -163,6 +263,16 @@
     },
     "before": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [],
       "rows": [
@@ -178,6 +288,21 @@
     },
     "forward_rollback": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [
         [
@@ -202,6 +327,21 @@
     },
     "reapplied": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -226,6 +366,21 @@
     },
     "reverse_rollback": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -250,6 +405,21 @@
     },
     "reversed": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [
         [
@@ -276,6 +446,21 @@
   "state_only": {
     "applied": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -300,6 +485,16 @@
     },
     "before": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [],
       "rows": [
@@ -315,6 +510,21 @@
     },
     "forward_rollback": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [
         [
@@ -339,6 +549,21 @@
     },
     "reapplied": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -363,6 +588,21 @@
     },
     "reverse_rollback": {
       "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "record",
       "primary": true,
       "reads": [
         [
@@ -387,6 +627,21 @@
     },
     "reversed": {
       "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
       "primary": true,
       "reads": [
         [
