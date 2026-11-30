@@ -28,6 +28,6 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 ## 모델에 API 경로 연결
 
-Article의 PUT·PATCH·DELETE·일괄 생성과 Helpdesk 레이블의 PUT·PATCH·DELETE·사용량 조회·확보 명령을 모델에 등록했다. 공개 operation ID와 입력·권한·트랜잭션 처리를 유지한다. 다음 단계는 두 앱의 목록·생성·단건 조회, Article의 HEAD·OPTIONS를 같은 등록에서 검증하는 일이다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [DRF와 Go 앱의 실행 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
+Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. 모델 라우터를 포함한 브랜치의 Hosted CI와 main 통합은 남아 있다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
 
 이어지는 A2 요구에는 요청 제한·버전 선택, browsable API와 문서 UI가 있다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.

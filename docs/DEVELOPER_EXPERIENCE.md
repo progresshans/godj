@@ -441,7 +441,9 @@ Startup이 새 권한을 자동 승인하거나 이미 admitted된 작업을 소
 
 Helpdesk는 `viewset.Model(models.LabelObjects, viewset.Config{Namespace: "helpdesk", Prefix: "/api/labels/"}, actions...)`로 레이블 경로를 등록한다. `viewset.Bind(viewset.Update, config)`는 모델의 기본 키를 사용해 `PUT /api/labels/<int64:id>/`를 만들고, `viewset.Custom{Name: "ensure", Path: "ensure", Method: http.MethodPost}`는 컬렉션에 `POST /api/labels/ensure/`를 추가한다. 인증된 계정, 권한, 입력 순서, 커밋을 확인할 시점과 응답은 각 endpoint가 정한다. [레이블 등록](../examples/helpdesk/api.go) · [확보 명령](../examples/helpdesk/label_ensure.go)
 
-`viewset.New(authentication, models...)`가 경로 충돌을 검사한다. 단독 API는 `Routes()`와 `OpenAPI(title, version)`를 사용하고, 여러 API를 조합하는 앱은 `Endpoints()`를 다른 typed endpoint와 함께 `endpoint.Collect`에 전달해 공유 스키마를 한 번만 게시한다. Article은 `viewset.PartialUpdate.Named("partial-update")`로 공개된 operation ID를 유지한다. [Article 등록](../examples/article/apiapp/openapi.go) · [라우터와 동작 검사](../api/viewset/router_test.go)
+`viewset.New(authentication, models...)`가 경로 충돌을 검사한다. 단독 API는 `OpenAPI(title, version, policy)`에 앱의 실제 `api.JSONPolicy`를 전달한다. Article은 시작할 때 만든 문서의 경로를 설치한다. Helpdesk처럼 여러 API를 조합할 때는 `Endpoints()`와 다른 typed endpoint를 `endpoint.Collect`에 함께 전달한다. [Article 등록](../examples/article/apiapp/openapi.go) · [Helpdesk 등록](../examples/helpdesk/api.go)
+
+Article은 목록과 단건 GET에 사용한 설정을 `viewset.HeadOf`에 전달한다. HEAD에서도 같은 권한·필터·조회와 상태 코드를 적용하며 HTTP 응답에는 대응하는 GET의 본문 길이와 빈 본문이 실린다. `viewset.Options`에는 경로의 조회 권한을 지정한다. 등록된 메서드로 `Allow` 헤더와 응답 목록을 만들며 단건 OPTIONS에 모델 조회는 필요하지 않다. 생성 응답은 `WithHeader("Location", 설명, true)`로 필수 헤더를 선언하고 트랜잭션 안에서 새 행의 URL과 응답을 준비한다. [목록과 단건 설정](../examples/article/apiapp/openapi.go) · [생성 응답](../examples/article/apiapp/model_actions.go) · [등록 충돌과 메서드 검사](../api/viewset/router_test.go)
 
 ## OpenAPI와 client
 

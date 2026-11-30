@@ -9,6 +9,10 @@ Apple Silicon의 Go 1.26.5와 SQLite에서 `73fec013`의 라우터 2개, Article
 
 CPython 3.14.10, Django 6.1, DRF 3.18.0의 SQLite 앱에서 `SimpleRouter`, URL reverse, 권한과 14개의 실제 요청 결과를 관측했다. 다섯 경로에서 모델 CRUD 및 컬렉션·단건 업무 action의 메서드를 비교한다. 저장한 JSON의 SHA-256은 `fc14373717772ae4c61177c6e6cc62b188a6f7b2796b92abc2c0d427baa36009`다. [관측기](../../conformance/runners/django/model_viewset_reference.py) · [실제 응답과 DB 행](../../api/viewset/testdata/router-drf318.json)
 
+두 모델의 CRUD를 등록한 `8133667e`에서 Apple Silicon과 Go 1.26.5로 입력 매개변수 2개, 라우터 2개, 응답 헤더 1개, Article API 패키지 55개 검사를 실행했다. SQLite와 PostgreSQL 17.10에서 시작과 성공을 대조한 테스트·하위 테스트는 Article 32개와 Helpdesk 282개다. 두 DB에서 Article의 HEAD가 GET과 같은 길이를 돌려주고, OPTIONS가 실제 허용 메서드를 보고하며, 필터와 페이지 오류가 행을 바꾸지 않는지 확인했다. 고정한 DRF 앱의 11개 쿼리 결과 SHA-256은 `3354250860f7743ddfc1b414ba02b6a3e708e344bfd592b72f6cea26504e7cf8`다. 외부 Go 모듈은 실행 중인 앱들을 호출해 필수 검사 111개를 마쳤다. 실행 기록의 SHA-256은 `9a95959c2b08d9ee033189242a971d6ee09bb7717362b3ea19ed23f58998c09c`다. [DRF 필터 결과](../../api/viewset/testdata/article-filters-drf318.json) · [외부 소비자](../../api/openapi/consumertest/consumer_test.go)
+
+같은 커밋에서 브라우저 검증기는 실행 중인 Helpdesk 문서로 생성한 TypeScript와 저장된 소스의 차이를 발견했다. 클라이언트를 다시 생성한 `44fcd0ac`에서는 Chromium 155.0.8059.12로 읽기 8건, 쓰기 10건을 새 SQLite DB와 실제 세션에서 확인했다. 전송 검사 8건이 통과했고, 다시 연 쓰기 DB에는 확보한 레이블 ID 4가 남고 삭제한 ID 3은 사라졌다. 설치한 패키지 SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`, 48개 파일 해시를 담은 브라우저 실행 기록은 `57633f886046b5da948d59acfedd7c204e2f58e739f627152047528158a71b73`다. 모델 라우터의 Hosted 결과는 아직 없다. [브라우저 검증기](../../scripts/ci/helpdesk_browser.py) · [실제 HTTP 호출](../../examples/helpdesk/testdata/browser/typescript_consumer.ts)
+
 ## A2 브라우저 SDK의 빈 npm 캐시 검증
 
 [PR #25](https://github.com/progresshans/godj/pull/25)의 제출 `c239c939`에서 Linux 일반 통합 작업이 실패했다. Node 22.23.5가 SDK tarball을 만든 뒤 독립 앱에 오프라인 설치할 때 `jsonc-parser`의 레지스트리 메타데이터를 찾지 못했다. 이 실행은 브라우저 검증을 통과하지 못했다. [실패한 작업](https://github.com/progresshans/godj/actions/runs/46505129603/job/142153352215) · [패키징 로그 원본](https://github.com/progresshans/godj/actions/runs/46505129603/artifacts/15419859579)
