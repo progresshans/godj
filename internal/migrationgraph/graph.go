@@ -318,19 +318,23 @@ func ResolveMigrationGraphPlan(app, name string, unapply bool, intent MigrationI
 	if err := scanMigrationGraphIntent(app, name, intent); err != nil {
 		return MigrationGraphPlan{}, err
 	}
+	at, err := catalogChangesByPosition(app, intent)
+	if err != nil {
+		return MigrationGraphPlan{}, err
+	}
 	var starts []int
 	var typed bool
 	for i, op := range intent.Operations {
 		typed = typed || op.Kind != MigrationRunSQL
-		if i > 0 && op.SeparatedSQL != intent.Operations[i-1].SeparatedSQL {
+		if i > 0 && (op.SeparatedSQL != intent.Operations[i-1].SeparatedSQL || len(at[i-1]) > 0) {
 			starts = append(starts, i)
 		}
 	}
 	if typed && len(starts) != 0 {
-		return resolveCatalogPhases(app, unapply, intent, starts)
+		return resolveCatalogPhases(app, unapply, intent, starts, at)
 	}
 	if len(intent.FinalCatalog) > 0 {
-		return MigrationGraphPlan{}, fmt.Errorf("a final catalog change requires separated SQL and a typed operation")
+		return MigrationGraphPlan{}, fmt.Errorf("a catalog change requires a boundary with a typed operation")
 	}
 	return resolveContinuousGraph(app, unapply, intent, 0, len(intent.Operations), nil)
 }

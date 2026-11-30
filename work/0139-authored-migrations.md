@@ -8,19 +8,21 @@ M1은 데이터가 있는 앱에서 모델과 데이터를 바꾸고, 실패하�
 
 [PR #21](https://github.com/progresshans/godj/pull/21)에서 물리 연산과 역사 상태를 따로 선언하는 `SeparateDatabaseAndState`를 통합했다. 다음 migration의 데이터 함수, 물리 전용 테이블과 상태 전용 모델 채택, 다른 앱의 외래 키와 중첩 연산의 역방향을 검증했다. [실행 근거](../docs/status/TEST_EVIDENCE.md#m1의-물리-변경과-역사-상태)
 
+[PR #22](https://github.com/progresshans/godj/pull/22)에서 수동 DDL로 열을 추가한 직후 같은 트랜잭션의 데이터 함수와 모델 연산이 그 열을 사용하도록 통합했다. 잘못된 중간 스키마, 취소·오류의 전체 롤백, 지연 외래 키의 커밋 시점과 중첩 그룹의 순서를 다룬다. [사용 예](../docs/DEVELOPER_EXPERIENCE.md#물리-변경과-역사-모델-상태를-따로-선언하기) · [실행 근거](../docs/status/TEST_EVIDENCE.md#m1의-트랜잭션-중간-스키마-확인)
+
 ## 현재 작업
 
-같은 migration의 앞쪽 모델 연산, 분리한 SQL로 추가한 열, 그 열을 사용하는 데이터 함수와 뒤쪽 모델 연산을 한 번에 적용하고 되돌린다. [실제 앱 예](../docs/DEVELOPER_EXPERIENCE.md#물리-변경과-역사-모델-상태를-따로-선언하기) · [이번 실행 근거](../docs/status/TEST_EVIDENCE.md#m1의-트랜잭션-중간-스키마-확인)
-
-| 확인할 계약 | 검증 경로 |
-|---|---|
-| 물리 열과 논리 필드 | 고정 Django가 두 DB에서 관측한 여덟 시점의 열·행·모델을 Go 실행과 대조한다. 평탄한 순서와 중첩한 분리 연산을 모두 왕복한다. |
-| 원자성과 적용 이력 | 정방향·역방향의 마지막 SQL 오류와 데이터 함수 취소 후 DB를 다시 열어 행·recorder·revision을 확인한다. |
-| 스키마와 관계 무결성 | 잘못된 열은 콜백 진입 전에 발견한다. 다른 테이블의 소실, 잘못된 최종 스키마, 미충족 지연 외래 키가 있으면 전체 변경과 이력이 롤백되는지 검사한다. |
-| 공개 프로젝트 | 외부 CLI에서 순·역방향 SQL과 실제 적용·역적용 후 다시 연 SQLite DB의 필드와 기존 값을 확인한다. |
+직접 관리하는 SQL, 고정 테이블을 유지하는 상태 전용 변경에서 이전·새 모델 이름의 유효 구간을 구분한다. 외래 키를 가진 앱이 한쪽 구간에서만 행을 읽어도 양방향의 물리 테이블과 논리 대상이 일치해야 한다. [프로젝트 사용 예](../docs/DEVELOPER_EXPERIENCE.md#한-마이그레이션에서-모델-이름-변경-전후의-행-읽기) · [관측과 실행](../docs/status/TEST_EVIDENCE.md#m1의-이름-변경-전후-역사-모델)
 
 ## 다음 작업
 
-수동 SQL로 모델의 테이블 이름을 바꾸는 migration에서 이전 이름과 새 이름을 모두 사용하는 사례가 남았다. 고정 Django 6.1은 SQLite와 PostgreSQL 17.10에서 기존 행을 보존하고 원래 테이블 이름으로 역적용했다. 로컬 GoDj의 SQLite·PostgreSQL도 새 이름만 읽는 사례는 왕복했다. 양쪽 모델을 읽으면 두 backend가 `final catalog change collides`로 계획을 거부했다. PostgreSQL에서는 공개 renderer가 출력한 테이블·제약 이름 변경 SQL로 재현했다.
+통합 커밋의 full CI에서 아래 실행을 확인해 M1 수용 여부를 기록한다.
 
-후속 PR에서 이름이 바뀌는 SQL 위치와 두 모델 관측의 순서를 물리 이력에 연결한다. 양 DB에서 원래 키·행·제약과 오류 뒤 recorder·revision까지 대조한 뒤 [M1 인수 조건](../docs/EXECUTION_PLAN.md#m1-후속-pr)을 확인한다.
+| 수용 조건 | 실제 소비자와 확인할 값 |
+|---|---|
+| 채운 데이터의 모델·필드·관계·제약 변경 | [공개 마이그레이션](../internal/migrationdefaulttest/data.go)과 [다른 앱의 참조](../internal/migrationdefaulttest/model_rename.go)에서 행, 원래 키, 중간 테이블, FK·고유 제약을 고정 Django 관측과 대조한다. |
+| 정의·계획·적용 이력 | [정의 해시](../migrations/definition/digest.go), [SQLite 명령](../conformance/projectmigratetargetproduct/product_unix_test.go), [PostgreSQL 명령](../conformance/projectmigratetargetproduct/postgres_unix_test.go)에서 읽기 전용 미리보기와 다른 프로세스의 적용 후 재계산을 확인한다. |
+| 실패·재개·역방향 | [네이티브 오류 주입](../internal/migrationgraphtest/field_removal.go)은 실제 커밋 후 응답 유실을 모사한다. 재접속 후 행·기록·revision과 재시도를 확인하고, 공개 실행의 중간 실패에서 앞서 커밋된 범위가 보존되는지 대조한다. |
+| 수동 SQL·데이터 함수 | [중간 스키마](../internal/migrationdefaulttest/catalog_phases.go)와 [이름 변경](../internal/migrationdefaulttest/authored_rename.go)의 필수 하위 실행, 양 DB의 관측 원본과 외부 CLI의 실제 갱신을 확인한다. |
+
+M1 수용 후에는 A1·C1을 선행 조건으로 하는 A2에서 응답 필드의 생략과 명시적 null을 HTTP·OpenAPI·클라이언트로 추적한다. DB adoption·repair·fake·squash와 다중 DB는 [M2](../docs/EXECUTION_PLAN.md)에 배정돼 있다.

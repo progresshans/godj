@@ -3,10 +3,28 @@ package backend
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/progresshans/godj/schema/ir"
 )
+
+func TestStateOnlyCatalogAliasRequiresBoundHistory(t *testing.T) {
+	intent := MigrationIntent{
+		Operations:   []MigrationOperation{{Kind: MigrationAddField}, {OperationIndex: 1, Kind: MigrationAddField}},
+		FinalCatalog: []CatalogChange{{AfterOperation: 0, StateOnly: true}},
+	}
+	for _, direction := range []HistoryTransitionKind{HistoryTransitionApply, HistoryTransitionUnapply} {
+		transition := HistoryTransition{Kind: direction, Migration: AppliedMigration{App: "test", Name: "rename"}}
+		if err := ValidateRequiredHistory(intent, transition); err == nil {
+			t.Fatal("alias was authorized without a definition digest", direction)
+		}
+		transition.Migration.HistoryDigest = "sha256:" + strings.Repeat("ab", 32)
+		if err := ValidateRequiredHistory(intent, transition); err != nil {
+			t.Fatal(direction, err)
+		}
+	}
+}
 
 func TestMigrationCapabilitiesAndIntentCurrentShape(t *testing.T) {
 	capabilities := reflect.TypeOf(MigrationCapabilities{})

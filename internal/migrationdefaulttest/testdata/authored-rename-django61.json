@@ -1,0 +1,668 @@
+{
+  "derived_table": {
+    "applied": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_record"
+      ],
+      "unique": true
+    },
+    "before": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_entry"
+      ],
+      "unique": true
+    },
+    "forward_rollback": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_entry"
+      ],
+      "unique": true
+    },
+    "reapplied": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_record"
+      ],
+      "unique": true
+    },
+    "reverse_rollback": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_record"
+      ],
+      "unique": true
+    },
+    "reversed": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_entry"
+      ],
+      "unique": true
+    }
+  },
+  "fixed_table": {
+    "applied": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "before": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "forward_rollback": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reapplied": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "renamed"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reverse_rollback": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "renamed"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "renamed"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reversed": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "record",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "renamed"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    }
+  },
+  "state_only": {
+    "applied": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "before": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "forward_rollback": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reapplied": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "entry",
+          "kept"
+        ],
+        [
+          "record",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reverse_rollback": {
+      "model": "record",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "record",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "kept"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    },
+    "reversed": {
+      "model": "entry",
+      "peer_fk": true,
+      "peer_reads": [
+        [
+          "entry",
+          1
+        ]
+      ],
+      "peer_rows": [
+        [
+          1,
+          1,
+          "kept"
+        ]
+      ],
+      "peer_target": "entry",
+      "primary": true,
+      "reads": [
+        [
+          "record",
+          "kept"
+        ],
+        [
+          "entry",
+          "kept"
+        ]
+      ],
+      "rows": [
+        [
+          1,
+          "kept"
+        ]
+      ],
+      "tables": [
+        "m1_authored_book"
+      ],
+      "unique": true
+    }
+  }
+}

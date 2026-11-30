@@ -142,7 +142,8 @@ func main() {
 	}
 	var registry migrations.DataRegistry
 	var renderer backend.MigrationSQLRenderer
-	if catalog == "historical_rename" || catalog == "historical_data" || catalog == "historical_delete" || catalog == "historical_model_rename" {
+	switch catalog {
+	case "historical_rename", "historical_data", "historical_delete", "historical_model_rename", "historical_fixed_alias":
 		if os.Getenv(backendEnvironment) == "postgres" {
 			renderer = postgres.NewMigrationSQLRenderer(postgres.MigrationSQLConfig{Schema: os.Getenv(postgresSchemaEnvironment)})
 		} else {
@@ -151,6 +152,12 @@ func main() {
 	}
 	if catalog == "historical_data" {
 		registry, err = migrations.NewDataRegistry(migrations.DataRegistration{Key: freezeKey(), Forward: freeze})
+		if err != nil { fatal() }
+	}
+	if catalog == "historical_fixed_alias" {
+		registry, err = migrations.NewDataRegistry(
+			aliasEdit("initial", "original", "prepared"), aliasEdit("publication", "prepared", "published"),
+		)
 		if err != nil { fatal() }
 	}
 	err = project.Run(context.Background(), project.Config{
@@ -377,6 +384,22 @@ func sourcesForCatalog(catalog string) ([]definition.Source, error) {
 		old := initial.Operations[0].(migrations.CreateModel).Model
 		next := model("blog", "publication", "Publication", "target_blog_publication")
 		definitions = []migrations.Migration{initial, {App:"blog", Name:"0002_model_rename", Dependencies:[]migrations.MigrationKey{initial.Key()}, Operations:[]migrations.Operation{migrations.RenameModel{AppLabel:"blog", Before:old, After:next}}}}
+	case "historical_fixed_alias":
+		initial := blogCatalog()[0]
+		old := initial.Operations[0].(migrations.CreateModel).Model
+		next := model("blog", "publication", "Publication", old.DBTable)
+		edit := func(name string) migrations.Operation {
+			return migrations.RunData{Key: aliasKey(name), Forward:migrations.DataCall, Reverse:migrations.DataCall,
+				Models:[]ir.ModelIdentity{{AppLabel:"blog",ModelName:name}}}
+		}
+		definitions = []migrations.Migration{initial, {App:"blog", Name:"0002_alias", Dependencies:[]migrations.MigrationKey{initial.Key()},
+			Operations:[]migrations.Operation{edit(old.Name),
+				migrations.SeparateDatabaseAndState{AppLabel:"blog", StateOperations:[]migrations.Operation{
+					migrations.RenameModel{AppLabel:"blog",Before:old,After:next},
+				}},
+				edit(next.Name),
+			},
+		}}
 	case "historical_delete":
 		initial := blogCatalog()[0]
 		old := initial.Operations[0].(migrations.CreateModel)
@@ -420,6 +443,25 @@ func blogCatalog() []migrations.Migration {
 }
 
 func freezeKey() migrations.DataKey { return migrations.DataKey{App:"blog", Name:"freeze", Version:1} }
+
+func aliasKey(name string) migrations.DataKey { return migrations.DataKey{App:"blog", Name:"edit_"+name, Version:1} }
+
+func aliasEdit(name, before, after string) migrations.DataRegistration {
+	edit := func(from, to string) migrations.DataCallback {
+		return func(ctx context.Context, history migrations.HistoricalModels) error {
+			rows, err := history.Model(ctx, "blog", name)
+			if err != nil { return err }
+			row, err := rows.Get(ctx, 1)
+			if err != nil { return err }
+			if text, ok := row["value"].String(); !ok || text != from { return errors.New("incorrect historical value") }
+			changed, err := rows.Update(ctx, 1, orm.Record{"value":query.String(to)})
+			if err != nil { return err }
+			if changed != 1 { return errors.New("historical edit missed its row") }
+			return appendMarker("alias " + name)
+		}
+	}
+	return migrations.DataRegistration{Key:aliasKey(name), Forward:edit(before, after), Reverse:edit(after, before)}
+}
 
 func freeze(ctx context.Context, history migrations.HistoricalModels) error {
 	rows, err := history.Model(ctx, "blog", "initial")

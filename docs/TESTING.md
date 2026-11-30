@@ -10,13 +10,26 @@
 아래 명령은 필요한 로컬 재현의 예시이며 package/test를 실패 원인과 변경 영향에 맞게 좁힌다.
 
 ```sh
-go test ./schema/... ./query/...
-go test ./orm -count=1
+go test -count=1 -run '^TestOneToOneFieldChangePreservesStorageIdentity$' ./schema/ir
 ```
 
 실제로 존재하는 selector를 선택하고 테스트가 하나도 실행되지 않은 성공을 근거로 사용하지 않는다.
 생성기·IR·모델 선언 변경에는 `make generate-check`와 관련 whole-candidate/external compile을 포함한다. 이 target은 임시 CLI를 한 번 빌드하고 11개 프로젝트에서 각각 별도 프로세스로 생성물 drift를 검사한다.
 순수 parsing/validation의 각 입력마다 외부 앱 전체를 다시 build하지 않는다. Public API·generated ABI 변경은 소비자 compile까지 확인한다.
+
+### 로컬 Go 캐시와 컴파일 확인
+
+같은 체크아웃과 `go env GOCACHE GOMODCACHE`에 표시된 캐시를 재사용한다. `-count=1`은 테스트 본문을 다시 실행하며 이전에 컴파일한 패키지는 계속 사용할 수 있다. `-run`은 테스트 바이너리를 만든 뒤 실행할 사례를 선택한다. 마이그레이션 하위 테스트 한 개를 지정해도 DB 패키지가 다른 테스트에서 import한 계정·관계 fixture까지 다시 빌드할 수 있다. [Go 빌드·테스트 캐시](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching)
+
+```sh
+# 재컴파일이 필요한 테스트 의존성과 이유를 확인한다.
+go list -deps -test -f '{{if .Stale}}{{.ImportPath}}  {{.StaleReason}}{{end}}' ./db/sqlite
+
+# 드라이버의 제품 코드만 컴파일할 때 사용한다.
+go build ./db/sqlite ./db/postgres
+```
+
+컴파일 결과와 실제 DB 실행 결과는 따로 기록한다. 소스 트리가 같은 rebase에서도 DB·외부 CLI의 네이티브 결과는 해당 커밋의 원격 CI에서 확인한다. 실패를 로컬에서 재현할 때는 필요한 환경과 패키지를 골라 다시 빌드한다.
 
 ## 검증 범위
 
@@ -106,6 +119,7 @@ Operator fixture의 module 준비·global build·generated project 검증은 com
 준비 단계별 시작/완료 시간과 timeout·일반 종료 실패·출력 한도를 구분한다. 실제 제품 명령/PTY와 취소·잠금/cleanup
 시나리오의 별도 짧은 제한은 유지하며, 준비 timeout도 소유 process tree를 회수한다.
 Runserver의 readiness 전 준비에는 declaration/runtime 두 readonly 빌드와 생성물 검사가 포함되므로 별도 5분 예산을 둔다.
+생성 파일이 빠지거나 수정됐거나 publication이 중단된 프로젝트도 선언 runner를 먼저 빌드한다. 세 거부 사례는 같은 준비 예산과 단계 진단을 사용한다. 서버가 준비됐다고 알리면 즉시 실패로 처리한다. 기대한 오류와 종료 코드, 런타임 빌드·DB 생성 여부, 프로젝트 트리와 작업 디렉터리를 각 사례에서 확인한다.
 인증된 Article의 최초 계정도 첫 입력 prompt 전에 선언·commands runtime을 준비하므로 같은 5분 예산과 Go audit를 사용한다.
 그 뒤의 입력·저장·출력 drain·자손 회수 제한은 별도로 유지한다.
 Go audit는 시작 시각을 기록하고 준비 진단은 고정 phase 이름·명령 시작 수·경과 시간만 표시한다. 시작 기록을 완료로

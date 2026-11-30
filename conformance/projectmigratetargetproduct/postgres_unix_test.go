@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/progresshans/godj/conformance/internal/dbstate"
@@ -16,6 +18,61 @@ import (
 func TestGlobalTargetedMigratePostgresLifecycle(t *testing.T) {
 	databaseURL := targetPostgresTestURL(t)
 	project := newTargetExternalProject(t)
+
+	t.Run("historical_callbacks_on_a_fixed_table_alias", func(t *testing.T) {
+		schema := targetCreatePostgresSchema(t, databaseURL)
+		marker := project.postgresMarker(t, "historical-alias")
+		env := project.postgresEnvironment(t, databaseURL, schema, marker, "historical_fixed_alias")
+		sensitive := targetPostgresSensitive(t, project, databaseURL, schema)
+		command := func(args ...string) testprocess.CommandResult {
+			return project.run(t, env, append(args, "--project", project.descriptor)...)
+		}
+		const alias = "0002_alias"
+		targetAssertExecuteSuccess(t, command("migrate", "blog", targetBlog1), 2, sensitive...)
+		if id := targetInsertPostgresValue(t, databaseURL, schema, targetBlog1Table, "original"); id != 1 {
+			t.Fatal("original key", id)
+		}
+		base := []dbstate.HistoryRow{targetHistory("blog", targetBlog1)}
+		before := targetAssertPostgresState(t, databaseURL, schema, 1, []string{targetBlog1Table}, base,
+			map[string][]targetPostgresValue{targetBlog1Table: {{1, "original"}}})
+		targetResetMarker(t, marker)
+		preview := strings.Repeat("-- RunData has no SQL statements to display;\n", 2)
+		targetAssertSuccess(t, command("sqlmigrate", "blog", alias), preview, sensitive...)
+		targetAssertSuccess(t, command("sqlmigrate", "blog", alias, "--backwards"), preview, sensitive...)
+		targetAssertPathAbsent(t, marker)
+		targetAssertSuccess(t, command("migrate", "blog", alias, "--plan"), targetPlanOutput(t, targetPlanRow{App: "blog", Name: alias, Direction: "forward"}), sensitive...)
+		targetAssertMarkerEvents(t, marker, targetEventBackendOpen, targetEventSessionOpen, targetEventHistoryRead, targetEventSessionClose, targetEventBackendClose)
+		targetAssertPostgresUnchanged(t, databaseURL, schema, before)
+
+		migrate := func(name string, callbacks ...string) targetPostgresSnapshot {
+			t.Helper()
+			targetResetMarker(t, marker)
+			targetAssertExecuteSuccess(t, command("migrate", "blog", name), 2, sensitive...)
+			var edits []string
+			for _, event := range targetMarkerEventNames(targetReadMarkers(t, marker)) {
+				if strings.HasPrefix(event, "alias ") {
+					edits = append(edits, strings.TrimPrefix(event, "alias "))
+				}
+			}
+			if !slices.Equal(edits, callbacks) {
+				t.Fatal("incorrect callback order under the historical names", edits, callbacks)
+			}
+			return targetCapturePostgres(t, databaseURL, schema)
+		}
+		check := func(state targetPostgresSnapshot, value string, revision int64, history []dbstate.HistoryRow) {
+			t.Helper()
+			if !slices.Equal(state.Tables, before.Tables) || !slices.Equal(state.values[targetBlog1Table], []targetPostgresValue{{1, value}}) ||
+				!slices.Equal(state.history, history) || len(state.revisions) != 1 || state.revisions[0].revision != revision ||
+				targetPostgresEpoch(t, state) != targetPostgresEpoch(t, before) {
+				t.Fatal("fixed table row, migration history or revision differed", value, revision)
+			}
+		}
+		applied := migrate(alias, "initial", "publication")
+		check(applied, "published", 2, []dbstate.HistoryRow{base[0], targetHistory("blog", alias)})
+		migrate(alias)
+		targetAssertPostgresUnchanged(t, databaseURL, schema, applied)
+		check(migrate(targetBlog1, "publication", "initial"), "original", 3, base)
+	})
 
 	t.Run("public_model_rename_preserves_rows", func(t *testing.T) {
 		schema := targetCreatePostgresSchema(t, databaseURL)

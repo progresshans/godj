@@ -1,6 +1,7 @@
 package migrationdefaulttest
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -197,6 +198,9 @@ func checkModelRename(t *testing.T, open func() Fixture, fixed bool, classify fu
 	exec("INSERT INTO " + f.table("renamepeer_box_entries") + " (source_id,target_id) VALUES (1,1)")
 	exec("INSERT INTO " + f.table("renamepeer_bond") + " (entry_id,tag_id,weight) VALUES (2,1,17)")
 	observed := map[string]any{"before": observeRenamedModel(t, f, initial, "entry", "bond")}
+	if !t.Run("separated_owned_links", func(t *testing.T) { checkSeparatedRenameLinks(t, f, m, loaded, fixed) }) {
+		t.FailNow()
+	}
 	prefix := history()
 	var capability *backend.CapabilityError
 	if _, err := run(mixed, withRequired); !errors.As(err, &capability) || !strings.Contains(capability.Detail, "contains rows") || !reflect.DeepEqual(prefix, history()) {
@@ -332,6 +336,70 @@ func checkModelRename(t *testing.T, open func() Fixture, fixed bool, classify fu
 	apply(m.rename)
 	if id(newRoot) <= rootID || id(newLink) <= linkID {
 		t.Fatal("rename reset a previously allocated key")
+	}
+}
+
+func checkSeparatedRenameLinks(t *testing.T, f Fixture, m renameModelFixture, typed migrations.LoadedDefinitionSet, fixed bool) {
+	t.Helper()
+	move := m.rename.Operations[0].(migrations.RenameModel)
+	split := migrations.SeparateDatabaseAndState{AppLabel: renameApp, StateOperations: []migrations.Operation{move}}
+	mode := "fixed_table"
+	if !fixed {
+		mode = "derived_table"
+		split.DatabaseOperations = []migrations.Operation{migrations.RunSQL{AppLabel: renameApp,
+			Forward: authoredRenameSQL(t, f, typed, m.rename.Key(), migrations.DirectionForward, false),
+			Reverse: authoredRenameSQL(t, f, typed, m.rename.Key(), migrations.DirectionBackward, false)}}
+	}
+	var callbacks []migrations.DataRegistration
+	read := func(model ir.Model, withWitness bool) migrations.RunData {
+		key := migrations.DataKey{App: renameApp, Name: "read_" + model.Name, Version: 1}
+		scope := []ir.ModelIdentity{{AppLabel: renameApp, ModelName: model.Name}}
+		if withWitness {
+			scope = append(scope, ir.ModelIdentity{AppLabel: renamePeer, ModelName: "witness"})
+		}
+		call := func(ctx context.Context, models migrations.HistoricalModels) error {
+			for _, id := range scope {
+				rows, err := models.Model(ctx, id.AppLabel, id.ModelName)
+				if err != nil {
+					return err
+				}
+				row, err := rows.Get(ctx, 1)
+				if err != nil {
+					return err
+				}
+				if id.AppLabel == renamePeer {
+					if v, ok := row["link"].Integer(); !ok || v != 1 {
+						return errors.New("historical witness lost its link row")
+					}
+				} else if v, ok := row["code"].String(); !ok || v != "original" {
+					return errors.New("historical root lost its original row")
+				}
+			}
+			return nil
+		}
+		callbacks = append(callbacks, migrations.DataRegistration{Key: key, Forward: call, Reverse: call})
+		return migrations.RunData{Key: key, Models: scope, Forward: migrations.DataCall, Reverse: migrations.DataCall}
+	}
+	m.rename.Operations = []migrations.Operation{read(move.Before, !fixed), split, read(move.After, fixed)}
+	loaded := loadChanges(t, m.base, m.peer, m.binding, m.rename)
+	registry, err := migrations.NewDataRegistry(callbacks...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	executor := migrations.Executor{Backend: f.Backend, Data: registry}
+	var oracle map[string]historicalOracle
+	if err := json.Unmarshal(modelRenameReference, &oracle); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []struct {
+		migration   migrations.Migration
+		phase, name string
+	}{{m.rename, "renamed", move.After.Name}, {m.binding, "before", move.Before.Name}} {
+		state, err := executor.Migrate(t.Context(), loaded, dataRequest(target.migration))
+		if err != nil {
+			t.Fatal(target.phase, err)
+		}
+		oracle[mode].check(t, target.phase, observeRenamedModel(t, f, state, target.name, "bond"))
 	}
 }
 

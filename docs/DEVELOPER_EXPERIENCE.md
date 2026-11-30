@@ -304,6 +304,26 @@ change := migrations.SeparateDatabaseAndState{
 
 이 과정에서 migration은 한 번 커밋되고 revision도 한 번 바뀐다. `sqlmigrate`는 순방향 또는 역방향의 실제 SQL 순서를 표시하며 데이터 함수는 주석으로 표시한다. 지원 범위는 각 backend가 실제 테이블과 대조할 수 있는 필드·제약·관계 선언을 따른다. [외부 프로젝트의 CLI 검증](../conformance/migrationwriterproduct/catalog_checkpoints_unix_test.go)
 
+### 한 마이그레이션에서 모델 이름 변경 전후의 행 읽기
+
+`Entry`를 `Record`로 바꾸면서 기존 테이블 `blog_ledger`를 계속 쓸 때는 두 역사 모델에 같은 `DBTable`을 지정한다. 아래의 `entry`와 `record`는 당시의 정규화된 모델 선언이다. `readEntry`와 `readRecord`는 각각 `blog.entry`와 `blog.record`를 읽도록 등록한 `RunData`다.
+
+```go
+rename := migrations.RenameModel{AppLabel: "blog", Before: entry, After: record}
+ops := []migrations.Operation{
+    readEntry,
+    migrations.SeparateDatabaseAndState{
+        AppLabel:        "blog",
+        StateOperations: []migrations.Operation{rename},
+    },
+    readRecord,
+}
+```
+
+첫 함수는 `models.Model(ctx, "blog", "entry")`로 행을 읽고 두 번째 함수는 새 이름으로 같은 키를 읽는다. 역적용에서는 두 역함수가 반대 순서로 호출된다. 상태만 바꾸는 예제의 `sqlmigrate` 출력에는 두 데이터 함수의 주석만 나타난다. 참조하는 앱의 migration을 의존성에 포함하면 다른 앱의 외래 키와 다대다 중간 테이블의 행도 이름 변경을 따라간다. [양 DB에서 실제 행을 읽는 예](../internal/migrationdefaulttest/authored_rename.go) · [중간 테이블을 참조하는 앱](../internal/migrationdefaulttest/model_rename.go)
+
+물리 테이블 이름도 바꾸는 프로젝트가 SQL을 직접 관리한다면 `DatabaseOperations`에 양방향 `RunSQL`을 넣고, 같은 `RenameModel`을 `StateOperations`에 둔다. 일반 `RenameModel`의 `sqlmigrate`와 `sqlmigrate --backwards`로 각 DB에 필요한 문장을 확인할 수 있다. PostgreSQL에서는 소유한 시퀀스와 제약 이름까지, 자동 다대다 관계가 있으면 그 중간 테이블까지 반영한다. 두 방향 모두 SQL, 데이터 함수와 적용 이력·revision 갱신이 한 트랜잭션을 공유한다. 외부 프로젝트 예제에서는 첫 함수가 기존 키의 값을 바꾸고, 두 번째 함수가 새 모델 이름으로 그 값을 확인한 뒤 다시 갱신한다. [SQLite CLI](../conformance/migrationwriterproduct/catalog_checkpoints_unix_test.go) · [PostgreSQL CLI](../conformance/projectmigratetargetproduct/postgres_unix_test.go)
+
 ## 선택 계정 구성
 
 Article와 새 scaffold는 `modeldef`에서 계정 역할을 선택한다. 기본 User·Group·Permission의 기존 migration과 독립

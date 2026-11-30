@@ -22,24 +22,6 @@ func (operation MigrationOperation) AutomaticStorageChanges(app string) ([]Model
 			return nil, err
 		}
 	}
-	derive := func(owner ir.Model, field ir.ManyToManyField) (ir.Model, error) {
-		if field.Name == "" || field.Through != nil {
-			return ir.Model{}, nil
-		}
-		// Admit concatenated identifiers before allocating. Charge each complete
-		// result before deriving the next, so fan-out cannot bypass aggregate bounds.
-		if len(owner.Name)+len(field.Name)+1 > migrationGraphMaxStringBytes || len(owner.GoName)+len(field.GoName)+4 > migrationGraphMaxStringBytes || len(owner.DBTable)+len(field.Name)+1 > migrationGraphMaxStringBytes {
-			return ir.Model{}, fmt.Errorf("automatic storage identifier exceeds its resource limit")
-		}
-		model, err := ir.AutomaticThroughModel(app, owner, field)
-		if err != nil {
-			return ir.Model{}, err
-		}
-		if err := budget.ScanModel("automatic", model); err != nil {
-			return ir.Model{}, err
-		}
-		return model, nil
-	}
 	switch operation.Kind {
 	case MigrationRenameModel:
 		if _, err := NewModelRename(app, operation.Before, operation.After); err != nil {
@@ -50,11 +32,11 @@ func (operation MigrationOperation) AutomaticStorageChanges(app string) ([]Model
 			if field.Through != nil {
 				continue
 			}
-			old, err := derive(operation.Before, field)
+			old, err := deriveAutomaticStorage(&budget, app, operation.Before, field)
 			if err != nil {
 				return nil, err
 			}
-			next, err := derive(operation.After, operation.After.ManyToMany[i])
+			next, err := deriveAutomaticStorage(&budget, app, operation.After, operation.After.ManyToMany[i])
 			if err != nil {
 				return nil, err
 			}
@@ -69,11 +51,11 @@ func (operation MigrationOperation) AutomaticStorageChanges(app string) ([]Model
 		if err != nil {
 			return nil, err
 		}
-		previous, err := derive(operation.Before, before)
+		previous, err := deriveAutomaticStorage(&budget, app, operation.Before, before)
 		if err != nil {
 			return nil, err
 		}
-		next, err := derive(operation.After, after)
+		next, err := deriveAutomaticStorage(&budget, app, operation.After, after)
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +76,7 @@ func (operation MigrationOperation) AutomaticStorageChanges(app string) ([]Model
 			if field.Through != nil {
 				continue
 			}
-			model, err := derive(owner, field)
+			model, err := deriveAutomaticStorage(&budget, app, owner, field)
 			if err != nil {
 				return nil, err
 			}
@@ -114,6 +96,25 @@ func (operation MigrationOperation) AutomaticStorageChanges(app string) ([]Model
 		}
 		return nil, nil
 	}
+}
+
+func deriveAutomaticStorage(budget *irresource.Budget, app string, owner ir.Model, field ir.ManyToManyField) (ir.Model, error) {
+	if field.Name == "" || field.Through != nil {
+		return ir.Model{}, nil
+	}
+	// Admit concatenated identifiers before allocating. Charge each complete
+	// result before deriving the next, so fan-out cannot bypass aggregate bounds.
+	if len(owner.Name)+len(field.Name)+1 > migrationGraphMaxStringBytes || len(owner.GoName)+len(field.GoName)+4 > migrationGraphMaxStringBytes || len(owner.DBTable)+len(field.Name)+1 > migrationGraphMaxStringBytes {
+		return ir.Model{}, fmt.Errorf("automatic storage identifier exceeds its resource limit")
+	}
+	model, err := ir.AutomaticThroughModel(app, owner, field)
+	if err != nil {
+		return ir.Model{}, err
+	}
+	if err := budget.ScanModel("automatic", model); err != nil {
+		return ir.Model{}, err
+	}
+	return model, nil
 }
 
 // StorageChanges orders concrete model creation/deletion with its owned link
