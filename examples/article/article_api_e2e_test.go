@@ -249,6 +249,7 @@ func runArticleAPIAdminSessionUserFlow(t *testing.T, backend articleapp.Backend)
 	t.Run("typed_bulk", func(t *testing.T) { verifyArticleBulkSession(t, fixture, viewer, freshCSRF, viewerCSRF) })
 	t.Run("admin_mutation_outcomes", func(t *testing.T) { verifyArticleAdminMutationOutcomes(t, backend) })
 	t.Run("account_creation_throttle", func(t *testing.T) { verifyArticleCreationThrottle(t, backend) })
+	t.Run("versioned_articles", func(t *testing.T) { verifyVersionedArticles(t, backend) })
 }
 
 type articleAPIAdminSessionFixture struct {
@@ -352,7 +353,11 @@ func newArticleAPIAdminSessionFixture(t *testing.T, backend articleapp.Backend, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	routes := append(adminSite.Routes(), articleAPI.Routes()...)
+	apiRoutes, err := articleAPI.PublishedRoutes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes := append(adminSite.Routes(), apiRoutes...)
 	application, err := web.NewApplication(web.Config{
 		Settings:   projectSettings,
 		Routes:     routes,
@@ -514,9 +519,17 @@ func (fixture articleAPIAdminSessionFixture) request(
 	csrf string,
 ) articleAPIHTTPResult {
 	t.Helper()
-	request, err := http.NewRequest(method, fixture.server.URL+target, strings.NewReader(body))
+	result, err := fixture.doRequest(t.Context(), client, method, target, contentType, body, csrf)
 	if err != nil {
 		t.Fatal(err)
+	}
+	return result
+}
+
+func (fixture articleAPIAdminSessionFixture) doRequest(ctx context.Context, client *http.Client, method, target, contentType, body, csrf string) (articleAPIHTTPResult, error) {
+	request, err := http.NewRequestWithContext(ctx, method, fixture.server.URL+target, strings.NewReader(body))
+	if err != nil {
+		return articleAPIHTTPResult{}, err
 	}
 	if strings.HasPrefix(target, "/api/") {
 		request.Header.Set("Accept", api.JSONContentType)
@@ -529,19 +542,19 @@ func (fixture articleAPIAdminSessionFixture) request(
 	}
 	response, err := client.Do(request)
 	if err != nil {
-		t.Fatal(err)
+		return articleAPIHTTPResult{}, err
 	}
 	defer response.Body.Close()
 	payload, err := io.ReadAll(response.Body)
 	if err != nil {
-		t.Fatal(err)
+		return articleAPIHTTPResult{}, err
 	}
 	return articleAPIHTTPResult{
 		status:  response.StatusCode,
 		header:  response.Header.Clone(),
 		body:    string(payload),
 		cookies: response.Cookies(),
-	}
+	}, nil
 }
 
 func (result articleAPIHTTPResult) requireJSON(t *testing.T, status int, body string) {

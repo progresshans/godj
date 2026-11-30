@@ -20,6 +20,7 @@ import (
 type articlePage struct {
 	rows           articleapp.Page
 	next, previous api.Link
+	number         int64
 }
 
 func linkText(link api.Link) *string {
@@ -30,18 +31,24 @@ func linkText(link api.Link) *string {
 	return &value
 }
 
-func newPageOutput(article output.Shape[articlemodels.Article]) (output.Output[articlePage], error) {
+func newPageOutput(article output.Shape[articlemodels.Article], includePageNumbers bool) (output.Output[articlePage], error) {
 	link := output.Nullable(output.String())
-	page := output.Named("ArticlePage", output.Object(
+	fields := []output.Property[articlePage]{
 		output.Field("count", output.Int64Range(0, math.MaxInt64), func(p articlePage) int64 { return p.rows.Total }),
 		output.Field("next", link, func(p articlePage) *string { return linkText(p.next) }),
 		output.Field("previous", link, func(p articlePage) *string { return linkText(p.previous) }),
 		output.Field("results", output.Array(article, 0, pageSize), func(p articlePage) []articlemodels.Article { return p.rows.Articles }),
-	))
-	return output.New(page, serializers.Limits{})
+	}
+	if includePageNumbers {
+		fields = append(fields,
+			output.Field("page", output.Int64Range(1, math.MaxInt64), func(p articlePage) int64 { return p.number }),
+			output.Field("page_size", output.Int64Range(pageSize, pageSize), func(articlePage) int64 { return pageSize }),
+		)
+	}
+	return output.New(output.Named("ArticlePage", output.Object(fields...)), serializers.Limits{})
 }
 
-func (a *Application) listConfig(filters parameters.Query[listQuery]) endpoint.Config[listQuery, articlePage] {
+func (a *Application) listConfig(filters parameters.Query[listQuery], response output.Output[articlePage]) endpoint.Config[listQuery, articlePage] {
 	query := endpoint.Resolve(endpoint.Query(filters), func(_ *web.Request, _ auth.Principal, value listQuery) (listQuery, error) {
 		if value.page < 1 {
 			return listQuery{}, endpoint.Reject(http.StatusNotFound, api.CodeNotFound, validation.NewErrors())
@@ -50,7 +57,7 @@ func (a *Application) listConfig(filters parameters.Query[listQuery]) endpoint.C
 	})
 	return endpoint.Config[listQuery, articlePage]{
 		Summary: "List Articles", Description: "Returns two Articles per page. Search matches titles only. Unknown or duplicate query parameters are rejected. The raw query is limited to 4096 bytes.",
-		Admission: endpoint.All(articleapp.ArticleViewPermission), Input: query, Output: a.pageResponse,
+		Admission: endpoint.All(articleapp.ArticleViewPermission), Input: query, Output: response,
 		Success: []endpoint.Status{{Code: http.StatusOK, Description: "A page of Articles, with relative next and previous links or null."}},
 		Errors: []endpoint.Status{
 			{Code: http.StatusBadRequest, Description: "The body cannot be parsed or a field or query parameter is invalid."},
@@ -67,20 +74,24 @@ func (a *Application) listConfig(filters parameters.Query[listQuery]) endpoint.C
 			if query.page > 1 && int64(rows.Offset) >= rows.Total {
 				return output.Prepared[articlePage]{}, endpoint.Reject(http.StatusNotFound, api.CodeNotFound, validation.NewErrors())
 			}
-			page := articlePage{rows: rows}
+			path, err := a.version.Reverse(request, ListRouteName)
+			if err != nil {
+				return output.Prepared[articlePage]{}, err
+			}
+			page := articlePage{rows: rows, number: int64(query.page)}
 			if int64(rows.Offset)+int64(len(rows.Articles)) < rows.Total {
-				page.next, err = api.RelativeLink(query.relativeURI(query.page + 1))
+				page.next, err = api.RelativeLink(query.relativeURI(path, query.page+1))
 				if err != nil {
 					return output.Prepared[articlePage]{}, err
 				}
 			}
 			if query.page > 1 {
-				page.previous, err = api.RelativeLink(query.relativeURI(query.page - 1))
+				page.previous, err = api.RelativeLink(query.relativeURI(path, query.page-1))
 				if err != nil {
 					return output.Prepared[articlePage]{}, err
 				}
 			}
-			return a.pageResponse.Prepare(request.Context(), http.StatusOK, page)
+			return response.Prepare(request.Context(), http.StatusOK, page)
 		},
 	}
 }

@@ -1,6 +1,7 @@
 package article_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,6 +24,93 @@ import (
 
 const quotaEditorUsername = "other-editor"
 const quotaEditorPassword = "other editor fixture password"
+
+type articleAPIWriter struct {
+	fixture articleAPIAdminSessionFixture
+	client  *http.Client
+	csrf    string
+}
+
+func (fixture articleAPIAdminSessionFixture) writer(t *testing.T, username, password string) articleAPIWriter {
+	t.Helper()
+	client := fixture.newClient(t)
+	fixture.login(t, client, username, password)
+	page := fixture.request(t, client, http.MethodGet, apiapp.ListPath, "", "", "")
+	token := page.header.Get(websession.DefaultCSRFHeader)
+	if page.status != http.StatusOK || token == "" {
+		t.Fatal("authenticated Article read did not supply CSRF")
+	}
+	return articleAPIWriter{fixture: fixture, client: client, csrf: token}
+}
+
+func (writer articleAPIWriter) tryPost(ctx context.Context, path, title string) (articleAPIHTTPResult, error) {
+	value, err := json.Marshal(map[string]string{"title": title})
+	if err != nil {
+		return articleAPIHTTPResult{}, err
+	}
+	body := string(value)
+	if strings.HasSuffix(path, "/bulk/") {
+		body = "[" + body + "]"
+	}
+	return writer.fixture.doRequest(ctx, writer.client, http.MethodPost, path, api.JSONContentType, body, writer.csrf)
+}
+
+func (writer articleAPIWriter) post(t *testing.T, path, title string) articleAPIHTTPResult {
+	t.Helper()
+	result, err := writer.tryPost(t.Context(), path, title)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
+// Exactly one admission remains in the test's current one-minute window.
+func (writer articleAPIWriter) verifyLastCreationSlot(t *testing.T, requests int, singlePath, bulkPath string) {
+	t.Helper()
+	type outcome struct {
+		response articleAPIHTTPResult
+		err      error
+	}
+	start := make(chan struct{})
+	done := make(chan outcome, requests)
+	ctx := t.Context()
+	var group sync.WaitGroup
+	for i := range requests {
+		group.Go(func() {
+			<-start
+			path := singlePath
+			if i%2 != 0 {
+				path = bulkPath
+			}
+			response, err := writer.tryPost(ctx, path, fmt.Sprintf("burst-%d", i))
+			done <- outcome{response, err}
+		})
+	}
+	close(start)
+	group.Wait()
+	close(done)
+	created, denied := 0, 0
+	for result := range done {
+		if result.err != nil {
+			t.Fatal(result.err)
+		}
+		switch result.response.status {
+		case http.StatusCreated:
+			created++
+		case http.StatusTooManyRequests:
+			result.response.requireJSON(t, http.StatusTooManyRequests, `{"code":"throttled","errors":[]}`)
+			if result.response.header.Get("Retry-After") != "60" || result.response.header.Get("Cache-Control") != "no-store" {
+				t.Fatal("concurrent quota response headers")
+			}
+			denied++
+		default:
+			t.Fatal("unexpected concurrent status", result.response.status)
+		}
+	}
+	if created != 1 || denied != requests-1 {
+		t.Fatalf("concurrent writes admitted %d, rejected %d", created, denied)
+	}
+}
 
 func verifyArticleCreationThrottle(t *testing.T, backend articleapp.Backend) {
 	t.Helper()
@@ -47,24 +136,12 @@ func verifyArticleCreationThrottle(t *testing.T, backend articleapp.Backend) {
 		t.Fatal(err)
 	}
 	fixture := newArticleAPIAdminSessionFixture(t, backend, apiapp.WithCreationThrottle(quota))
-	type account struct {
-		client *http.Client
-		csrf   string
+	editor := fixture.writer(t, articleAdminUsername, articleAdminPassword)
+	actors := map[string]articleAPIWriter{
+		"editor": editor,
+		"other":  fixture.writer(t, quotaEditorUsername, quotaEditorPassword),
+		"denied": fixture.writer(t, articleAPIViewerUsername, articleAPIViewerPassword),
 	}
-	login := func(username, password string) account {
-		t.Helper()
-		client := fixture.newClient(t)
-		fixture.login(t, client, username, password)
-		page := fixture.request(t, client, http.MethodGet, apiapp.ListPath, "", "", "")
-		token := page.header.Get(websession.DefaultCSRFHeader)
-		if page.status != 200 || token == "" {
-			t.Fatal("authenticated Article read did not supply CSRF")
-		}
-		return account{client, token}
-	}
-	editor := login(articleAdminUsername, articleAdminPassword)
-	actors := map[string]account{"editor": editor, "other": login(quotaEditorUsername, quotaEditorPassword),
-		"denied": login(articleAPIViewerUsername, articleAPIViewerPassword)}
 	snapshot := func() []articlemodels.Article {
 		t.Helper()
 		page, err := fixture.repository.List(t.Context(), articleapp.ListOptions{Limit: api.MaximumPageResults})
@@ -87,23 +164,10 @@ func verifyArticleCreationThrottle(t *testing.T, backend articleapp.Backend) {
 		}
 		return titles
 	}
-	post := func(t *testing.T, actor account, path, title string) articleAPIHTTPResult {
-		t.Helper()
-		value, err := json.Marshal(struct {
-			Title string `json:"title"`
-		}{title})
-		if err != nil {
-			t.Fatal(err)
-		}
-		body := string(value)
-		if path == apiapp.BulkCreatePath {
-			body = "[" + body + "]"
-		}
-		return fixture.request(t, actor.client, http.MethodPost, path, api.JSONContentType, body, actor.csrf)
-	}
 	t.Run("csrf_before_quota", func(t *testing.T) {
-		withoutCSRF := account{client: editor.client}
-		r := post(t, withoutCSRF, apiapp.ListPath, "rejected")
+		withoutCSRF := editor
+		withoutCSRF.csrf = ""
+		r := withoutCSRF.post(t, apiapp.ListPath, "rejected")
 		r.requireJSON(t, 403, `{"code":"csrf_rejected","errors":[]}`)
 		if r.header.Get("Retry-After") != "" || len(createdTitles()) != 0 {
 			t.Fatal("CSRF rejection touched the quota response or rows")
@@ -112,7 +176,7 @@ func verifyArticleCreationThrottle(t *testing.T, backend articleapp.Backend) {
 	for _, row := range reference.Cases {
 		// Execute the whole time sequence even when go test selects one observation.
 		clock.Store(row.AtMS)
-		response := post(t, actors[row.Actor], row.Path, row.Title)
+		response := actors[row.Actor].post(t, row.Path, row.Title)
 		titles := createdTitles()
 		t.Run(row.Case, func(t *testing.T) {
 			if response.status != row.Status || response.header.Get("Retry-After") != row.RetryAfter {
@@ -132,43 +196,12 @@ func verifyArticleCreationThrottle(t *testing.T, backend articleapp.Backend) {
 	t.Run("concurrent_single_and_bulk", func(t *testing.T) {
 		clock.Store(200_000)
 		before := len(createdTitles())
-		if got := post(t, editor, apiapp.ListPath, "burst-first"); got.status != 201 {
+		if got := editor.post(t, apiapp.ListPath, "burst-first"); got.status != 201 {
 			t.Fatal("initial charge", got.status)
 		}
-		const requests = 12
-		results := make(chan articleAPIHTTPResult, requests)
-		start := make(chan struct{})
-		var group sync.WaitGroup
-		for i := range requests {
-			group.Go(func() {
-				<-start
-				path := apiapp.ListPath
-				if i%2 != 0 {
-					path = apiapp.BulkCreatePath
-				}
-				results <- post(t, editor, path, fmt.Sprintf("burst-%d", i))
-			})
-		}
-		close(start)
-		group.Wait()
-		close(results)
-		var created, limited int
-		for response := range results {
-			switch response.status {
-			case 201:
-				created++
-			case 429:
-				response.requireJSON(t, 429, `{"code":"throttled","errors":[]}`)
-				if response.header.Get("Retry-After") != "60" {
-					t.Fatal("concurrent retry delay")
-				}
-				limited++
-			default:
-				t.Fatalf("unexpected burst status %d", response.status)
-			}
-		}
-		if created != 1 || limited != requests-1 || len(createdTitles()) != before+2 {
-			t.Fatalf("burst admitted %d, rejected %d", created, limited)
+		editor.verifyLastCreationSlot(t, 12, apiapp.ListPath, apiapp.BulkCreatePath)
+		if len(createdTitles()) != before+2 {
+			t.Fatal("unexpected stored Articles after the burst")
 		}
 	})
 }

@@ -302,15 +302,9 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	if err != nil {
 		return nil, fmt.Errorf("article site application: Article API: %w", err)
 	}
-	document, err := articleAPI.OpenAPI()
+	articleRoutes, err := articleAPI.PublishedRoutes()
 	if err != nil {
-		return nil, fmt.Errorf("article site application: Article OpenAPI: %w", err)
-	}
-	schemaHandler, err := apiRuntime.Require(articleapp.ArticleViewPermission, func(*web.Request, auth.Principal) (web.Response, error) {
-		return document.Response()
-	})
-	if err != nil {
-		return nil, fmt.Errorf("article site application: Article OpenAPI authentication: %w", err)
+		return nil, fmt.Errorf("article site application: publish Article APIs: %w", err)
 	}
 	identityAPI, err := identityapi.NewManagement(runtime.Accounts(), runtime.Catalog(), identityapi.ManagementConfig{Namespace: apiapp.Namespace, Authentication: apiRuntime})
 	if err != nil {
@@ -328,16 +322,10 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	if err != nil {
 		return nil, fmt.Errorf("article site application: account surface: %w", err)
 	}
-	routes := append(adminSite.Routes(), articleAPI.Routes()...)
+	routes := append(adminSite.Routes(), articleRoutes...)
 	routes = append(routes, identityAPI.Routes()...)
 	routes = append(routes, account.Routes()...)
 	routes = append(routes, web.Route{Name: apiapp.Namespace + ":identity-openapi", Method: http.MethodGet, Path: identityapi.BasePath + "openapi.json", Handler: identitySchema})
-	routes = append(routes, web.Route{
-		Name:    apiapp.OpenAPIRouteName,
-		Method:  http.MethodGet,
-		Path:    apiapp.OpenAPIPath,
-		Handler: schemaHandler,
-	})
 	middleware := append(articleAPI.Middleware(), identityAPI.Middleware()...)
 	middleware = append(middleware, account.Middleware()...)
 	application, err := webapp.NewComposedApplication(configured.backend, routes, middleware)
