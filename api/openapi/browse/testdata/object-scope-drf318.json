@@ -1,0 +1,27 @@
+{
+  "django": "6.1",
+  "drf": "3.18.0",
+  "list": 200,
+  "missing_csrf": 403,
+  "outside_get": 404,
+  "outside_html": 404,
+  "outside_patch": 404,
+  "python": "3.14.10",
+  "selected_get": 200,
+  "selected_html": 200,
+  "selected_name": "Selected",
+  "selected_patch": 200,
+  "source_sha256": {
+    "authentication": "cf9b669f80cc16c88cb9277883567718638763a2f3170a1b9df598fc8a7206fc",
+    "generic_views": "7ad3311a1f9aae8e5ce42824c211efd089ae2c555bce2326dca5254b30a8352d",
+    "model_permissions": "b4c6285334dc756081bc1896606574dd248dad44379ed4b55736a863f70e7e89",
+    "renderers": "ded88dfb5dcf205877654ed1daf5e5484ef3d07fa6996d6cc7c1123e5239612f"
+  },
+  "stored": [
+    "Renamed",
+    "Outside"
+  ],
+  "visible": [
+    "Selected"
+  ]
+}

@@ -270,8 +270,14 @@ func run() error {
 			}
 			return writeBrowserClientEvidence(shutdown, databaseURL, actor, selected)
 		}
-		// Read committed rows and durable audit independently of browser claims.
-		rows, err := models.TicketObjects.Using(backend).OrderBy(models.TicketFields.ID.Asc()).All(shutdown)
+		// Reopen the database after the HTTP server has stopped. The original
+		// runtime still owns the selected account and its session store.
+		persisted, err := sqlite.Open(shutdown, databaseURL)
+		if err != nil {
+			return err
+		}
+		defer persisted.Close()
+		rows, err := models.TicketObjects.Using(persisted).OrderBy(models.TicketFields.ID.Asc()).All(shutdown)
 		if err != nil {
 			return err
 		}
@@ -280,7 +286,7 @@ func run() error {
 		}
 		evidence := make([]map[string]any, len(rows))
 		for index, row := range rows {
-			history, err := browserAuditHistory(shutdown, backend, actor, "helpdesk.ticket", row.ID, 10)
+			history, err := browserAuditHistory(shutdown, persisted, actor, "helpdesk.ticket", row.ID, 10)
 			if err != nil {
 				return err
 			}
@@ -307,18 +313,18 @@ func run() error {
 				evidence[index]["elapsed"] = row.Elapsed.String()
 			}
 		}
-		links, err := models.TicketLabelObjects.Using(backend).OrderBy(models.TicketLabelFields.ID.Asc()).All(shutdown)
+		links, err := models.TicketLabelObjects.Using(persisted).OrderBy(models.TicketLabelFields.ID.Asc()).All(shutdown)
 		if err != nil {
 			return err
 		}
 		var labelEvidence []map[string]any
 		if summaryBefore != nil {
-			labelEvidence, err = usageBefore.verify(shutdown, backend, actor, links)
+			labelEvidence, err = usageBefore.verify(shutdown, persisted, actor, links)
 			if err != nil {
 				return err
 			}
 		}
-		reports, err := models.ServiceReportObjects.Using(backend).OrderBy(models.ServiceReportFields.ID.Asc()).All(shutdown)
+		reports, err := models.ServiceReportObjects.Using(persisted).OrderBy(models.ServiceReportFields.ID.Asc()).All(shutdown)
 		if err != nil {
 			return err
 		}
@@ -327,7 +333,7 @@ func run() error {
 		}
 		reportEvidence := make([]map[string]any, len(reports))
 		for index, report := range reports {
-			history, err := browserAuditHistory(shutdown, backend, actor, "helpdesk.service_report", report.ID, 10)
+			history, err := browserAuditHistory(shutdown, persisted, actor, "helpdesk.service_report", report.ID, 10)
 			if err != nil {
 				return err
 			}

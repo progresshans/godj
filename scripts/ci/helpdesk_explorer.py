@@ -28,7 +28,7 @@ def compare_requests(result, expected):
         raise ValueError('Helpdesk explorer HTTP events differ from the scoped native rows or admission policy')
 
 
-def verify_read(result, source, native):
+def verify_read(result, source, native, reference):
     validate_document(result, source)
     if result.get('guest') != [{'path': path, 'status': 403, 'code': 'not_authenticated'}
                                for path in ('/docs/api/', '/api/openapi.json')]:
@@ -38,20 +38,22 @@ def verify_read(result, source, native):
     labels = {r['id']: {k: r[k] for k in ('id', 'name', 'category')} for r in native['committed_labels']}
     if (type(selected) is not int or type(outside) is not int or selected not in labels or outside not in labels
             or labels[selected]['category'] == labels[outside]['category']
-            or labels[outside]['name'] != 'Private outside label' or not native['label_usage_read_only_unchanged']):
+            or labels[outside]['name'] != 'Private outside label' or native['label_usage_read_only_unchanged'] is not True):
         raise ValueError('the native fixture did not retain both selected and outside labels')
     visible = sorted((r for r in labels.values() if r['category'] == labels[selected]['category']), key=lambda r: r['id'])
     inside_path, outside_path = (f'{COLLECTION}{pk}/' for pk in (selected, outside))
-    expected = [request('explorer', 'GET', COLLECTION+'?limit=100', 200,
+    expected = [request('explorer', 'GET', COLLECTION+'?limit=100', reference['list'],
                         {'items': visible, 'limit': 100, 'offset': 0, 'count': len(visible)})]
-    expected += [request(via, 'GET', inside_path, 200, labels[selected]) for via in ('explorer', 'api')]
-    expected += [request(via, 'GET', outside_path, 404, NOT_FOUND) for via in ('explorer', 'api')]
-    expected += [request(via, 'PATCH', outside_path, 404, NOT_FOUND, csrf=True) for via in ('explorer', 'api')]
-    expected.append(request('api', 'PATCH', inside_path, 403, {'code': 'csrf_rejected', 'errors': []}))
+    expected += [request('explorer', 'GET', inside_path, reference['selected_html'], labels[selected]),
+                 request('api', 'GET', inside_path, reference['selected_get'], labels[selected]),
+                 request('explorer', 'GET', outside_path, reference['outside_html'], NOT_FOUND),
+                 request('api', 'GET', outside_path, reference['outside_get'], NOT_FOUND)]
+    expected += [request(via, 'PATCH', outside_path, reference['outside_patch'], NOT_FOUND, csrf=True) for via in ('explorer', 'api')]
+    expected.append(request('api', 'PATCH', inside_path, reference['missing_csrf'], {'code': 'csrf_rejected', 'errors': []}))
     compare_requests(result, expected)
 
 
-def verify_writes(result, source, native, sdk):
+def verify_writes(result, source, native, sdk, reference):
     validate_document(result, source)
     created = result['created_id']
     labels = native['labels']
@@ -67,7 +69,7 @@ def verify_writes(result, source, native, sdk):
     path = f'{COLLECTION}{created}/'
     compare_requests(result, [
         request('explorer', 'POST', COLLECTION, 201, actual, csrf=True),
-        request('explorer', 'PATCH', path, 200, renamed, csrf=True),
+        request('explorer', 'PATCH', path, reference['selected_patch'], renamed, csrf=True),
         request('api', 'GET', path, 200, renamed),
         request('explorer', 'DELETE', path, 204, None, csrf=True),
         request('api', 'GET', path, 404, NOT_FOUND),

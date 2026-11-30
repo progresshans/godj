@@ -338,6 +338,9 @@ func verifyHelpdeskLabels(t *testing.T, ctx context.Context, runtime *systemstat
 	if first.Name != foreign.Name || read(first.ID).CategoryID != categoryID {
 		t.Fatal("different category name was not allowed/trimmed")
 	}
+	t.Run("documentation_scope", func(t *testing.T) {
+		verifyHelpdeskDocumentationScope(t, ctx, open, authenticated, first, foreign)
+	})
 	response = client.request("POST", "/api/labels/", labelInput("Second label"), true)
 	second := decode(response.Code, response.Body.Bytes())
 	path := fmt.Sprintf("/api/labels/%d/", second.ID)

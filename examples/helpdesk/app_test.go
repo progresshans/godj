@@ -697,6 +697,7 @@ type helpdeskClient struct {
 	t           *testing.T
 	application *web.Application
 	api         *helpdesk.API
+	webAuth     *websessionauth.Runtime
 	document    helpdeskDocument
 	cookies     map[string]*http.Cookie
 	csrf        string
@@ -801,7 +802,7 @@ func helpdeskHTTPRegistry(t *testing.T, application *helpdesk.Application, regis
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &helpdeskClient{t: t, application: webApp, api: adapter, document: decodeHelpdeskDocument(t, document.Bytes()), cookies: map[string]*http.Cookie{}}
+	return &helpdeskClient{t: t, application: webApp, api: adapter, webAuth: webAuth, document: decodeHelpdeskDocument(t, document.Bytes()), cookies: map[string]*http.Cookie{}}
 }
 
 func (c *helpdeskClient) request(method, path, body string, jsonBody bool) *httptest.ResponseRecorder {

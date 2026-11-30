@@ -554,7 +554,7 @@ def exercise_explorer(browser, scope=None):
     return result_document(browser('explorer', 'run-code', f'page => ({probe})(page, {json.dumps(scope)})'))
 
 
-def exercise_writing_client(binary, environment, assets, config, expected_browser, output, browser):
+def exercise_writing_client(binary, environment, assets, config, expected_browser, output, browser, reference):
     with tempfile.TemporaryDirectory(prefix='helpdesk-client-writes-', dir=binary.parent) as directory:
         directory = Path(directory)
         fixture_tmp, client = directory / 'fixture', directory / 'client'
@@ -585,7 +585,7 @@ def exercise_writing_client(binary, environment, assets, config, expected_browse
             raise ValueError('write fixture shutdown or database cleanup failed')
         native = json.loads(stdout.read_text().splitlines()[-1])
         proof = verify_client_writes(result, native)
-        verify_explorer_writes(explorer, (assets / 'openapi.json').read_bytes(), native, proof)
+        verify_explorer_writes(explorer, (assets / 'openapi.json').read_bytes(), native, proof, reference)
         return {'browser_closed': True, 'fixture_database_removed': True, 'fixture_exit_code': code,
                 'schema_sha256': explorer['schema_sha256'],
                 'bundle_sha256': hashlib.sha256((client / 'consumer.js').read_bytes()).hexdigest(), **proof}, explorer
@@ -601,6 +601,8 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
     if package['version'] != '0.1.22' or core_version != '1.64.0-alpha-1790635538000':
         raise ValueError('browser CLI differs from the locked tools')
     expected_browser = next(b['browserVersion'] for b in json.loads((core / 'browsers.json').read_text())['browsers'] if b['name'] == 'chromium')
+    reference_bytes = (ROOT / 'api/openapi/browse/testdata/object-scope-drf318.json').read_bytes()
+    reference = json.loads(reference_bytes)
     receipt = {'pass': False, 'commands': [], 'cli_version': package['version'], 'core_version': core_version,
                'source_checkout': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                'source_tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip(),
@@ -609,6 +611,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                'label_usage_probe_sha256': hashlib.sha256((FIXTURE / 'label_usage_probe.js').read_bytes()).hexdigest(),
                'typescript_probe_sha256': hashlib.sha256((FIXTURE / 'typescript_probe.js').read_bytes()).hexdigest(),
                'explorer_probe_sha256': hashlib.sha256((FIXTURE / 'explorer_probe.js').read_bytes()).hexdigest(),
+               'explorer_reference_sha256': hashlib.sha256(reference_bytes).hexdigest(),
                'cost_preview_probe_sha256': hashlib.sha256((FIXTURE / 'cost_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_preview_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_calendar_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_calendar_probe.js').read_bytes()).hexdigest(),
@@ -765,7 +768,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
             try:
                 committed = json.loads((output / 'fixture.stdout').read_text().splitlines()[-1])
                 verify_committed(committed)
-                verify_explorer_read(receipt['explorer_read'], (client_assets / 'openapi.json').read_bytes(), committed)
+                verify_explorer_read(receipt['explorer_read'], (client_assets / 'openapi.json').read_bytes(), committed, reference)
                 receipt['native_read_only_verified'] = True
                 if (output / 'fixture.stderr').stat().st_size != 0 or list(fixture_tmp.iterdir()):
                     raise ValueError('browser fixture reported an error or left its database directory')
@@ -775,7 +778,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
         if failure is None:
             try:
                 receipt['typescript_writes'], receipt['explorer_writes'] = exercise_writing_client(binary, environment, client_assets, config,
-                    expected_browser, output, write_browser)
+                    expected_browser, output, write_browser, reference)
             except Exception as error:
                 failure = error
     receipt['pass'] = failure is None
