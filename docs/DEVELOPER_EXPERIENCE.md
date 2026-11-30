@@ -279,7 +279,7 @@ SQL은 프로젝트 작성자가 관리한다. `INSERT`, `UPDATE`, `DELETE`, `SE
 
 ### 물리 변경과 역사 모델 상태를 따로 선언하기
 
-직접 작성한 SQL로 열을 추가하고 다음 migration의 Go 데이터 함수에서 그 열을 모델 필드로 읽으려면 `migrations.SeparateDatabaseAndState`를 사용한다. 다음 예제의 `reviewCode`는 모델 선언에서 정규화한 nullable 문자열 필드다. 논리 이름은 `code`, 물리 열 이름은 `review_code`, 최대 길이는 24다.
+직접 작성한 SQL로 열을 추가하고 이후 Go 데이터 함수에서 그 열을 모델 필드로 읽으려면 `migrations.SeparateDatabaseAndState`를 사용한다. 다음 예제의 `reviewCode`는 모델 선언에서 정규화한 nullable 문자열 필드다. 논리 이름은 `code`, 물리 열 이름은 `review_code`, 최대 길이는 24다.
 
 ```go
 change := migrations.SeparateDatabaseAndState{
@@ -296,11 +296,13 @@ change := migrations.SeparateDatabaseAndState{
 }
 ```
 
-`migrate`는 물리 연산을 순서대로 실행하고 다음 migration에 상태 연산의 결과를 전달한다. `sqlmigrate`는 물리 연산의 SQL을 표시한다. 역방향에는 물리 연산의 순서와 방향을 뒤집는다. 상태 목록만 지정하면 기존 물리 테이블에 모델을 연결할 수 있고, 물리 목록만 지정하면 프로젝트가 관리하는 보조 테이블을 만들 수 있다.
+`migrate`는 물리 연산을 순서대로 실행하고 후속 연산에 상태 변경을 반영한다. `sqlmigrate`는 물리 연산의 SQL을 표시한다. 역방향에는 물리 연산의 순서와 방향을 뒤집는다. 상태 목록만 지정하면 기존 물리 테이블에 모델을 연결할 수 있고, 물리 목록만 지정하면 프로젝트가 관리하는 보조 테이블을 만들 수 있다.
 
 모델로 사용할 테이블에 직접 DDL을 쓰면 실제 열 타입·NULL·제약이 해당 backend의 모델 선언과 일치해야 한다. SQLite는 표준 renderer가 만드는 열 선언과 테이블 구조를 대조한다. 원하는 모델 연산의 SQL은 `sqlmigrate`에서 확인할 수 있다. [양 DB에서 후속 데이터 함수가 필드를 사용하는 예](../internal/migrationdefaulttest/separate_state.go) · [Django의 상태와 데이터베이스 연산](https://docs.djangoproject.com/en/6.1/ref/migration-operations/#separatedatabaseandstate)
 
-수동 DDL이 만든 새 열을 데이터 함수에서 사용하려면 후속 migration이 해당 변경에 의존하도록 선언한다. 한 migration 안에서 같은 테이블의 모델 연산 두 개 사이에 수동 DDL을 넣으면 실행기는 물리 스키마 이력을 연결할 수 없는 조합을 `unsupported_operation`으로 거부한다. 또한 DB에 아직 없는 열을 같은 migration의 데이터 함수가 요구하면 트랜잭션 시작 시점의 카탈로그 검사가 거부할 수 있다. 두 migration에 나누면 각각 별도의 커밋과 revision을 갖는다. [같은 트랜잭션 지원의 후속 범위](../work/0139-authored-migrations.md#다음-작업)
+한 migration 안에 `AddField`, 위의 `SeparateDatabaseAndState`, `RunData`, 다음 `AddField`를 순서대로 둘 수 있다. 데이터 함수는 막 생긴 `review_code` 열을 역사 모델의 `code` 필드로 읽고 갱신한다. SQLite와 PostgreSQL은 같은 연결에서 현재 테이블 구조를 확인한 뒤 함수를 호출한다. 직접 작성한 SQL이 다른 이름의 열을 만들면 콜백 실행 전에 오류가 발생하고, 앞에서 추가한 열까지 되돌아간다. 역적용에서 마지막 SQL이 실패해도 직전 적용 상태의 열·행·이력이 함께 보존된다. [양 DB의 실행 사례](../internal/migrationdefaulttest/catalog_phases.go)
+
+이 과정에서 migration은 한 번 커밋되고 revision도 한 번 바뀐다. `sqlmigrate`는 순방향 또는 역방향의 실제 SQL 순서를 표시하며 데이터 함수는 주석으로 표시한다. 지원 범위는 각 backend가 실제 테이블과 대조할 수 있는 필드·제약·관계 선언을 따른다. [외부 프로젝트의 CLI 검증](../conformance/migrationwriterproduct/catalog_checkpoints_unix_test.go)
 
 ## 선택 계정 구성
 
