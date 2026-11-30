@@ -26,6 +26,8 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 쓰기 소비자는 레이블을 생성·조회·수정·삭제하고 확보 명령의 200과 201을 구분한다. OpenAPI의 세션·CSRF 선언으로 요청 헤더를 결정하며 ID와 JSON 정수의 원래 자릿수를 보존한다. 기존 Linux normal 통합 작업이 읽기 DB를 검증하고 종료한 다음 동일한 번들을 새 쓰기 DB에서 실행한다. 런타임의 감사 정책에 따라 새로 확보한 레이블의 add 기록을 다시 연 연결에서 확인한다. [사용 예와 연산](../examples/helpdesk/browser-client/README.md) · [로컬 Chromium과 SQLite 실행](../docs/status/TEST_EVIDENCE.md#a2의-브라우저-클라이언트로-레이블-쓰기)
 
+Helpdesk의 설치형 TypeScript SDK는 main `57d75ad2`의 실제 Chromium·SQLite 검증을 통과했다. [브라우저 원본과 설치한 패키지](../docs/status/TEST_EVIDENCE.md#a2-브라우저-typescript-sdk의-main-통합)
+
 ## 모델에 API 경로 연결
 
 Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. 모델 라우터를 포함한 브랜치의 Hosted CI와 main 통합은 남아 있다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)

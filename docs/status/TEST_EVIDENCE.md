@@ -3,6 +3,22 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 브라우저 TypeScript SDK의 main 통합
+
+Helpdesk SDK를 [PR #25](https://github.com/progresshans/godj/pull/25)로 통합했다.
+
+커밋 `b0cdbeea`, 체크아웃 `78a5930c`, 트리 `2d81563e4a1c`의 pr 검사 131개가 통과했다. Linux 124개와 macOS 7개였고, 실제 경과 시간은 1시간 17분 9초, 러너 점유 시간 합은 37시간 59분 27초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46508230743)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 111개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46508230743/artifacts/15422691952) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46508230743/artifacts/15421944860) · [Chromium](https://github.com/progresshans/godj/actions/runs/46508230743/artifacts/15422357699) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46508230743/artifacts/15426998098)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `aac69ec83b62f8c874da2094f0269bc8825d3ce363ae939c5d9c5baf958eb9e0`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46508230743/artifacts/15422357699)
+
+커밋 `57d75ad2`, 체크아웃 `57d75ad2`, 트리 `2d81563e4a1c`의 full 검사 140개가 통과했다. Linux 124개와 macOS 16개였고, 실제 경과 시간은 1시간 13분 13초, 러너 점유 시간 합은 40시간 40분 52초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46521912817)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 111개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46521912817/artifacts/15427788185) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46521912817/artifacts/15430131914) · [Chromium](https://github.com/progresshans/godj/actions/runs/46521912817/artifacts/15428871543) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46521912817/artifacts/15431054395)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `aac69ec83b62f8c874da2094f0269bc8825d3ce363ae939c5d9c5baf958eb9e0`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46521912817/artifacts/15428871543)
+
 ## A2의 모델 API 경로 등록
 
 Apple Silicon의 Go 1.26.5와 SQLite에서 `73fec013`의 라우터 2개, Article HTTP·인증·OpenAPI 16개, Helpdesk 레이블 141개의 Go 테스트·하위 테스트가 모두 시작해 통과했다. 인증 어댑터가 실패하거나 nil handler를 돌려주는 구성, 객체 범위, 조회와 본문 검사의 순서, 확보 명령의 동시 요청과 감사 기록, 부분 수정 및 204 응답을 확인했다. 해당 소스의 Hosted Linux·PostgreSQL 검증은 대기 중이다. [라우터](../../api/viewset/router_test.go) · [Article 인증과 CRUD](../../examples/article/apiapp/apiapp_test.go) · [Helpdesk SQLite](../../examples/helpdesk/app_test.go)
