@@ -1,0 +1,160 @@
+{
+  "cases": [
+    {
+      "actor": "denied",
+      "at_ms": 10000,
+      "case": "permission_first",
+      "code": null,
+      "path": "/api/articles/",
+      "retry_after": null,
+      "rows": [],
+      "status": 403,
+      "title": "denied"
+    },
+    {
+      "actor": "editor",
+      "at_ms": 10000,
+      "case": "first",
+      "code": null,
+      "path": "/api/articles/",
+      "retry_after": null,
+      "rows": [
+        "one"
+      ],
+      "status": 201,
+      "title": "one"
+    },
+    {
+      "actor": "editor",
+      "at_ms": 10250,
+      "case": "bulk_second",
+      "code": null,
+      "path": "/api/articles/bulk/",
+      "retry_after": null,
+      "rows": [
+        "one",
+        "two"
+      ],
+      "status": 201,
+      "title": "two"
+    },
+    {
+      "actor": "editor",
+      "at_ms": 11100,
+      "case": "shared_limit",
+      "code": "throttled",
+      "path": "/api/articles/",
+      "retry_after": "59",
+      "rows": [
+        "one",
+        "two"
+      ],
+      "status": 429,
+      "title": "excess"
+    },
+    {
+      "actor": "other",
+      "at_ms": 11100,
+      "case": "independent_account",
+      "code": null,
+      "path": "/api/articles/bulk/",
+      "retry_after": null,
+      "rows": [
+        "one",
+        "two",
+        "other"
+      ],
+      "status": 201,
+      "title": "other"
+    },
+    {
+      "actor": "editor",
+      "at_ms": 69999,
+      "case": "fractional_retry",
+      "code": "throttled",
+      "path": "/api/articles/bulk/",
+      "retry_after": "1",
+      "rows": [
+        "one",
+        "two",
+        "other"
+      ],
+      "status": 429,
+      "title": "early"
+    },
+    {
+      "actor": "editor",
+      "at_ms": 70000,
+      "case": "first_expiry",
+      "code": null,
+      "path": "/api/articles/",
+      "retry_after": null,
+      "rows": [
+        "one",
+        "two",
+        "other",
+        "three"
+      ],
+      "status": 201,
+      "title": "three"
+    },
+    {
+      "actor": "editor",
+      "at_ms": 70000,
+      "case": "second_still_active",
+      "code": "throttled",
+      "path": "/api/articles/bulk/",
+      "retry_after": "1",
+      "rows": [
+        "one",
+        "two",
+        "other",
+        "three"
+      ],
+      "status": 429,
+      "title": "early"
+    },
+    {
+      "actor": "editor",
+      "at_ms": 70250,
+      "case": "invalid_input_charged",
+      "code": null,
+      "path": "/api/articles/bulk/",
+      "retry_after": null,
+      "rows": [
+        "one",
+        "two",
+        "other",
+        "three"
+      ],
+      "status": 400,
+      "title": ""
+    },
+    {
+      "actor": "editor",
+      "at_ms": 70250,
+      "case": "invalid_input_spent_slot",
+      "code": "throttled",
+      "path": "/api/articles/",
+      "retry_after": "60",
+      "rows": [
+        "one",
+        "two",
+        "other",
+        "three"
+      ],
+      "status": 429,
+      "title": "late"
+    }
+  ],
+  "django": "6.1",
+  "drf": "3.18.0",
+  "period_seconds": 60,
+  "python": "3.14.10",
+  "requests": 2,
+  "source_sha256": {
+    "exception": "935e5ae7264f324e084f615b56620591e0111f5e672043514d7d9be41dcba062",
+    "throttle": "2540f072ea2c6a8393ed5f5f24f0440c2da8035d0669f0c6b18970f2465756dd",
+    "view": "07d663e11faac813dd0965c337ade1cf3d6596314a37a57a21dd8e30fa56b8be"
+  }
+}
