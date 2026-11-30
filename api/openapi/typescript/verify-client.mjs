@@ -1,12 +1,12 @@
 // Build and install the example tarball as a separate application. The caller
 // supplies the live fixture's OpenAPI document and serves the finished bundle.
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { generate } from "./generate.mjs";
+import { command, installTarball, offline } from "./packaging.mjs";
 
 const repository = resolve(process.argv[2]);
 const fixture = resolve(process.argv[3]);
@@ -21,10 +21,6 @@ const operations = JSON.parse(await readFile(join(sdkExample, "operations.json")
 const pkg = "@godj-example/" + example + "-client";
 const workspace = await mkdtemp(join(fixture, ".pack-"));
 const hash = async path => createHash("sha256").update(await readFile(path)).digest("hex");
-function command(name, args, cwd) {
-  return execFileSync(name, args, { cwd, encoding: "utf8", timeout: 90_000, maxBuffer: 1 << 20 });
-}
-const install = ["--offline", "--ignore-scripts", "--no-audit", "--no-fund"];
 
 try {
   const sdk = join(workspace, "sdk");
@@ -39,7 +35,7 @@ try {
   if (!(await readFile(generated)).equals(await readFile(join(sdkExample, "src/client.ts")))) {
     throw new Error("The generated SDK differs from the live application's OpenAPI document");
   }
-  command("npm", ["ci", ...install], sdk);
+  command("npm", ["ci", ...offline], sdk);
   command("npm", ["run", "build"], sdk);
   const [packed] = JSON.parse(command("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", workspace], sdk));
   const files = packed.files.map(f => f.path).sort();
@@ -48,19 +44,7 @@ try {
   }
 
   const tarball = join(workspace, packed.filename);
-  const manifest = { name: "external-" + example + "-browser", private: true, type: "module" };
-  await writeFile(join(external, "package.json"), JSON.stringify(manifest));
-  // A fresh npm ci caches the locked tarballs without fetching registry
-  // metadata. Let npm resolve the packed SDK's own dependencies offline
-  // using those tarball URLs and integrity hashes.
-  const sdkLock = JSON.parse(await readFile(join(sdk, "package-lock.json"), "utf8"));
-  const runtimePackages = Object.fromEntries(Object.entries(sdkLock.packages).filter(([path, entry]) => path && !entry.dev));
-  await writeFile(join(external, "package-lock.json"), JSON.stringify({
-    name: manifest.name, lockfileVersion: sdkLock.lockfileVersion, requires: true,
-    packages: { "": { name: manifest.name }, ...runtimePackages },
-  }));
-  command("npm", ["install", ...install, tarball], external);
-  command("npm", ["ls", "--offline", "--omit=dev", "--all", "--json"], external);
+  await installTarball(external, "external-" + example + "-browser", tarball, join(sdk, "package-lock.json"));
   const installed = join(external, "node_modules", pkg);
   if (!(await lstat(installed)).isDirectory()) throw new Error("Expected an unpacked SDK");
   for (const file of ["dist/client.js", "dist/client.d.ts"]) {

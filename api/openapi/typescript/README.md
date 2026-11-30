@@ -1,6 +1,26 @@
 # OpenAPI에서 브라우저 클라이언트 생성
 
-GoDj 앱이 게시한 OpenAPI 3.1 문서에서 필요한 operation ID를 선택한다. 생성되는 ES 모듈의 `request`는 경로 변수·query·JSON 본문을 연산별 타입으로 받고, 응답을 상태 코드별 본문 타입과 `Headers`로 돌려준다. [Helpdesk 패키지 사용 예](../../../examples/helpdesk/browser-client/README.md)
+GoDj 앱이 게시한 OpenAPI 3.1 문서에서 필요한 operation ID를 선택한다. 생성되는 TypeScript 모듈의 `request`는 경로 변수·query·JSON 본문을 연산별 타입으로 받고, 응답을 상태 코드별 본문 타입과 `Headers`로 돌려준다.
+
+## 외부 TypeScript 프로젝트에서 사용
+
+생성기 tarball을 `generator.tgz`로 프로젝트에 두고 개발 의존성으로 설치한다. 생성된 모듈은 실행 중에도 `jsonc-parser`를 사용하므로 앱의 런타임 의존성에 함께 등록한다.
+
+```sh
+npm install --save-dev ./generator.tgz
+npm install --save-exact jsonc-parser@3.3.1
+```
+
+앱이 게시한 문서를 `openapi.json`으로 저장한다. Helpdesk에서 레이블 목록과 상세를 사용할 경우 다음 명령으로 클라이언트를 만든다.
+
+```sh
+./node_modules/.bin/godj-openapi-typescript openapi.json src/client.ts \
+  helpdesk:label-list helpdesk:label-detail
+```
+
+연산을 JSON 문자열 배열로 관리하면 `--operations operations.json`을 전달한다. 문서나 연산 선택에 오류가 있으면 명령이 실패하고 마지막 정상 소스가 보존된다.
+
+## GoDj 저장소에서 예제 재생성
 
 저장소 루트에서 다음 명령으로 Helpdesk가 사용하는 아홉 연산을 다시 생성한다. JSON 목록 대신 operation ID를 명령행에 직접 나열할 수도 있다.
 
@@ -12,10 +32,10 @@ node api/openapi/typescript/generate.mjs \
   --operations examples/helpdesk/browser-client/operations.json
 ```
 
-브라우저는 같은 origin의 쿠키로 GET·POST·PUT·PATCH·DELETE를 호출한다. 세션 쓰기에는 인증된 조회 응답에서 읽은 마스킹된 `csrfToken`을 요청마다 전달한다. 클라이언트가 문서에 선언된 헤더에 토큰을 넣고 브라우저가 HttpOnly 쿠키를 보낸다. 본문이 없는 204·205 응답의 `body`는 `undefined`다. [실제 세션 소비자](../../../examples/helpdesk/testdata/browser/typescript_consumer.ts)
+브라우저는 같은 origin의 쿠키로 GET·POST·PUT·PATCH·DELETE를 호출한다. 세션 쓰기에는 인증된 조회 응답에서 읽은 마스킹된 `csrfToken`을 요청마다 전달한다. 클라이언트가 문서에 선언된 헤더에 토큰을 넣고 브라우저가 HttpOnly 쿠키를 보낸다. 본문이 없는 204·205 응답의 `body`는 `undefined`다. 저장소의 `examples/helpdesk/browser-client`와 `examples/article/browser-client`에 설치 가능한 예제가 있다. [GoDj 저장소](https://github.com/progresshans/godj)
 
 타입은 openapi-typescript 7.13.0과 TypeScript 5.9.3으로 생성한다. 경로·query·JSON의 `int64`는 `bigint`다. 요청 정수는 원래 자릿수로 인코딩하고 응답 정수는 jsonc-parser 3.3.1의 토큰 위치에서 읽는다. `double`은 유한한 `number`, Decimal과 Duration은 문자열이다. 객체의 선택적 필드는 생략할 수 있고 nullable 필드는 명시적 `null`을 받는다. 두 표현은 PATCH에서도 구분된다. [타입 생성기](https://openapi-ts.dev/node) · [JSON 토큰과 위치](https://github.com/microsoft/node-jsonc-parser)
 
 현재 범위는 사이트 루트 기준 경로, 문자열·int64 경로 변수, scalar query, JSON 쓰기, 공개 또는 쿠키 인증, 상태별 JSON·plain text·빈 응답이다. 닫힌 객체·배열·nullable 값과 같은 문서의 schema 참조를 지원한다. 지원하지 않는 인증 방식이나 참조는 생성 단계에서 오류를 내며, 마지막으로 생성한 파일을 보존한다. 요청·응답 각각의 기본 한도는 1 MiB다. `maxRequestBytes`·`maxResponseBytes`로 각각 8 MiB까지 지정할 수 있다.
 
-검증기는 실행 중인 Helpdesk의 문서로 소스를 다시 생성해 tarball을 만들고 독립 앱에 설치한다. Chromium에서 읽기와 쓰기를 서로 다른 SQLite DB에 실행한다. 쓰기 후에는 새 연결로 남은 행과 감사 기록을 읽는다. [패키지 검증](verify-client.mjs) · [브라우저와 DB 검증](../../../scripts/ci/helpdesk_browser.py)
+검증기는 실행 중인 Helpdesk·Article의 문서를 사용한다. 외부 프로젝트에 설치한 생성기로 두 SDK 소스를 재생성해 저장된 소스와 대조한다. Chromium은 패키징한 SDK로 실제 앱에 요청을 보내고, 서버 종료 뒤 새 SQLite 연결에서 남은 행을 확인한다.
