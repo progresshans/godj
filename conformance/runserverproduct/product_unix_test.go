@@ -322,8 +322,8 @@ func runStaleCopiedArticle(
 	case <-timer.C:
 		cleanup := interruptAndWaitRunserver(command, waited, 20*time.Second)
 		t.Fatalf("stale copied Article did not report a generation result within %s: cleanup=%+v stdout_bytes=%d stderr_bytes=%d", runserverPreparationTimeout, cleanup, len(stdout.String()), len(stderr.String()))
-		return "", "", -1
 	}
+	return "", "", -1
 }
 
 func prepareCopiedRunserverArticleProject(t *testing.T, repository string, includeTests bool) string {
