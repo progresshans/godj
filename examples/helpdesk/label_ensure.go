@@ -14,7 +14,6 @@ import (
 	"github.com/progresshans/godj/examples/helpdesk/models"
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/orm"
-	"github.com/progresshans/godj/serializers"
 	"github.com/progresshans/godj/web"
 )
 
@@ -70,7 +69,7 @@ func (a *Application) ensureLabelInSession(ctx context.Context, session db.Sessi
 	if err != nil {
 		return ensuredLabel{}, writeRejection(err)
 	}
-	value, err = a.publishableLabel(ctx, session, value.ID)
+	value, err = a.reloadLabel(ctx, session, value.ID)
 	if err != nil {
 		return ensuredLabel{}, err
 	}
@@ -118,12 +117,12 @@ func (a *Application) labelEnsureCommands(form forms.Spec) []admin.CollectionCom
 	}}
 }
 
-func (a *Application) labelEnsureAction(appendAudit appendLabelAudit) viewset.Binding {
+func (a *Application) labelEnsureAction(input endpoint.Input[orm.ModelInput[models.Label]], appendAudit appendLabelAudit) viewset.Binding {
 	return viewset.Bind(viewset.Custom{Name: "ensure", Path: "ensure", Method: http.MethodPost}, endpoint.Config[orm.ModelInput[models.Label], labelEnsureResponse]{
 		Summary:     "Find or create a category label",
 		Description: "Authentication, both add and view permissions, and CSRF precede parsing. Accepts the same normalized name as ordinary creation; category and id remain server-owned. Query parameters are rejected. The current assigned category is checked in the parent transaction. An exact (category, name) match returns 200 with created=false; a new label returns 201 with created=true only after the row and its single add audit event commit together. Reuse does not append an audit event. A concurrent native unique conflict is rolled back to a savepoint before one fresh lookup. Output, audit, cancellation and uncertain transaction failures do not publish a result or trigger automatic retries. Ordinary creation continues to reject duplicates.",
 		Admission:   endpoint.All(AddLabel, ViewLabel),
-		Input:       endpoint.NoQuery(endpoint.JSONBody("LabelCreate", a.labelInput, serializers.ModeFull, "")),
+		Input:       endpoint.NoQuery(input),
 		Output:      a.responses.labelEnsure,
 		Success:     []endpoint.Status{{Code: http.StatusOK, Description: "The existing scoped label; created is false."}, {Code: http.StatusCreated, Description: "The newly committed scoped label; created is true."}},
 		Errors: []endpoint.Status{

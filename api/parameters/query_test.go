@@ -23,6 +23,31 @@ type queryDTO struct {
 	Token   string
 }
 
+func TestNonFieldQueryErrorsPreserveTheParserAndItsOtherConsumers(t *testing.T) {
+	query, err := parameters.New(32, parameters.Field("limit", parameters.Required(parameters.DigitsInt64(1, 100)),
+		func(out *int64, n int64) { *out = n }, "List limit."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := query.WithNonFieldErrors()
+	for _, raw := range []string{"", "limit=101", "limit=1&limit=2"} {
+		value, diagnostics, err := summary.Parse(raw)
+		item, ok := diagnostics.At(0)
+		if err != nil || value != 0 || diagnostics.Len() != 1 || !ok || item.Field() != validation.NonField || item.Code() != "invalid" {
+			t.Fatalf("summarized %q returned %v, %v, %v", raw, value, diagnostics, err)
+		}
+	}
+	_, detailed, err := query.Parse("")
+	item, ok := detailed.At(0)
+	if err != nil || !ok || item.Field() != "limit" || item.Code() != "required" {
+		t.Fatalf("original query diagnostics changed: %v, %v", detailed, err)
+	}
+	value, diagnostics, err := summary.Parse("limit=001")
+	if value != 1 || !diagnostics.Empty() || err != nil || !reflect.DeepEqual(summary.Parameters(), query.Parameters()) {
+		t.Fatal("summarizing errors changed the accepted value or its schema", value, diagnostics, err)
+	}
+}
+
 func TestPresenceAndAtomicAssignment(t *testing.T) {
 	var assignments atomic.Int64
 	query, err := parameters.New(256,

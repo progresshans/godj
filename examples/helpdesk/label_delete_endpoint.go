@@ -3,27 +3,19 @@ package helpdesk
 import (
 	"net/http"
 
-	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/output"
 	"github.com/progresshans/godj/api/viewset"
 	"github.com/progresshans/godj/auth"
-	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 )
 
 func (a *Application) labelDeleteAction() viewset.Binding {
 	empty := output.NoContent()
-	id := endpoint.Resolve(endpoint.PathInt64("id"), func(_ *web.Request, _ auth.Principal, id int64) (int64, error) {
-		if id <= 0 {
-			return 0, endpoint.Reject(404, api.CodeNotFound, validation.NewErrors())
-		}
-		return id, nil
-	})
 	return viewset.Bind(viewset.Destroy, endpoint.Config[int64, struct{}]{
 		Summary:     "Delete a category label",
 		Description: "Deletes the scoped label and its ticket links in one coordinated transaction. Its category, tickets and links to other labels remain. Authentication, CSRF and permission precede lookup.",
-		Admission:   endpoint.All(DeleteLabel), Input: id, Output: empty,
+		Admission:   endpoint.All(DeleteLabel), Input: labelIDInput(), Output: empty,
 		Success: []endpoint.Status{{Code: 204, Description: "The label and its ticket links were deleted."}},
 		Errors: []endpoint.Status{
 			{Code: http.StatusForbidden, Description: "The current account no longer permits this operation."},

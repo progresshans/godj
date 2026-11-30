@@ -43,9 +43,10 @@ func Field[T, V any](name string, input Input[V], assign func(*T, V), descriptio
 // Query is an immutable prepared declaration. Copies may be shared concurrently
 // subject to the setter contract. Each successful Parse owns its resulting DTO.
 type Query[T any] struct {
-	parameters []Parameter[T]
-	names      map[string]bool
-	maxBytes   int
+	parameters     []Parameter[T]
+	names          map[string]bool
+	maxBytes       int
+	nonFieldErrors bool
 }
 
 // New snapshots up to 128 parameters and requires an explicit raw-query budget
@@ -78,6 +79,13 @@ func New[T any](maximumBytes int, parameters ...Parameter[T]) (Query[T], error) 
 
 func (q Query[T]) MaxBytes() int { return q.maxBytes }
 
+// WithNonFieldErrors reports any client input violation as __all__/invalid.
+// It preserves parsing, value assignment and the published query parameters.
+func (q Query[T]) WithNonFieldErrors() Query[T] {
+	q.nonFieldErrors = true
+	return q
+}
+
 // Parameters returns a detached slice; the schemas inside it are immutable.
 func (q Query[T]) Parameters() []openapi.Parameter {
 	parameters := make([]openapi.Parameter, len(q.parameters))
@@ -100,6 +108,9 @@ func (q Query[T]) Parse(raw string) (T, validation.Errors, error) {
 		return zero, validation.Errors{}, configError("query is zero or unprepared", nil)
 	}
 	invalid := func(field validation.Field, code string) (T, validation.Errors, error) {
+		if q.nonFieldErrors {
+			field, code = validation.NonField, "invalid"
+		}
 		return zero, validation.NewErrors(validation.New(field, validation.Code(code))), nil
 	}
 	if len(raw) > q.maxBytes {

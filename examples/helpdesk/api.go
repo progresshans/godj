@@ -188,10 +188,6 @@ func (a *Application) API(config APIConfig) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
-	labelOperations, labelSchemas, err := a.labelOperations(protect)
-	if err != nil {
-		return nil, err
-	}
 	linkOperations, linkSchemas, err := a.ticketLabelOperations(protect)
 	if err != nil {
 		return nil, err
@@ -206,7 +202,6 @@ func (a *Application) API(config APIConfig) (*API, error) {
 		return nil, err
 	}
 	operations := append([]openapi.Operation{list, detail, update, patch}, reportOperations...)
-	operations = append(operations, labelOperations...)
 	operations = append(operations, linkOperations...)
 	operations = append(operations, remove)
 	bulk, err := a.bulkTicketEndpoint(authentication, config.AppendAudit, ticketBody)
@@ -247,8 +242,10 @@ func (a *Application) API(config APIConfig) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
+	labelInput := endpoint.JSONBody("LabelCreate", a.labelInput, serializers.ModeFull, "One JSON object; unknown/duplicate members, null name and trailing data are rejected.")
 	labels, err := viewset.Model(models.LabelObjects, viewset.Config{Namespace: "helpdesk", Prefix: "/api/labels/"},
-		a.labelUsageAction(), a.labelEnsureAction(config.AppendAudit),
+		a.labelListAction(), a.labelCreateAction(labelInput), a.labelDetailAction(),
+		a.labelUsageAction(), a.labelEnsureAction(labelInput, config.AppendAudit),
 		a.labelUpdateAction(serializers.ModeFull), a.labelUpdateAction(serializers.ModePartial), a.labelDeleteAction(),
 	)
 	if err != nil {
@@ -264,8 +261,7 @@ func (a *Application) API(config APIConfig) (*API, error) {
 		return nil, err
 	}
 	operations = append(operations, typedOperations...)
-	schemas := append(reportSchemas, labelSchemas...)
-	schemas = append(schemas, linkSchemas...)
+	schemas := append(reportSchemas, linkSchemas...)
 	schemas = append(schemas, bulkUpdateSchema, prioritySchema)
 	schemas = append(schemas, typedSchemas...)
 	return &API{

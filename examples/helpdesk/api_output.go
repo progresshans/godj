@@ -3,6 +3,7 @@ package helpdesk
 import (
 	"math"
 
+	"github.com/progresshans/godj/admin"
 	"github.com/progresshans/godj/api/output"
 	"github.com/progresshans/godj/decimal"
 	"github.com/progresshans/godj/duration"
@@ -27,6 +28,7 @@ type apiOutputs struct {
 	costPreview      output.Output[costPreviewPage]
 	labelUsage       output.Output[labelUsagePage]
 	label            output.Output[models.Label]
+	labelList        output.Output[admin.Page[models.Label]]
 	ticket           output.Output[ticketRecord]
 	ticketBulk       output.Output[[]ticketRecord]
 	detail           output.Output[ticketDetailResponse]
@@ -105,6 +107,16 @@ func prepareAPIOutputs(encoder serializers.ModelEncoder[ticketRecord], labelEnco
 	}
 	label := output.Named("Label", output.Model(labelEncoder))
 	if result.label, err = output.New(label, serializers.Limits{}); err != nil {
+		return apiOutputs{}, err
+	}
+	type labelPage = admin.Page[models.Label]
+	page := output.Named("LabelList", output.Object(
+		output.Field("items", output.Array(label, 0, admin.MaximumListLimit), func(value labelPage) []models.Label { return value.Items }),
+		output.Field("count", count, func(value labelPage) int64 { return value.Total }),
+		output.Field("limit", output.Int64Range(1, admin.MaximumListLimit), func(value labelPage) int64 { return int64(value.Limit) }),
+		output.Field("offset", output.Int64Range(0, math.MaxInt32), func(value labelPage) int64 { return int64(value.Offset) }),
+	))
+	if result.labelList, err = output.New(page, serializers.Limits{}); err != nil {
 		return apiOutputs{}, err
 	}
 	ensure := output.Named("LabelEnsureResult", output.Object(
