@@ -3,6 +3,12 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 TypeScript 읽기 클라이언트
+
+Apple Silicon의 Node 24.11.1·npm 11.6.2에서 `1bd1ad89`의 Helpdesk OpenAPI 스냅샷으로 두 읽기 연산을 생성했다. 생성기의 정수 한계 보존, 결정성, 잘못된 문서에서 기존 파일 보존 검사가 통과했다. TypeScript 5.9.3으로 패키지를 컴파일하고 7,846바이트 tarball을 독립 앱에 오프라인 설치했다. 설치한 패키지와 배포 파일의 SHA-256이 일치했고, strict 타입 확인, 브라우저 번들 빌드, 여섯 응답·요청 검사가 통과했다. 응답 검사에는 int64 양 끝, 생략과 null, Decimal의 자릿수·지수 경계, 정규 Duration, 잘린 UTF-8과 취소가 포함된다. [패키지 검증](../../api/openapi/typescript/verify-client.mjs) · [실행한 응답 검사](../../examples/helpdesk/testdata/browser/typescript_wire.mjs)
+
+스냅샷의 SHA-256은 `b62ad88b0696d7325f0797c72a917740f4e2967ee6b7b6243cbeb6cf3375682d`, 설치한 tarball은 `ba567af39df51e637232a82a98f02dcff108727183000a61e5da6be168015eec`다. 실제 Helpdesk 세션·DB로 실행하는 Chromium 검증과 이 변경의 Hosted 결과는 대기 중이다. [브라우저 호출](../../examples/helpdesk/testdata/browser/typescript_probe.js) · [실제 소비자](../../examples/helpdesk/testdata/browser/typescript_consumer.ts)
+
 ## A2의 선택적 응답 필드
 
 Apple Silicon에서 구현 커밋 `18ef026f`의 Go 1.26.5 테스트 4개를 실행했다. 생략·명시적 null·빈 값·거짓·정수 경계, 제외한 getter의 미실행, 동시 요청의 독립성과 오류·취소 시 응답 처리를 확인했다. CPython 3.14.10, Django 6.1, DRF 3.18.0에서 관측기를 다시 실행해 저장된 세 응답 원문과 의존성 소스 해시를 대조했다. Go JSON 실행 로그의 SHA-256은 `858999c9a8c174efa6554ef2814dffe2a0fc9dac1210d12c8cb77e1a89ffbbbd`다. [출력 검사](../../api/output/optional_test.go) · [직렬화 경계](../../serializers/filtered_projection_test.go) · [DRF 원본](../../api/output/testdata/field-presence-drf318.json)

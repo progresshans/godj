@@ -39,7 +39,8 @@ UUID 별칭 중복 거부와 전체 rollback, 수정 후 함께 commit된 scalar
 
 전체 CI의 `Portable Go (normal, integration)`은 `tools/package-lock.json`에 고정한 Playwright CLI와 해당
 Chromium으로 별도 `GODJ_BROWSER_SUMMARY=1` fixture를 실행한다. `login_probe.js`로 실제 로그인한 뒤
-`summary_probe.js` 30개, `report_status_probe.js` 19개, `label_usage_probe.js` 37개 check를 수행한다.
+`summary_probe.js`, `report_status_probe.js`, `label_usage_probe.js`에 등록한 실제 요청을 검사한다.
+같은 fixture의 OpenAPI로 생성한 [TypeScript 패키지](../../browser-client/README.md)를 독립 앱에 설치하고 `/_browser_client/`에서 실행한다. 실제 session·익명 응답, 필터 오류, 양쪽 int64 경계와 선택적 페이지를 확인한다. CI artifact에는 사용한 패키지와 실행 기록이 들어 있다.
 라벨 사용 현황은 탐색·20건 페이지·all/used/unused·빈 관계의 0/NULL·Category 범위·정확한 숫자 지표·입력 거부를 다룬다.
 CLI exit code가 0이어도 tool error, 누락/중복 result와 불완전한 check 목록은 실패다.
 
