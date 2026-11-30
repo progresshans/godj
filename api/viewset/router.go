@@ -96,8 +96,10 @@ func (action Custom) mapping() (Custom, error) {
 type Binding struct {
 	action Custom
 	err    error
-	build  func(api.Authentication, web.Route) (endpoint.Endpoint, error)
+	build  prepareAction
 }
+
+type prepareAction func(api.Authentication, web.Route, []string) (endpoint.Endpoint, error)
 
 func Bind[I, O any, A Action](action A, config endpoint.Config[I, O]) Binding {
 	mapping, err := action.mapping()
@@ -109,16 +111,33 @@ func Bind[I, O any, A Action](action A, config endpoint.Config[I, O]) Binding {
 	}
 	config.Success = slices.Clone(config.Success)
 	config.Errors = slices.Clone(config.Errors)
-	return Binding{action: mapping, build: func(authentication api.Authentication, route web.Route) (endpoint.Endpoint, error) {
+	return Binding{action: mapping, build: func(authentication api.Authentication, route web.Route, _ []string) (endpoint.Endpoint, error) {
 		bound := config
 		bound.Route = route
 		return endpoint.New(authentication, bound)
 	}}
 }
 
+// HeadOf registers HEAD at the GET action's path, with its name suffixed by
+// "-head". Reuse the GET configuration to perform the same checks and lookup.
+// The web transport sends its response headers and omits the representation.
+func HeadOf[I, O any, A Action](action A, config endpoint.Config[I, O]) Binding {
+	mapping, err := action.mapping()
+	if err != nil {
+		return Binding{err: err}
+	}
+	if mapping.Method != http.MethodGet {
+		return Binding{err: errors.New("viewset: HEAD requires a GET action")}
+	}
+	mapping.Name += "-head"
+	mapping.Method = http.MethodHead
+	return Bind(mapping, config)
+}
+
 type modelAction struct {
-	route web.Route
-	build func(api.Authentication, web.Route) (endpoint.Endpoint, error)
+	route       web.Route
+	methodGroup string
+	build       prepareAction
 }
 
 type Registration struct {
@@ -168,8 +187,14 @@ func Model[M any](manager orm.Manager[M], config Config, actions ...Binding) (Re
 		if action.Path != "" {
 			path += "/" + action.Path
 		}
+		path += trailing
+		group := path
+		if action.Detail {
+			// The same int64 route can use different parameter names for reversal.
+			group = strings.Replace(path, "<int64:"+key+">", "<int64>", 1)
+		}
 		result.actions = append(result.actions, modelAction{
-			route: web.Route{Name: result.name + "-" + action.Name, Method: action.Method, Path: path + trailing}, build: binding.build,
+			route: web.Route{Name: result.name + "-" + action.Name, Method: action.Method, Path: path}, methodGroup: group, build: binding.build,
 		})
 	}
 	return result, nil
@@ -189,13 +214,23 @@ func New(authentication api.Authentication, models ...Registration) (Router, err
 	}
 	result := Router{authentication: authentication}
 	names := make(map[string]bool, len(models))
+	methods := make(map[string][]string)
 	for _, model := range models {
 		if model.name == "" || names[model.name] {
 			return Router{}, fmt.Errorf("viewset: empty or duplicate model registration %q", model.name)
 		}
 		names[model.name] = true
 		for _, action := range model.actions {
-			item, err := action.build(authentication, action.route)
+			methods[action.methodGroup] = append(methods[action.methodGroup], action.route.Method)
+		}
+	}
+	for path, values := range methods {
+		slices.Sort(values)
+		methods[path] = slices.Compact(values)
+	}
+	for _, model := range models {
+		for _, action := range model.actions {
+			item, err := action.build(authentication, action.route, methods[action.methodGroup])
 			if err != nil {
 				return Router{}, fmt.Errorf("viewset: %s: %w", action.route.Name, err)
 			}
@@ -219,7 +254,9 @@ func (r Router) Routes() []web.Route { return slices.Clone(r.routes) }
 // endpoints mounted outside a model collection.
 func (r Router) Endpoints() []endpoint.Endpoint { return slices.Clone(r.endpoints) }
 
-func (r Router) OpenAPI(title, version string) (openapi.Document, error) {
+// OpenAPI snapshots the mounted operations. Pass the JSON negotiation policy
+// installed in the web application, or its zero value for no negotiation.
+func (r Router) OpenAPI(title, version string, policy api.JSONPolicy) (openapi.Document, error) {
 	if len(r.endpoints) == 0 {
 		return openapi.Document{}, errors.New("viewset: router has no endpoints")
 	}
@@ -227,5 +264,5 @@ func (r Router) OpenAPI(title, version string) (openapi.Document, error) {
 	if err != nil {
 		return openapi.Document{}, err
 	}
-	return openapi.New(openapi.Config{Title: title, Version: version, Authentication: r.authentication, Operations: operations, Schemas: schemas})
+	return openapi.New(openapi.Config{Title: title, Version: version, Authentication: r.authentication, Operations: operations, Schemas: schemas, JSONPolicy: policy})
 }

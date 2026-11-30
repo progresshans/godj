@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/api/bearerauth"
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/output"
@@ -61,12 +62,13 @@ func TestModelRouterDispatchesTheDocumentedActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	var reference struct {
+		Allow  map[string][]string
 		Routes map[string]struct {
 			URL     string
 			Actions map[string]string
 		}
 	}
-	if err := json.Unmarshal(raw, &reference); err != nil || len(reference.Routes) != 5 {
+	if err := json.Unmarshal(raw, &reference); err != nil || len(reference.Routes) != 5 || len(reference.Allow) != 4 {
 		t.Fatalf("invalid DRF route evidence: %v", err)
 	}
 	const granted = "articles.view"
@@ -78,16 +80,25 @@ func TestModelRouterDispatchesTheDocumentedActions(t *testing.T) {
 			removedID = id
 			return empty.Prepare(request.Context(), http.StatusNoContent, struct{}{})
 		}}
+	list := marker(t, endpoint.NoInput(), "list", granted, http.StatusOK)
+	retrieve := marker(t, endpoint.PathInt64("id"), "retrieve", granted, http.StatusOK)
+	published := viewset.Custom{Name: "published", Path: "published", Method: http.MethodGet}
+	publishedConfig := marker(t, endpoint.NoInput(), "published", granted, http.StatusOK)
 	model, err := viewset.Model(models.ArticleObjects, viewset.Config{Namespace: "articles", Prefix: "/api/articles/"},
-		viewset.Bind(viewset.List, marker(t, endpoint.NoInput(), "list", granted, http.StatusOK)),
+		viewset.Bind(viewset.List, list), viewset.HeadOf(viewset.List, list),
+		viewset.Options(viewset.OptionsConfig{Name: "list-options", Admission: endpoint.All(granted)}),
 		viewset.Bind(viewset.Create, marker(t, endpoint.NoInput(), "create", granted, http.StatusCreated)),
-		viewset.Bind(viewset.Retrieve, marker(t, endpoint.PathInt64("id"), "retrieve", granted, http.StatusOK)),
+		viewset.Bind(viewset.Retrieve, retrieve), viewset.HeadOf(viewset.Retrieve, retrieve),
+		viewset.Options(viewset.OptionsConfig{Name: "detail-options", Detail: true, Admission: endpoint.All(granted)}),
 		viewset.Bind(viewset.Update, marker(t, endpoint.PathInt64("id"), "update", granted, http.StatusOK)),
 		viewset.Bind(viewset.PartialUpdate, marker(t, endpoint.PathInt64("id"), "partial_update", granted, http.StatusOK)),
 		viewset.Bind(viewset.Destroy, remove),
-		viewset.Bind(viewset.Custom{Name: "published", Path: "published", Method: http.MethodGet}, marker(t, endpoint.NoInput(), "published", granted, http.StatusOK)),
+		viewset.Bind(published, publishedConfig), viewset.HeadOf(published, publishedConfig),
+		viewset.Options(viewset.OptionsConfig{Name: "published-options", Path: "published", Admission: endpoint.All(granted)}),
 		viewset.Bind(viewset.Custom{Name: "publish", Path: "publish", Method: http.MethodPost, Detail: true}, marker(t, endpoint.PathInt64("id"), "publish", granted, http.StatusOK)),
+		viewset.Options(viewset.OptionsConfig{Name: "publish-options", Path: "publish", Detail: true, Admission: endpoint.All(granted)}),
 		viewset.Bind(viewset.Custom{Name: "staff", Path: "staff", Method: http.MethodGet}, marker(t, endpoint.NoInput(), "staff", "articles.staff", http.StatusOK)),
+		viewset.Options(viewset.OptionsConfig{Name: "staff-options", Path: "staff", Admission: endpoint.All("articles.staff")}),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +107,7 @@ func TestModelRouterDispatchesTheDocumentedActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	document, err := router.OpenAPI("Articles", "test")
+	document, err := router.OpenAPI("Articles", "test", api.JSONPolicy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +120,22 @@ func TestModelRouterDispatchesTheDocumentedActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	var spec struct {
-		Paths map[string]map[string]struct{ OperationID string }
+		Paths map[string]map[string]struct {
+			OperationID string
+			Responses   map[string]struct {
+				Headers map[string]struct {
+					Required    bool
+					Description string
+				}
+				Content map[string]struct {
+					Schema struct {
+						Properties map[string]struct {
+							Items struct{ Enum []string }
+						}
+					}
+				}
+			}
+		}
 	}
 	if err := json.Unmarshal(document.Bytes(), &spec); err != nil {
 		t.Fatal(err)
@@ -151,6 +177,39 @@ func TestModelRouterDispatchesTheDocumentedActions(t *testing.T) {
 		}
 	}
 	routes := router.Routes()
+	for slot, want := range reference.Allow {
+		request := httptest.NewRequest(http.MethodOptions, reference.Routes[slot].URL, nil)
+		request.Header.Set("Authorization", "Bearer fixture")
+		response := httptest.NewRecorder()
+		app.ServeHTTP(response, request)
+		var advertised struct{ Methods []string }
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &advertised) != nil || !slices.Equal(advertised.Methods, want) || response.Header().Get("Allow") != strings.Join(want, ", ") {
+			t.Fatalf("OPTIONS for %s = %d %s, %q; want %v", slot, response.Code, response.Body, response.Header().Get("Allow"), want)
+		}
+		template := strings.ReplaceAll(reference.Routes[slot].URL, "/1/", "/{id}/")
+		declared := spec.Paths[template]["options"].Responses["200"]
+		header := declared.Headers["Allow"]
+		choices := declared.Content[api.JSONContentType].Schema.Properties["methods"].Items.Enum
+		if !header.Required || header.Description != strings.Join(want, ", ") || !slices.Equal(choices, advertised.Methods) {
+			t.Fatalf("OPTIONS schema for %s differs from its HTTP methods: %v, %v", slot, header, choices)
+		}
+		if slices.Contains(want, http.MethodHead) {
+			request = httptest.NewRequest(http.MethodHead, reference.Routes[slot].URL, nil)
+			request.Header.Set("Authorization", "Bearer fixture")
+			response = httptest.NewRecorder()
+			app.ServeHTTP(response, request)
+			if response.Code != http.StatusOK || response.Body.Len() != 0 || response.Header().Get("Content-Type") != api.JSONContentType {
+				t.Fatalf("HEAD for %s = %d %s", slot, response.Code, response.Body)
+			}
+		}
+	}
+	staff := httptest.NewRequest(http.MethodOptions, reference.Routes["staff"].URL, nil)
+	staff.Header.Set("Authorization", "Bearer fixture")
+	denied := httptest.NewRecorder()
+	app.ServeHTTP(denied, staff)
+	if denied.Code != http.StatusForbidden || denied.Header().Get("Allow") != "" {
+		t.Fatalf("private OPTIONS returned %d %v", denied.Code, denied.Header())
+	}
 	routes[0].Name = "changed"
 	if document.Routes()[0].Name != router.Routes()[0].Name || router.Routes()[0].Name == "changed" {
 		t.Fatal("caller changed the published route set")
@@ -184,7 +243,7 @@ func TestModelRouterRejectsDuplicateAndInvalidRegistrations(t *testing.T) {
 		t.Fatal("accepted an unbound model manager")
 	}
 	handler.Route = web.Route{Name: "legacy:list"}
-	for _, bad := range []viewset.Binding{{}, viewset.Bind(viewset.Standard(0), handler),
+	for _, bad := range []viewset.Binding{{}, viewset.Bind(viewset.Standard(0), handler), viewset.HeadOf(viewset.Destroy, handler),
 		viewset.Bind(viewset.Custom{Name: "nested", Path: "<int64:id>", Method: http.MethodGet}, handler), viewset.Bind(viewset.List, handler)} {
 		if _, err := viewset.Model(models.ArticleObjects, cfg, bad); err == nil {
 			t.Fatal("accepted invalid or independently routed action")
