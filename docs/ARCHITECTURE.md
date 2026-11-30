@@ -203,6 +203,8 @@ PostgreSQL은 detached intent 전체를 preflight와 완료 시 검증하고, SQ
 `sqlmigrate`는 정확히 한 migration의 의존 이력을 복원한다. 정방향은 적용 직전 상태에서 정의 순서로, `--backwards`는
 적용 직후 상태에서 역순으로 SQL을 만든다. `RunData`는 원래 연산 위치에 주석을 남기며, 역함수가 없는 작업을 만나면
 SQL 출력 전에 오류를 반환한다. `RunSQL`은 명시된 방향의 문장과 매개변수를 정의 해시에 묶는다. 실행기는 현재 연산 번호로 봉인된 문장 묶음을 요청하고, backend는 기존 트랜잭션과 값 바인딩을 사용한다. 미리보기는 같은 문장에서 backend의 값 리터럴을 사용한다. 내장 renderer는 DB 연결이나 적용 이력을 읽지 않는다. 실제 실행기는 backend capability와 현재 이력을 다시 검증한다.
+
+`SeparateDatabaseAndState`는 물리·상태 연산 목록과 순서를 같은 정의 해시에 포함한다. 관계의 생성·삭제 순서와 후속 데이터 함수의 역사 모델은 상태 연산을 따른다. 물리 연산은 자신의 임시 모델 상태에서 실행 계획을 만들고 기존 backend의 스키마 검사와 같은 revision 트랜잭션을 사용한다. 역적용은 그룹 직전 상태에서 물리 연산의 중간 단계를 복원한 뒤 역순으로 실행한다. [양방향의 상태 재구성](../migrations/separate.go)
 Backend renderer는 operation마다 ordered statement group을 반환한다. Root는 metadata-only의 빈 group과 필수 물리 SQL을
 구분하고 group 수·전체 statement 수·총 byte 한도를 검사한 뒤 flat SQL 목록으로 복사한다. Group의 일부가 잘못되거나 취소되면
 출력 전체가 실패한다. [SQL projection 계약](adr/0055-project-linked-deterministic-migration-sql-projection.md)을 따른다.
