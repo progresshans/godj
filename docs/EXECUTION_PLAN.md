@@ -141,10 +141,11 @@ K2는 provider·backend별 기능, T1은 tag/filter/확장 계약을 각각 열�
 
 #### M1 후속 PR
 
-초기 개발 기준을 통합한 `main`에서 [M1 작업](../work/0139-authored-migrations.md)을 다음 순서로 진행한다. 두 작업 모두 M1의 역사 상태와 적용 이력 계약을 따른다.
+초기 개발 기준을 통합한 `main`에서 [M1 작업](../work/0139-authored-migrations.md)을 다음 순서로 진행한다. 각 작업은 M1의 역사 상태와 적용 이력 계약을 따른다.
 
 1. **명시적 RunSQL.** [PR #20](https://github.com/progresshans/godj/pull/20)에서 통합했다. 기존 [definition](../migrations/definition/codec.go)과 [executor](../migrations/executor.go)에 매개변수를 가진 정방향 SQL, 명시한 역방향·무동작·비가역 처리를 연결한다. 채운 SQLite·PostgreSQL에서 적용·역적용 후 실제 행과 recorder revision을 대조하고, 중간 실패의 rollback과 재접속·재시도, 공개 `sqlmigrate --backwards` 출력을 검사한다.
-2. **SeparateDatabaseAndState.** 현재 작업은 첫 PR의 물리 SQL과 기존 역사 상태 연산을 함께 사용하는 사례에서 시작한다. [역사 상태](../migrations/history.go)와 [SQL 미리보기](../migrations/sql.go)가 각 연산을 정확히 한 번 반영하는지 검사한다. 양 DB의 실제 열·행·적용 이력과 다음 migration이 보는 상태를 비교하고 실패·복원·재실행의 결과를 확인한다. 두 PR 모두 [현행 CI](TESTING.md#원격-ci-실행-범위)를 적용한다.
+2. **SeparateDatabaseAndState.** [PR #21](https://github.com/progresshans/godj/pull/21)에서 DB에서 실행할 연산과 역사 상태에 반영할 연산을 분리했다. 채워진 양 DB의 열·행·적용 이력, 다음 데이터 함수의 모델과 역방향 SQL을 대조했다. [검증 근거](status/TEST_EVIDENCE.md#m1의-물리-변경과-역사-상태)
+3. **한 트랜잭션 안의 모델 변경과 데이터 사용.** 선언한 SQL이 열을 바꾼 직후의 카탈로그를 다음 모델·데이터 연산과 대조한다. 양방향의 중간 실패·취소, 재개방·재실행, 상태 전용 선언과 지연 외래 키를 검증한다. 이어서 수동 테이블 이름 변경 전후의 모델을 모두 읽는 사례를 해결하고 M1 수용 조건을 확인한다. [진행 상태](../work/0139-authored-migrations.md) · [현행 CI](TESTING.md#원격-ci-실행-범위)
 
 ### 공통 기능과 Realtime의 첫 사용
 
