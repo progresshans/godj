@@ -41,7 +41,9 @@ type labelUsageEnvelope struct {
 		Name string
 	}
 	Page           int64
-	PageSize       int64 `json:"page_size"`
+	PageSize       int64           `json:"page_size"`
+	PreviousPage   json.RawMessage `json:"previous_page"`
+	NextPage       json.RawMessage `json:"next_page"`
 	Usage          string
 	Factor         string
 	Delta          string
@@ -211,6 +213,16 @@ func verifyHelpdeskLabelUsage(t *testing.T, ctx context.Context, runtime *system
 				page := decode(client, fmt.Sprintf("?usage=%s&p=%d", usage, number))
 				start := min(len(filtered), (number-1)*20)
 				end := min(len(filtered), start+20)
+				var previous, next string
+				if number > 1 {
+					previous = fmt.Sprint(number - 1)
+				}
+				if end < len(filtered) {
+					next = fmt.Sprint(number + 1)
+				}
+				if string(page.PreviousPage) != previous || string(page.NextPage) != next {
+					t.Fatal("optional page links do not match the filtered category", number, string(page.PreviousPage), string(page.NextPage))
+				}
 				if page.Category.ID != category.ID || page.Category.Name != category.Name || page.Page != int64(number) || page.PageSize != 20 || page.Usage != usage || page.Factor != "1" || page.Delta != "0" || page.ElapsedFactor != "1" || page.ElapsedDivisor != "1" || page.Total != int64(len(filtered)) || page.Results == nil || !reflect.DeepEqual(page.Results, filtered[start:end]) {
 					t.Fatal("label usage differs", usage, number, page, filtered[start:end])
 				}

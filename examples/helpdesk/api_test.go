@@ -298,6 +298,14 @@ func assertHelpdeskOperationContracts(t *testing.T, document helpdeskDocument, r
 	if usage.Responses["200"].Content[api.JSONContentType].Schema.Ref != "#/components/schemas/LabelUsage" || len(usage.Parameters) != 6 || usage.Parameters[0].Name != "p" || usage.Parameters[1].Name != "usage" || usageSchema.AdditionalProperties || !slices.Equal(usageSchema.Required, []string{"category", "page", "page_size", "usage", "factor", "delta", "elapsed_factor", "elapsed_divisor", "total_labels", "results"}) {
 		t.Fatal("label usage operation lost closed page contract")
 	}
+	for _, bound := range []struct{ field, minimum, maximum string }{
+		{"previous_page", "1", "50000"}, {"next_page", "2", "50001"},
+	} {
+		property := usageSchema.Properties[bound.field]
+		if property.Type != "integer" || len(property.AnyOf) != 0 || string(property.Minimum) != bound.minimum || string(property.Maximum) != bound.maximum {
+			t.Fatal("optional label page has the wrong numeric domain", bound.field, property)
+		}
+	}
 	if string(usage.Parameters[0].Schema.Default) != "1" || string(usage.Parameters[1].Schema.Default) != `"all"` || string(usage.Parameters[1].Schema.Enum) != `["all","used","unused"]` || usage.Parameters[0].Schema.QueryInteger != "canonical-decimal" || usage.Parameters[1].Required || usage.Parameters[1].AllowEmptyValue {
 		t.Fatal("label usage query lost enum/default/omission")
 	}

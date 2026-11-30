@@ -44,6 +44,12 @@ type labelUsagePage struct {
 	found    bool
 }
 
+func (p labelUsagePage) hasPreviousPage() bool { return p.query.page > 1 }
+
+func (p labelUsagePage) hasNextPage() bool {
+	return p.query.page < labelUsageMaximumPage && int64(p.query.page)*labelUsagePageSize < p.labels.Total
+}
+
 func (a *Application) readLabelUsage(ctx context.Context, actor auth.Principal, input labelUsageQuery) (labelUsagePage, error) {
 	var zero labelUsagePage
 	if !actor.Authenticated() || !actor.Has(ViewLabel) || !actor.Has(ViewTicket) {

@@ -40,6 +40,15 @@ async (page) => {
     const response = await page.request.get(origin + "/api/labels/usage/");
     const value = await response.json();
     const row = value.results[0];
+    if (Object.hasOwn(value, "previous_page") || value.next_page !== 2) throw new Error("unexpected first label page numbers");
+    const last = await page.evaluate(async (next) => {
+        const response = await fetch("/api/labels/usage/?p=" + encodeURIComponent(next), {headers: {Accept: "application/json"}});
+        const data = await response.json();
+        return {status: response.status, page: data.page, previous: data.previous_page,
+            hasNext: Object.hasOwn(data, "next_page"), count: data.results.length};
+    }, value.next_page);
+    check(last.status === 200 && last.page === 2 && last.previous === 1 && !last.hasNext &&
+        last.count === 5, "browser follows only present label page numbers");
     check(response.status() === 200 && value.total_labels === 25 && value.page === 1 && value.page_size === 20 && value.usage === "all" && value.factor === "1" && value.delta === "0" && value.elapsed_factor === "1" && value.elapsed_divisor === "1" && value.results.length === 20 && row.id === 1 && row.total === 3 && row.open === 2 && row.closed === 1 && row.expected_cost_total === "0.3" && row.adjusted_cost_total === "0.3" && row.effort_average === 2 && row.elapsed_total === "00:00:00.000003" && row.adjusted_elapsed_total === "00:00:00.000003", "API label metrics and group total match");
     const emptyResponse = await page.request.get(origin + "/api/labels/usage/?usage=unused");
     const empty = await emptyResponse.json();
