@@ -112,6 +112,48 @@ func baseConfig(t *testing.T) endpoint.Config[struct{}, string] {
 	}
 }
 
+func TestRequiredResponseHeadersBelongToTheDeclaredSuccess(t *testing.T) {
+	config := baseConfig(t)
+	created := endpoint.Status{Code: http.StatusCreated, Description: "Created."}
+	config.Success = append(config.Success, created.WithHeader("Location", "Relative object URI.", true))
+	config.Handle = func(request *web.Request, _ auth.Principal, _ struct{}) (output.Prepared[string], error) {
+		status := http.StatusCreated
+		if request.HTTP().URL.RawQuery == "existing" {
+			status = http.StatusOK
+		}
+		prepared, err := config.Output.Prepare(request.Context(), status, "value")
+		if err != nil || request.HTTP().URL.RawQuery != "created" {
+			return prepared, err
+		}
+		return prepared.WithHeaders(http.Header{"Content-Type": {api.JSONContentType}, "location": {"/objects/1/"}})
+	}
+	item, err := endpoint.New(bearer(t, view), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := item.Operation()
+	if err != nil || len(op.Responses[1].Headers) != 1 || op.Responses[1].Headers[0].Name != "Location" {
+		t.Fatal("the header declaration was not captured", op.Responses, err)
+	}
+	op.Responses[1].Headers[0].Name = "Changed"
+	app := application(t, item, nil)
+	for query, status := range map[string]int{"existing": http.StatusOK, "created": http.StatusCreated, "missing": http.StatusInternalServerError} {
+		response := send(app, http.MethodGet, "/api/typed/?"+query, "", true)
+		if response.Code != status || query == "created" && response.Header().Get("Location") != "/objects/1/" {
+			t.Fatalf("%s returned %d %v", query, response.Code, response.Header())
+		}
+	}
+	config.Success = append(config.Success, (endpoint.Status{Code: http.StatusAccepted, Description: "Accepted."}).WithHeader("Content-Length", "Frame size.", true))
+	if _, err := endpoint.New(bearer(t, view), config); err == nil {
+		t.Fatal("advertised an application-owned framing header")
+	}
+	config.Success = config.Success[:2]
+	config.Errors = []endpoint.Status{(endpoint.Status{Code: http.StatusBadRequest, Description: "Invalid."}).WithHeader("X-Test", "Example.", true)}
+	if _, err := endpoint.New(bearer(t, view), config); err == nil {
+		t.Fatal("the JSON error envelope cannot produce application headers")
+	}
+}
+
 // This adapter tests startup capability and permission ownership only. Runtime
 // admission is exercised below with the actual Bearer and Session adapters.
 type startupAdapter struct {

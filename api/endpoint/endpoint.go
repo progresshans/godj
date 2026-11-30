@@ -26,6 +26,15 @@ import (
 type Status struct {
 	Code        int
 	Description string
+	headers     []openapi.Header
+}
+
+// WithHeader declares an application text header on this success status.
+// The handler supplies its value when preparing the response. The transport
+// owns message framing; the endpoint checks required application headers.
+func (status Status) WithHeader(name, description string, required bool) Status {
+	status.headers = append(slices.Clone(status.headers), openapi.Header{Name: name, Description: description, Required: required, Schema: openapi.String()})
+	return status
 }
 
 type Config[I, O any] struct {
@@ -98,12 +107,18 @@ func New[I, O any](authentication api.Authentication, config Config[I, O]) (Endp
 	if err := config.Admission.describe(&operation); err != nil {
 		return Endpoint{}, err
 	}
-	success, failures := make(map[int]bool, len(config.Success)), make(map[int]bool)
+	success, failures := make(map[int][]openapi.Header, len(config.Success)), make(map[int]bool)
 	for index, status := range config.Success {
-		if success[status.Code] {
+		if _, duplicate := success[status.Code]; duplicate {
 			return Endpoint{}, invalidIndex(index, "success statuses must be distinct")
 		}
-		response := openapi.Response{Status: status.Code, Description: status.Description}
+		response := openapi.Response{Status: status.Code, Description: status.Description, Headers: status.headers}
+		for _, header := range status.headers {
+			switch strings.ToLower(header.Name) {
+			case "content-length", "transfer-encoding", "trailer":
+				return Endpoint{}, invalidIndex(index, "the HTTP transport owns response framing")
+			}
+		}
 		if config.Output.IsNoContent() {
 			if status.Code != http.StatusNoContent {
 				return Endpoint{}, invalidIndex(index, "no-content success requires status 204")
@@ -114,7 +129,7 @@ func New[I, O any](authentication api.Authentication, config Config[I, O]) (Endp
 			}
 			response.ContentType, response.Schema = api.JSONContentType, config.Output.Schema()
 		}
-		success[status.Code] = true
+		success[status.Code] = status.headers
 		operation.Responses = append(operation.Responses, response)
 	}
 	errorSchema, err := openapi.Ref(openapi.ErrorSchemaName)
@@ -127,6 +142,9 @@ func New[I, O any](authentication api.Authentication, config Config[I, O]) (Endp
 	}
 	declaredErrors := make(map[int]bool, len(config.Errors))
 	for index, status := range config.Errors {
+		if len(status.headers) > 0 {
+			return Endpoint{}, invalidIndex(len(config.Success)+index, "the framework error envelope cannot supply application response headers")
+		}
 		if status.Code < 400 || status.Code >= 500 || declaredErrors[status.Code] {
 			return Endpoint{}, invalidIndex(len(config.Success)+index, "error must be a distinct client-error status")
 		}
@@ -199,8 +217,15 @@ func New[I, O any](authentication api.Authentication, config Config[I, O]) (Endp
 		if err != nil {
 			return web.Response{}, err
 		}
-		if !success[response.Status()] || !encoder.IsNoContent() && !jsonContentType(response.Header()) {
+		declarations, ok := success[response.Status()]
+		headers := response.Header()
+		if !ok || !encoder.IsNoContent() && !jsonContentType(headers) {
 			return web.Response{}, responseError("handler returned an undeclared status or representation", nil)
+		}
+		for _, declaration := range declarations {
+			if declaration.Required && len(headerValues(headers, declaration.Name)) == 0 {
+				return web.Response{}, responseError("handler omitted a required response header", nil)
+			}
 		}
 		return response, nil
 	}
@@ -223,6 +248,9 @@ func (endpoint Endpoint) Operation() (openapi.Operation, error) {
 	operation := endpoint.operation
 	operation.Parameters = slices.Clone(operation.Parameters)
 	operation.Responses = slices.Clone(operation.Responses)
+	for index := range operation.Responses {
+		operation.Responses[index].Headers = slices.Clone(operation.Responses[index].Headers)
+	}
 	operation.RequestBody = cloneBody(operation.RequestBody)
 	operation.AdditionalPermissions = slices.Clone(operation.AdditionalPermissions)
 	operation.AlternativePermissions = slices.Clone(operation.AlternativePermissions)
@@ -272,12 +300,17 @@ func cloneBody(body *openapi.RequestBody) *openapi.RequestBody {
 	return &copy
 }
 
-func jsonContentType(header http.Header) bool {
+func headerValues(header http.Header, field string) []string {
 	var values []string
 	for name, entries := range header {
-		if strings.EqualFold(name, "Content-Type") {
+		if strings.EqualFold(name, field) {
 			values = append(values, entries...)
 		}
 	}
+	return values
+}
+
+func jsonContentType(header http.Header) bool {
+	values := headerValues(header, "Content-Type")
 	return len(values) == 1 && values[0] == api.JSONContentType
 }

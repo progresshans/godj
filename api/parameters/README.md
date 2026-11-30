@@ -71,6 +71,12 @@ Present 빈 값은 기본값을 사용하지 않는다. 이름은 고정 catalog
 Helpdesk의 요약 HTML/API와 Label·티켓–Label API 목록이 query의 첫 소비자다.
 서비스 보고서 상태 조회의 `comparison`은 `StringChoices("all", "same", "different")`와 기본값 `all`을 사용한다.
 
+### 모델 목록의 필터 오류
+
+`NewFilterQuery`는 같은 typed 필드와 setter로 목록 필터를 만든다. UTF-8 이름과 값을 `&`로 나누고 percent escape를 해석한다. 리터럴 세미콜론은 값의 일부이며 잘못된 escape와 NUL은 전체 입력 오류다. 등록하지 않은 이름은 정렬해서 이름별로 한 번씩 `unknown`으로 반환한다. 알려진 필드의 중복과 값 오류는 선언 순서로 검사하며, 모두 통과해야 DTO에 값을 넣는다. [코드와 회귀 검사](query_test.go)
+
+Article은 검색 길이에 `WithInvalidCode("max_length", ...)`, 정렬 선택에 `invalid_choice`를 지정한다. 페이지 번호의 유효 범위와 존재하지 않는 페이지의 404는 목록 endpoint가 처리한다. Helpdesk는 `WithNonFieldErrors()`로 같은 parser의 실패를 기존 `__all__/invalid` 응답에 연결한다. [Article 필터](../../examples/article/apiapp/query.go) · [Helpdesk 목록](../../examples/helpdesk/labels_api.go)
+
 ## Header
 
 `Header[T]`는 application이 소유한 field 하나를 같은 scalar·presence 선언으로 읽는다.

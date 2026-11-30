@@ -114,6 +114,8 @@ NoContent의 기본 header는 비어 있으며 resource metadata는 허용하고
 Endpoint가 commit 뒤 getter를 다시 실행하지 않는다. Handler는 취소·불확실한 결과를 Go 오류로 반환하고,
 endpoint는 오류와 함께 온 준비 응답을 버린다. 반면 handler가 nil 오류로 확정한 준비 결과는 그 뒤의 context 취소만으로
 실패로 바꾸지 않는다. 이 경계가 이미 확인된 commit을 재시도할 쓰기로 오인하는 일을 막는다.
+성공 상태에 `status.WithHeader("Location", "Relative object URI.", true)`를 사용하면 해당 상태의 텍스트 헤더가 OpenAPI에 게시된다. 쓰기 handler는 상대 주소와 헤더를 트랜잭션 안에서 준비한 뒤 커밋 결과를 확인한다. 필수 헤더의 존재 여부는 실제 응답 상태별로 검사한다. HTTP 프레이밍은 전송 계층이 담당한다. [Article 생성](../../examples/article/apiapp/model_actions.go) · [헤더 검사](endpoint_test.go)
+
 예상한 client 거부만 `endpoint.Reject(status, code, diagnostics)`로 반환하며 그 상태는 `Errors`에 선언해야 한다.
 이 오류를 직접 반환할 때만 client 응답으로 처리한다. Wrapped/joined 오류를 내부에서 찾아 4xx로 바꾸지 않으므로
 rollback 실패·불확실한 transaction 결과가 일반 입력 오류로 바뀌지 않는다. 원 Go 오류는 내부에서 보존하고 HTTP 오류 처리는
