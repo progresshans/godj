@@ -18,23 +18,22 @@ import (
 	"github.com/progresshans/godj/serializers"
 )
 
-func (a *Application) initLabels() error {
+func (a *Application) initLabels() (serializers.ModelEncoder[models.Label], error) {
 	descriptor := models.LabelDescriptor{}
 	metadata := descriptor.Metadata()
 	inputSpec, err := serializers.FromModel(metadata, serializers.ModelField{Name: "name"})
 	if err != nil {
-		return err
+		return serializers.ModelEncoder[models.Label]{}, err
 	}
 	a.labelInput, err = prepareLabelAPIInput(a.resources.label, inputSpec)
 	if err != nil {
-		return err
+		return serializers.ModelEncoder[models.Label]{}, err
 	}
-	a.labelOutput, err = serializers.FromModel(metadata, serializers.ModelField{Name: "id"}, serializers.ModelField{Name: "name"}, serializers.ModelField{Name: "category", ReadOnly: true})
+	response, err := serializers.FromModel(metadata, serializers.ModelField{Name: "id"}, serializers.ModelField{Name: "name"}, serializers.ModelField{Name: "category", ReadOnly: true})
 	if err != nil {
-		return err
+		return serializers.ModelEncoder[models.Label]{}, err
 	}
-	a.labelEncoder, err = serializers.NewModelEncoder(a.labelOutput, metadata, descriptor.WriteFieldValue)
-	return err
+	return serializers.NewModelEncoder(response, metadata, descriptor.WriteFieldValue)
 }
 
 func (a *Application) registerLabels(builder *admin.Builder) error {
