@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/progresshans/godj/admin"
+	"github.com/progresshans/godj/api"
 	apisessionauth "github.com/progresshans/godj/api/sessionauth"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/db"
@@ -63,6 +64,18 @@ type configState struct {
 	allowLoopbackAuthentication bool
 	passwordValidators          []accountmodel.PasswordValidator[models.User]
 	passwordReset               *passwordResetConfiguration
+	articleOptions              []apiapp.Option
+}
+
+// WithArticleCreationThrottle shares the creation budget across every Article
+// mount and any other runtime configured with the same quota.
+func (config Config) WithArticleCreationThrottle(quota api.AccountThrottle) Config {
+	var configured configState
+	if config.state != nil {
+		configured = *config.state
+	}
+	configured.articleOptions = []apiapp.Option{apiapp.WithCreationThrottle(quota)}
+	return Config{state: &configured}
 }
 
 type passwordResetConfiguration struct {
@@ -298,7 +311,7 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	}
 	// API writes deliberately use the durable runtime backend without the Admin
 	// mutation hook, so they persist Articles but do not synthesize Admin audit.
-	articleAPI, err := apiapp.NewSelected(configured.backend, runtime.Credentials(), auth.PrincipalAuthorizer{}, apiRuntime)
+	articleAPI, err := apiapp.NewSelected(configured.backend, runtime.Credentials(), auth.PrincipalAuthorizer{}, apiRuntime, configured.articleOptions...)
 	if err != nil {
 		return nil, fmt.Errorf("article site application: Article API: %w", err)
 	}
