@@ -3,6 +3,38 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 브라우저 SDK의 빈 npm 캐시 검증
+
+[PR #25](https://github.com/progresshans/godj/pull/25)의 제출 `c239c939`에서 Linux 일반 통합 작업이 실패했다. Node 22.23.5가 SDK tarball을 만든 뒤 독립 앱에 오프라인 설치할 때 `jsonc-parser`의 레지스트리 메타데이터를 찾지 못했다. 이 실행은 브라우저 검증을 통과하지 못했다. [실패한 작업](https://github.com/progresshans/godj/actions/runs/46505129603/job/142153352215) · [패키징 로그 원본](https://github.com/progresshans/godj/actions/runs/46505129603/artifacts/15419859579)
+
+Apple Silicon에서 Node 22.12.0/npm 10.9.0과 Node 24.11.1/npm 11.6.2 각각 빈 캐시에 잠긴 도구를 준비했다. 두 환경에서 기존 검증기는 같은 오류를 냈다. 수정한 검증기는 SDK 잠금 파일의 런타임 tarball 주소와 무결성 값을 독립 앱의 잠금 파일에 전달했다. npm은 패키지 본문에서 의존성을 찾아 오프라인 설치했고 아홉 연산과 전송 검사 여덟 개를 포함한 독립 번들을 만들었다. 설치한 두 tarball의 SHA-256은 `aac69ec83b62f8c874da2094f0269bc8825d3ce363ae939c5d9c5baf958eb9e0`였다. tarball의 런타임 의존성 선언을 뺀 대조군은 두 환경에서 모두 실행에 실패했다. [패키징 검증기](../../api/openapi/typescript/verify-client.mjs) · [SDK 잠금 파일](../../examples/helpdesk/browser-client/package-lock.json)
+
+## A2 선택적 응답의 main 통합
+
+Helpdesk의 선택적 필드와 네이티브 소비자를 [PR #24](https://github.com/progresshans/godj/pull/24)로 통합했다.
+
+커밋 `97cc4a55`, 체크아웃 `f5c29e01`, 트리 `e768810a084e`의 pr 검사 131개가 통과했다. Linux 124개와 macOS 7개였고, 실제 경과 시간은 1시간 12분 35초, 러너 점유 시간 합은 38시간 41분 40초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46477560809)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 111개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15406952722) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15408847278) · [Chromium](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15406057950) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46477560809/artifacts/15411507703)
+
+커밋 `5ff58325`, 체크아웃 `5ff58325`, 트리 `e768810a084e`의 full 검사 140개가 통과했다. Linux 124개와 macOS 16개였고, 실제 경과 시간은 1시간 15분 37초, 러너 점유 시간 합은 41시간 18분 14초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46490984722)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 111개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15413425378) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15413659959) · [Chromium](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15411228950) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46490984722/artifacts/15419468185)
+
+## A2의 브라우저 클라이언트로 레이블 쓰기
+
+Apple Silicon의 깨끗한 커밋 `168aabd2`에서 CI와 같은 Helpdesk 브라우저 검증기를 실행했다. Go 1.26.5로 fixture를 컴파일하고, 실행 중인 앱의 OpenAPI로 아홉 연산의 ES 모듈·타입 선언을 생성했다. 독립 앱에 설치한 tarball은 11,919바이트였고 SHA-256은 `aac69ec83b62f8c874da2094f0269bc8825d3ce363ae939c5d9c5baf958eb9e0`였다. Node 24.11.1·TypeScript 5.9.3에서 strict 타입 확인과 전송 검사 8개가 통과했다. 생성기 테스트는 실제 loopback HTTP 서버에서 양쪽 int64 경계, 배열의 null, 음의 0이 전송된 원문도 대조했다. [설치와 빌드](../../api/openapi/typescript/verify-client.mjs) · [전송 검사](../../api/openapi/typescript/generator.test.mjs)
+
+Chromium 155.0.8059.12에서 독립 앱의 읽기 8개와 기존 읽기 화면의 237개 검사를 실행했다. 읽기 DB의 스냅샷을 대조하고 서버를 닫은 뒤 새 DB·새 세션에서 쓰기 10개를 확인했다. 잘못된 CSRF와 빈 이름은 403·400이었다. 생성한 ID 3을 PATCH·PUT·삭제하고 다시 조회해 404를 받았다. 확보 명령은 기존 레이블에 200, 새 ID 4에 201을 반환했다. 다시 연 SQLite에는 기존 레이블 두 개와 ID 4만 있었고, 해당 계정·도메인 소유의 add 감사 기록이 한 개였다. [브라우저 호출](../../examples/helpdesk/testdata/browser/typescript_consumer.ts) · [새 DB 연결](../../examples/helpdesk/testdata/browser/client.go)
+
+초기 브라우저 실행에서는 실제 204 응답에도 빈 스트림이 존재해 클라이언트가 성공한 삭제를 오류로 보고했다. 응답 바이트가 0인지 검사하도록 수정하고 두 DB를 새로 만들어 재실행했다. 최종 receipt의 파일 해시 48개, Git 트리 `565de5fd842426184986bcb88fd8b602180a3bfa`, 실제 문서·패키지·번들을 대조했다. receipt SHA-256은 `57f581c0768ca2cf9c507149a51974c1553b499d5326f0af4b0b19d791790a4a`다. Linux Hosted 검증과 이 변경의 main 통합은 대기 중이다. [검증기](../../scripts/ci/helpdesk_browser.py)
+
+## A2의 TypeScript 읽기 클라이언트
+
+Apple Silicon의 Node 24.11.1·npm 11.6.2에서 `1bd1ad89`의 Helpdesk OpenAPI 스냅샷으로 두 읽기 연산을 생성했다. 생성기의 정수 한계 보존, 결정성, 잘못된 문서에서 기존 파일 보존 검사가 통과했다. TypeScript 5.9.3으로 패키지를 컴파일하고 7,846바이트 tarball을 독립 앱에 오프라인 설치했다. 설치한 패키지와 배포 파일의 SHA-256이 일치했고, strict 타입 확인, 브라우저 번들 빌드, 여섯 응답·요청 검사가 통과했다. 응답 검사에는 int64 양 끝, 생략과 null, Decimal의 자릿수·지수 경계, 정규 Duration, 잘린 UTF-8과 취소가 포함된다. [패키지 검증](../../api/openapi/typescript/verify-client.mjs) · [실행한 응답 검사](../../examples/helpdesk/testdata/browser/typescript_wire.mjs)
+
+스냅샷의 SHA-256은 `b62ad88b0696d7325f0797c72a917740f4e2967ee6b7b6243cbeb6cf3375682d`, 설치한 tarball은 `ba567af39df51e637232a82a98f02dcff108727183000a61e5da6be168015eec`다. 실제 Helpdesk 세션·DB로 실행하는 Chromium 검증과 이 변경의 Hosted 결과는 대기 중이다. [브라우저 호출](../../examples/helpdesk/testdata/browser/typescript_probe.js) · [실제 소비자](../../examples/helpdesk/testdata/browser/typescript_consumer.ts)
+
 ## A2의 선택적 응답 필드
 
 Apple Silicon에서 구현 커밋 `18ef026f`의 Go 1.26.5 테스트 4개를 실행했다. 생략·명시적 null·빈 값·거짓·정수 경계, 제외한 getter의 미실행, 동시 요청의 독립성과 오류·취소 시 응답 처리를 확인했다. CPython 3.14.10, Django 6.1, DRF 3.18.0에서 관측기를 다시 실행해 저장된 세 응답 원문과 의존성 소스 해시를 대조했다. Go JSON 실행 로그의 SHA-256은 `858999c9a8c174efa6554ef2814dffe2a0fc9dac1210d12c8cb77e1a89ffbbbd`다. [출력 검사](../../api/output/optional_test.go) · [직렬화 경계](../../serializers/filtered_projection_test.go) · [DRF 원본](../../api/output/testdata/field-presence-drf318.json)

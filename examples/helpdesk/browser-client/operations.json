@@ -1,0 +1,11 @@
+[
+  "helpdesk:label-usage",
+  "helpdesk:ticket-summary",
+  "helpdesk:label-list",
+  "helpdesk:label-detail",
+  "helpdesk:label-create",
+  "helpdesk:label-ensure",
+  "helpdesk:label-patch",
+  "helpdesk:label-update",
+  "helpdesk:label-delete"
+]

@@ -1,0 +1,324 @@
+import { parseTree, type Node as JSONNode, type ParseError } from "jsonc-parser";
+
+type Shape =
+  | { kind: "ref"; name: string }
+  | { kind: "nullable"; item: Shape }
+  | { kind: "object"; fields: Record<string, Shape>; required: string[] }
+  | { kind: "array"; item: Shape; minItems?: number; maxItems?: number }
+  | { kind: "int64" | "double"; minimum?: string; maximum?: string }
+  | { kind: "string"; enum?: string[]; pattern?: string; minLength?: number; maxLength?: number; "x-godj-max-bytes"?: number; noNul?: boolean;
+      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean }
+  | { kind: "boolean" | "null" };
+
+type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
+type OperationInput = { path?: object; query?: object; body?: unknown; csrfToken?: string };
+type Route = {
+  method: "get" | "post" | "patch" | "put" | "delete";
+  pathParameters: Record<string, Shape>;
+  csrfHeader?: string;
+  request?: { required: boolean; shape: Shape };
+  path: string;
+  query: Record<string, QueryField>;
+  responses: Record<string, { media: string; body: Shape } | { media: null }>;
+};
+type ClientContract = { operations: Record<string, Route>; models: Record<string, Shape> };
+export type ClientOptions = {
+  baseURL?: string | URL;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+  maxResponseBytes?: number;
+  maxRequestBytes?: number;
+};
+export type ClientResponse<R> = {
+  [S in keyof R & number]: {
+    status: S;
+    headers: Headers;
+    body: R[S] extends { content: infer C } ? C[keyof C] : undefined;
+  }
+}[keyof R & number];
+
+const minimumInt64 = -(1n << 63n);
+const maximumInt64 = (1n << 63n) - 1n;
+const utf8 = new TextEncoder();
+
+function wireError(path: string, expected: string): never {
+  throw new TypeError(`Invalid API value at ${path}: expected ${expected}`);
+}
+
+function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, path: string) {
+  if (/[\uD800-\uDFFF]/u.test(value)) return wireError(path, "Unicode scalar values");
+  if (schema.enum && !schema.enum.includes(value)) return wireError(path, "a declared string value");
+  if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) return wireError(path, "the declared string pattern");
+  if (schema.minLength !== undefined || schema.maxLength !== undefined) {
+    const length = Array.from(value).length;
+    if (length < (schema.minLength ?? 0) || length > (schema.maxLength ?? Infinity)) return wireError(path, "the declared string length");
+  }
+  if (schema.noNul && value.includes("\0")) return wireError(path, "a string without NUL");
+  const bytes = schema["x-godj-max-bytes"];
+  if (bytes !== undefined && utf8.encode(value).length > bytes) return wireError(path, "the declared byte length");
+  if (schema.decimal) {
+    const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
+    const digits = whole! + fraction;
+    const first = digits.search(/[1-9]/);
+    if (first >= 0) {
+      const exponent = whole!.length - first - 1;
+      const significant = digits.slice(first).replace(/0+$/, "").length;
+      if (significant > schema.decimal.digits || exponent < schema.decimal.minExponent || exponent > schema.decimal.maxExponent) {
+        return wireError(path, "the declared exact decimal range");
+      }
+    }
+  }
+  if (schema.duration && value.endsWith(".000000")) return wireError(path, "a normalized duration");
+  return value;
+}
+
+type Bounds = { minimum?: string; maximum?: string };
+
+function checkInt64(n: bigint, bounds: Bounds, path: string) {
+  if (n < minimumInt64 || n > maximumInt64 || (bounds.minimum !== undefined && n < BigInt(bounds.minimum)) ||
+      (bounds.maximum !== undefined && n > BigInt(bounds.maximum))) return wireError(path, "the declared int64 range");
+  return n;
+}
+
+function checkDouble(n: number, bounds: Bounds, path: string) {
+  if (!Number.isFinite(n) || (bounds.minimum !== undefined && n < Number(bounds.minimum)) ||
+      (bounds.maximum !== undefined && n > Number(bounds.maximum))) return wireError(path, "a finite number in range");
+  return n;
+}
+
+function decodeValue(node: JSONNode, schema: Shape, models: ClientContract["models"], text: string, path: string): unknown {
+  switch (schema.kind) {
+    case "ref":
+      return decodeValue(node, models[schema.name]!, models, text, path);
+    case "nullable":
+      return node.type === "null" ? null : decodeValue(node, schema.item, models, text, path);
+    case "null":
+      return node.type === "null" ? null : wireError(path, "null");
+    case "boolean":
+      return node.type === "boolean" ? node.value : wireError(path, "boolean");
+    case "string": {
+      if (node.type !== "string") return wireError(path, "string");
+      const value: string = node.value;
+      return checkString(value, schema, path);
+    }
+    case "int64": {
+      if (node.type !== "number" || node.length > 20) return wireError(path, "an int64 token");
+      const token = text.slice(node.offset, node.offset + node.length);
+      if (!/^-?(?:0|[1-9][0-9]*)$/.test(token)) return wireError(path, "an int64 token");
+      return checkInt64(BigInt(token), schema, path);
+    }
+    case "double":
+      return node.type === "number" ? checkDouble(node.value, schema, path) : wireError(path, "a JSON number");
+    case "array": {
+      const items = node.children ?? [];
+      if (node.type !== "array" || items.length < (schema.minItems ?? 0) || items.length > (schema.maxItems ?? Infinity)) {
+        return wireError(path, "an array of the declared length");
+      }
+      return items.map((item, index) => decodeValue(item, schema.item, models, text, `${path}[${index}]`));
+    }
+    case "object": {
+      if (node.type !== "object") return wireError(path, "an object");
+      const fields = new Map<string, unknown>();
+      for (const property of node.children ?? []) {
+        const [name, child] = property.children!;
+        const key: string = name!.value;
+        if (fields.has(key) || !Object.hasOwn(schema.fields, key)) return wireError(path, "unique declared properties");
+        fields.set(key, decodeValue(child!, schema.fields[key]!, models, text, `${path}.${key}`));
+      }
+      for (const key of schema.required) {
+        if (!fields.has(key)) return wireError(path, `required property ${key}`);
+      }
+      return Object.fromEntries(fields);
+    }
+  }
+}
+
+async function readText(response: Response, maximum: number): Promise<string> {
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const chunks: string[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maximum) {
+        if (maximum === 0) throw new TypeError("Unexpected bytes in a no-content response");
+        throw new RangeError("API response exceeds maxResponseBytes");
+      }
+      chunks.push(decoder.decode(value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+
+function record(value: unknown, path: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return wireError(path, "an object");
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return wireError(path, "a plain object");
+  return value as Record<string, unknown>;
+}
+
+function byteLimit(limit: number | undefined, option: string) {
+  const bytes = limit ?? (1 << 20);
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > (8 << 20)) throw new RangeError("Invalid " + option);
+  return bytes;
+}
+
+// JSON.stringify cannot emit a bigint as a JSON number. Write numeric tokens
+// directly and let the same schema enforce both input and output value domains.
+function encodeBody(value: unknown, schema: Shape, models: ClientContract["models"], limit: number) {
+  const parts: string[] = [];
+  let remaining = limit;
+  function append(text: string) {
+    const bytes = text.length > remaining ? Infinity : utf8.encode(text).byteLength;
+    if (bytes > remaining) throw new RangeError("API request exceeds maxRequestBytes");
+    remaining -= bytes;
+    parts.push(text);
+  }
+  function write(item: unknown, field: Shape, path: string): void {
+    switch (field.kind) {
+      case "ref":
+        return write(item, models[field.name]!, path);
+      case "nullable":
+        return item === null ? append("null") : write(item, field.item, path);
+      case "null":
+        return item === null ? append("null") : wireError(path, "null");
+      case "boolean":
+        return typeof item === "boolean" ? append(String(item)) : wireError(path, "boolean");
+      case "int64":
+        return typeof item === "bigint" ? append(String(checkInt64(item, field, path))) : wireError(path, "int64 as bigint");
+      case "double":
+        if (typeof item !== "number") return wireError(path, "number");
+        checkDouble(item, field, path);
+        return append(Object.is(item, -0) ? "-0" : String(item));
+      case "string":
+        if (typeof item !== "string") return wireError(path, "string");
+        if (item.length > remaining) throw new RangeError("API request exceeds maxRequestBytes");
+        return append(JSON.stringify(checkString(item, field, path)));
+      case "array":
+        if (!Array.isArray(item) || item.length < (field.minItems ?? 0) || item.length > (field.maxItems ?? Infinity)) {
+          return wireError(path, "an array of the declared length");
+        }
+        append("[");
+        for (let i = 0; i < item.length; i++) {
+          if (i) append(",");
+          write(item[i], field.item, path + "[" + i + "]");
+        }
+        return append("]");
+      case "object": {
+        const object = record(item, path);
+        for (const key of field.required) if (!Object.hasOwn(object, key)) return wireError(path, "required property " + key);
+        append("{");
+        let first = true;
+        for (const key of Object.keys(object)) {
+          if (!Object.hasOwn(field.fields, key)) return wireError(path, "declared properties");
+          if (!first) append(",");
+          first = false;
+          append(JSON.stringify(key));
+          append(":");
+          write(object[key], field.fields[key]!, path + "." + key);
+        }
+        return append("}");
+      }
+    }
+  }
+  write(value, schema, "body");
+  return parts.join("");
+}
+
+function requestURL(route: Route, input: OperationInput, base: string | URL | undefined) {
+  const path = record(input.path === undefined ? {} : input.path, "path");
+  if (Object.keys(path).some(key => !Object.hasOwn(route.pathParameters, key))) return wireError("path", "declared parameters");
+  const resource = route.path.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, key: string) => {
+    const segment = Object.hasOwn(path, key) ? path[key] : undefined;
+    const field = route.pathParameters[key]!;
+    if (field.kind === "int64" && typeof segment === "bigint") return String(checkInt64(segment, field, "path." + key));
+    if (field.kind === "string" && typeof segment === "string" && segment !== "" && segment !== "." && segment !== ".." && !/[/\\\0]/.test(segment)) {
+      return encodeURIComponent(checkString(segment, field, "path." + key));
+    }
+    return wireError("path." + key, "a valid " + field.kind + " segment");
+  });
+  const origin = base ?? globalThis.location?.origin;
+  if (!origin) throw new TypeError("A baseURL is required outside a browser");
+  const url = new URL(resource, origin);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
+      (globalThis.location && url.origin !== globalThis.location.origin)) throw new TypeError("Expected a same-origin API URL");
+  const query = record(input.query === undefined ? {} : input.query, "query");
+  for (const [key, field] of Object.entries(route.query)) {
+    if (field.required && (!Object.hasOwn(query, key) || query[key] === undefined)) return wireError("query", "required parameter " + key);
+  }
+  for (const [key, value] of Object.entries(query)) {
+    if (!Object.hasOwn(route.query, key)) return wireError("query", "declared parameters");
+    if (value === undefined) continue;
+    const kind = route.query[key]!.kind;
+    if (kind === "int64") {
+      if (typeof value !== "bigint") return wireError("query." + key, "int64 as bigint");
+      checkInt64(value, {}, "query." + key);
+    } else if (typeof value !== kind) {
+      return wireError("query." + key, kind);
+    } else if (typeof value === "string") {
+      checkString(value, { kind: "string" }, "query." + key);
+    }
+    url.searchParams.set(key, String(value));
+  }
+  return url;
+}
+
+async function sendRequest(contract: ClientContract, operation: string, input: OperationInput, options: ClientOptions) {
+  if (!Object.hasOwn(contract.operations, operation)) throw new TypeError("Unknown API operation");
+  if (Object.keys(record(input, "input")).some(key => !["path", "query", "body", "csrfToken"].includes(key))) {
+    return wireError("input", "declared arguments");
+  }
+  options.signal?.throwIfAborted();
+  const route = contract.operations[operation]!;
+  const url = requestURL(route, input, options.baseURL);
+  const headers = new Headers({ Accept: "application/json" });
+  if (route.csrfHeader) {
+    if (!Object.hasOwn(input, "csrfToken") || typeof input.csrfToken !== "string" || !input.csrfToken.trim()) {
+      return wireError("csrfToken", "the token from an authenticated safe response");
+    }
+    headers.set(route.csrfHeader, input.csrfToken);
+  } else if (Object.hasOwn(input, "csrfToken")) {
+    return wireError("input", "no CSRF token for this operation");
+  }
+  let body: string | null = null;
+  const requestLimit = byteLimit(options.maxRequestBytes, "maxRequestBytes");
+  if (Object.hasOwn(input, "body")) {
+    if (!route.request) return wireError("input", "no body for this operation");
+    body = encodeBody(input.body, route.request.shape, contract.models, requestLimit);
+    headers.set("Content-Type", "application/json");
+  } else if (route.request?.required) {
+    return wireError("input", "required request body");
+  }
+  const maximum = byteLimit(options.maxResponseBytes, "maxResponseBytes");
+  const send = options.fetch ?? globalThis.fetch;
+  const response = await send(url, { method: route.method.toUpperCase(), headers, body,
+    credentials: "same-origin", redirect: "error", signal: options.signal ?? null });
+  const declared = route.responses[response.status];
+  if (declared?.media === null) {
+    // Chromium can expose an empty ReadableStream on a network 204.
+    await readText(response, 0);
+    return { status: response.status, headers: response.headers, body: undefined };
+  }
+  if (!declared || !declared.media || response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== declared.media) {
+    await response.body?.cancel();
+    throw new TypeError("Undeclared API response for " + operation + " (" + response.status + ")");
+  }
+  const text = await readText(response, maximum);
+  const errors: ParseError[] = [];
+  const node = declared.media === "application/json"
+    ? parseTree(text, errors, { disallowComments: true, allowTrailingComma: false })
+    : { type: "string" as const, value: text, offset: 0, length: text.length };
+  if (!node || errors.length) return wireError("response", "JSON");
+  return { status: response.status, headers: response.headers, body: decodeValue(node, declared.body, contract.models, text, "response") };
+}

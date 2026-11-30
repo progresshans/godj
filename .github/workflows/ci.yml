@@ -414,6 +414,11 @@ jobs:
           mkdir "$browser_tools"
           cp examples/helpdesk/testdata/browser/tools/package.json examples/helpdesk/testdata/browser/tools/package-lock.json "$browser_tools/"
           npm ci --prefix "$browser_tools" --ignore-scripts --no-audit --no-fund
+          typescript_tools="$RUNNER_TEMP/godj-typescript-tools"
+          mkdir "$typescript_tools"
+          cp api/openapi/typescript/{package.json,package-lock.json,generate.mjs,read-contract.mjs,runtime.ts,verify-client.mjs,generator.test.mjs} "$typescript_tools/"
+          npm ci --prefix "$typescript_tools" --ignore-scripts --no-audit --no-fund
+          npm test --prefix "$typescript_tools"
           node "$browser_tools/node_modules/playwright/cli.js" install --with-deps chromium
 
       - name: Run isolated Helpdesk summary browser
@@ -422,6 +427,7 @@ jobs:
         run: |
           python3 scripts/ci/helpdesk_browser.py \
             --node-tools "${RUNNER_TEMP}/helpdesk-browser-tools" \
+            --typescript-tools "${RUNNER_TEMP}/godj-typescript-tools" \
             --output-dir "${RUNNER_TEMP}/helpdesk-summary/output/playwright"
 
       - name: Publish Helpdesk browser evidence

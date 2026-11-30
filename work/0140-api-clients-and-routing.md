@@ -18,4 +18,12 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 | 요청 제한과 버전 | 동시 요청, 같은 자원에 이르는 경로와 버전 선택이 정책을 일관되게 적용하는지 검사한다. 제한이 걸렸을 때 상태·헤더·오류를 생성 클라이언트에서도 읽는다. |
 | Browsable API와 문서 UI | 브라우저가 게시된 버전의 문서를 읽고 실제 읽기·쓰기 요청을 보낸다. 계정·객체 권한과 CSRF에 따른 성공·거절을 일반 API와 대조한다. |
 
-첫 변경의 통합 뒤에는 브라우저 TypeScript 소비자가 실제 API에서 페이지 번호와 정확한 정수를 읽는 경로를 진행한다. 일반 JavaScript 탐색 기록과 TypeScript 패키지를 통해 실행한 결과를 각각 기록한다.
+선택적 응답은 main `5ff58325`에서 SQLite·PostgreSQL의 인증된 페이지, 세 모드의 생성 Go 클라이언트와 Chromium의 필드 생략 검사를 통과했다. [PR 및 main 원본](../docs/status/TEST_EVIDENCE.md#a2-선택적-응답의-main-통합)
+
+## TypeScript 패키지에서 실제 API 사용
+
+개발자는 애플리케이션이 게시한 문서에서 필요한 operation ID를 선택하고, 생성한 ES 모듈과 타입 선언을 패키징한다. [Helpdesk 예제](../examples/helpdesk/browser-client/README.md)의 독립 앱은 로그인한 세션으로 레이블 두 페이지를 읽고 집계가 없는 필드의 null과 생략된 페이지 번호를 구분한다. 티켓 요약의 양쪽 int64 경계는 JSON 숫자의 원래 자릿수에서 읽는다. [초기 읽기 패키지 검증](../docs/status/TEST_EVIDENCE.md#a2의-typescript-읽기-클라이언트)
+
+쓰기 소비자는 레이블을 생성·조회·수정·삭제하고 확보 명령의 200과 201을 구분한다. OpenAPI의 세션·CSRF 선언으로 요청 헤더를 결정하며 ID와 JSON 정수의 원래 자릿수를 보존한다. 기존 Linux normal 통합 작업이 읽기 DB를 검증하고 종료한 다음 동일한 번들을 새 쓰기 DB에서 실행한다. 런타임의 감사 정책에 따라 새로 확보한 레이블의 add 기록을 다시 연 연결에서 확인한다. [사용 예와 연산](../examples/helpdesk/browser-client/README.md) · [로컬 Chromium과 SQLite 실행](../docs/status/TEST_EVIDENCE.md#a2의-브라우저-클라이언트로-레이블-쓰기)
+
+이어지는 A2 요구는 모델 viewset과 업무 라우팅, 요청 제한·버전 선택, browsable API와 문서 UI다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
