@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 생성기를 외부 프로젝트에 설치
+
+Apple Silicon 커밋 `54162dfd`에서 Node 22.12.0/npm 10.9.0과 Node 24.11.1/npm 11.6.2로 생성기를 각각 패키징했다. 두 tarball은 12,290바이트였고 SHA-256은 `073ff272ccf93909462972d6536b5b7ac08ae18f310fccf2bca6ce856834c2e2`로 일치했다. 실제 npm 실행 파일을 외부 프로젝트에 개발 의존성으로 설치했다. 생성기와 타입 판독기, 런타임 소스, 사용 설명과 manifest를 담았다. 이전 `e3a6ff24`에서 검사한 tarball은 개발 검증 파일을 포함해 15,756바이트였다. [설치와 사용법](../../api/openapi/typescript/README.md#외부-typescript-프로젝트에서-사용) · [독립 설치 검사](../../api/openapi/typescript/verify-generator-package.mjs)
+
+Chromium이 사용한 Helpdesk 문서로 아홉 연산을 명령줄에 직접 전달했고 Article v2 문서는 네 연산을 파일로 지정했다. 두 환경 모두 저장된 SDK 소스와 출력 바이트가 일치했다. 존재하지 않는 연산을 지정한 명령은 종료 코드 1을 반환하고 이전 출력을 보존했다. 두 SDK를 strict 타입으로 컴파일한 뒤 `npm prune --omit=dev`로 생성기를 제거했다. 배포 프로젝트에는 jsonc-parser 3.3.1이 남았고 두 ES 모듈의 request 함수를 실제로 로드했다. 독립 설치·생성·배포 확인은 각각 3.819초와 2.906초였다. [검증에 사용한 문서](../../api/openapi/consumertest/testdata/client/specs/) · [잠긴 런타임 설치](../../api/openapi/typescript/packaging.mjs)
+
+같은 커밋에서 Helpdesk와 Article의 실제 Chromium·SQLite 검사도 다시 통과했다. Helpdesk는 문서 37개 연산·객체 범위와 쓰기 13건, 설치한 SDK의 읽기 8건·쓰기 10건을 확인했다. Article은 두 버전이 공유하는 생성 한도 및 재시도 헤더를 확인했다. 도구·브라우저 준비는 기존 Linux 일반 통합 작업을 사용한다. 이 커밋의 Hosted 결과는 아직 없다. [CI 실행 위치](../../.github/workflows/ci.yml)
+
 ## A2 Article 경로 버전의 main 통합
 
 Article API 경로 버전 작업을 [PR #28](https://github.com/progresshans/godj/pull/28)에 통합했다.

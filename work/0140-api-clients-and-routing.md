@@ -27,6 +27,8 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 | Go 서비스 | ogen v1.24.0으로 일곱 문서를 생성하고 별도 Go 모듈에서 빌드 | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [문서 원본](../api/openapi/consumertest/testdata/client/specs/) · [외부 모듈](../api/openapi/consumertest/README.md) |
 | 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 아홉 연산과 Article v2 네 연산을 사용한다. 정수 자릿수, 생략·null, 쓰기와 상태별 헤더를 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
 
+외부 프로젝트가 생성기 tarball을 개발 의존성으로 설치해 두 SDK를 재생성했다. `54162dfd`에서 개발 의존성을 제거하고 남은 JSON 런타임으로 두 모듈을 로드했다. [설치·배포 검증](../docs/status/TEST_EVIDENCE.md#a2-생성기를-외부-프로젝트에-설치)
+
 각 패키지가 제공하는 연산은 선택한 OpenAPI operation ID 목록에서 재현할 수 있다. 브라우저 생성기는 쿠키 인증과 공개 연산을 지원한다. 추가 클라이언트 언어와 해당 소비자·패키지 형식에 대한 결정은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
 
 ## TypeScript 패키지에서 실제 API 사용
