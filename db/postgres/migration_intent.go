@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/progresshans/godj/internal/irresource"
+	"github.com/progresshans/godj/internal/migrationsql"
 	migrationbackend "github.com/progresshans/godj/migrations/backend"
 	"github.com/progresshans/godj/schema/ir"
 )
@@ -322,7 +323,7 @@ func validatePostgresMigrationOperation(app string, operation migrationbackend.M
 			return before, after, changed, postgresMigrationIntentIntegrity("invalid RenameField delta", err)
 		}
 		changed = field
-	case migrationbackend.MigrationRunData:
+	case migrationbackend.MigrationRunData, migrationbackend.MigrationRunSQL:
 		// ResolveMigrationGraphPlan validated the full row-access scope.
 	case migrationbackend.MigrationCreateModel:
 		if !reflect.DeepEqual(operation.Before, ir.Model{}) {
@@ -635,6 +636,9 @@ func scanPostgresMigrationResources(
 	}
 	for index, operation := range intent.Operations {
 		prefix := fmt.Sprintf("operations[%d]", index)
+		if err := migrationsql.Charge(&budget, prefix+".sql", operation.Statements); err != nil {
+			return err
+		}
 		if err := budget.ScanModel(prefix+".before", operation.Before); err != nil {
 			return err
 		}

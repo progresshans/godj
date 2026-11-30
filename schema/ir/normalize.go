@@ -382,6 +382,11 @@ func validateForeignKeyRelation(relation ForeignKeyRelation, nullable bool, path
 	return nil
 }
 
+// Validate checks the active scalar payload and its canonical representation.
+func (value Scalar) Validate() error {
+	return validateScalar(value, "scalar")
+}
+
 func validateScalar(value Scalar, path string) error {
 	if value.Kind != ScalarBinary && value.Binary != "" {
 		return validation(path, "invalid_scalar", "non-binary scalar carries a binary payload")

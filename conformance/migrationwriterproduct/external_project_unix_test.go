@@ -26,6 +26,9 @@ import (
 	"github.com/progresshans/godj/conformance/internal/testfixture"
 	"github.com/progresshans/godj/internal/gobuild"
 	"github.com/progresshans/godj/internal/testenv"
+	"github.com/progresshans/godj/migrations"
+	"github.com/progresshans/godj/migrations/definition"
+	"github.com/progresshans/godj/schema/ir"
 )
 
 const (
@@ -319,6 +322,67 @@ replace github.com/progresshans/godj => %s
 	reapplied := externalRun(t, projectRoot, commandEnvironment, "go", "test", "-json", "-count=1", "-mod=readonly", "-run", "^TestGeneratedCycleAfterReapply$", ".")
 	externalAssertSuccessAndRedacted(t, reapplied, sensitive...)
 	externalAssertConsumerReceipt(t, reapplied, "TestGeneratedCycleAfterReapply")
+	t.Run("authored_sql_public_commands", func(t *testing.T) {
+		const name = "0002_authored_sql"
+		change := migrations.Migration{App: "blog", Name: name, Dependencies: []migrations.MigrationKey{{App: "blog", Name: "0001_initial"}}, Operations: []migrations.Operation{
+			migrations.RunSQL{AppLabel: "blog", Forward: []migrations.SQLStatement{
+				{SQL: "CREATE TABLE {{schema}}.run_sql_audit (note TEXT NOT NULL)"},
+				{SQL: "INSERT INTO {{schema}}.run_sql_audit (note) VALUES (%s)", Params: []*ir.Scalar{{Kind: ir.ScalarString, String: "it's ready"}}},
+			}, Reverse: []migrations.SQLStatement{{SQL: "DROP TABLE {{schema}}.run_sql_audit"}}},
+		}}
+		doc, err := definition.Encode(definition.Producer{Name: "external-project", Version: "1"}, change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(projectRoot, "migrations", "blog_"+name+".godj.json")
+		externalWriteFile(t, path, doc, 0o600)
+		t.Cleanup(func() {
+			if err := os.Remove(path); err != nil {
+				t.Error(err)
+			}
+		})
+		dbstate.AssertNoSQLiteSidecars(t, databasePath)
+		dir := t.TempDir()
+		copyDB := filepath.Join(dir, "project.sqlite3")
+		contents, err := os.ReadFile(databasePath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		externalWriteFile(t, copyDB, contents, 0o600)
+		env := testenv.With(commandEnvironment, map[string]string{externalDatabaseEnvironment: copyDB, externalBackendMarker: filepath.Join(dir, "backend")})
+		run := func(args ...string) string {
+			t.Helper()
+			result := externalRun(t, projectRoot, env, globalBinary, append(args, "--project", descriptor)...)
+			externalAssertSuccessAndRedacted(t, result, sensitive...)
+			return result.stdout
+		}
+		prefix := dbstate.CaptureSQLite(t, copyDB)
+		if got := run("sqlmigrate", "blog", name); got != "CREATE TABLE \"main\".run_sql_audit (note TEXT NOT NULL);\nINSERT INTO \"main\".run_sql_audit (note) VALUES ('it''s ready');\n" {
+			t.Fatalf("forward SQL = %q", got)
+		}
+		if got := run("sqlmigrate", "blog", name, "--backwards"); got != "DROP TABLE \"main\".run_sql_audit;\n" {
+			t.Fatalf("reverse SQL = %q", got)
+		}
+		if got := dbstate.CaptureSQLite(t, copyDB); got.Digest != prefix.Digest {
+			t.Fatal("SQL preview changed the database")
+		}
+		run("migrate", "blog", name)
+		count := func() int64 {
+			for _, row := range dbstate.CaptureSQLite(t, copyDB).Counts {
+				if row.Table == "run_sql_audit" {
+					return row.Count
+				}
+			}
+			return -1
+		}
+		if count() != 1 {
+			t.Fatal("authored SQL did not persist its row")
+		}
+		run("migrate", "blog", "0001_initial")
+		if count() != -1 {
+			t.Fatal("reverse SQL retained its table")
+		}
+	})
 	t.Run("authored_model_rename_and_generated_consumer", func(t *testing.T) {
 		// Rename and deletion start from the same populated history. Give the
 		// rename its own application and closed database so either can fail independently.

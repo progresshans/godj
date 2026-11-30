@@ -32,6 +32,7 @@ func TestSQLiteMigrationCapabilities(t *testing.T) {
 		AlterFieldNullability:             true,
 		DefinitionHistory:                 true,
 		HistoricalData:                    true,
+		RunSQL:                            true,
 		RenameField:                       true,
 		DeleteModel:                       true,
 		RenameModel:                       true,

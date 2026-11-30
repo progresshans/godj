@@ -51,6 +51,12 @@ func Encode(producer Producer, migration migrations.Migration) ([]byte, error) {
 	}
 	for index, operation := range snapshot.Operations {
 		switch value := operation.(type) {
+		case migrations.RunSQL:
+			body, err := appendCanonicalRunSQL(nil, value)
+			if err != nil {
+				return nil, err
+			}
+			document.Migration.Operations[index] = json.RawMessage(body)
 		case migrations.RunData:
 			doc, err := dataOperationDocument(value)
 			if err != nil {
@@ -185,6 +191,10 @@ func validateEncodingInput(producer Producer, migration migrations.Migration) er
 		case migrations.RunData:
 			if _, err := value.Normalized(); err != nil || value.App() != migration.App {
 				return encodeFailure(path, "invalid data operation or app identity")
+			}
+		case migrations.RunSQL:
+			if err := value.Validate(); err != nil || value.App() != migration.App {
+				return encodeFailure(path, "invalid RunSQL or app identity")
 			}
 		case migrations.CreateModel:
 			if err := validateModelOperation(path, "model", migration.App, value.AppLabel, value.Model); err != nil {

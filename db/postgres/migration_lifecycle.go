@@ -85,6 +85,7 @@ func (*Backend) MigrationCapabilities() migrationbackend.MigrationCapabilities {
 		AlterFieldNullability:             true,
 		DefinitionHistory:                 true,
 		HistoricalData:                    true,
+		RunSQL:                            true,
 		RenameField:                       true,
 		DeleteModel:                       true,
 		RenameModel:                       true,

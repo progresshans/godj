@@ -116,6 +116,7 @@ func TestComputeSourceBindingStalesOnMigrationQueryAndSchemaMutation(t *testing.
 		"internal/emailinput/email.go",
 		"internal/unicode16/tables_generated.go",
 		"internal/migrationgraph/field_delta.go",
+		"internal/migrationsql/statement.go",
 		"query/schema_value.go",
 		"crud/resource.go",
 		"api/input/model.go",

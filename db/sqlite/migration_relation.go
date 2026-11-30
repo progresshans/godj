@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/progresshans/godj/internal/migrationgraph"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/progresshans/godj/db/internal/migrationhistory"
 	"github.com/progresshans/godj/internal/irresource"
+	"github.com/progresshans/godj/internal/migrationsql"
 	migrationbackend "github.com/progresshans/godj/migrations/backend"
 	"github.com/progresshans/godj/schema/ir"
 )
@@ -51,6 +53,7 @@ func (*Backend) MigrationCapabilities() migrationbackend.MigrationCapabilities {
 		AlterFieldNullability:             true,
 		DefinitionHistory:                 true,
 		HistoricalData:                    true,
+		RunSQL:                            true,
 		RenameField:                       true,
 		DeleteModel:                       true,
 		RenameModel:                       true,
@@ -413,6 +416,9 @@ func scanSQLiteRelationIntentResources(
 	for operationIndex := range intent.Operations {
 		operation := intent.Operations[operationIndex]
 		prefix := fmt.Sprintf("operations[%d]", operationIndex)
+		if err := migrationsql.Charge(&budget, prefix+".sql", operation.Statements); err != nil {
+			return err
+		}
 		if err := budget.ScanModel(prefix+".before", operation.Before); err != nil {
 			return err
 		}
@@ -464,6 +470,13 @@ func hashSQLiteRelationIntent(intent migrationbackend.MigrationIntent) ([sha256.
 		operation := intent.Operations[operationIndex]
 		writeRelationInt(hash, operation.OperationIndex)
 		writeRelationInt(hash, int(operation.Kind))
+		if operation.Kind == migrationbackend.MigrationRunSQL {
+			statements, err := json.Marshal(operation.Statements)
+			if err != nil {
+				return [sha256.Size]byte{}, err
+			}
+			writeRelationString(hash, string(statements))
+		}
 		writeRelationModel(hash, operation.Before)
 		writeRelationModel(hash, operation.After)
 		writeRelationSliceHeader(hash, operation.Targets == nil, len(operation.Targets))
@@ -692,7 +705,7 @@ func validateSQLiteRelationIntent(
 		// the physical delta in the order authorized by the sealed intent.
 		before, after := operation.Before, operation.After
 		switch operation.Kind {
-		case migrationbackend.MigrationRunData:
+		case migrationbackend.MigrationRunData, migrationbackend.MigrationRunSQL:
 			// ResolveMigrationGraphPlan validated the full row-access scope.
 		case migrationbackend.MigrationCreateModel:
 			if !reflect.DeepEqual(before, ir.Model{}) {
@@ -1535,7 +1548,7 @@ func validateSQLiteRelationCatalogHazards(catalog sqliteRelationCatalog, seal *s
 	}
 	for index := range seal.intent.Operations {
 		operation := seal.intent.Operations[index]
-		if operation.Kind == migrationbackend.MigrationRunData {
+		if operation.Kind == migrationbackend.MigrationRunData || operation.Kind == migrationbackend.MigrationRunSQL {
 			for _, scoped := range operation.RelatedModels {
 				key := sqliteRelationIdentifierKey(scoped.Model.DBTable)
 				touched[key], relevant[key], mutationHazards[key] = struct{}{}, struct{}{}, struct{}{}

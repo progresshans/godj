@@ -16,6 +16,7 @@ BLANK_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/blank-tightenin
 HISTORICAL_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/historical-data-django61.json"
 MODEL_DELETION_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/model-deletion-django61.json"
 MODEL_RENAME_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/model-rename-django61.json"
+RUN_SQL_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/run-sql-django61.json"
 VARIABLE = "GODJ_MIGRATION_DATA_REFERENCE_DATABASE"
 PHASES = {
     "base", "forward_plan", "forward_error", "after_failure", "contracted", "retry_calls",
@@ -55,13 +56,15 @@ def capture(env, directory, vendor, version):
         raise ValueError(f"{vendor} model deletion differs from the native contract")
     if not same(report.get("model_rename"), decode(MODEL_RENAME_REFERENCE.read_bytes())):
         raise ValueError(f"{vendor} model rename differs from the native contract")
+    if not same(report.get("run_sql"), decode(RUN_SQL_REFERENCE.read_bytes())):
+        raise ValueError(f"{vendor} RunSQL differs from the native contract")
     filename = f"django61-{vendor}.json"
     (directory / filename).write_bytes(result.stdout)
     return report, {"file": filename, "sha256": hashlib.sha256(result.stdout).hexdigest()}
 
 
 def compare(sqlite, postgres):
-    for field in ("input_sha256", "django_commit", "upstream_sha256", "observations", "model_deletion", "model_rename"):
+    for field in ("input_sha256", "django_commit", "upstream_sha256", "observations", "model_deletion", "model_rename", "run_sql"):
         if not same(sqlite[field], postgres[field]):
             raise ValueError(f"SQLite and PostgreSQL differ in {field}")
 
@@ -88,6 +91,7 @@ def run(output):
         summary = {
             "captures": [sqlite_file, pg_file], "phases": sorted(PHASES),
             "model_deletion": sorted(sqlite["model_deletion"]),
+            "run_sql": sorted(sqlite["run_sql"]),
             "model_rename": {mode: sorted(values) for mode, values in sqlite["model_rename"].items()},
         }
         (stage / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/progresshans/godj/internal/irresource"
+	"github.com/progresshans/godj/internal/migrationsql"
 	"github.com/progresshans/godj/schema/ir"
 )
 
@@ -498,6 +499,9 @@ func scanMigrationGraphIntent(app, name string, intent MigrationIntent) error {
 	}
 	for index, operation := range intent.Operations {
 		prefix := fmt.Sprintf("operations[%d]", index)
+		if err := migrationsql.Charge(&budget, prefix+".sql", operation.Statements); err != nil {
+			return err
+		}
 		if err := budget.ScanModel(prefix+".before", operation.Before); err != nil {
 			return err
 		}
@@ -621,6 +625,19 @@ func (plan MigrationGraphPlan) Operation(position int) (RelationGraph, bool) {
 // is After; deletion/removal uses Before. A self target therefore refers to
 // that same exact boundary, not to a second snapshot with stale fields.
 func ResolveMigrationGraph(app string, operation MigrationOperation) (RelationGraph, error) {
+	if operation.Kind == MigrationRunSQL {
+		if operation.Statements == nil || len(operation.RelatedModels) != 0 || len(operation.Targets) != 0 ||
+			!reflect.DeepEqual(operation.Before, ir.Model{}) || !reflect.DeepEqual(operation.After, ir.Model{}) {
+			return RelationGraph{}, fmt.Errorf("invalid RunSQL intent")
+		}
+		if err := migrationsql.Validate(operation.Statements); err != nil {
+			return RelationGraph{}, err
+		}
+		return migrationGraphBoundary(nil)
+	}
+	if operation.Statements != nil {
+		return RelationGraph{}, fmt.Errorf("SQL statements require a RunSQL operation")
+	}
 	if operation.Kind == MigrationRunData {
 		if !reflect.DeepEqual(operation.Before, ir.Model{}) || !reflect.DeepEqual(operation.After, ir.Model{}) || len(operation.Targets) != 0 {
 			return RelationGraph{}, fmt.Errorf("data migration cannot carry a schema delta")

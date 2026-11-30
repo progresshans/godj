@@ -324,7 +324,7 @@ func ExitCode(failure Failure) (int, bool) {
 	case CategoryExecution:
 		return failurecode.Exact(failure.Code, 3, "operation_failed")
 	case CategoryPlan:
-		return failurecode.Exact(failure.Code, 1, "invalid_target", "target_not_found", "invalid_execution_plan", "mixed_directions", "irreversible_data_operation")
+		return failurecode.Exact(failure.Code, 1, "invalid_target", "target_not_found", "invalid_execution_plan", "mixed_directions", "irreversible_data_operation", "irreversible_sql_operation")
 	case CategorySQLRender:
 		return failurecode.Exact(failure.Code, 3, CodeRendererUnavailable, CodeRenderFailed, CodeInvalidRenderedSQL)
 	case CategorySQLResource:

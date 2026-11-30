@@ -84,6 +84,7 @@ var productSourcePrefixes = []string{
 	"binaryvalue/",
 	"uuid/",
 	"internal/migrationgraph/",
+	"internal/migrationsql/",
 	"internal/decimalstorage/",
 	"internal/decimalinput/",
 	"internal/jsoninput/",

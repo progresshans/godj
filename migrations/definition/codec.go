@@ -493,6 +493,9 @@ func collectOperationCandidates(value jsonValue, sourceID, app, name string, ope
 	if kind, ok := value.member("kind"); ok && kind.kind == jsonString && kind.string == "run_data" {
 		return collectDataCandidates(value, sourceID, pointer, app, name, operationIndex)
 	}
+	if kind, ok := value.member("kind"); ok && kind.kind == jsonString && kind.string == "run_sql" {
+		return collectRunSQLCandidates(value, sourceID, pointer, app, name, operationIndex)
+	}
 	commonFields := []string{"after", "app_label", "before", "before_field", "before_model", "constraint", "field", "kind", "model", "model_name"}
 	candidates := semanticUnknownCandidates(value, commonFields, sourceID, pointer, app, name, operationIndex, CodeInvalidOperation)
 	kind, exists := value.member("kind")
@@ -1243,6 +1246,8 @@ func materializeOperation(value jsonValue, migrationApp string) (migrations.Oper
 		return migrations.RenameModel{AppLabel: migrationApp, Before: before, After: after}, err == nil
 	case "run_data":
 		return materializeData(value, migrationApp)
+	case "run_sql":
+		return materializeRunSQL(value, migrationApp)
 	case "create_model", "delete_model":
 		modelValue, exists := value.member("model")
 		if !exists {

@@ -255,6 +255,28 @@ Process 진입점은 [환경 snapshot](../settings/README.md)을 한 번 만든 
 원래 값과 존재 여부를 유지하며 DB 선택·필수 값·타입의 의미는 프로젝트 설정에서 검증한다.
 값이 secret일 수 있으므로 환경 snapshot이나 DB URL의 내용을 진단으로 출력하지 않는다.
 
+### 프로젝트가 작성한 SQL 마이그레이션
+
+모델 선언을 유지하면서 기존 행을 바꾸거나 프로젝트가 소유한 보조 테이블을 관리할 때 `migrations.RunSQL`을 사용한다. 다른 명시적 연산과 같이 `definition.Encode`한 정의를 프로젝트에 등록한다.
+
+```go
+op := migrations.RunSQL{
+    AppLabel: "blog",
+    Forward: []migrations.SQLStatement{{
+        SQL:    "INSERT INTO {{schema}}.blog_status (code, label) VALUES (%s, %s)",
+        Params: []*ir.Scalar{{Kind: ir.ScalarString, String: "review"}, {Kind: ir.ScalarString, String: "검토 중"}},
+    }},
+    Reverse: []migrations.SQLStatement{{
+        SQL:    "DELETE FROM {{schema}}.blog_status WHERE code = %s",
+        Params: []*ir.Scalar{{Kind: ir.ScalarString, String: "review"}},
+    }},
+}
+```
+
+각 방향은 작성 순서대로 실행되는 문장 목록이다. 예제는 `code`가 고유한 표에 프로젝트가 소유할 새 상태를 추가하고, 역적용할 때 같은 코드의 행을 삭제한다. `Forward`를 명시하고 `Reverse: []migrations.SQLStatement{}`로 역방향 무동작을 선언할 수 있다. `Reverse`를 생략하면 `migrate --plan`이 비가역 위치를 표시하며 실제 역적용과 `sqlmigrate --backwards`는 그 migration의 첫 변경 또는 출력 전에 오류를 반환한다.
+
+SQL은 프로젝트 작성자가 관리한다. `INSERT`, `UPDATE`, `DELETE`, `SELECT`, `WITH`, `CREATE`, `ALTER`, `DROP`으로 시작하는 개별 문장을 지원한다. 식별자에는 표준 큰따옴표를 쓰고 세미콜론·제어 문자가 있는 값은 매개변수로 전달한다. 문장마다 한 명령을 작성하고 값은 따옴표 밖의 `%s`에 바인딩한다. `nil` 매개변수는 SQL NULL이다. `{{schema}}`는 SQLite의 `"main"`, PostgreSQL의 설정된 schema 식별자로 확장한다. 트랜잭션 시작·종료와 recorder 갱신은 실행기가 소유한다. SQL의 물리적 변경은 모델의 역사 상태를 자동으로 갱신하지 않는다. [실행·재접속 소비자](../internal/migrationdefaulttest/run_sql.go) · [Django 6.1 RunSQL](https://docs.djangoproject.com/en/6.1/ref/migration-operations/#runsql)
+
 ## 선택 계정 구성
 
 Article와 새 scaffold는 `modeldef`에서 계정 역할을 선택한다. 기본 User·Group·Permission의 기존 migration과 독립

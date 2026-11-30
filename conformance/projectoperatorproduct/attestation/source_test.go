@@ -92,6 +92,7 @@ func TestComputeSourceBindingStalesOnRequiredFamilyMutation(t *testing.T) {
 		"identity/migrations/godj_identity_0002_permission_revision.godj.json",
 		"internal/unicode16/tables_generated.go",
 		"internal/migrationgraph/field_delta.go",
+		"internal/migrationsql/statement.go",
 		"query/schema_value.go",
 		"crud/resource.go",
 		"api/input/model.go",

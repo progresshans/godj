@@ -23,7 +23,7 @@ SQLITE_TEST_FILES = (
 )
 # This source inventory was reviewed for package initialization and helper
 # dependencies. Any test edit, addition or deletion uses the complete package.
-REVIEWED_TEST_INPUTS = 'a7c86fea6f8373ced19162fa1a6a1efe55cab3b95d13112d2b608a46f36b3620'
+REVIEWED_TEST_INPUTS = '738a247958ce34833c466039320d7e543cd99acd9f325d84b24af130ed5ff214'
 
 CHECK_PACKAGES = {MODULE + 'internal/projectcheck', MODULE + 'internal/projectscaffold', SERVER}
 RELOAD_PACKAGES = {MODULE + 'internal/projectgenerate', SQLITE}
