@@ -3,6 +3,12 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 모델 API 경로 등록
+
+Apple Silicon의 Go 1.26.5와 SQLite에서 `73fec013`의 라우터 2개, Article HTTP·인증·OpenAPI 16개, Helpdesk 레이블 141개의 Go 테스트·하위 테스트가 모두 시작해 통과했다. 인증 어댑터가 실패하거나 nil handler를 돌려주는 구성, 객체 범위, 조회와 본문 검사의 순서, 확보 명령의 동시 요청과 감사 기록, 부분 수정 및 204 응답을 확인했다. 해당 소스의 Hosted Linux·PostgreSQL 검증은 대기 중이다. [라우터](../../api/viewset/router_test.go) · [Article 인증과 CRUD](../../examples/article/apiapp/apiapp_test.go) · [Helpdesk SQLite](../../examples/helpdesk/app_test.go)
+
+CPython 3.14.10, Django 6.1, DRF 3.18.0의 SQLite 앱에서 `SimpleRouter`, URL reverse, 권한과 14개의 실제 요청 결과를 관측했다. 다섯 경로에서 모델 CRUD 및 컬렉션·단건 업무 action의 메서드를 비교한다. 저장한 JSON의 SHA-256은 `fc14373717772ae4c61177c6e6cc62b188a6f7b2796b92abc2c0d427baa36009`다. [관측기](../../conformance/runners/django/model_viewset_reference.py) · [실제 응답과 DB 행](../../api/viewset/testdata/router-drf318.json)
+
 ## A2 브라우저 SDK의 빈 npm 캐시 검증
 
 [PR #25](https://github.com/progresshans/godj/pull/25)의 제출 `c239c939`에서 Linux 일반 통합 작업이 실패했다. Node 22.23.5가 SDK tarball을 만든 뒤 독립 앱에 오프라인 설치할 때 `jsonc-parser`의 레지스트리 메타데이터를 찾지 못했다. 이 실행은 브라우저 검증을 통과하지 못했다. [실패한 작업](https://github.com/progresshans/godj/actions/runs/46505129603/job/142153352215) · [패키징 로그 원본](https://github.com/progresshans/godj/actions/runs/46505129603/artifacts/15419859579)

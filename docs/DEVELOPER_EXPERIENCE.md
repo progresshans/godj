@@ -437,6 +437,12 @@ Startup이 새 권한을 자동 승인하거나 이미 admitted된 작업을 소
 
 두 번째 모델이나 cross-app flow를 추가할 때는 새 모델이 실제로 같은 공개 경계를 사용하도록 구성하고 core 수정 없이 안 되는 지점을 확인한다.
 
+### 모델의 API 경로 등록
+
+Helpdesk는 `viewset.Model(models.LabelObjects, viewset.Config{Namespace: "helpdesk", Prefix: "/api/labels/"}, actions...)`로 레이블 경로를 등록한다. `viewset.Bind(viewset.Update, config)`는 모델의 기본 키를 사용해 `PUT /api/labels/<int64:id>/`를 만들고, `viewset.Custom{Name: "ensure", Path: "ensure", Method: http.MethodPost}`는 컬렉션에 `POST /api/labels/ensure/`를 추가한다. 인증된 계정, 권한, 입력 순서, 커밋을 확인할 시점과 응답은 각 endpoint가 정한다. [레이블 등록](../examples/helpdesk/api.go) · [확보 명령](../examples/helpdesk/label_ensure.go)
+
+`viewset.New(authentication, models...)`가 경로 충돌을 검사한다. 단독 API는 `Routes()`와 `OpenAPI(title, version)`를 사용하고, 여러 API를 조합하는 앱은 `Endpoints()`를 다른 typed endpoint와 함께 `endpoint.Collect`에 전달해 공유 스키마를 한 번만 게시한다. Article은 `viewset.PartialUpdate.Named("partial-update")`로 공개된 operation ID를 유지한다. [Article 등록](../examples/article/apiapp/openapi.go) · [라우터와 동작 검사](../api/viewset/router_test.go)
+
 ## OpenAPI와 client
 
 Article 개발 서버에서 Admin에 로그인한 뒤 `/api/openapi.json`을 조회한다. 문서는 Article view 권한으로 보호되며,
