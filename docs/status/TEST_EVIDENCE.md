@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 버전 의존성으로 설치한 Go SDK
+
+Apple Silicon의 Go 1.26.5에서 커밋 `2b7f120b`, 트리 `52b401625b42`를 검증했다. 일곱 실제 API 문서와 고정 ogen 생성물을 대조하고, 생성 라이브러리·문서·고정 설정·의존성·라이선스를 담은 344,267바이트의 ZIP을 만들었다. ZIP의 SHA-256은 `72aaaf8e56fca773bf4b16241210c260261f30ca1b8b8faa4680305810152276`이다. 외부 앱은 새 모듈 캐시에서 `example.com/godj-openapi-client@v0.0.0`을 설치했다. Go가 기록한 모듈 체크섬 `h1:kRBn/AAHO4iM2t4D3kTM9p3cfNzbbrA+y+EHoStX1Uk=`이 소스와 일치했다. 이 버전은 로컬 프록시에서 사용했다. [배포 모듈의 출처](../../api/openapi/consumertest/testdata/client/NOTICE.md) · [설치와 검증](../../scripts/ci/go_sdk_module.py)
+
+앱의 모듈 선언과 실행 파일의 빌드 정보에서 SDK 버전·체크섬을 대조했다. 설치용 프록시와 모듈 캐시를 정리한 뒤 그 실행 파일로 Article·Helpdesk·Identity·Account의 HTTP 및 전송 검사 113개를 실행하고 부모가 SQLite 행을 대조했다. HTTP 원본의 SHA-256은 `ed2b91bc297957e78154fffb5b64cebecec1ea7b0a6086f3c17231785e57719c`이다. 집중 검증은 54.423초 걸렸다. 같은 커밋의 `CGO_ENABLED=0` 직접 빌드도 47.830초에 같은 113개와 원본 해시를 확인했다. 두 실행 모두 원래 모듈 경로에서 일곱 라이브러리의 빌드 캐시를 재사용했다. [HTTP와 DB 검증](../../api/openapi/consumertest/consumer_test.go) · [실행 목록](../../api/openapi/consumertest/testdata/client-checks.txt)
+
+Git 소스와 ZIP·빌드 정보·HTTP 원본을 독립 대조할 때 다른 트리, 수정한 소스, 라이선스 누락, 의존성 교체, 실행 파일 불일치, 검사 누락·중복을 포함한 12개 부정 대조가 모두 거부됐다. 새 캐시에서 고정 체크섬을 준 실제 `go mod download`는 정상 ZIP을 설치하고 생성 소스 한 파일의 바이트가 달라진 ZIP을 거부했다. 이번 설치 경로의 Linux Hosted 결과와 세 모드의 원격 원본은 후속 통합에서 확인한다.
+
 ## A2 생성기를 외부 프로젝트에 설치
 
 Apple Silicon 커밋 `54162dfd`에서 Node 22.12.0/npm 10.9.0과 Node 24.11.1/npm 11.6.2로 생성기를 각각 패키징했다. 두 tarball은 12,290바이트였고 SHA-256은 `073ff272ccf93909462972d6536b5b7ac08ae18f310fccf2bca6ce856834c2e2`로 일치했다. 실제 npm 실행 파일을 외부 프로젝트에 개발 의존성으로 설치했다. 생성기와 타입 판독기, 런타임 소스, 사용 설명과 manifest를 담았다. 이전 `e3a6ff24`에서 검사한 tarball은 개발 검증 파일을 포함해 15,756바이트였다. [설치와 사용법](../../api/openapi/typescript/README.md#외부-typescript-프로젝트에서-사용) · [독립 설치 검사](../../api/openapi/typescript/verify-generator-package.mjs)

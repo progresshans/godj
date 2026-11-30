@@ -54,7 +54,8 @@ SDK를 제공하는 프로젝트에서는 서비스가 게시한 OpenAPI 문서�
 생성된 패키지는 SDK 소유자의 Go 모듈 안에 둔다. 소비자는 그 모듈의 배포 버전을 `go.mod`에서 요구하고,
 필요한 프로필을 import한다. 이 저장소의 예제 모듈 경로는 `example.com/godj-openapi-client`다.
 실제 서버 호출·오류 처리 예는 [Article v2 소비자](testdata/client/cmd/consumer/article_version.go)와
-[Helpdesk 레이블 소비자](testdata/client/cmd/consumer/label_usage.go)에 있다.
+[Helpdesk 레이블 소비자](testdata/client/cmd/consumer/label_usage.go)에 있다. 배포할 모듈 경로와 버전 태그는
+SDK 소유자가 정한다. [Go 모듈 배포 안내](https://go.dev/doc/modules/publishing)
 
 Linux 일반 통합 작업은 일곱 SDK 패키지, 입력 문서, 고정 설정과 출처를 하나의 Go 모듈 ZIP으로 만든다.
 별도 앱은 로컬 모듈 프록시에서 검증용 버전 `v0.0.0`을 새 모듈 캐시에 내려받고,

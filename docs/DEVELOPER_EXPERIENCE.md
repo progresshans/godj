@@ -511,9 +511,10 @@ Helpdesk는 `application.API(helpdesk.APIConfig{Authentication: authentication, 
 정책이 없으며, [각 경로의 입력·권한·실패 계약](../examples/helpdesk/README.md)을 따른다.
 
 [실제 HTTP client 회귀](../examples/article/apiapp/openapi_test.go)는 문서와 생성·PATCH·HEAD의 응답을 대조한다.
-[외부 생성 client 회귀](../api/openapi/consumertest/README.md)는 별도 module의 고정 ogen v1.24.0 Go client로
-Article Bearer·Session, Helpdesk Session, Identity Bearer·Session과 Account Session의 여섯 profile을 검증한다.
-생성물과 입력 문서·설정·lock의 일치도 필수다.
+[고정 ogen v1.24.0의 Go SDK](../api/openapi/consumertest/README.md#다른-go-애플리케이션에서-sdk-사용)는
+Article Bearer·Session·v2 Session, Helpdesk Session, Identity Bearer·Session과 Account Session의 일곱 프로필을 제공한다.
+일반 통합 검사에서는 별도 앱이 버전 의존성으로 설치한 SDK로 HTTP를 호출한다.
+생성물과 입력 문서·설정·의존성 체크섬의 일치도 확인한다.
 
 ```sh
 make api-client-dependencies
