@@ -103,7 +103,20 @@ def build(source, binary, output):
         (output / "install.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
-def verify(read, files, checkout, tree):
+def check_consumer_manifest(raw):
+    with tempfile.TemporaryDirectory(prefix="go-sdk-manifest-") as scratch:
+        directory = Path(scratch)
+        path = directory / "go.mod"
+        path.write_bytes(raw)
+        env = os.environ | {"GOENV": "off", "GOWORK": "off", "GOTOOLCHAIN": "local", "GOFLAGS": "",
+                            "GOCACHE": str(directory / "build"), "GOMODCACHE": str(directory / "modules"), "GOPROXY": "off"}
+        manifest = json.loads(subprocess.check_output(["go", "mod", "edit", "-json", str(path)], cwd=directory, env=env))
+    require(manifest["Module"]["Path"] == APP and not manifest.get("Replace") and
+            [(dep["Version"], dep.get("Indirect", False)) for dep in manifest["Require"] if dep["Path"] == SDK] ==
+            [(VERSION, False)], "external application must require the versioned SDK")
+
+
+def verify(read, files, expected_checks, checkout, tree):
     """Check the archived bytes against the generating source and the executable's native Go build information."""
     receipt = json.loads(read("go-sdk/install.json"))
     require((receipt["checkout"], receipt["tree"], receipt["module"], receipt["version"]) ==
@@ -118,9 +131,7 @@ def verify(read, files, checkout, tree):
     installed = set(read("go-sdk/consumer.sum").decode().splitlines())
     require(sums == {f"{SDK} {VERSION} {receipt['sum']}", f"{SDK} {VERSION}/go.mod {receipt['go_mod_sum']}"} and
             sums <= installed <= sums | set(files["go.sum"].decode().splitlines()), "external application has unpinned dependencies")
-    manifest = read("go-sdk/consumer.mod").decode().splitlines()
-    require(manifest[0] == "module " + APP and f"require {SDK} {VERSION}" in manifest and
-            not any(line.strip().startswith("replace ") for line in manifest), "external application must require the versioned SDK")
+    check_consumer_manifest(read("go-sdk/consumer.mod"))
     linked = json.loads(read("go-sdk/build-info.json"))
     deps = linked["Deps"]
     require(linked["Path"] == APP + "/cmd/consumer" and linked["Main"]["Path"] == APP and not linked["Main"].get("Replace")
@@ -131,9 +142,12 @@ def verify(read, files, checkout, tree):
     execution = json.loads(read("go-sdk/execution.json"))
     require(execution == {"binary_sha256": receipt["binary_sha256"], "http_sha256": hashlib.sha256(http).hexdigest()} and
             len(bytes.fromhex(receipt["binary_sha256"])) == 32, "SDK binary or HTTP completion receipt differs")
-    checks = json.loads(http)["checks"]
-    require(len(checks) == len(set(checks)) and {"helpdesk_label_usage", "article_generated_versioned_pages",
-            "identity_session_conditions_csrf", "account_session_product_login"} <= set(checks), "missing installed client flows")
+    completed = json.loads(http)
+    race = any(item["Key"] == "-race" and item["Value"] == "true" for item in linked["Settings"])
+    checks = completed["checks"]
+    require(set(completed) == {"checks", "race"} and completed["race"] is race and expected_checks and
+            len(expected_checks) == len(set(expected_checks)) and sorted(checks) == sorted(expected_checks),
+            "installed client did not complete the full HTTP and wire inventory in its compile mode")
     return {"sdk_module": SDK + "@" + VERSION, "sdk_sum": receipt["sum"], "sdk_http_checks": len(checks)}
 
 
@@ -148,4 +162,5 @@ if __name__ == "__main__":
     if args.mode == "build":
         build(args.source.resolve(), args.binary.resolve(), args.output.resolve())
     else:
-        print(json.dumps(verify(lambda name: (args.evidence / name).read_bytes(), sdk_files(FIXTURE), *revision())))
+        checks = (FIXTURE.parent / "client-checks.txt").read_text().splitlines()
+        print(json.dumps(verify(lambda name: (args.evidence / name).read_bytes(), sdk_files(FIXTURE), checks, *revision())))
