@@ -1,0 +1,54 @@
+{
+  "applied": [
+    [
+      1,
+      "l'été; 50% 한국"
+    ],
+    [
+      2,
+      "marker"
+    ]
+  ],
+  "before": [
+    [
+      1,
+      "before"
+    ],
+    [
+      2,
+      "occupied"
+    ]
+  ],
+  "irreversible": [
+    [
+      1,
+      "before"
+    ]
+  ],
+  "noop": [
+    [
+      1,
+      "l'été; 50% 한국"
+    ],
+    [
+      2,
+      "marker"
+    ]
+  ],
+  "reversed": [
+    [
+      1,
+      "before"
+    ]
+  ],
+  "rolled_back": [
+    [
+      1,
+      "before"
+    ],
+    [
+      2,
+      "occupied"
+    ]
+  ]
+}

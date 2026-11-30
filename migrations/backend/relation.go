@@ -26,6 +26,7 @@ type MigrationCapabilities struct {
 	// HistoricalData runs application code with row access to the operation's
 	// historical models on the same connection and transaction as its recorder.
 	HistoricalData bool
+	RunSQL         bool
 	RenameField    bool
 	DeleteModel    bool
 	RenameModel    bool
@@ -54,6 +55,7 @@ type MigrationModelChange = migrationgraph.ModelChange
 const (
 	MigrationAlterManyToMany  = migrationgraph.MigrationAlterManyToMany
 	MigrationRunData          = migrationgraph.MigrationRunData
+	MigrationRunSQL           = migrationgraph.MigrationRunSQL
 	MigrationRenameField      = migrationgraph.MigrationRenameField
 	MigrationRenameModel      = migrationgraph.MigrationRenameModel
 	MigrationCreateModel      = migrationgraph.MigrationCreateModel

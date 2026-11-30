@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/progresshans/godj/internal/migrationsql"
 	"github.com/progresshans/godj/migrations/backend"
 	"github.com/progresshans/godj/schema/ir"
 )
@@ -284,7 +285,7 @@ func (e Executor) prepareLoadedLifecycle(
 		migration := reconstructor.definitions[step.step.Key]
 		if step.step.Direction == DirectionBackward {
 			step.historyDigest = boundHistory[step.step.Key]
-			if index := irreversibleDataOperation(migration); index != NoOperation {
+			if index := irreversibleOperation(migration); index != NoOperation {
 				step.step.Irreversible, step.step.IrreversibleOperation = true, index
 			}
 		} else if needsDefinitionHistory(migration) {
@@ -310,17 +311,29 @@ func (e Executor) prepareLoadedLifecycle(
 	return prepared, resultState, nil
 }
 
-func irreversibleDataOperation(migration Migration) int {
+func irreversibleOperation(migration Migration) int {
 	for index := len(migration.Operations) - 1; index >= 0; index-- {
-		if op, ok := migration.Operations[index].(RunData); ok && op.Reverse == DataIrreversible {
-			return index
+		switch op := migration.Operations[index].(type) {
+		case RunData:
+			if op.Reverse == DataIrreversible {
+				return index
+			}
+		case RunSQL:
+			if op.Reverse == nil {
+				return index
+			}
 		}
 	}
 	return NoOperation
 }
 
-func irreversibleDataError(migration Migration, index int) *Error {
-	return migrationError(CategoryPlan, CodeIrreversibleData, DirectionBackward, migration, index, "RunData", errors.New("data migration has no reverse action"))
+func irreversibleOperationError(migration Migration, index int) *Error {
+	op := migration.Operations[index]
+	code := CodeIrreversibleData
+	if _, ok := op.(RunSQL); ok {
+		code = CodeIrreversibleSQL
+	}
+	return migrationError(CategoryPlan, code, DirectionBackward, migration, index, op.Kind(), errors.New("migration operation has no reverse action"))
 }
 
 // These field operations can use historical declarations to rewrite existing
@@ -329,7 +342,7 @@ func irreversibleDataError(migration Migration, index int) *Error {
 func needsNewOperationReceipt(migration Migration) bool {
 	for _, op := range migration.Operations {
 		switch op.(type) {
-		case RunData, RenameField, DeleteModel, RenameModel:
+		case RunData, RunSQL, RenameField, DeleteModel, RenameModel:
 			return true
 		}
 	}
@@ -339,7 +352,7 @@ func needsNewOperationReceipt(migration Migration) bool {
 func needsDefinitionHistory(migration Migration) bool {
 	for _, operation := range migration.Operations {
 		switch op := operation.(type) {
-		case RunData, RenameField, DeleteModel, RenameModel:
+		case RunData, RunSQL, RenameField, DeleteModel, RenameModel:
 			return true
 		case AlterField:
 			if op.Before.Nullable != op.After.Nullable {
@@ -371,7 +384,7 @@ func (e Executor) executePreparedLifecycle(
 		}
 		if expected.step.Irreversible {
 			migration := prepared.reconstructor.definitions[expected.step.Key]
-			return working.Clone(), irreversibleDataError(migration, expected.step.IrreversibleOperation)
+			return working.Clone(), irreversibleOperationError(migration, expected.step.IrreversibleOperation)
 		}
 		materialized, materializeErr := prepared.reconstructor.materializeLoadedStep(ctx, executionBuilder, expected.step, true)
 		if materializeErr != nil {
@@ -500,6 +513,7 @@ func firstMissingLoadedRelationCapability(
 		{loadedRequiresAlterFieldDecimalPrecision, capabilities.AlterFieldDecimalPrecision, "AlterFieldDecimalPrecision"},
 		{loadedRequiresAlterFieldNullability, capabilities.AlterFieldNullability, "AlterFieldNullability"},
 		{loadedRequiresHistoricalData, capabilities.HistoricalData, "HistoricalData"},
+		{loadedRequiresRunSQL, capabilities.RunSQL, "RunSQL"},
 		{loadedRequiresRenameModel, capabilities.RenameModel, "RenameModel"},
 		{loadedRequiresDeleteModel, capabilities.DeleteModel, "DeleteModel"},
 		{loadedRequiresRenameField, capabilities.RenameField, "RenameField"},
@@ -664,6 +678,7 @@ func loadedBackendRelationIntent(value loadedRelationIntent) backend.MigrationIn
 			After:          operation.after.Clone(),
 			Targets:        targets,
 			RelatedModels:  backend.CloneMigrationModels(operation.relatedModels),
+			Statements:     migrationsql.Clone(operation.statements),
 		}
 	}
 	return intent
@@ -688,12 +703,21 @@ func executeLoadedMigrationBody(
 			return executionContextError(step, err)
 		}
 		var err error
-		if data, ok := operation.operation.(RunData); ok {
-			err = registry.execute(ctx, transaction, operation.index, data, direction)
-		} else if direction == DirectionForward {
-			err = operation.operation.databaseForward(ctx, transaction, from, to)
-		} else {
-			err = operation.operation.databaseBackward(ctx, transaction, from, to)
+		switch op := operation.operation.(type) {
+		case RunData:
+			err = registry.execute(ctx, transaction, operation.index, op, direction)
+		case RunSQL:
+			if tx, ok := transaction.(backend.SQLTransaction); ok {
+				err = tx.RunSQL(ctx, operation.index)
+			} else {
+				err = backend.NewCapabilityError("run_sql", "transaction cannot execute sealed SQL", nil)
+			}
+		default:
+			if direction == DirectionForward {
+				err = op.databaseForward(ctx, transaction, from, to)
+			} else {
+				err = op.databaseBackward(ctx, transaction, from, to)
+			}
 		}
 		if err != nil {
 			category, code := operationErrorClass(err)

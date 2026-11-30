@@ -95,6 +95,10 @@ func preflightEncodingResources(producer Producer, migration migrations.Migratio
 			}
 		}
 		switch value := operationValue(operation).(type) {
+		case migrations.RunSQL:
+			if err := scanner.scanRunSQL(path, value); err != nil {
+				return err
+			}
 		case migrations.RunData:
 			if err := scanner.scanData(path, value); err != nil {
 				return err

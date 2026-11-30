@@ -141,8 +141,8 @@ func RenderMigrationSQL(
 			return nil, executionContextError(step, err)
 		}
 		migration := reconstructor.definitions[target]
-		if index := irreversibleDataOperation(migration); index != NoOperation {
-			return nil, irreversibleDataError(migration, index)
+		if index := irreversibleOperation(migration); index != NoOperation {
+			return nil, irreversibleOperationError(migration, index)
 		}
 		if err := reconstructor.applyLoadedMigrationContext(ctx, builder, migration, DirectionForward); err != nil {
 			return nil, err
@@ -156,7 +156,7 @@ func RenderMigrationSQL(
 	rules := make([]migrationSQLGroupRule, len(intent.Operations))
 	for index, operation := range intent.Operations {
 		if operation.Kind == backend.MigrationRenameModel && operation.Before.DBTable == operation.After.DBTable {
-			rules[index] = migrationSQLMetadataOnly
+			rules[index].kind = migrationSQLMetadataOnly
 			continue
 		}
 		if operation.Kind == backend.MigrationRenameField {
@@ -165,23 +165,27 @@ func RenderMigrationSQL(
 				return nil, invalidLoadedState(Migration{App: target.App, Name: target.Name}, operation.OperationIndex, "RenameField", err)
 			}
 			if before.Column == after.Column {
-				rules[index] = migrationSQLMetadataOnly
+				rules[index].kind = migrationSQLMetadataOnly
 			}
 			continue
 		}
+		if operation.Kind == backend.MigrationRunSQL {
+			rules[index] = migrationSQLGroupRule{kind: migrationSQLAuthored, count: len(operation.Statements)}
+			continue
+		}
 		if operation.Kind == backend.MigrationRunData {
-			rules[index] = migrationSQLData
+			rules[index].kind = migrationSQLData
 			continue
 		}
 		if operation.Kind == backend.MigrationAlterManyToMany {
-			rules[index] = migrationSQLMetadataOnly
+			rules[index].kind = migrationSQLMetadataOnly
 			changes, err := operation.AutomaticStorageChanges(target.App)
 			if err != nil {
 				return nil, invalidLoadedState(Migration{App: target.App, Name: target.Name}, operation.OperationIndex, "ManyToMany", err)
 			}
 			for _, change := range changes {
 				if change.Before.DBTable != change.After.DBTable {
-					rules[index] = migrationSQLStatementRequired
+					rules[index].kind = migrationSQLStatementRequired
 				}
 			}
 		}
@@ -191,12 +195,12 @@ func RenderMigrationSQL(
 				return nil, invalidLoadedState(Migration{App: target.App, Name: target.Name}, operation.OperationIndex, "AlterField", err)
 			}
 			if kind == ir.ChangeChoices || kind == ir.ChangeStringSemantics || kind == ir.ChangeBlank || kind == ir.ChangeEditable || kind == ir.ChangeBinaryLength || kind == ir.ChangeRelation && before.Unique == after.Unique || kind == ir.ChangeIndex && before.HasColumnIndex() == after.HasColumnIndex() {
-				rules[index] = migrationSQLMetadataOnly
+				rules[index].kind = migrationSQLMetadataOnly
 				if kind == ir.ChangeRelation && before.Relation.OnDelete != after.Relation.OnDelete {
-					rules[index] = migrationSQLBackendSpecific
+					rules[index].kind = migrationSQLBackendSpecific
 				}
 			} else if kind == ir.ChangeDecimalPrecision {
-				rules[index] = migrationSQLBackendSpecific
+				rules[index].kind = migrationSQLBackendSpecific
 			}
 		}
 	}
@@ -229,13 +233,18 @@ func RenderMigrationSQL(
 	return validateRenderedMigrationSQL(ctx, step, groups, rules)
 }
 
-type migrationSQLGroupRule uint8
+type migrationSQLGroupRule struct {
+	kind  migrationSQLGroupKind
+	count int // Exact group size for an authored SQL action.
+}
+type migrationSQLGroupKind uint8
 
 const (
-	migrationSQLStatementRequired migrationSQLGroupRule = iota
+	migrationSQLStatementRequired migrationSQLGroupKind = iota
 	migrationSQLMetadataOnly
 	migrationSQLBackendSpecific
 	migrationSQLData
+	migrationSQLAuthored
 )
 
 func validateRenderedMigrationSQL(
@@ -280,7 +289,11 @@ func validateRenderedMigrationSQL(
 		if err := ctx.Err(); err != nil {
 			return nil, executionContextError(step, err)
 		}
-		switch rules[index] {
+		switch rules[index].kind {
+		case migrationSQLAuthored:
+			if len(group) != rules[index].count {
+				return nil, newMigrationSQLError(CategorySQLRender, CodeInvalidRenderedSQL)
+			}
 		case migrationSQLData:
 			if len(group) != 1 || group[0] != backend.RunDataSQLComment {
 				return nil, newMigrationSQLError(CategorySQLRender, CodeInvalidRenderedSQL)

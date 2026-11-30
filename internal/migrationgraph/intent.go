@@ -2,7 +2,10 @@
 // intent metadata. It depends only on Schema IR and performs no database I/O.
 package migrationgraph
 
-import "github.com/progresshans/godj/schema/ir"
+import (
+	"github.com/progresshans/godj/internal/migrationsql"
+	"github.com/progresshans/godj/schema/ir"
+)
 
 // MigrationOperationKind identifies one operation in the complete
 // migration-step intent supplied to a relation-aware backend or pure SQL
@@ -21,6 +24,7 @@ const (
 	MigrationRunData
 	MigrationRenameField
 	MigrationRenameModel
+	MigrationRunSQL
 )
 
 // MigrationIntent carries a complete, ordered migration step. Scalar
@@ -43,6 +47,8 @@ type MigrationOperation struct {
 	// a direct target. It is unique and ordered by app/model identity. Targets
 	// always contains every source FK in field order, including retained FKs.
 	RelatedModels []MigrationModel
+	// Statements carries the ordered SQL for this direction only.
+	Statements []migrationsql.Statement `json:",omitempty"`
 }
 
 // MigrationTarget binds a source ForeignKey field to the exact target
@@ -65,6 +71,7 @@ func (intent MigrationIntent) Clone() MigrationIntent {
 		operation.After = cloneIntentModel(operation.After)
 		operation.Targets = CloneMigrationTargets(operation.Targets)
 		operation.RelatedModels = CloneMigrationModels(operation.RelatedModels)
+		operation.Statements = migrationsql.Clone(operation.Statements)
 		clone.Operations[index] = operation
 	}
 	return clone

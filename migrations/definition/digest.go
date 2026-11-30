@@ -135,6 +135,8 @@ func appendCanonicalMigration(output []byte, current migrations.Migration) ([]by
 
 func appendCanonicalOperation(output []byte, operation migrations.Operation) ([]byte, error) {
 	switch value := operation.(type) {
+	case migrations.RunSQL:
+		return appendCanonicalRunSQL(output, value)
 	case migrations.RunData:
 		return appendCanonicalData(output, value)
 	case migrations.AddManyToMany, migrations.RemoveManyToMany, migrations.RenameManyToMany, migrations.AlterManyToMany:

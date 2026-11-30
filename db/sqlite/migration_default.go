@@ -22,6 +22,13 @@ func compileSQLiteMigrationDefault(field ir.Field) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return sqliteMigrationLiteral(value)
+}
+
+func sqliteMigrationLiteral(value query.Value) (string, error) {
+	if value.Kind() == query.ValueNull {
+		return "NULL", nil
+	}
 	stored, err := sqliteValue(value)
 	if err != nil {
 		return "", err

@@ -208,6 +208,8 @@ func cloneMigrationDefinitions(definitions []Migration) []Migration {
 
 func cloneMigrationOperation(operation Operation) Operation {
 	switch operation := operationValue(operation).(type) {
+	case RunSQL:
+		return operation.Clone()
 	case RunData:
 		operation.Models = append([]ir.ModelIdentity(nil), operation.Models...)
 		return operation
@@ -261,6 +263,10 @@ func cloneMigrationOperation(operation Operation) Operation {
 // each caller's error policy rather than invoking methods on a nil receiver.
 func operationValue(operation Operation) Operation {
 	switch value := operation.(type) {
+	case *RunSQL:
+		if value != nil {
+			return *value
+		}
 	case *RunData:
 		if value != nil {
 			return *value

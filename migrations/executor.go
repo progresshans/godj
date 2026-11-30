@@ -62,6 +62,7 @@ const (
 	CodeHistoryRevisionIntegrity      ErrorCode = "history_revision_integrity"
 	CodeDefinitionHistoryMismatch     ErrorCode = "definition_history_mismatch"
 	CodeMissingDataCallback           ErrorCode = "missing_data_callback"
+	CodeIrreversibleSQL               ErrorCode = "irreversible_sql_operation"
 	CodeIrreversibleData              ErrorCode = "irreversible_data_operation"
 )
 

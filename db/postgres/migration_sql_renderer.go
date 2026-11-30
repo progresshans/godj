@@ -53,7 +53,7 @@ func (renderer migrationSQLRenderer) RenderMigrationSQL(
 	}
 	for _, operation := range request.Intent.Operations {
 		switch operation.Kind {
-		case migrationbackend.MigrationRunData, migrationbackend.MigrationRenameField, migrationbackend.MigrationRenameModel, migrationbackend.MigrationCreateModel, migrationbackend.MigrationDeleteModel,
+		case migrationbackend.MigrationRunSQL, migrationbackend.MigrationRunData, migrationbackend.MigrationRenameField, migrationbackend.MigrationRenameModel, migrationbackend.MigrationCreateModel, migrationbackend.MigrationDeleteModel,
 			migrationbackend.MigrationAddField, migrationbackend.MigrationRemoveField, migrationbackend.MigrationAlterField,
 			migrationbackend.MigrationAddConstraint, migrationbackend.MigrationRemoveConstraint, migrationbackend.MigrationAlterManyToMany:
 			continue
@@ -76,6 +76,12 @@ func (renderer migrationSQLRenderer) RenderMigrationSQL(
 		operation := prepared.intent.Operations[index]
 		var statement string
 		switch operation.Kind {
+		case migrationbackend.MigrationRunSQL:
+			groups[index], err = migrationbackend.RenderSQL(ctx, operation.Statements, renderer.schema, postgresMigrationLiteral)
+			if err != nil {
+				return nil, err
+			}
+			continue
 		case migrationbackend.MigrationRunData:
 			groups[index] = []string{migrationbackend.RunDataSQLComment}
 			continue

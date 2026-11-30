@@ -15,6 +15,7 @@ class MigrationDataReferenceTests(unittest.TestCase):
     def setUp(self):
         fingerprint = json.loads((runner.ROOT / "conformance/profiles/django-6.1-sqlite-darwin-arm64.json").read_bytes())["fingerprint"]
         self.report = {
+            "run_sql": json.loads(runner.RUN_SQL_REFERENCE.read_text()),
             "model_rename": json.loads(runner.MODEL_RENAME_REFERENCE.read_text()),
             "model_deletion": json.loads(runner.MODEL_DELETION_REFERENCE.read_text()),
             "backend": "sqlite", "database_version": "3.53.1", "django": "6.1", "python": "3.14.10",
@@ -45,6 +46,7 @@ class MigrationDataReferenceTests(unittest.TestCase):
                 ("model_deletion", self.report["model_deletion"] | {"restored": self.report["model_deletion"]["before"]}),
                 ("command_output", {"forward": {}, "reverse": {}}),
                 ("model_rename", {"fixed_table": self.report["model_rename"]["derived_table"]}),
+                ("run_sql", self.report["run_sql"] | {"rolled_back": []}),
                 ("blank_tightening", json.loads(runner.BLANK_REFERENCE.read_text())["postgresql"]),
             ):
                 with self.subTest(field=field), self.assertRaises(ValueError):

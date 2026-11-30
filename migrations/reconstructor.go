@@ -13,6 +13,7 @@ import (
 	"github.com/progresshans/godj/internal/identifiers"
 	"github.com/progresshans/godj/internal/irresource"
 	"github.com/progresshans/godj/internal/migrationgraph"
+	"github.com/progresshans/godj/internal/migrationsql"
 	"github.com/progresshans/godj/schema/ir"
 )
 
@@ -215,7 +216,7 @@ func onlyAppliedSteps(steps []PlanStep, applied AppliedState) []PlanStep {
 
 func cloneReconstructorOperation(operation Operation) (Operation, string, bool) {
 	switch operation := cloneMigrationOperation(operation).(type) {
-	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RenameField:
+	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RunSQL, RenameField:
 		return operation, operation.Kind(), true
 	default:
 		return nil, "", false
@@ -351,6 +352,7 @@ const (
 	loadedRequiresRenameField
 	loadedRequiresDeleteModel
 	loadedRequiresRenameModel
+	loadedRequiresRunSQL
 )
 
 const (
@@ -380,6 +382,7 @@ const (
 	loadedRunData
 	loadedRenameField
 	loadedRenameModel
+	loadedRunSQL
 )
 
 type loadedRelationIntent struct {
@@ -388,6 +391,7 @@ type loadedRelationIntent struct {
 
 type loadedRelationOperation struct {
 	data           *RunData
+	statements     []SQLStatement
 	operationIndex int
 	kind           loadedRelationOperationKind
 	before         ir.Model
@@ -429,6 +433,7 @@ type loadedStepSealPayload struct {
 
 type loadedRelationOperationSeal struct {
 	Data           *RunData                        `json:"data,omitempty"`
+	Statements     []SQLStatement                  `json:"statements,omitempty"`
 	OperationIndex int                             `json:"operation_index"`
 	Kind           loadedRelationOperationKind     `json:"kind"`
 	Before         ir.Model                        `json:"before"`
@@ -950,6 +955,8 @@ func (r loadedStateReconstructor) applyLoadedOperation(
 	switch value := operation.(type) {
 	case RunData:
 		_, err = value.Normalized()
+	case RunSQL:
+		err = value.Validate()
 	case AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany:
 		err = builder.changeMany(operation, direction == DirectionBackward)
 	case CreateModel:
@@ -1569,6 +1576,14 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 				operationIndex, "", errors.New("operation is nil"),
 			)
 		}
+		if sql, ok := operation.(RunSQL); ok {
+			if err := migrationsql.Charge(&budget.Budget, "run_sql", sql.statements(step.Direction)); err != nil {
+				return loadedMaterializedStep{}, loadedDerivedIntentError(step, migration, operationIndex, sql.Kind(), err)
+			}
+			operationViews = append(operationViews, loadedOperationView{index: operationIndex, operation: sql, appLabel: sql.App()})
+			requirements |= loadedRequiresRunSQL
+			continue
+		}
 		if data, ok := operation.(RunData); ok {
 			models, err := dataScopeModels(ctx, historical, builder, data)
 			if err != nil {
@@ -1763,6 +1778,9 @@ func (r loadedStateReconstructor) materializeLoadedStep(
 			if data, ok := view.operation.(RunData); ok {
 				intent.operations[viewIndex].data = &data
 			}
+			if sql, ok := view.operation.(RunSQL); ok {
+				intent.operations[viewIndex].statements = migrationsql.Clone(sql.statements(step.Direction))
+			}
 		}
 	}
 
@@ -1826,12 +1844,16 @@ func validateLoadedRelationMutationAuthorities(
 				TargetKey: target.targetPrimaryKey,
 			}
 		}
-		_, err = migrationgraph.ResolveMigrationGraph(view.appLabel, migrationgraph.MigrationOperation{
+		physical := migrationgraph.MigrationOperation{
 			OperationIndex: view.index, Kind: migrationgraph.MigrationOperationKind(kind),
 			Before:  loadedOptionalModelView(view.before, view.beforeExists),
 			After:   loadedOptionalModelView(view.after, view.afterExists),
 			Targets: targets, RelatedModels: view.relatedModels,
-		})
+		}
+		if sql, ok := view.operation.(RunSQL); ok {
+			physical.Statements = sql.statements(step.Direction)
+		}
+		_, err = migrationgraph.ResolveMigrationGraph(view.appLabel, physical)
 		if err != nil {
 			return loadedRelationCapabilityError(step, migration, err.Error())
 		}
@@ -2085,6 +2107,8 @@ func (budget *loadedDerivedIntentBudget) scanOperation(
 
 func loadedBackendOperationKind(operation Operation, direction Direction) (loadedRelationOperationKind, error) {
 	switch operation.(type) {
+	case RunSQL:
+		return loadedRunSQL, nil
 	case RunData:
 		return loadedRunData, nil
 	case AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany:
@@ -2187,6 +2211,7 @@ func loadedRelationSealOperations(intent loadedRelationIntent) []loadedRelationO
 		}
 		operations[operationIndex] = loadedRelationOperationSeal{
 			Data:           operation.data,
+			Statements:     operation.statements,
 			OperationIndex: operation.operationIndex,
 			Kind:           operation.kind,
 			Before:         operation.before.Clone(),
@@ -2405,7 +2430,7 @@ func loadedScanOperationResource(budget *loadedResourceBudget, migration Migrati
 	// without invoking any methods on an embedding wrapper while scanning.
 	operation = operationValue(operation)
 	switch operation.(type) {
-	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RenameField:
+	case CreateModel, DeleteModel, RenameModel, AddField, RemoveField, AlterField, AddConstraint, RemoveConstraint, AddManyToMany, RemoveManyToMany, RenameManyToMany, AlterManyToMany, RunData, RunSQL, RenameField:
 	default:
 		return
 	}
@@ -2414,6 +2439,16 @@ func loadedScanOperationResource(budget *loadedResourceBudget, migration Migrati
 	loadedConsumeString(budget, migration, index, kind, fmt.Sprintf("operations[%d].kind", index), wireKind, false)
 	loadedConsumeString(budget, migration, index, kind, fmt.Sprintf("operations[%d].app_label", index), operation.App(), false)
 	switch value := operationValue(operation).(type) {
+	case RunSQL:
+		for _, list := range [][]SQLStatement{value.Forward, value.Reverse} {
+			nodes, size, err := migrationsql.Resources(list)
+			if err != nil {
+				loadedConsiderViolation(budget, loadedResourceViolation{migration: migration, operation: index, operationKind: kind, path: "run_sql", reason: "statement_resources"})
+				return
+			}
+			loadedConsumeNodes(budget, uint64(nodes))
+			loadedConsumeBytes(budget, uint64(size))
+		}
 	case RunData:
 		loadedConsumeString(budget, migration, index, kind, "data.name", value.Key.Name, false)
 		loadedConsumeString(budget, migration, index, kind, "data.forward", string(value.Forward), false)
@@ -2483,6 +2518,8 @@ func loadedOperationWireKind(operation Operation) string {
 	switch operation.(type) {
 	case RunData, *RunData:
 		return "run_data"
+	case RunSQL, *RunSQL:
+		return "run_sql"
 	case AddManyToMany, *AddManyToMany:
 		return "add_many_to_many"
 	case RemoveManyToMany, *RemoveManyToMany:
@@ -2654,7 +2691,10 @@ func loadedConsumeString(
 			loadedConsiderViolation(budget, loadedResourceViolation{migration: migration, operation: operationIndex, operationKind: operationKind, path: path, reason: "payload_bytes"})
 		}
 	}
-	count := uint64(len(value))
+	loadedConsumeBytes(budget, uint64(len(value)))
+}
+
+func loadedConsumeBytes(budget *loadedResourceBudget, count uint64) {
 	if budget.byteOverflow || count > uint64(maxLoadedDefinitionSetBytes)-budget.bytes {
 		budget.byteOverflow = true
 		return

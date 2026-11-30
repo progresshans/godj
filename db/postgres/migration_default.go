@@ -22,6 +22,13 @@ func compilePostgresMigrationDefault(field ir.Field) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return postgresMigrationLiteral(value)
+}
+
+func postgresMigrationLiteral(value query.Value) (string, error) {
+	if value.Kind() == query.ValueNull {
+		return "NULL", nil
+	}
 	// Preserve the ordinary write adapter's JSONB/range rejection.
 	if _, err := postgresValue(value); err != nil {
 		return "", err

@@ -24,6 +24,7 @@ func TestMigrationCapabilitiesAndIntentCurrentShape(t *testing.T) {
 		"AlterFieldNullability",
 		"DefinitionHistory",
 		"HistoricalData",
+		"RunSQL",
 		"RenameField",
 		"DeleteModel",
 		"RenameModel",
@@ -47,6 +48,7 @@ func TestMigrationCapabilitiesAndIntentCurrentShape(t *testing.T) {
 		reflect.TypeOf(ir.Model{}),
 		reflect.TypeOf([]MigrationTarget(nil)),
 		reflect.TypeOf([]MigrationModel(nil)),
+		reflect.TypeOf([]SQLStatement(nil)),
 	}
 	if operation.NumField() != len(wantOperation) {
 		t.Fatalf("MigrationOperation fields = %d", operation.NumField())

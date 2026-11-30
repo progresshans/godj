@@ -2,6 +2,9 @@ package backend
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"github.com/progresshans/godj/query"
 	"reflect"
 	"testing"
 )
@@ -34,5 +37,26 @@ func TestMigrationSQLRendererCurrentPublicShape(t *testing.T) {
 	wantMethod := reflect.TypeOf((func(context.Context, MigrationSQLRequest) ([][]string, error))(nil))
 	if !ok || method.Type != wantMethod || renderer.NumMethod() != 1 {
 		t.Fatalf("MigrationSQLRenderer method = %#v, want %s", method, wantMethod)
+	}
+}
+
+type cancelAfterStatement struct {
+	cancel context.CancelFunc
+	calls  int
+}
+
+func (db *cancelAfterStatement) ExecContext(context.Context, string, ...any) (sql.Result, error) {
+	db.calls++
+	db.cancel()
+	return nil, nil
+}
+
+func TestSQLGroupHonorsCancellationBetweenStatements(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	db := &cancelAfterStatement{cancel: cancel}
+	err := ExecuteSQL(ctx, db, []SQLStatement{{SQL: "SELECT 1"}, {SQL: "SELECT 2"}}, "main", func(int) string { return "?" }, query.Value.DatabaseValue)
+	if !errors.Is(err, context.Canceled) || db.calls != 1 {
+		t.Fatalf("executed %d statements: %v", db.calls, err)
 	}
 }
