@@ -10,13 +10,26 @@
 아래 명령은 필요한 로컬 재현의 예시이며 package/test를 실패 원인과 변경 영향에 맞게 좁힌다.
 
 ```sh
-go test ./schema/... ./query/...
-go test ./orm -count=1
+go test -count=1 -run '^TestOneToOneFieldChangePreservesStorageIdentity$' ./schema/ir
 ```
 
 실제로 존재하는 selector를 선택하고 테스트가 하나도 실행되지 않은 성공을 근거로 사용하지 않는다.
 생성기·IR·모델 선언 변경에는 `make generate-check`와 관련 whole-candidate/external compile을 포함한다. 이 target은 임시 CLI를 한 번 빌드하고 11개 프로젝트에서 각각 별도 프로세스로 생성물 drift를 검사한다.
 순수 parsing/validation의 각 입력마다 외부 앱 전체를 다시 build하지 않는다. Public API·generated ABI 변경은 소비자 compile까지 확인한다.
+
+### 로컬 Go 캐시와 컴파일 확인
+
+같은 체크아웃과 `go env GOCACHE GOMODCACHE`에 표시된 캐시를 재사용한다. `-count=1`은 테스트 본문을 다시 실행하며 이전에 컴파일한 패키지는 계속 사용할 수 있다. `-run`은 테스트 바이너리를 만든 뒤 실행할 사례를 선택한다. 마이그레이션 하위 테스트 한 개를 지정해도 DB 패키지가 다른 테스트에서 import한 계정·관계 fixture까지 다시 빌드할 수 있다. [Go 빌드·테스트 캐시](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching)
+
+```sh
+# 재컴파일이 필요한 테스트 의존성과 이유를 확인한다.
+go list -deps -test -f '{{if .Stale}}{{.ImportPath}}  {{.StaleReason}}{{end}}' ./db/sqlite
+
+# 드라이버의 제품 코드만 컴파일할 때 사용한다.
+go build ./db/sqlite ./db/postgres
+```
+
+컴파일 결과와 실제 DB 실행 결과는 따로 기록한다. 소스 트리가 같은 rebase에서도 DB·외부 CLI의 네이티브 결과는 해당 커밋의 원격 CI에서 확인한다. 실패를 로컬에서 재현할 때는 필요한 환경과 패키지를 골라 다시 빌드한다.
 
 ## 검증 범위
 
