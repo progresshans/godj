@@ -24,6 +24,7 @@ type Config struct {
 	Namespace string
 	Prefix    string
 	BaseName  string
+	Version   api.PathVersion
 }
 
 // Action accepts a standard model operation or a custom mapping by value.
@@ -166,9 +167,13 @@ func Model[M any](manager orm.Manager[M], config Config, actions ...Binding) (Re
 			key = field.Name
 		}
 	}
-	result := Registration{name: config.Namespace + ":" + config.BaseName}
-	base := strings.TrimSuffix(config.Prefix, "/")
-	trailing := strings.TrimPrefix(config.Prefix, base)
+	mounted, err := config.Version.Route(web.Route{Name: config.Namespace + ":" + config.BaseName, Path: config.Prefix})
+	if err != nil {
+		return Registration{}, err
+	}
+	result := Registration{name: mounted.Name}
+	base := strings.TrimSuffix(mounted.Path, "/")
+	trailing := strings.TrimPrefix(mounted.Path, base)
 	for _, binding := range actions {
 		if binding.err != nil {
 			return Registration{}, binding.err
