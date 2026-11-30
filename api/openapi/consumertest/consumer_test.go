@@ -5,6 +5,7 @@ package consumertest_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -76,26 +77,12 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 			t.Fatalf("generated %s drift: %v", name, err)
 		}
 	}
-	flags := "-mod=readonly -trimpath"
-	if consumerRaceEnabled {
-		flags += " -race"
-	}
-	executable := filepath.Join(t.TempDir(), "consumer")
-	if runtime.GOOS == "windows" {
-		executable += ".exe"
-	}
-	build := exec.CommandContext(ctx, "go", "build", "-o", executable, "./cmd/consumer")
-	build.Dir = module
-	build.Env = testenv.OfflineGo(os.Environ(), flags)
-	if _, err := runConsumerCommand(build, false); err != nil {
-		t.Fatalf("build the external generated client: %v", err)
-	}
+	executable, distribution := buildExternalClient(t, ctx, module, fixtureRoot, profiles)
 	for name, before := range locks {
 		if !bytes.Equal(before, readConsumerFile(t, filepath.Join(module, name))) {
 			t.Fatalf("generation or compilation changed locked input %s", name)
 		}
 	}
-	verifyGeneratedClientBuildReuse(t, ctx, fixtureRoot, build.Env, profiles)
 	encoded, err := json.Marshal(input)
 	if err != nil {
 		t.Fatal("encode the private fixture input")
@@ -112,6 +99,9 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 	defer stop()
 	client := exec.CommandContext(execution, executable)
 	client.Dir = module
+	if distribution != "" {
+		client.Dir = filepath.Dir(executable)
+	}
 	client.Env = testenv.With(os.Environ(), map[string]string{"GODEBUG": "", "GORACE": ""})
 	client.Stdin = bytes.NewReader(encoded)
 	output, err := runConsumerCommand(client, true)
@@ -129,7 +119,62 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "openapi-client.json"), output, 0o600); err != nil {
 			t.Fatal(err)
 		}
+		if distribution != "" {
+			receipt, err := json.Marshal(map[string]string{
+				"binary_sha256": fmt.Sprintf("%x", sha256.Sum256(readConsumerFile(t, executable))),
+				"http_sha256":   fmt.Sprintf("%x", sha256.Sum256(output)),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(distribution, "execution.json"), receipt, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := copyRegularTree(distribution, filepath.Join(dir, "go-sdk")); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
+}
+
+func buildExternalClient(t *testing.T, ctx context.Context, module, original string, profiles []string) (string, string) {
+	t.Helper()
+	flags := "-mod=readonly -trimpath"
+	if consumerRaceEnabled {
+		flags += " -race"
+	}
+	env := testenv.OfflineGo(os.Environ(), flags)
+	executable := filepath.Join(t.TempDir(), "consumer")
+	if runtime.GOOS == "windows" {
+		executable += ".exe"
+	}
+	packaged := os.Getenv("GODJ_VERIFY_GO_SDK_MODULE") == "1"
+	args := []string{"build", "-o", executable, "./cmd/consumer"}
+	if packaged {
+		// Keep the original cross-directory cache check without linking a
+		// second executable. The installed client will own the HTTP run.
+		args = []string{"build"}
+		for _, name := range profiles {
+			args = append(args, "./"+name)
+		}
+	}
+	build := exec.CommandContext(ctx, "go", args...)
+	build.Dir, build.Env = module, env
+	if _, err := runConsumerCommand(build, false); err != nil {
+		t.Fatalf("build the generated client packages: %v", err)
+	}
+	verifyGeneratedClientBuildReuse(t, ctx, original, env, profiles)
+	if !packaged {
+		return executable, ""
+	}
+	distribution := filepath.Join(t.TempDir(), "go-sdk")
+	script := filepath.Join(repositoryRoot(t), "scripts", "ci", "go_sdk_module.py")
+	install := exec.CommandContext(ctx, "python3", "-B", script, "build", module, executable, distribution)
+	install.Env = env
+	if _, err := runConsumerCommand(install, false); err != nil {
+		t.Fatalf("install and link the versioned SDK in an external application: %v", err)
+	}
+	return executable, distribution
 }
 
 func verifyGeneratedClientBuildReuse(t *testing.T, ctx context.Context, original string, environment, profiles []string) {

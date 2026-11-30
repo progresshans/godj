@@ -48,6 +48,20 @@ Helpdesk 양 DB suite가 소유한다. 생성 코드만 있거나 synthetic wire
 
 Hosted integration 작업은 자식 프로세스가 출력한 검증 이름과 race 모드를 검사하고 DB 상태를 대조한 뒤 같은 원본을 `openapi-client.json`으로 게시한다. 일반·race·CGO=0 실행은 각자의 portable artifact에서 확인할 수 있다.
 
+## 다른 Go 애플리케이션에서 SDK 사용
+
+SDK를 제공하는 프로젝트에서는 서비스가 게시한 OpenAPI 문서로 아래의 고정된 `go tool ogen` 명령을 실행한다.
+생성된 패키지는 SDK 소유자의 Go 모듈 안에 둔다. 소비자는 그 모듈의 배포 버전을 `go.mod`에서 요구하고,
+필요한 프로필을 import한다. 이 저장소의 예제 모듈 경로는 `example.com/godj-openapi-client`다.
+실제 서버 호출·오류 처리 예는 [Article v2 소비자](testdata/client/cmd/consumer/article_version.go)와
+[Helpdesk 레이블 소비자](testdata/client/cmd/consumer/label_usage.go)에 있다.
+
+Linux 일반 통합 작업은 일곱 SDK 패키지, 입력 문서, 고정 설정과 출처를 하나의 Go 모듈 ZIP으로 만든다.
+별도 앱은 로컬 모듈 프록시에서 검증용 버전 `v0.0.0`을 새 모듈 캐시에 내려받고,
+SDK를 일반 의존성으로 링크해 기존 전체 HTTP 검사를 실행한다. 부모가 DB를 대조한 뒤
+`go-sdk/` 아래의 원본 ZIP·소비자 모듈·실행 파일의 Go 빌드 정보와 `openapi-client.json`을 함께 게시한다.
+race와 CGO=0 통합 작업은 각각의 모드에서 생성 코드와 전체 HTTP 동작을 계속 검사한다.
+
 Helpdesk report status의 `helpdesk_report_status` receipt는 기존 fixture의 보고서 생성/변경 응답과 보존한 Ticket에서
 독립적으로 completion/closure/matched를 계산한다. 실제 read-only 권한의 generated HTTP로 all/same/different·기본값·
 빈/끝난 페이지와 total, 잘못된 page/enum, private cache 정책, 읽은 뒤 report/ticket 보존을 확인한다.

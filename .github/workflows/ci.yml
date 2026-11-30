@@ -349,11 +349,16 @@ jobs:
         id: portable-go
         env:
           GODJ_PORTABLE_EVIDENCE_DIR: ${{ runner.temp }}/portable-go
+          GODJ_VERIFY_GO_SDK_MODULE: ${{ matrix.mode == 'normal' && matrix.shard == 'integration' && '1' || '0' }}
         run: make ${{ matrix.make_targets }}
 
       - name: Verify the Article site and external client receipts
         if: matrix.shard == 'integration'
         run: python3 scripts/ci/article_version_evidence.py "$RUNNER_TEMP/portable-go"
+
+      - name: Verify the versioned Go SDK and the executable that made the HTTP requests
+        if: matrix.mode == 'normal' && matrix.shard == 'integration'
+        run: python3 scripts/ci/go_sdk_module.py verify "$RUNNER_TEMP/portable-go"
 
       - name: Publish portable test evidence
         if: always() && steps.portable-go.outcome != 'skipped'
