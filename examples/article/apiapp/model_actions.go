@@ -44,7 +44,7 @@ func validateArticleBody(input endpoint.Input[orm.ModelInput[articlemodels.Artic
 func (a *Application) createAction(input endpoint.Input[orm.ModelInput[articlemodels.Article]]) viewset.Binding {
 	created := endpoint.Status{Code: http.StatusCreated, Description: "The created Article."}
 	return viewset.Bind(viewset.Create, endpoint.Config[orm.ModelInput[articlemodels.Article], articlemodels.Article]{
-		Summary: "Create an Article", Admission: endpoint.All(articleapp.ArticleAddPermission),
+		Summary: "Create an Article", Admission: a.creation,
 		Input: validateArticleBody(input), Output: a.response, Success: []endpoint.Status{created.WithHeader("Location", "Relative URL of the created Article.", true)},
 		Errors: []endpoint.Status{
 			{Code: http.StatusBadRequest, Description: "The body cannot be parsed or a field or query parameter is invalid."},

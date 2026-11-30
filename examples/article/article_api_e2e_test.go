@@ -248,6 +248,7 @@ func runArticleAPIAdminSessionUserFlow(t *testing.T, backend articleapp.Backend)
 	t.Run("model_router_methods_and_filters", func(t *testing.T) { verifyArticleModelRouter(t, fixture, viewer) })
 	t.Run("typed_bulk", func(t *testing.T) { verifyArticleBulkSession(t, fixture, viewer, freshCSRF, viewerCSRF) })
 	t.Run("admin_mutation_outcomes", func(t *testing.T) { verifyArticleAdminMutationOutcomes(t, backend) })
+	t.Run("account_creation_throttle", func(t *testing.T) { verifyArticleCreationThrottle(t, backend) })
 }
 
 type articleAPIAdminSessionFixture struct {
@@ -258,7 +259,7 @@ type articleAPIAdminSessionFixture struct {
 	audit      *admin.AuditLog
 }
 
-func newArticleAPIAdminSessionFixture(t *testing.T, backend articleapp.Backend) articleAPIAdminSessionFixture {
+func newArticleAPIAdminSessionFixture(t *testing.T, backend articleapp.Backend, options ...apiapp.Option) articleAPIAdminSessionFixture {
 	t.Helper()
 	ctx := context.Background()
 	repository, err := articleapp.NewRepository(backend)
@@ -309,6 +310,7 @@ func newArticleAPIAdminSessionFixture(t *testing.T, backend articleapp.Backend) 
 	credentials := []auth.Credential{
 		articleAPICredential(t, ctx, hasher, articleAdminUsername, articleAdminPassword, fullPrincipal),
 		articleAPICredential(t, ctx, hasher, articleAPIViewerUsername, articleAPIViewerPassword, viewerPrincipal),
+		articleAPICredential(t, ctx, hasher, quotaEditorUsername, quotaEditorPassword, articleAPIPrincipal(t, "staff-2", true)),
 	}
 	authenticator, err := auth.NewMemoryAuthenticator(credentials, hasher, auth.LoginInputConfig{Label: "Username", MaxLength: auth.MaximumUsernameBytes, Normalization: auth.LoginExact})
 	if err != nil {
@@ -346,7 +348,7 @@ func newArticleAPIAdminSessionFixture(t *testing.T, backend articleapp.Backend) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	articleAPI, err := apiapp.New(backend, apiRuntime)
+	articleAPI, err := apiapp.New(backend, apiRuntime, options...)
 	if err != nil {
 		t.Fatal(err)
 	}

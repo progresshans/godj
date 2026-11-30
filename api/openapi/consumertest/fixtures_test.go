@@ -93,11 +93,18 @@ func newConsumerFixtures(t *testing.T) (consumerInput, map[string][]byte, func(*
 	if err != nil {
 		t.Fatal("construct Article Bearer profile:", err)
 	}
-	bearerURL, bearerDocument := newArticleConsumerAPI(t, bearerBackend, bearer)
+	// Both authentication transports serve the same authenticated account.
+	// A fixed clock keeps the real 429 response deterministic across builds.
+	quota, err := api.NewAccountThrottle(api.AccountThrottleConfig{Requests: 48, Period: time.Minute, MaxEntries: 128,
+		Clock: func() time.Time { return time.Unix(10_000, 0) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bearerURL, bearerDocument := newArticleConsumerAPI(t, bearerBackend, bearer, quota)
 
 	sessionBackend := newConsumerBackend(t, "article-session", articleSources...)
 	articleSessionAuth, articleSession, articleViewSession := newConsumerSessionAuthentication(t, articleAll, articleView, apiapp.ListPath)
-	sessionURL, sessionDocument := newArticleConsumerAPI(t, sessionBackend, articleSessionAuth)
+	sessionURL, sessionDocument := newArticleConsumerAPI(t, sessionBackend, articleSessionAuth, quota)
 
 	helpdeskBackend := newConsumerBackend(t, "helpdesk-session", append(helpdeskmigrations.MigrationSources(), helpdesk.MigrationSources()...)...)
 	category, err := helpdeskmodels.CategoryObjects.Create(t.Context(), helpdeskBackend, helpdeskmodels.NewCategoryCreate("Hardware & repairs"))
@@ -390,9 +397,9 @@ func newConsumerBackend(t *testing.T, name string, sources ...definition.Source)
 	return backend
 }
 
-func newArticleConsumerAPI(t *testing.T, backend *sqlite.Backend, authentication api.Authentication) (string, []byte) {
+func newArticleConsumerAPI(t *testing.T, backend *sqlite.Backend, authentication api.Authentication, quota api.AccountThrottle) (string, []byte) {
 	t.Helper()
-	adapter, err := apiapp.New(backend, authentication)
+	adapter, err := apiapp.New(backend, authentication, apiapp.WithCreationThrottle(quota))
 	if err != nil {
 		t.Fatal("construct Article API:", err)
 	}
