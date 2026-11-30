@@ -18,6 +18,7 @@ MODEL_DELETION_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/model-
 MODEL_RENAME_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/model-rename-django61.json"
 RUN_SQL_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/run-sql-django61.json"
 SEPARATE_STATE_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/separate-state-django61.json"
+MIXED_STATE_REFERENCE = ROOT / "internal/migrationdefaulttest/testdata/mixed-state-django61.json"
 VARIABLE = "GODJ_MIGRATION_DATA_REFERENCE_DATABASE"
 PHASES = {
     "base", "forward_plan", "forward_error", "after_failure", "contracted", "retry_calls",
@@ -61,6 +62,8 @@ def capture(env, directory, vendor, version):
         raise ValueError(f"{vendor} RunSQL differs from the native contract")
     if not same(report.get("separate_state"), decode(SEPARATE_STATE_REFERENCE.read_bytes())):
         raise ValueError(f"{vendor} separated migration state differs from the native contract")
+    if not same(report.get("mixed_state"), decode(MIXED_STATE_REFERENCE.read_bytes())):
+        raise ValueError(f"{vendor} mixed migration state differs from the native contract")
     filename = f"django61-{vendor}.json"
     (directory / filename).write_bytes(result.stdout)
     return report, {"file": filename, "sha256": hashlib.sha256(result.stdout).hexdigest()}
@@ -68,7 +71,7 @@ def capture(env, directory, vendor, version):
 
 def compare(sqlite, postgres):
     for field in ("input_sha256", "django_commit", "upstream_sha256", "observations",
-                  "model_deletion", "model_rename", "run_sql", "separate_state"):
+                  "model_deletion", "model_rename", "run_sql", "separate_state", "mixed_state"):
         if not same(sqlite[field], postgres[field]):
             raise ValueError(f"SQLite and PostgreSQL differ in {field}")
 
@@ -97,6 +100,7 @@ def run(output):
             "model_deletion": sorted(sqlite["model_deletion"]),
             "run_sql": sorted(sqlite["run_sql"]),
             "separate_state": sorted(sqlite["separate_state"]),
+            "mixed_state": sorted(sqlite["mixed_state"]),
             "model_rename": {mode: sorted(values) for mode, values in sqlite["model_rename"].items()},
         }
         (stage / "comparison.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

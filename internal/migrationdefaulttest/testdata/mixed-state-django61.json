@@ -1,0 +1,125 @@
+{
+  "applied": {
+    "columns": [
+      "id",
+      "title",
+      "first",
+      "external_code",
+      "last"
+    ],
+    "rows": [
+      [
+        1,
+        "keep",
+        null,
+        "same transaction",
+        null
+      ]
+    ],
+    "state_fields": {
+      "code": "external_code",
+      "first": "first",
+      "id": "id",
+      "last": "last",
+      "title": "title"
+    }
+  },
+  "before": {
+    "columns": [
+      "id",
+      "title"
+    ],
+    "rows": [
+      [
+        1,
+        "keep"
+      ]
+    ],
+    "state_fields": {
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "forward_rollback": {
+    "columns": [
+      "id",
+      "title"
+    ],
+    "rows": [
+      [
+        1,
+        "keep"
+      ]
+    ],
+    "state_fields": {
+      "id": "id",
+      "title": "title"
+    }
+  },
+  "reapplied": {
+    "columns": [
+      "id",
+      "title",
+      "first",
+      "external_code",
+      "last"
+    ],
+    "rows": [
+      [
+        1,
+        "keep",
+        null,
+        "same transaction",
+        null
+      ]
+    ],
+    "state_fields": {
+      "code": "external_code",
+      "first": "first",
+      "id": "id",
+      "last": "last",
+      "title": "title"
+    }
+  },
+  "reverse_rollback": {
+    "columns": [
+      "id",
+      "title",
+      "first",
+      "external_code",
+      "last"
+    ],
+    "rows": [
+      [
+        1,
+        "keep",
+        null,
+        "same transaction",
+        null
+      ]
+    ],
+    "state_fields": {
+      "code": "external_code",
+      "first": "first",
+      "id": "id",
+      "last": "last",
+      "title": "title"
+    }
+  },
+  "reversed": {
+    "columns": [
+      "id",
+      "title"
+    ],
+    "rows": [
+      [
+        1,
+        "keep"
+      ]
+    ],
+    "state_fields": {
+      "id": "id",
+      "title": "title"
+    }
+  }
+}

@@ -23,6 +23,7 @@ from .migration_data_fixture import callbacks
 from .migration_data_fixture.field_contract import observe_blank_tightening
 from .migration_data_fixture.model_deletion import observe_model_deletion
 from .migration_data_fixture.model_rename import observe_model_rename
+from .migration_data_fixture.mixed_state import observe_mixed_state
 from .migration_data_fixture.run_sql import observe_run_sql
 from .migration_data_fixture.separate_state import observe_separate_state
 
@@ -246,7 +247,7 @@ def observe():
                     "input_sha256": sources, "observations": observations, "command_output": commands,
                     "blank_tightening": observe_blank_tightening(), "model_deletion": observe_model_deletion(),
                     "model_rename": observe_model_rename(), "run_sql": observe_run_sql(),
-                    "separate_state": observe_separate_state()}
+                    "separate_state": observe_separate_state(), "mixed_state": observe_mixed_state()}
         finally:
             connections.close_all()
 
