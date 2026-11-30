@@ -3,6 +3,12 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## M1의 이름 변경 전후 역사 모델
+
+Apple Silicon에서 CPython 3.14.10·Django 6.1을 SQLite 3.53.1과 PostgreSQL 17.10에 각각 연결했다. 물리 테이블 이름 변경, 고정 테이블에서의 SQL 갱신, 같은 테이블의 상태 전용 모델 이름 변경을 적용·역적용했다. 두 DB에서 세 방식 각각의 초기 상태, 정방향 실패, 적용, 역방향 실패, 역적용, 재적용을 기록했다. 원래 키, 물리 PK·고유·외래 키, 다른 앱과의 조인 행, 한쪽 구간에서만 실행한 외래 키 읽기가 일치했다. [Django 관측기](../../conformance/runners/django/migration_data_fixture/authored_model_rename.py) · [18개 시점](../../internal/migrationdefaulttest/testdata/authored-rename-django61.json)
+
+로컬 Go 제품에서 SQLite와 CI 이미지의 PostgreSQL 17.10으로 같은 결과를 대조했다. 콜백이 다 끝난 뒤 참조 테이블이 사라지면 전체를 롤백했고, A→B→A에서도 중간의 이름과 행을 읽었다. 다른 앱이 자동 다대다 중간 테이블의 행을 참조하는 경우와 자기참조·명시적 중간 테이블도 두 DB에서 적용·역적용했다. 외부 SQLite CLI에서는 수동 SQL과 상태 전용 변경을 각각 실행했다. 외부 PostgreSQL CLI에서는 양방향 미리보기, 한 테이블 위의 두 이름을 사용한 실제 갱신, 재실행의 무동작과 역적용 뒤의 행·적용 이력·revision을 확인했다. [네이티브 테스트](../../internal/migrationdefaulttest/authored_rename.go) · [관계와 중간 테이블](../../internal/migrationdefaulttest/model_rename.go) · [SQLite CLI](../../conformance/migrationwriterproduct/catalog_checkpoints_unix_test.go) · [PostgreSQL CLI](../../conformance/projectmigratetargetproduct/postgres_unix_test.go)
+
 ## M1의 트랜잭션 중간 스키마 확인
 
 Apple Silicon에서 고정 CPython 3.14.10·Django 6.1을 SQLite 3.53.1과 PostgreSQL 17.10에 연결했다. 수동 DDL 앞뒤의 모델 필드 추가, 같은 트랜잭션의 행 갱신, 정방향·역방향 끝의 실패, 중첩된 분리 연산의 적용·역적용을 실행했다. 두 DB가 기록한 여덟 시점의 열·행·모델 상태가 일치했다. [관측기](../../conformance/runners/django/migration_data_fixture/mixed_state.py) · [관측값](../../internal/migrationdefaulttest/testdata/mixed-state-django61.json)
@@ -14,6 +20,8 @@ Apple Silicon에서 고정 CPython 3.14.10·Django 6.1을 SQLite 3.53.1과 Postg
 `SeparateDatabaseAndState`의 기준 결과는 Apple Silicon에서 CPython 3.14.10·Django 6.1·SQLite 3.53.1로 생성했다. 직접 작성한 물리 DDL과 역사 `AddField`가 한 열을 만들고, 후속 데이터 작업이 논리 필드로 실제 행을 갱신했다. 중간 오류·재접속, 적용·역적용·재적용의 열 목록, 모델 필드와 물리 이름, 실제 행을 여섯 시점에서 기록했다. [실제 Django 관측기](../../conformance/runners/django/migration_data_fixture/separate_state.py) · [관측 결과](../../internal/migrationdefaulttest/testdata/separate-state-django61.json)
 
 [제품 커밋 `51e882dd`](https://github.com/progresshans/godj/commit/51e882dd1d915d5ff2ad27b6f3097b69dacad895)의 [Go 제품 소비자](../../internal/migrationdefaulttest/separate_state.go)에서 같은 관측값, 실패 전후의 recorder·revision, 이미 반영한 SQL과 상태 정의의 해시를 검사한다. [외부 프로젝트](../../conformance/migrationwriterproduct/external_project_unix_test.go)에서 양방향 SQL과 독립 CLI 실행을 검사한다. 로컬 SQLite 및 CI와 같은 이미지의 PostgreSQL 17.10에서 실패 후 복원, 물리 모델 생성·역적용, 상태 전용 채택과 DB 전용 FK 의존성을 확인했다. [첫 PostgreSQL race 실행](https://github.com/progresshans/godj/actions/runs/46386295911/job/141737479168)의 열 추가 직후 `SQLSTATE 0A000`을 같은 버전에서 재현했다. 원본 열 목록을 조회하는 공통 도우미가 현재 결과 형식을 다시 읽도록 연결한 뒤 PostgreSQL의 세 시나리오가 통과했다. 별도 CPython 3.14.10·Django 6.1 실행에서도 두 DB의 여섯 시점 결과와 소스 해시가 일치했다. [PR #21](https://github.com/progresshans/godj/pull/21)의 제출 `1229859a`에서 Linux 124개와 macOS 7개가 통과했다. 아카이브 17개의 해시와 필수 실행 63건, 양 DB의 Django 원본을 대조했다. [PR 실행](https://github.com/progresshans/godj/actions/runs/46390144838) · [병합 커밋의 main full 실행](https://github.com/progresshans/godj/actions/runs/46401610801)
+
+병합 커밋 `16718f97`의 main full은 Linux 124개와 macOS 16개가 모두 통과했다. 생성부터 마지막 작업 종료까지 1시간 20분 52초, 작업별 점유 시간의 합은 40시간 44분 21초였다. 관련 파일 18개의 출처·해시와 필수 69건의 실행을 대조했다. [macOS SQLite](https://github.com/progresshans/godj/actions/runs/46401610801/artifacts/15375215385) · [양 DB Django 관측](https://github.com/progresshans/godj/actions/runs/46401610801/artifacts/15372261649) · [플랫폼 집계](https://github.com/progresshans/godj/actions/runs/46401610801/artifacts/15374654051)
 
 ## M1의 명시적 SQL
 
