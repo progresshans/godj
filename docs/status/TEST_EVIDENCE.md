@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2의 브라우저 클라이언트로 레이블 쓰기
+
+Apple Silicon의 깨끗한 커밋 `168aabd2`에서 CI와 같은 Helpdesk 브라우저 검증기를 실행했다. Go 1.26.5로 fixture를 컴파일하고, 실행 중인 앱의 OpenAPI로 아홉 연산의 ES 모듈·타입 선언을 생성했다. 독립 앱에 설치한 tarball은 11,919바이트였고 SHA-256은 `aac69ec83b62f8c874da2094f0269bc8825d3ce363ae939c5d9c5baf958eb9e0`였다. Node 24.11.1·TypeScript 5.9.3에서 strict 타입 확인과 전송 검사 8개가 통과했다. 생성기 테스트는 실제 loopback HTTP 서버에서 양쪽 int64 경계, 배열의 null, 음의 0이 전송된 원문도 대조했다. [설치와 빌드](../../api/openapi/typescript/verify-client.mjs) · [전송 검사](../../api/openapi/typescript/generator.test.mjs)
+
+Chromium 155.0.8059.12에서 독립 앱의 읽기 8개와 기존 읽기 화면의 237개 검사를 실행했다. 읽기 DB의 스냅샷을 대조하고 서버를 닫은 뒤 새 DB·새 세션에서 쓰기 10개를 확인했다. 잘못된 CSRF와 빈 이름은 403·400이었다. 생성한 ID 3을 PATCH·PUT·삭제하고 다시 조회해 404를 받았다. 확보 명령은 기존 레이블에 200, 새 ID 4에 201을 반환했다. 다시 연 SQLite에는 기존 레이블 두 개와 ID 4만 있었고, 해당 계정·도메인 소유의 add 감사 기록이 한 개였다. [브라우저 호출](../../examples/helpdesk/testdata/browser/typescript_consumer.ts) · [새 DB 연결](../../examples/helpdesk/testdata/browser/client.go)
+
+초기 브라우저 실행에서는 실제 204 응답에도 빈 스트림이 존재해 클라이언트가 성공한 삭제를 오류로 보고했다. 응답 바이트가 0인지 검사하도록 수정하고 두 DB를 새로 만들어 재실행했다. 최종 receipt의 파일 해시 48개, Git 트리 `565de5fd842426184986bcb88fd8b602180a3bfa`, 실제 문서·패키지·번들을 대조했다. receipt SHA-256은 `57f581c0768ca2cf9c507149a51974c1553b499d5326f0af4b0b19d791790a4a`다. Linux Hosted 검증과 이 변경의 main 통합은 대기 중이다. [검증기](../../scripts/ci/helpdesk_browser.py)
+
 ## A2의 TypeScript 읽기 클라이언트
 
 Apple Silicon의 Node 24.11.1·npm 11.6.2에서 `1bd1ad89`의 Helpdesk OpenAPI 스냅샷으로 두 읽기 연산을 생성했다. 생성기의 정수 한계 보존, 결정성, 잘못된 문서에서 기존 파일 보존 검사가 통과했다. TypeScript 5.9.3으로 패키지를 컴파일하고 7,846바이트 tarball을 독립 앱에 오프라인 설치했다. 설치한 패키지와 배포 파일의 SHA-256이 일치했고, strict 타입 확인, 브라우저 번들 빌드, 여섯 응답·요청 검사가 통과했다. 응답 검사에는 int64 양 끝, 생략과 null, Decimal의 자릿수·지수 경계, 정규 Duration, 잘린 UTF-8과 취소가 포함된다. [패키지 검증](../../api/openapi/typescript/verify-client.mjs) · [실행한 응답 검사](../../examples/helpdesk/testdata/browser/typescript_wire.mjs)
