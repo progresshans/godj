@@ -60,7 +60,7 @@ Helpdesk 집계는 DB의 null을 템플릿까지 전달한다. 일반 출력에�
 
 Admin은 변경된 필드 이름을 목록으로 전달한다. `join`은 목록 순서와 문자열의 유니코드 코드 포인트를 따른다. GoDj 객체는 키를 사전순으로 제공한다. 목록 안의 null은 Django와 같이 `None`으로, null 자체를 렌더링하면 GoDj의 기존 표시인 빈칸으로 나타난다. 중첩된 목록·객체의 암시적 문자열 변환은 위치를 포함한 오류를 반환한다. [실제 앱 사용법](../docs/DEVELOPER_EXPERIENCE.md#변경-이력의-필드-목록-표시)
 
-인용한 구분자는 일반 텍스트다. Django와 Go의 따옴표 이스케이프는 같은 글자를 표시하는 서로 다른 HTML 엔티티를 사용한다. 일반 텍스트만 결합한 결과는 `lower`를 거쳐도 한 번 이스케이프된다. 명시적으로 신뢰한 HTML을 소문자로 바꾸면 기존 GoDj 규칙에 따라 결과를 일반 텍스트로 렌더링한다. [고정 Django 관찰](../templates/testdata/join-django61.json) · [공개 렌더러 비교](../templates/join_test.go)
+인용한 구분자는 일반 텍스트다. Django와 Go의 따옴표 이스케이프는 같은 글자를 표시하는 서로 다른 HTML 엔티티를 사용한다. 일반 텍스트만 결합한 결과는 `lower`를 거쳐도 한 번 이스케이프된다. 명시적으로 신뢰한 HTML을 소문자로 바꾸면 기존 GoDj 규칙에 따라 결과를 일반 텍스트로 렌더링한다. [고정 Django 관찰](../templates/testdata/join-django61.json) · [공개 렌더러 비교](../templates/join_test.go) · [두 DB와 자원 한도 검증](../docs/status/TEST_EVIDENCE.md#t1-admin-변경-이력의-필드-목록)
 
 ## 남은 범위
 

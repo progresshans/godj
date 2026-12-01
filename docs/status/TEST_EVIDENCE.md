@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 Admin 변경 이력의 필드 목록
+
+Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](../../admin/site_templates/history.html)
+
+CPython 3.12.13·3.13.15·3.14.10에서 잠금 파일의 Django 6.1을 설치해 관찰기 다섯 개를 정순·역순으로 실행했다. `join` 사례 32개의 관측은 Python 버전 필드를 제외하고 세 환경에서 같은 SHA-256 `9ef4ff5c00c69f26f15adbce3e0c435cd15c32ffabf5ab2e443a7c59b05e90ee`을 냈다. GoDj의 객체 키 순서, 따옴표 엔티티, 리터럴의 신뢰, null 출력, 컨테이너의 암시적 변환과 신뢰한 HTML의 소문자 변환은 별도 기대값 여덟 개로 대조한다. [실제 Django 입력·출력](../../templates/testdata/join-django61.json) · [공개 렌더러 대조](../../templates/join_test.go)
+
+Go 1.26.5 일반 모드에서 템플릿 테스트와 하위 테스트 203개가 통과했다. 신규 필수 항목 49개는 race와 CGO 비활성 모드에서도 각각 통과했다. 출력 한도·누적 반복 수·취소 오류에는 템플릿 위치가 있고 부분 HTML을 반환하지 않았다. 같은 엔진에서 여섯 요청이 UTF-8 경계에 걸친 텍스트를 독립적으로 결합했다. 원격에서는 기존 Linux core 작업이 49개 실행을 요구하며 PostgreSQL core 작업이 두 Article HTTP 흐름의 실제 통과를 확인한다. 이 소스의 원격 실행은 남아 있다. [템플릿 필수 실행](../../scripts/ci/portable-core-required.txt) · [DB 필수 실행](../../scripts/ci/postgres-core-required.txt)
+
+기존 1,000행 반복문은 한 CPU에서 기준과 후보를 여섯 차례 교대로 측정했다. 초기 구현의 중앙값은 기준보다 2.21% 높았다. 필터 없는 식의 평가 경로를 분리한 최종 측정은 기준 154.708µs, 후보 155.828µs였다. 양쪽 모두 호출당 15,104바이트와 할당 18회를 사용했다. [측정한 반복문](../../templates/benchmark_test.go)
+
 ## T1 지역 변수와 부분 템플릿의 main 통합
 
 지역 변수와 부분 템플릿의 입력 작업을 [PR #37](https://github.com/progresshans/godj/pull/37)에 통합했다.
