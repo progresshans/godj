@@ -20,6 +20,15 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 선택적 응답은 main `5ff58325`에서 SQLite·PostgreSQL의 인증된 페이지, 세 모드의 생성 Go 클라이언트와 Chromium의 필드 생략 검사를 통과했다. [PR 및 main 원본](../docs/status/TEST_EVIDENCE.md#a2-선택적-응답의-main-통합)
 
+## 클라이언트별 배포와 사용 경로
+
+| 대상 | 생성·설치 방법 | 인증과 실제 사용 경로 |
+|---|---|---|
+| Go 서비스 | ogen v1.24.0으로 일곱 문서를 생성하고 별도 Go 모듈에서 빌드 | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [문서 원본](../api/openapi/consumertest/testdata/client/specs/) · [외부 모듈](../api/openapi/consumertest/README.md) |
+| 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 아홉 연산과 Article v2 네 연산을 사용한다. 정수 자릿수, 생략·null, 쓰기와 상태별 헤더를 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
+
+각 패키지가 제공하는 연산은 선택한 OpenAPI operation ID 목록에서 재현할 수 있다. 브라우저 생성기는 쿠키 인증과 공개 연산을 지원한다. 추가 클라이언트 언어와 해당 소비자·패키지 형식에 대한 결정은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+
 ## TypeScript 패키지에서 실제 API 사용
 
 개발자는 애플리케이션이 게시한 문서에서 필요한 operation ID를 선택하고, 생성한 ES 모듈과 타입 선언을 패키징한다. [Helpdesk 예제](../examples/helpdesk/browser-client/README.md)의 독립 앱은 로그인한 세션으로 레이블 두 페이지를 읽고 집계가 없는 필드의 null과 생략된 페이지 번호를 구분한다. 티켓 요약의 양쪽 int64 경계는 JSON 숫자의 원래 자릿수에서 읽는다. [초기 읽기 패키지 검증](../docs/status/TEST_EVIDENCE.md#a2의-typescript-읽기-클라이언트)
@@ -30,16 +39,20 @@ Helpdesk의 설치형 TypeScript SDK는 main `57d75ad2`의 실제 Chromium·SQLi
 
 ## 모델에 API 경로 연결
 
-Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. 모델 라우터를 포함한 브랜치의 Hosted CI와 main 통합은 남아 있다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
+Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
 
 ## 계정별 요청 제한과 버전
 
 Article의 단건·일괄 생성은 한 계정의 한도를 공유한다. SQLite와 PostgreSQL에서 권한과 CSRF, 입력 오류, 만료 경계, 같은 계정의 동시 요청을 확인했다. 외부 Go 클라이언트는 Bearer로 단건 생성 한도에 도달한 뒤 Session으로 일괄 생성의 429와 재시도 헤더를 읽었다. [개발자 설정](../docs/DEVELOPER_EXPERIENCE.md#단건-생성과-일괄-생성의-계정별-요청-한도) · [검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-생성-요청-제한)
 
-Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사용한다. 기본 선택은 v1이고 v2는 페이지 번호와 크기를 함께 반환한다. SQLite·PostgreSQL, 두 사이트 인스턴스와 독립 Go 클라이언트로 버전별 경로·문서·저장된 행을 확인했다. 이 변경을 포함한 PR과 main의 Hosted 검증이 남아 있다. [앱의 설정](../docs/DEVELOPER_EXPERIENCE.md#article-api의-경로-버전-선택) · [버전 검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전)
+Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사용한다. 기본 선택은 v1이고 v2는 페이지 번호와 크기를 함께 반환한다. SQLite·PostgreSQL, 두 사이트 인스턴스와 독립 Go 클라이언트로 버전별 경로·문서·저장된 행을 확인했다. [앱의 설정](../docs/DEVELOPER_EXPERIENCE.md#article-api의-경로-버전-선택) · [버전 검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전)
 
-브라우저에서는 설치한 TypeScript 패키지로 버전별 목록과 429 재시도 헤더를 읽는 경로, browsable API와 문서 UI의 실제 읽기·쓰기를 이어서 검증한다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+브라우저에서 v1·v2와 기존 경로를 선택하고 같은 계정의 생성 한도와 쓰기 양식을 확인했다. v1이 만든 행을 설치한 v2 TypeScript 패키지로 읽고 두 버전의 429 헤더와 다시 연 SQLite 행을 대조했다. [화면과 독립 클라이언트 근거](../docs/status/TEST_EVIDENCE.md#a2의-버전별-문서-화면과-브라우저-클라이언트)
+
+Helpdesk 문서 화면에서 카테고리 밖의 실제 레이블 조회·수정을 거절하고, 선택한 레이블의 생성·수정·삭제를 일반 API와 대조했다. SQLite와 PostgreSQL의 문서·객체 조회, 고정 DRF의 queryset과 CSRF를 확인했다. 선행 PR 통합 후 두 앱의 같은 소스로 Hosted 브라우저·데이터베이스·패키지 원본을 확인한다. [객체 범위 실행 근거](../docs/status/TEST_EVIDENCE.md#helpdesk-문서-화면과-객체-범위) 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
 
 모델 라우터는 main `3afc06c5`에서 관련 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-모델-라우터의-main-통합)
 
 main `1ad13760`에서 Article 생성 요청 제한 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-생성-요청-제한의-main-통합)
+
+main `ef6bf1af`에서 Article API 경로 버전 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-경로-버전의-main-통합)

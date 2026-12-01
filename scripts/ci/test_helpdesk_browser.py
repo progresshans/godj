@@ -30,7 +30,8 @@ class BrowserEvidenceTest(unittest.TestCase):
                        'operations': sorted(TYPESCRIPT_OPERATIONS), 'wire_checks': wire}
             with tarfile.open(assets / 'client.tgz', 'w:gz') as archive:
                 for name in files:
-                    data = name.encode()
+                    data = ((ROOT / 'examples/helpdesk/browser-client' / name).read_bytes()
+                            if name in ('README.md', 'package.json') else name.encode())
                     member = tarfile.TarInfo('package/' + name)
                     member.size = len(data)
                     archive.addfile(member, io.BytesIO(data))

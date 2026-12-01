@@ -32,6 +32,11 @@ func TestAuthenticatedOnlyRequiresExplicitCapabilityAndNoModelPermissions(t *tes
 		}
 		config.Authentication = principalDescription{base}
 		document := newDocument(t, config)
+		for _, operation := range document.OperationAccess() {
+			if !operation.RequiresPrincipal || operation.Policy.Valid() {
+				t.Fatal("principal-only form visibility acquired model permissions")
+			}
+		}
 		decoded := decodeDocument(t, document)
 		if base.requireCalls != 0 {
 			t.Fatal("document performed authentication")

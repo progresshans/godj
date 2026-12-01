@@ -457,8 +457,19 @@ Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 �
 
 ## OpenAPI와 client
 
-Article 개발 서버에서 Admin에 로그인한 뒤 `/api/openapi.json`을 조회한다. 문서는 Article view 권한으로 보호되며,
-credential을 provision하지 않은 public-only 구성에는 이 경로가 없다. JSON 문서만 제공하고 HTML 문서 UI는 아직 없다.
+### 브라우저에서 API 문서와 자원 사용
+
+인증된 Article 사이트에서 `/admin/login/`으로 로그인한 뒤 `/docs/api/`를 연다. 화면이 기본 문서 `/api/v1/openapi.json`을 읽으면 메서드나 경로로 연산을 찾을 수 있다. 목록 조회에서 검색어나 페이지를 입력하고 **Send request**를 누른다. 응답의 **Next page**와 **Previous page**를 누르면 해당 GET 양식으로 이동해 결과를 읽는다. 생성한 자원은 201 응답의 **Open created resource**로 연다.
+
+쓰기에 필요한 권한이 있는 계정에는 JSON 입력 양식이 보인다. 화면은 인증된 조회에서 받은 CSRF 토큰으로 요청을 보내고 입력한 JSON 원문과 응답 숫자의 자릿수를 보존한다. 요청을 받는 API는 현재 계정과 실제 자원의 권한을 다시 검사한다. 별도의 HTML 경로를 사용하므로 JSON 자원의 `Accept` 처리도 유지된다. [실제 Article 등록](../examples/article/internal/siteapp/siteapp.go) · [브라우저 실행](../examples/article/testdata/browser/explorer_probe.js)
+
+앱에서 `browse.Routes`에 페이지 경로, 게시할 문서들의 URL과 `openapi.Document`, 문서를 보호하는 admission 및 permission 검사 함수를 전달한다. 제공한 순서가 문서 선택 순서다. 서버는 요청마다 해당 계정에 표시할 연산을 구하고, 브라우저는 같은 origin의 등록된 경로로 요청을 보낸다. [공개 설정](../api/openapi/browse/browse.go) · [필수·대안 권한 선언](../api/openapi/access.go)
+
+**API document**에서 v1, v2 또는 기존 경로를 선택할 수 있다. v2의 페이지 번호와 크기를 읽고 새 Article을 생성하는 외부 브라우저 앱은 네 연산의 TypeScript 패키지를 설치한다. 같은 계정이 문서 화면과 설치형 클라이언트를 번갈아 사용해도 단건·일괄 생성은 한도를 공유한다. 429의 `Retry-After`는 다음 요청까지 기다릴 초를 나타낸다. [설치와 예제 코드](../examples/article/browser-client/README.md)
+
+Helpdesk에서는 `DocumentationRoutes(helpdesk.ViewLabel, webAuth.Authorized)`를 등록한다. 운영자가 문서 화면에서 호출한 목록과 상세는 배정된 Category를 따른다. 다른 Category의 레이블을 대상으로 한 조회·수정에는 404가 표시된다. [Helpdesk 설정과 사용법](../examples/helpdesk/README.md#json-api)
+
+계정 도메인을 준비한 Article 개발 서버에서는 Admin에 로그인해 `/docs/api/` 또는 `/api/openapi.json`을 연다. 두 경로는 Article 조회 권한을 사용한다. public-only 구성은 공개 경로만 등록한다.
 
 [Article operation 선언](../examples/article/apiapp/openapi.go)은 실행 route와 같은 원본이며, serializer Spec에서 full/partial
 요청과 응답 schema를 가져온다. 독립 구성에서는 `articleAPI.OpenAPI()`의 오류를 처리하고 반환한 `Document.Response()`를

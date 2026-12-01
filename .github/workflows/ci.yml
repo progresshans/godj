@@ -460,6 +460,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Exercise the Article API explorer in Chromium
+        id: article-browser
+        if: matrix.mode == 'normal' && matrix.shard == 'integration'
+        env:
+          GODJ_BROWSER_TOOLS: ${{ runner.temp }}/helpdesk-browser-tools
+          GODJ_BROWSER_EVIDENCE: ${{ runner.temp }}/article-api-browser
+          GODJ_BROWSER_TYPESCRIPT_TOOLS: ${{ runner.temp }}/godj-typescript-tools
+        run: |
+          set -o pipefail
+          mkdir "$GODJ_BROWSER_EVIDENCE"
+          go test -json -count=1 -tags=godj_browser -run '^TestArticleExplorerInChromium$' \
+            ./examples/article/internal/siteapp | tee "$GODJ_BROWSER_EVIDENCE/events.jsonl"
+          python3 -B scripts/ci/article_browser.py verify --output "$GODJ_BROWSER_EVIDENCE"
+
+      - name: Publish Article API explorer evidence
+        if: always() && matrix.mode == 'normal' && matrix.shard == 'integration' && steps.article-browser.outcome != 'skipped'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: article-api-browser-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/article-api-browser
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Require a clean worktree
         run: |
           git diff --exit-code

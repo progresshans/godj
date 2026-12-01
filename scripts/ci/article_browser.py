@@ -1,0 +1,201 @@
+"""Exercise the published Article explorer in the locked Chromium and check its raw receipts."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from go_test_events import inspect
+from helpdesk_browser import result_document
+from browser_client_package import verify_package
+
+ROOT = Path(__file__).resolve().parents[2]
+PROBE = ROOT / "examples/article/testdata/browser/explorer_probe.js"
+VERSION_PROBE = PROBE.with_name("version_client_probe.js")
+SCHEMA = ROOT / "api/openapi/consumertest/testdata/client/specs/articlesession.json"
+SDK = ROOT / "examples/article/browser-client"
+PACKAGE = "github.com/progresshans/godj/examples/article/internal/siteapp"
+TEST = "TestArticleExplorerInChromium"
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def git(revision):
+    return subprocess.check_output(["git", "rev-parse", revision], cwd=ROOT, text=True).strip()
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def execute(tools, output, fixture):
+    require(re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}", fixture["origin"]), "expected the local Article fixture")
+    require(set(fixture) == {"origin", "editor", "reader", "assets"}, "unexpected fixture configuration")
+    assets = Path(fixture["assets"]).resolve(strict=True)
+    require(assets.is_dir() and not list(assets.iterdir()), "expected the independent browser app's empty build directory")
+    output.mkdir(exist_ok=True, parents=True)
+    require(not (output / "browser.json").exists(), "browser evidence already exists")
+    modules = tools.resolve(strict=True) / "node_modules"
+    cli = modules / "@playwright/cli/playwright-cli.js"
+    core = modules / "playwright-core"
+    cli_version = read(cli.parent / "package.json")["version"]
+    core_version = read(core / "package.json")["version"]
+    require(cli_version == "0.1.22" and core_version == "1.64.0-alpha-1790635538000", "different Playwright toolchain")
+    expected = next(item["browserVersion"] for item in read(core / "browsers.json")["browsers"] if item["name"] == "chromium")
+    chromium = subprocess.check_output(["node", "-e", "process.stdout.write(require(process.argv[1]).chromium.executablePath())",
+                                        str(modules / "playwright")], text=True).strip()
+    require(Path(chromium).is_file(), "pinned Chromium is not installed")
+    session_name = "godj-article-" + secrets.token_hex(5)
+    with tempfile.TemporaryDirectory(prefix="article-explorer-") as temporary:
+        scratch = Path(temporary)
+        config = scratch / "cli.json"
+        config.write_text(json.dumps({"browser": {"browserName": "chromium", "isolated": True,
+            "launchOptions": {"executablePath": chromium, "headless": True}, "contextOptions": {"viewport": {"width": 1440, "height": 1000}}},
+            "outputDir": str(scratch), "outputMode": "stdout", "timeouts": {"action": 10000, "navigation": 20000}}))
+
+        def browser(*args):
+            completed = subprocess.run(["node", str(cli), "-s=" + session_name, *map(str, args)], cwd=scratch,
+                                       env=os.environ | {"CI": "1", "NO_UPDATE_NOTIFIER": "1"},
+                                       capture_output=True, text=True, timeout=100)
+            text = completed.stdout
+            if completed.returncode or re.search(r"^### Error\b", text, re.MULTILINE):
+                # The CLI can echo the run-code source. Only publish the error
+                # section, with the two disposable passwords removed.
+                detail = text.partition("### Error")[2].partition("### Ran Playwright code")[0].strip()
+                if not detail:
+                    detail = completed.stderr.strip() or text.partition("### Ran Playwright code")[0].strip()
+                detail = detail[:1200]
+                for key in ("editor", "reader"):
+                    detail = detail.replace(fixture[key], "(redacted)")
+                raise ValueError(f"Chromium {args[0]} exited {completed.returncode} (stdout {len(text)}, stderr {len(completed.stderr)}): {detail}")
+            return text
+
+        def probe(source, options):
+            script = scratch / "run.js"
+            script.write_text("async (page) => { try { return {result: await (" + source.read_text() + ")(page, " + json.dumps(options) +
+                              ")}; } catch (error) { return {reason: String(error.message).slice(0, 700)}; } }")
+            response = result_document(browser("run-code", "--filename", script))
+            if "result" not in response:
+                reason = response.get("reason", "missing result")
+                for key in ("editor", "reader"):
+                    reason = reason.replace(fixture[key], "(redacted)")
+                raise ValueError(source.name + " " + options.get("phase", "explore") + ": " + reason)
+            return response["result"]
+
+        try:
+            browser("open", fixture["origin"] + "/admin/login/", "--config=" + str(config))
+            browser("snapshot")
+            result = probe(PROBE, {k: fixture[k] for k in ("origin", "editor", "reader")})
+            require(result["browser_version"] == expected, "actual Chromium version differs")
+            versions = probe(VERSION_PROBE, {"phase": "prepare"})
+            (output / "openapi-v1.json").write_bytes(versions.pop("v1_document").encode("utf-8"))
+            (assets / "openapi.json").write_bytes(versions.pop("document").encode("utf-8"))
+            typescript = Path(os.environ.get("GODJ_BROWSER_TYPESCRIPT_TOOLS", ROOT / "api/openapi/typescript"))
+            package = json.loads(subprocess.check_output(
+                ["node", typescript / "verify-client.mjs", ROOT, assets, "article"], cwd=ROOT, text=True, timeout=150))
+            require(package["schema_sha256"] == digest(assets / "openapi.json"), "package did not use the live v2 schema")
+            for generated, artifact in (("openapi.json", "openapi-v2.json"), ("client.tgz", "client.tgz"), ("consumer.js", "consumer.js")):
+                shutil.copyfile(assets / generated, output / artifact)
+            result["versions"] = versions | probe(VERSION_PROBE, {"phase": "consume", "v1_id": versions["v1_id"]})
+            result["package"] = package
+            browser("snapshot")
+            browser("screenshot", "--filename=" + str(output / "desktop.png"))
+            browser("resize", "390", "844")
+            layout_probe = scratch / "layout.js"
+            layout_probe.write_text("""async (page) => {
+                const fluid = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+                const send = await page.getByRole("button", {name:"Send request"}).isVisible();
+                return {fluid, send};
+            }""")
+            require(result_document(browser("run-code", "--filename", layout_probe)) == {"fluid": True, "send": True},
+                    "the narrow viewport lost the request form or overflows horizontally")
+            browser("screenshot", "--filename=" + str(output / "mobile.png"))
+        finally:
+            browser("close")
+    (output / "openapi.json").write_bytes(result.pop("document").encode("utf-8"))
+    for screenshot in ("desktop.png", "mobile.png"):
+        require((output / screenshot).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "missing screenshot")
+    receipt = {"source_checkout": git("HEAD"), "source_tree": git("HEAD^{tree}"), "cli_version": cli_version, "core_version": core_version,
+               "probe_sha256": digest(PROBE), "version_probe_sha256": digest(VERSION_PROBE), "browser_closed": True, "mobile_form": True,
+               "files": {p: digest(output / p) for p in ("openapi.json", "openapi-v1.json", "openapi-v2.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png")}, **result}
+    (output / "browser.json").write_text(json.dumps(receipt, indent=2) + "\n")
+
+
+def verify(output):
+    row, receipt = read(output / "native.json"), read(output / "browser.json")
+    require((receipt["source_checkout"], receipt["source_tree"]) == (git("HEAD"), git("HEAD^{tree}")), "browser executed a different tree")
+    require(receipt["probe_sha256"] == digest(PROBE) and receipt["version_probe_sha256"] == digest(VERSION_PROBE) and
+            receipt["browser_closed"] is True and receipt["mobile_form"] is True,
+            "browser run is incomplete")
+    require(set(receipt["files"]) == {"openapi.json", "openapi-v1.json", "openapi-v2.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
+            all(digest(output / p) == wanted for p, wanted in receipt["files"].items()), "browser files differ")
+    require((output / "openapi.json").read_bytes() == SCHEMA.read_bytes(), "served schema differs from the SDK input")
+    require((output / "openapi-v2.json").read_bytes() == SCHEMA.with_name("articlev2session.json").read_bytes() and
+            read(output / "openapi-v1.json")["info"]["version"] == "v1", "wrong version document")
+    package, versions = receipt["package"], receipt["versions"]
+    verify_package(package, SDK.parent, output, output / "openapi-v2.json")
+    require(package["operations"] == read(SDK / "operations.json") and package["wire_checks"] ==
+            ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields"], "installed browser package differs")
+    reference = read(ROOT / "api/openapi/browse/testdata/session-forms-drf318.json")
+    require(receipt["guest"] == [reference["anonymous_status"]] * 2 and receipt["roles"] == reference["roles"] and
+            receipt["missing_csrf"] == {"status": 403, "code": "csrf_rejected"}, "browser and DRF form or admission outcomes differ")
+    edited, removed, paging = receipt["edited"], receipt["removed_id"], receipt["paging_id"]
+    ids = [edited["id"], removed, paging]
+    require(all(type(value) is int and value > 0 for value in ids) and len(set(ids)) == 3 and
+            edited["title"] == "Article from API explorer" and edited["published"] is True and edited["summary"] is None and
+            row["rows"][edited["title"]] == edited["id"], "wrong persisted Article")
+    sdk = versions["sdk"]
+    v1, v2 = row["rows"]["Version one from explorer"], row["rows"]["Version two from installed client"]
+    require(row["total"] == len(row["rows"]) == len(set(row["rows"].values())) == 3 and
+            versions["versions"] == ["v1", "v2", "Unversioned"] and versions["v1_id"] == sdk["v1_id"] == str(v1) and
+            sdk["v2_id"] == str(v2) and versions["location"] == f"/api/v1/articles/{v1}/" and sdk["location"] == f"/api/v2/articles/{v2}/" and
+            sdk["pages"] == ["1", "2"] and sdk["count"] == "3" and versions["v1_status"] == versions["v2_status"] == sdk["denied"] == 429 and
+            versions["retry_after"] == sdk["retry_after"] == "60", "versioned HTTP, generated client or durable rows differ")
+    articles = "/api/articles/"
+    detail, discarded = articles + str(edited["id"]) + "/", articles + str(removed) + "/"
+    expected = [("reader", "GET", articles, 200), ("reader", "POST", articles, 403), ("editor", "POST", articles, 400),
+                ("editor", "POST", articles, 201), ("editor", "GET", detail, 200), ("editor", "PATCH", detail, 200),
+                ("editor", "POST", articles, 201), ("editor", "POST", articles + "bulk/", 201), ("editor", "GET", articles, 200),
+                ("editor", "DELETE", articles + str(paging) + "/", 204), ("editor", "DELETE", discarded, 204), ("editor", "GET", discarded, 404),
+                ("editor", "GET", articles, 200)]
+    actual = receipt["observations"]
+    require([(r["role"], r["method"], r["path"], r["status"]) for r in actual] == expected and
+            [r["via"] for r in actual] == ["explorer", "api"] + ["explorer"] * (len(expected) - 2) and
+            actual[1]["code"] == "permission_denied" and actual[3]["location"] == detail and
+            actual[6]["location"] == discarded and actual[-2]["code"] == "not_found", "missing explorer request or incorrect resource")
+    require(receipt["followed"] == [{"label": label, "path": path, "status": 200} for label, path in
+                                     (("Open created resource", detail), ("Next page", articles + "?page=2"), ("Previous page", articles))],
+            "created-resource or pagination links did not return to the documented GET operation")
+    require(receipt["operations"] == sum("operationId" in op for methods in read(SCHEMA)["paths"].values() for op in methods.values()),
+            "the browser did not expose the published operations")
+    events = inspect(output / "events.jsonl")
+    failures = events.verify(required=[(PACKAGE, TEST)], packages=[PACKAGE], no_skips=True)
+    require(not failures, str(failures))
+    print("Verified the Article explorer in Chromium, its served document, both account roles and the reopened SQLite row.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    run = commands.add_parser("run")
+    run.add_argument("--tools", required=True, type=Path)
+    run.add_argument("--output", required=True, type=Path)
+    commands.add_parser("verify").add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    if args.action == "run":
+        execute(args.tools, args.output.resolve(), json.load(sys.stdin))
+    else:
+        verify(args.output)

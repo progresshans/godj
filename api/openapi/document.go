@@ -101,6 +101,7 @@ type Header struct {
 type Document struct {
 	encoded []byte
 	routes  []web.Route
+	access  []OperationAccess
 }
 
 // Bytes returns a detached UTF-8 OpenAPI 3.1.1 JSON document.
@@ -156,6 +157,7 @@ func New(config Config) (Document, error) {
 	paths := make(map[string]map[string]any)
 	ids := make(map[string]bool)
 	shapes := make(map[string]string)
+	access := make([]OperationAccess, 0, len(config.Operations))
 	for _, operation := range config.Operations {
 		if operation.AuthenticatedOnly {
 			if _, supported := config.Authentication.(api.PrincipalAuthentication); !supported {
@@ -201,6 +203,11 @@ func New(config Config) (Document, error) {
 		if err != nil {
 			return Document{}, err
 		}
+		declaration, err := prepareOperationAccess(operation)
+		if err != nil {
+			return Document{}, err
+		}
+		access = append(access, declaration)
 		value, err := operationValue(operation, path, description, errorSchema, negotiatesJSON, catalog)
 		if err != nil {
 			return Document{}, err
@@ -232,30 +239,12 @@ func New(config Config) (Document, error) {
 	if len(encoded) > int(web.DefaultMaxResponseBytes) {
 		return Document{}, documentError("document", "document exceeds the default Web response limit")
 	}
-	return Document{encoded: encoded, routes: routes}, nil
+	return Document{encoded: encoded, routes: routes, access: access}, nil
 }
 
 func operationValue(operation Operation, path web.RoutePathDescription, profile api.AuthenticationDescription, errorSchema Schema, negotiatesJSON bool, catalog schemaCatalog) (map[string]any, error) {
 	if !validText(operation.Summary, 256, false) || !validText(operation.Description, 8192, false) {
 		return nil, documentError("operation.description", "operation text is invalid or too long")
-	}
-	if operation.AuthenticatedOnly && operation.CSRFOnly || (operation.AuthenticatedOnly || operation.CSRFOnly) && (operation.Permission != "" || len(operation.AdditionalPermissions) != 0 || len(operation.AlternativePermissions) != 0) {
-		return nil, documentError("operation.permission", "principal-only or CSRF-only admission cannot be combined with other admission requirements")
-	}
-	if !operation.AuthenticatedOnly && !operation.CSRFOnly {
-		if len(operation.AdditionalPermissions) >= auth.MaximumPermissions || len(operation.AlternativePermissions) >= auth.MaximumPermissions-len(operation.AdditionalPermissions) {
-			return nil, documentError("operation.permission", "permission policy exceeds the supported bound")
-		}
-		required := append([]auth.Permission{operation.Permission}, operation.AdditionalPermissions...)
-		var alternatives []auth.Permission
-		if len(operation.AlternativePermissions) != 0 {
-			required = operation.AdditionalPermissions
-			alternatives = append([]auth.Permission{operation.Permission}, operation.AlternativePermissions...)
-		}
-		_, err := api.NewPermissionPolicy(required, alternatives)
-		if err != nil {
-			return nil, documentError("operation.permission", "explicit canonical distinct permissions are required")
-		}
 	}
 	if len(operation.Parameters) > 128 || len(operation.Responses) == 0 || len(operation.Responses) > 32 {
 		return nil, documentError("operation", "parameter or response count is outside the supported range")

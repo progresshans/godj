@@ -12,6 +12,7 @@ import (
 
 	"github.com/progresshans/godj/admin"
 	"github.com/progresshans/godj/api"
+	"github.com/progresshans/godj/api/openapi/browse"
 	apisessionauth "github.com/progresshans/godj/api/sessionauth"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/db"
@@ -315,9 +316,24 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	if err != nil {
 		return nil, fmt.Errorf("article site application: Article API: %w", err)
 	}
-	articleRoutes, err := articleAPI.PublishedRoutes()
+	publication, err := articleAPI.Publish()
 	if err != nil {
 		return nil, fmt.Errorf("article site application: publish Article APIs: %w", err)
+	}
+	documents := make([]browse.Document, 0, len(publication.Documents))
+	for _, source := range publication.Documents {
+		label := source.Version
+		if label == "" {
+			label = "Unversioned"
+		}
+		documents = append(documents, browse.Document{Label: label, Path: source.Path, Contract: source.Contract})
+	}
+	explorer, err := browse.Routes(browse.Config{
+		Name: apiapp.Namespace + ":article-api-explorer", Path: "/docs/api/", Title: "Article API",
+		Documents: documents, Protect: articleAPI.ProtectDocument, Authorize: webRuntime.Authorized,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("article site application: API explorer: %w", err)
 	}
 	identityAPI, err := identityapi.NewManagement(runtime.Accounts(), runtime.Catalog(), identityapi.ManagementConfig{Namespace: apiapp.Namespace, Authentication: apiRuntime})
 	if err != nil {
@@ -335,7 +351,8 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	if err != nil {
 		return nil, fmt.Errorf("article site application: account surface: %w", err)
 	}
-	routes := append(adminSite.Routes(), articleRoutes...)
+	routes := append(adminSite.Routes(), publication.Routes...)
+	routes = append(routes, explorer...)
 	routes = append(routes, identityAPI.Routes()...)
 	routes = append(routes, account.Routes()...)
 	routes = append(routes, web.Route{Name: apiapp.Namespace + ":identity-openapi", Method: http.MethodGet, Path: identityapi.BasePath + "openapi.json", Handler: identitySchema})

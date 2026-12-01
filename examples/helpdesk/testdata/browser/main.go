@@ -166,13 +166,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	allowed = append(allowed, helpdesk.TicketEditorPath, helpdesk.TicketSummaryPath, helpdesk.ServiceReportStatusPath, helpdesk.LabelUsagePath, helpdesk.CostPreviewPath, helpdesk.DeadlinePreviewPath, helpdesk.DeadlineCalendarPath, helpdesk.ServicePreviewPath)
+	nextPaths := []string{helpdesk.TicketEditorPath, helpdesk.TicketSummaryPath, helpdesk.ServiceReportStatusPath, helpdesk.LabelUsagePath, helpdesk.CostPreviewPath, helpdesk.DeadlinePreviewPath, helpdesk.DeadlineCalendarPath, helpdesk.ServicePreviewPath, helpdesk.APIDocsPath}
+	allowed = append(allowed, nextPaths...)
 	persistence := runtime.LoginPersistence()
 	authentication, err := sessionauth.New(sessionauth.Config{Sessions: manager, Authenticator: runtime.Authenticator(), LoginPersistence: persistence, Authorizer: auth.PrincipalAuthorizer{}, SessionCookie: sessionauth.CookieConfig{Path: "/", AllowInsecure: true}, CSRFCookie: sessionauth.CookieConfig{Path: "/", AllowInsecure: true}, LoginPath: "/admin/login/", FallbackPath: "/admin/", AllowedNextPaths: allowed})
 	if err != nil {
 		return err
 	}
-	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: authentication, AdditionalNextPaths: []string{helpdesk.TicketEditorPath, helpdesk.TicketSummaryPath, helpdesk.ServiceReportStatusPath, helpdesk.LabelUsagePath, helpdesk.CostPreviewPath, helpdesk.DeadlinePreviewPath, helpdesk.DeadlineCalendarPath, helpdesk.ServicePreviewPath}, RenderLimits: helpdesk.AdminRenderLimits()})
+	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: authentication, AdditionalNextPaths: nextPaths, RenderLimits: helpdesk.AdminRenderLimits()})
 	if err != nil {
 		return err
 	}
@@ -189,6 +190,11 @@ func run() error {
 		return err
 	}
 	routes := append(site.Routes(), api.Routes()...)
+	documentation, err := api.DocumentationRoutes(helpdesk.ViewLabel, authentication.Authorized)
+	if err != nil {
+		return err
+	}
+	routes = append(routes, documentation...)
 	routes = append(routes, editor.Routes()...)
 	summary, err := application.TicketSummary(authentication)
 	if err != nil {
@@ -230,10 +236,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	handler, err := browserClientHandler(app, api, os.Getenv("GODJ_BROWSER_CLIENT_DIR"), writeClient)
-	if err != nil {
-		return err
-	}
+	handler := browserClientHandler(app, os.Getenv("GODJ_BROWSER_CLIENT_DIR"), writeClient)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err
@@ -243,6 +246,11 @@ func run() error {
 	go func() { finished <- server.Serve(listener) }()
 	fmt.Printf("http://%s/admin/tickets/\n", listener.Addr())
 	fmt.Printf("fixture_pid=%d\n", os.Getpid())
+	if usageBefore.outsideLabelID != 0 {
+		// The test driver gets both model keys from the native fixture. No
+		// application route reveals the out-of-category label to the user.
+		fmt.Printf("explorer_labels=%d,%d\n", usageBefore.labels[0].ID, usageBefore.outsideLabelID)
+	}
 	select {
 	case err := <-finished:
 		return err
@@ -262,8 +270,14 @@ func run() error {
 			}
 			return writeBrowserClientEvidence(shutdown, databaseURL, actor, selected)
 		}
-		// Read committed rows and durable audit independently of browser claims.
-		rows, err := models.TicketObjects.Using(backend).OrderBy(models.TicketFields.ID.Asc()).All(shutdown)
+		// Reopen the database after the HTTP server has stopped. The original
+		// runtime still owns the selected account and its session store.
+		persisted, err := sqlite.Open(shutdown, databaseURL)
+		if err != nil {
+			return err
+		}
+		defer persisted.Close()
+		rows, err := models.TicketObjects.Using(persisted).OrderBy(models.TicketFields.ID.Asc()).All(shutdown)
 		if err != nil {
 			return err
 		}
@@ -272,7 +286,7 @@ func run() error {
 		}
 		evidence := make([]map[string]any, len(rows))
 		for index, row := range rows {
-			history, err := browserAuditHistory(shutdown, backend, actor, "helpdesk.ticket", row.ID, 10)
+			history, err := browserAuditHistory(shutdown, persisted, actor, "helpdesk.ticket", row.ID, 10)
 			if err != nil {
 				return err
 			}
@@ -299,18 +313,18 @@ func run() error {
 				evidence[index]["elapsed"] = row.Elapsed.String()
 			}
 		}
-		links, err := models.TicketLabelObjects.Using(backend).OrderBy(models.TicketLabelFields.ID.Asc()).All(shutdown)
+		links, err := models.TicketLabelObjects.Using(persisted).OrderBy(models.TicketLabelFields.ID.Asc()).All(shutdown)
 		if err != nil {
 			return err
 		}
 		var labelEvidence []map[string]any
 		if summaryBefore != nil {
-			labelEvidence, err = usageBefore.verify(shutdown, backend, actor, links)
+			labelEvidence, err = usageBefore.verify(shutdown, persisted, actor, links)
 			if err != nil {
 				return err
 			}
 		}
-		reports, err := models.ServiceReportObjects.Using(backend).OrderBy(models.ServiceReportFields.ID.Asc()).All(shutdown)
+		reports, err := models.ServiceReportObjects.Using(persisted).OrderBy(models.ServiceReportFields.ID.Asc()).All(shutdown)
 		if err != nil {
 			return err
 		}
@@ -319,7 +333,7 @@ func run() error {
 		}
 		reportEvidence := make([]map[string]any, len(reports))
 		for index, report := range reports {
-			history, err := browserAuditHistory(shutdown, backend, actor, "helpdesk.service_report", report.ID, 10)
+			history, err := browserAuditHistory(shutdown, persisted, actor, "helpdesk.service_report", report.ID, 10)
 			if err != nil {
 				return err
 			}

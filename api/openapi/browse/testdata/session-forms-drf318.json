@@ -1,0 +1,28 @@
+{
+  "anonymous_status": 403,
+  "django": "6.1",
+  "drf": "3.18.0",
+  "python": "3.14.10",
+  "roles": {
+    "editor": {
+      "can_submit_post": true,
+      "html": 200,
+      "with_csrf": 201,
+      "without_csrf": 403
+    },
+    "reader": {
+      "can_submit_post": false,
+      "html": 200,
+      "with_csrf": 403,
+      "without_csrf": 403
+    }
+  },
+  "source_sha256": {
+    "authentication": "cf9b669f80cc16c88cb9277883567718638763a2f3170a1b9df598fc8a7206fc",
+    "permissions": "b4c6285334dc756081bc1896606574dd248dad44379ed4b55736a863f70e7e89",
+    "renderers": "ded88dfb5dcf205877654ed1daf5e5484ef3d07fa6996d6cc7c1123e5239612f"
+  },
+  "stored": [
+    "editor group"
+  ]
+}

@@ -371,6 +371,18 @@ Form/identity/확인된 데이터 거부는 HTTP 200으로 오류와 원래 입�
 Typed endpoint는 실제 transport와 operation을 함께 준비하므로 custom authentication도
 `api.AuthenticationDescriber`를 제공해야 한다. 문서화 profile이 없으면 API 초기화가 실패한다.
 
+문서 화면을 게시할 때는 API를 만들 때 사용한 세션의 권한 검사를 연결한다.
+
+```go
+documentation, err := adapter.DocumentationRoutes(helpdesk.ViewLabel, webAuth.Authorized)
+if err != nil {
+    return nil, err
+}
+routes := append(adapter.Routes(), documentation...)
+```
+
+이 구성에서 로그인한 사용자는 `/docs/api/`로 문서를 열고 `/api/openapi.json`을 받을 수 있다. 두 경로 모두 레이블 조회 권한을 요구한다. 페이지의 쓰기 양식은 현재 계정의 모델 권한을 따르고, 제출한 레이블 ID와 Category 범위는 실제 API가 검사한다. [공개 구성](api_documentation.go) · [실제 브라우저 예제](testdata/browser/README.md)
+
 문서의 `Ticket`, `TicketCreate`, `TicketDetail`, `CategorySummary`는 명시적인 component 이름이다.
 Ticket 응답과 생성 입력은 실제 ModelEncoder와 Bind가 사용하는 serializer spec에서 파생하며,
 CategorySummary는 직접 출력하는 id/name 구조를 기술한다.

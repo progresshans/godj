@@ -13,6 +13,9 @@ const (
 )
 
 var exactSourcePaths = map[string]struct{}{
+	"api/openapi/browse/explorer.css":                                          {},
+	"api/openapi/browse/explorer.js":                                           {},
+	"api/openapi/browse/page.html":                                             {},
 	"internal/zonerules/zoneinfo.zip":                                          {},
 	"internal/zonerules/source.json":                                           {},
 	"admin/site_assets/choices.js":                                             {},
