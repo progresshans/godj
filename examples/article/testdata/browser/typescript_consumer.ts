@@ -11,7 +11,8 @@ async function discover(id: bigint) {
   const guest = await request("godj_conformance:version-v2__article-list-head", {}, anonymous);
   const heads = [list, detail, invalid, missingPage, missing, guest];
   const csrfToken = list.headers.get("X-Godj-Csrftoken");
-  if (heads.some(r => r.body !== undefined) || heads.map(r => r.status).join() !== "200,200,400,404,404,403" || !csrfToken) {
+  const emptyHeads = heads.every(r => r.body === undefined);
+  if (!emptyHeads || heads.map(r => r.status).join() !== "200,200,400,404,404,403" || !csrfToken) {
     throw new Error("Unexpected HEAD responses " + heads.map(r => r.status + "/" + typeof r.body).join(", ") +
       " with a masked token present: " + Boolean(csrfToken));
   }
@@ -25,8 +26,10 @@ async function discover(id: bigint) {
   if (listAllow !== collection.body.methods.join(", ") || detailAllow !== resource.body.methods.join(", ")) {
     throw new Error("The Allow headers and JSON method inventories differ.");
   }
-  return {csrfToken, observation: {heads: heads.map(r => r.status), list_allow: listAllow,
-    detail_allow: detailAllow, anonymous_options: denied.body.code}};
+  return {csrfToken, observation: {
+    heads: heads.map(r => r.status), empty_heads: emptyHeads, session_csrf: Boolean(csrfToken),
+    list_allow: listAllow, detail_allow: detailAllow, anonymous_options: denied.body.code,
+  }};
 }
 
 export async function exercise(v1ID: string) {

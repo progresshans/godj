@@ -20,6 +20,7 @@ PROBE = ROOT / "examples/article/testdata/browser/explorer_probe.js"
 VERSION_PROBE = PROBE.with_name("version_client_probe.js")
 SCHEMA = ROOT / "api/openapi/consumertest/testdata/client/specs/articlesession.json"
 SDK = ROOT / "examples/article/browser-client"
+METHOD_REFERENCE = ROOT / "api/viewset/testdata/article-methods-drf318.json"
 PACKAGE = "github.com/progresshans/godj/examples/article/internal/siteapp"
 TEST = "TestArticleExplorerInChromium"
 
@@ -144,12 +145,22 @@ def verify_method_discovery(versions, article_id, document):
                          if isinstance(operation, dict) and "operationId" in operation)
         require("HEAD" in methods and "OPTIONS" in methods and observation[key] == ", ".join(methods),
                 "OPTIONS Allow differs from the served routes")
-    expected = [["HEAD", collection, 200], ["HEAD", detail, 200], ["HEAD", collection + "?search=" + "x" * 65, 400],
-                ["HEAD", collection + "?page=bad", 404],
-                ["HEAD", missing, 404], ["HEAD", collection, 403], ["OPTIONS", collection, 200],
-                ["OPTIONS", missing, 200], ["OPTIONS", collection, 403]]
-    require(versions["method_requests"] == expected and observation["heads"] == [status for method, _, status in expected if method == "HEAD"] and
-            observation["anonymous_options"] == "not_authenticated", "browser and SDK method observations differ")
+    paths = {"collection": collection, "existing": detail, "long_search": collection + "?search=" + "x" * 65,
+             "bad_page": collection + "?page=bad", "absent": missing, "guest": collection,
+             "collection_metadata": collection, "absent_metadata": missing, "guest_metadata": collection}
+    cases = read(METHOD_REFERENCE)["cases"]
+    require([case["case"] for case in cases] == list(paths), "incomplete session method reference")
+    expected = [[case["method"], paths[case["case"]], case["status"]] for case in cases]
+    require(versions["method_requests"] == expected, "browser request or status differs from the DRF reference")
+    heads = [case for case in cases if case["method"] == "HEAD"]
+    reference = {case["case"]: case for case in cases}
+    require(observation["heads"] == [case["status"] for case in heads] and
+            observation["empty_heads"] is True and all(case["empty"] for case in heads) and
+            observation["session_csrf"] is True and reference["collection"]["session_csrf"] is True and
+            observation["anonymous_options"] == reference["guest_metadata"]["code"] and
+            observation["list_allow"].split(", ") == reference["collection_metadata"]["allow"] and
+            observation["detail_allow"].split(", ") == reference["absent_metadata"]["allow"],
+            "SDK method discovery differs from the DRF session reference")
 
 
 def verify(output):

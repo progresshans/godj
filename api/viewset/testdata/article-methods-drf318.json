@@ -1,0 +1,79 @@
+{
+  "cases": [
+    {
+      "case": "collection",
+      "empty": true,
+      "method": "HEAD",
+      "session_csrf": true,
+      "status": 200
+    },
+    {
+      "case": "existing",
+      "empty": true,
+      "method": "HEAD",
+      "status": 200
+    },
+    {
+      "case": "long_search",
+      "empty": true,
+      "method": "HEAD",
+      "status": 400
+    },
+    {
+      "case": "bad_page",
+      "empty": true,
+      "method": "HEAD",
+      "status": 404
+    },
+    {
+      "case": "absent",
+      "empty": true,
+      "method": "HEAD",
+      "status": 404
+    },
+    {
+      "case": "guest",
+      "empty": true,
+      "method": "HEAD",
+      "status": 403
+    },
+    {
+      "allow": [
+        "GET",
+        "HEAD",
+        "OPTIONS",
+        "POST"
+      ],
+      "case": "collection_metadata",
+      "method": "OPTIONS",
+      "status": 200
+    },
+    {
+      "allow": [
+        "DELETE",
+        "GET",
+        "HEAD",
+        "OPTIONS",
+        "PATCH",
+        "PUT"
+      ],
+      "case": "absent_metadata",
+      "method": "OPTIONS",
+      "status": 200
+    },
+    {
+      "case": "guest_metadata",
+      "code": "not_authenticated",
+      "method": "OPTIONS",
+      "status": 403
+    }
+  ],
+  "django": "6.1",
+  "drf": "3.18.0",
+  "python": "3.14.10",
+  "source_sha256": {
+    "article": "da2fed922b0fb0f56dfe3252b4fc216bd513470a6d2304c76bf9e70c25020c97",
+    "metadata": "93fa63a53381013077b2c272cd41fc68621d9458725d17c83954159bead65db3",
+    "views": "07d663e11faac813dd0965c337ade1cf3d6596314a37a57a21dd8e30fa56b8be"
+  }
+}

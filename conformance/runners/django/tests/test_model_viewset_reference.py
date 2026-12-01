@@ -7,6 +7,22 @@ import unittest
 
 
 class ModelViewsetReferenceTests(unittest.TestCase):
+    def test_session_head_and_options(self):
+        root = Path(__file__).resolve().parents[4]
+        run = subprocess.run([sys.executable, "-W", "error", "-m", "conformance.runners.django.model_viewset_reference",
+                              "--session-methods"], cwd=root, capture_output=True, check=True, timeout=30)
+        self.assertEqual(run.stderr, b"")
+        actual = json.loads(run.stdout)
+        expected = json.loads((root / "api/viewset/testdata/article-methods-drf318.json").read_bytes())
+        self.assertEqual(actual.pop("python"), platform.python_version())
+        self.assertEqual(expected.pop("python"), "3.14.10")
+        self.assertEqual(actual, expected)
+        cases = actual["cases"]
+        self.assertEqual([case["status"] for case in cases], [200, 200, 400, 404, 404, 403, 200, 200, 403])
+        self.assertTrue(all(case["empty"] for case in cases if case["method"] == "HEAD"))
+        self.assertTrue(cases[0]["session_csrf"])
+        self.assertEqual(cases[-1]["code"], "not_authenticated")
+
     def test_named_filter_diagnostics_and_pagination(self):
         root = Path(__file__).resolve().parents[4]
         capture = subprocess.run([sys.executable, "-W", "error", "-m",
