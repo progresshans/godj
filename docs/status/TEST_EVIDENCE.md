@@ -3,6 +3,12 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## 체크아웃 경로와 네이티브 의존성 검증
+
+Darwin/arm64에서 `e5290db0`의 같은 소스를 33자와 116자 경로에서 검사했다. 운영자 1,138개와 시스템 상태 1,026개 파일의 상대 경로 목록과 해시는 두 위치에서 각각 일치했다. 긴 경로에서 `go list` 출력은 169,848바이트와 151,490바이트였다. 기존 128 KiB 캡처는 두 목록을 모두 거절했다. 직전 main `ef6bf1af`에서도 같은 실패를 재현했다.
+
+Go 1.26.5에서 수정 소스 `2eac6c2c`의 긴 체크아웃으로 실제 두 소유자와 경로 파서를 normal·race·CGO=0에서 실행해 모드마다 검사 11개를 확인했다. 짧은 체크아웃에서도 normal이 통과했다. 파서는 파일 한도에 도달해도 같은 파일을 다시 읽을 수 있고, 이후의 잘린 레코드·읽기 오류는 전체 검증을 실패시킨다. 세 임베드 파일의 소유 선언이 빠진 `74187f3b`에 파서 수정만 적용하자 두 소유자가 각각 누락된 세 파일의 이름을 보고했다. [경로 회귀 테스트](../../conformance/internal/sourceaudit/dependencies_test.go) · [운영자](../../conformance/projectoperatorproduct/attestation/dependencies_test.go) · [시스템 상태](../../conformance/systemstate/attestation/dependencies_test.go)
+
 ## A2 Article과 Helpdesk API 문서 화면의 main 통합
 
 Article·Helpdesk API 문서 화면 작업을 [PR #29](https://github.com/progresshans/godj/pull/29)에 통합했다.

@@ -291,6 +291,8 @@ Select/object/delete 관계 handler는 자신이 맡은 case만 관측한다. �
 
 ## 실제 source의 증거
 
+시스템 상태와 운영자 증거는 현재 Go 빌드 모드에서 선택한 소스와 임베드 파일을 모두 포함해야 한다. 네이티브 검사는 `go list -deps`가 돌려준 경로를 한 줄씩 읽고 저장소를 기준으로 파일과 디렉터리의 소유권을 확인한다. 각 증거의 파일 수 한도를 적용하며, 불완전한 경로·외부 경로·도구 오류가 있으면 실패한다. [네이티브 의존성 검사](../conformance/internal/sourceaudit/dependencies.go) · [경로 길이 회귀](status/TEST_EVIDENCE.md#체크아웃-경로와-네이티브-의존성-검증)
+
 PostgreSQL actual은 검증할 source·observer·환경에서 생성하고, source/profile/scenario identity와 digest를 확인한 consumer가 사용한다.
 Oracle·expected로 actual을 만들지 않고, 다른 source의 actual이나 stale attestation을 current proof로 인정하지 않는다.
 같은 신뢰된 CI 실행의 artifact를 생성 job에서 소비 job으로 전달한다. 장기 기록은 source·환경·명령·결과와 불변 artifact 위치를 남긴다.
