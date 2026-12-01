@@ -103,7 +103,7 @@ func parseInclude(item *node, source string) error {
 	return nil
 }
 
-func (item *node) boundContext(ctx context.Context, owner string, caller Context) (Context, error) {
+func (item *node) boundContext(ctx context.Context, state *renderState, owner string, caller Context) (Context, error) {
 	child := caller
 	if item.isolated {
 		child = Context{}
@@ -120,9 +120,9 @@ func (item *node) boundContext(ctx context.Context, owner string, caller Context
 		if err := ctx.Err(); err != nil {
 			return Context{}, renderError(owner, item.line, item.column, "context_canceled", err)
 		}
-		value, err := binding.value.evaluate(caller, outputExpression)
+		value, err := binding.value.evaluate(ctx, state, caller, outputExpression)
 		if err != nil {
-			return Context{}, renderError(owner, item.line, item.column, "evaluation_failed", err)
+			return Context{}, expressionError(owner, item, err)
 		}
 		if index == 0 {
 			scope.name, scope.value = binding.name, value

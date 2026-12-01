@@ -1,0 +1,190 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "sources": {
+    "django.template.base": "291d64aa8f37cebc6a64ca97c142ca931e9e44590cfec8a906b26a1dd7cf6821",
+    "django.template.defaultfilters": "040aeab122c4db17116c8259b06d53682c98449286092f339911c09ed301ebb9",
+    "django.utils.html": "2f1bbae47e0b4b9ef0c5733e009ddd51a7bf4bb77f35e9bbf98d058d1f529a2e",
+    "django.utils.safestring": "a5fae9177b8978059c17ed276883d1afa4230e899407cc9ce24d6048dfb31110"
+  },
+  "variables": {
+    "first": "R&D",
+    "second": "3 < 5",
+    "badge": "<em>Staff</em>",
+    "markup": "<b>/</b>",
+    "sep": " & ",
+    "letters": "한&😀",
+    "word": "A<B>",
+    "number": 7,
+    "yes": true,
+    "nil": null,
+    "empty": [],
+    "nested": [
+      [
+        "A&B"
+      ],
+      [
+        "C"
+      ]
+    ],
+    "record": {
+      "z": "last",
+      "a": "first"
+    },
+    "quoted": [
+      "O'Reilly",
+      "\"A\""
+    ],
+    "capital": [
+      "A&B",
+      "TOP"
+    ]
+  },
+  "trusted": [
+    "badge",
+    "markup",
+    "word"
+  ],
+  "lists": {
+    "labels": [
+      "first",
+      "second",
+      "badge"
+    ],
+    "scalars": [
+      "nil",
+      "number",
+      "yes"
+    ]
+  },
+  "cases": {
+    "mixed": {
+      "source": "{{ labels|join:sep }}",
+      "output": "R&amp;D &amp; 3 &lt; 5 &amp; <em>Staff</em>"
+    },
+    "trusted_separator": {
+      "source": "{{ labels|join:markup }}",
+      "output": "R&amp;D<b>/</b>3 &lt; 5<b>/</b><em>Staff</em>"
+    },
+    "literal_markup": {
+      "source": "{{ labels|join:\"<br>\" }}",
+      "output": "R&amp;D<br>3 &lt; 5<br><em>Staff</em>"
+    },
+    "quoted_text": {
+      "source": "{{ quoted|join:', ' }}",
+      "output": "O&#x27;Reilly, &quot;A&quot;"
+    },
+    "text_runes": {
+      "source": "{{ letters|join:',' }}",
+      "output": "한,&amp;,😀"
+    },
+    "trusted_text_runes": {
+      "source": "{{ word|join:',' }}",
+      "output": "A,&lt;,B,&gt;"
+    },
+    "scalar_elements": {
+      "source": "{{ scalars|join:', ' }}",
+      "output": "None, 7, True"
+    },
+    "integer_separator": {
+      "source": "{{ labels|join:number }}",
+      "output": "R&amp;D73 &lt; 57<em>Staff</em>"
+    },
+    "null_separator": {
+      "source": "{{ labels|join:nil }}",
+      "output": "R&amp;DNone3 &lt; 5None<em>Staff</em>"
+    },
+    "integer_input": {
+      "source": "{{ number|join:sep }}",
+      "output": "7"
+    },
+    "boolean_input": {
+      "source": "{{ yes|join:sep }}",
+      "output": "True"
+    },
+    "null_input": {
+      "source": "[{{ nil|join:sep }}]",
+      "output": "[None]"
+    },
+    "missing_input": {
+      "source": "[{{ missing|join:sep }}]",
+      "output": "[]"
+    },
+    "empty_list": {
+      "source": "[{{ empty|join:markup }}]",
+      "output": "[]"
+    },
+    "lookup_argument": {
+      "source": "{{ labels|join:labels.0 }}",
+      "output": "R&amp;DR&amp;D3 &lt; 5R&amp;D<em>Staff</em>"
+    },
+    "with_binding": {
+      "source": "{% with line=labels|join:sep %}{{ line }}{% endwith %}",
+      "output": "R&amp;D &amp; 3 &lt; 5 &amp; <em>Staff</em>"
+    },
+    "bound_missing_separator": {
+      "source": "{% with s=missing %}{{ labels|join:s }}{% endwith %}",
+      "output": "R&amp;D3 &lt; 5<em>Staff</em>"
+    },
+    "joined_separator": {
+      "source": "{% with s=capital|join:sep %}{{ labels|join:s }}{% endwith %}",
+      "output": "R&amp;DA&amp;B &amp; TOP3 &lt; 5A&amp;B &amp; TOP<em>Staff</em>"
+    },
+    "empty_default": {
+      "source": "{{ empty|join:sep|default:first }}",
+      "output": "R&amp;D"
+    },
+    "escaped_length": {
+      "source": "{{ capital|join:sep|length }}",
+      "output": "17"
+    },
+    "condition": {
+      "source": "{% if empty|join:sep %}full{% else %}empty{% endif %}",
+      "output": "empty"
+    },
+    "missing_separator": {
+      "source": "before{{ labels|join:unknown }}",
+      "error": "VariableDoesNotExist"
+    },
+    "unused_missing_separator": {
+      "source": "{{ empty|join:unknown }}",
+      "error": "VariableDoesNotExist"
+    },
+    "missing_in_condition": {
+      "source": "{% if not labels|join:unknown %}yes{% else %}no{% endif %}",
+      "output": "no"
+    },
+    "missing_argument": {
+      "source": "{{ labels|join }}",
+      "error": "TemplateSyntaxError"
+    },
+    "extra_argument": {
+      "source": "{{ labels|join:sep:markup }}",
+      "error": "TemplateSyntaxError"
+    },
+    "object_keys": {
+      "source": "{{ record|join:',' }}",
+      "output": "z,a"
+    },
+    "nested_values": {
+      "source": "{{ nested|join:',' }}",
+      "output": "[&#x27;A&amp;B&#x27;],[&#x27;C&#x27;]"
+    },
+    "object_separator": {
+      "source": "{{ labels|join:record }}",
+      "output": "R&amp;D{&#x27;z&#x27;: &#x27;last&#x27;, &#x27;a&#x27;: &#x27;first&#x27;}3 &lt; 5{&#x27;z&#x27;: &#x27;last&#x27;, &#x27;a&#x27;: &#x27;first&#x27;}<em>Staff</em>"
+    },
+    "lower_after_join": {
+      "source": "{{ capital|join:sep|lower }}",
+      "output": "a&amp;b &amp; top"
+    },
+    "lower_after_trusted_join": {
+      "source": "{{ labels|join:sep|lower }}",
+      "output": "r&amp;d &amp; 3 &lt; 5 &amp; <em>staff</em>"
+    },
+    "lower_trusted_input": {
+      "source": "{{ badge|lower }}",
+      "output": "<em>staff</em>"
+    }
+  }
+}

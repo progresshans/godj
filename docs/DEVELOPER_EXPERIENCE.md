@@ -509,6 +509,12 @@ Helpdesk는 비용·평균 노력·총 경과 시간의 집계 값이 SQL NULL�
 
 `default_if_none`은 명시적인 null에 대체값을 적용한다. 빈 문자열은 빈칸으로, 0과 거짓은 각각 `0`과 `False`로 표시한다. `default`는 빈 문자열·빈 목록·0·거짓에도 대체값을 적용한다. 두 필터 모두 인용 문자열이나 현재 범위의 이름·객체 경로·목록 인덱스를 인수로 받는다. 대체값도 원래 값의 HTML 이스케이프 속성을 따른다. [Helpdesk 집계 화면](../examples/helpdesk/editor_templates/summary.html) · [Django 6.1의 기본값 필터](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#default-if-none)
 
+### 변경 이력의 필드 목록 표시
+
+Article Admin의 이력 템플릿은 `{{ entry.changed|join:", " }}`으로 감사 기록의 필드 이름을 저장된 순서대로 표시한다. 예를 들어 제목·게시 여부·요약이 함께 바뀌면 `[title, published, summary]`로 보인다. 생성과 삭제처럼 필드 목록이 비면 `[]`로 표시한다. [Admin 이력 화면](../admin/site_templates/history.html) · [Django의 join](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#join)
+
+목록의 문자열과 구분자는 HTML로 이스케이프한다. 애플리케이션이 `templates.TrustedHTML`로 넘긴 조각은 그대로 렌더링한다. 구분자에 쓴 템플릿 리터럴에도 일반 문자열 규칙을 적용한다. 여러 단계에서 값을 합쳐도 렌더링 한 번에 순회할 원소 수와 중간 HTML의 총 바이트 수는 각각 `MaxLoopItems`와 `MaxOutputBytes` 안에 있어야 한다. [입력별 동작과 고정 기준의 차이](../work/0141-template-language-and-extensions.md#목록의-결합과-html)
+
 ## OpenAPI와 client
 
 ### 브라우저에서 API 문서와 자원 사용

@@ -27,13 +27,14 @@ const (
 // Value is a closed immutable template value. Composite constructors snapshot
 // caller-owned containers and share already immutable child values.
 type Value struct {
-	kind    ValueKind
-	missing bool // An unresolved output or binding renders empty, distinct from explicit null.
-	text    string
-	boolean bool
-	integer int64
-	list    []Value
-	object  map[string]Value
+	kind        ValueKind
+	missing     bool // An unresolved output or binding renders empty, distinct from explicit null.
+	escapedText bool // The entire HTML value was built by escaping plain text in the renderer.
+	text        string
+	boolean     bool
+	integer     int64
+	list        []Value
+	object      map[string]Value
 }
 
 func Null() Value               { return Value{kind: ValueNull} }
