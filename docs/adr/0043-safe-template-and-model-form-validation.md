@@ -90,8 +90,7 @@ generated mutation으로 변환합니다. 현재 lower-layer ABI를 바꾸지 �
    추가하지 않습니다.
 9. WEB-022 Django attribute/dictionary precedence probe와 WEB-027 callable observation은 GoDj closed Value 결과와 실제로
    다릅니다. Oracle을 완화하지 않고 `DEV-0003`의 exact result/metric 차이만 reviewed `deviation`으로 고정합니다. Exported
-   `templates` function과 모든 method의 public type ingress에 function, `any`, empty interface 또는 reflection이 생기면 static
-   gate가 fail-closed합니다.
+   WEB-027의 정적 검사는 요청 값·컨텍스트·렌더링 인수와 결과에서 함수, `any`, 빈 인터페이스와 reflection을 거절합니다. 엔진 생성 시 선언하는 필터의 경로와 정확한 타입은 아래 등록 필터 결정에서 검사합니다.
 
 ## 결과
 

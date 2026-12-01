@@ -72,6 +72,8 @@ Admin은 변경된 필드 이름을 목록으로 전달한다. `join`은 목록 
 
 `MaxLibraryEntries`는 등록한 라이브러리와 필터 이름 수의 합을 제한한다. 각 파일이 불러오는 필터는 기존 파싱 예산을 사용한다. 렌더링 한 번에 필터가 반환하는 문자열과 객체 키의 총 바이트는 `join`의 중간 HTML과 함께 `MaxOutputBytes` 안에 있어야 한다. 반환한 컨테이너의 원소 수 합은 `MaxLoopItems`, 깊이는 `MaxContextDepth`를 따른다. 결과를 순회하는 반복문도 기존의 렌더링별 순회 한도를 적용한다. 콜백 내부의 외부 작업과 할당은 등록한 애플리케이션이 소유한다. [Helpdesk의 사용 예](../docs/DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용) · [Python·Go·DB·브라우저 검증](../docs/status/TEST_EVIDENCE.md#t1-등록-필터와-helpdesk-집계-표시)
 
+WEB-027은 템플릿 값의 점 조회로 앱 함수를 호출할 수 없는 계약이다. 엔진 생성의 `Config.Libraries → Library.Filters → Filter.Apply`와 컴파일한 필터의 콜백 필드만 고정 함수 타입을 보관할 수 있다. 필터 선언을 값이나 요청 인수에 다시 넣거나 다른 함수를 옆 필드에 추가하면 정적 검사가 거절한다. [검사와 반례](../conformance/runners/godj/template_registry_contract_test.go) · [필수 실행 목록](../scripts/ci/relation-required.txt)
+
 ## 남은 범위
 
 태그와 필터마다 지원할 문법·값·오류와 실제 소비자를 정리한다. Go에서 등록할 사용자 정의 태그의 인수·노드·출력 계약을 이어서 검증한다. 로더와 캐시의 소유권, 소스 변경과 실패, 오류 위치, 순환·취소·큰 입력·동시 렌더링을 공개 사용 경로로 검증한다. 지역화된 표현은 [L1](../docs/EXECUTION_PLAN.md#모델-성장과-사용자-표현)에서 이어간다. 현재 T1의 Hosted 검증과 이 후속 범위가 남아 있다.

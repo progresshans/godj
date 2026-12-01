@@ -169,21 +169,31 @@ func TestTemplateValueAPIRemainsClosedToCallables(t *testing.T) {
 					expression: typeSpec.Type,
 					imports:    imports,
 				}
-				if typeSpec.Name.Name != "Value" {
+				if typeSpec.Name.Name != "Value" && typeSpec.Name.Name != "Engine" {
 					continue
 				}
 				structure, ok := typeSpec.Type.(*ast.StructType)
 				if !ok {
-					t.Fatalf("templates.Value type = %T, want closed struct", typeSpec.Type)
+					t.Fatalf("templates.%s type = %T, want opaque struct", typeSpec.Name, typeSpec.Type)
 				}
 				for _, field := range structure.Fields.List {
 					for _, fieldName := range field.Names {
 						if ast.IsExported(fieldName.Name) {
-							t.Fatalf("templates.Value exposes field %s", fieldName.Name)
+							t.Fatalf("templates.%s exposes field %s", typeSpec.Name, fieldName.Name)
 						}
 					}
 				}
 			}
+		}
+	}
+
+	views, err := templateRegisteredCallbackViews(definitions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Value", "Context", "Member", "Capabilities"} {
+		if cause := templateFormCallableBoundary(ast.NewIdent(name), definitions, nil, make(map[string]bool)); cause != "" {
+			t.Fatalf("templates.%s contains callable data: %s", name, cause)
 		}
 	}
 
@@ -195,7 +205,7 @@ func TestTemplateValueAPIRemainsClosedToCallables(t *testing.T) {
 			if !ok || function.Recv == nil && !ast.IsExported(function.Name.Name) {
 				continue
 			}
-			if boundary := templateFormFunctionCallableBoundary(function, definitions, imports); boundary != "" {
+			if boundary := views.boundary(function, imports); boundary != "" {
 				t.Fatalf("templates API %s exposes callable ingress through %s", function.Name.Name, boundary)
 			}
 			if function.Recv == nil && templateFormTypeMentions(function.Type.Results, "Value") {
@@ -278,28 +288,6 @@ func templateFormImportPaths(file *ast.File) map[string]string {
 		}
 	}
 	return paths
-}
-
-func templateFormFunctionCallableBoundary(
-	function *ast.FuncDecl,
-	definitions map[string]templateFormASTTypeDefinition,
-	imports map[string]string,
-) string {
-	fields := []struct {
-		name   string
-		values *ast.FieldList
-	}{
-		{name: "receiver", values: function.Recv},
-		{name: "type parameters", values: function.Type.TypeParams},
-		{name: "parameters", values: function.Type.Params},
-		{name: "results", values: function.Type.Results},
-	}
-	for _, group := range fields {
-		if boundary := templateFormFieldsCallableBoundary(group.values, definitions, imports, make(map[string]bool)); boundary != "" {
-			return group.name + ": " + boundary
-		}
-	}
-	return ""
 }
 
 func templateFormFieldsCallableBoundary(
