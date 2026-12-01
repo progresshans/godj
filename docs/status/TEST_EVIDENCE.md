@@ -11,6 +11,8 @@ Apple Silicon·Go 1.26.5에서 SQLite 기반 Helpdesk 서버를 실행했다. �
 
 측정 코드를 제외한 제품 커밋에서 두 프로필의 동시 첫 구성, 요청마다 다른 CSRF 값, 일반·편집기의 출력 및 반복 한도, 실패한 소스의 복구와 이미 컴파일한 앱의 결과를 검증했다. 일반·race·CGO 비활성 모드에서 필수 항목 4개가 각각 통과했고 `go vet ./examples/helpdesk`도 통과했다. SQLite와 전용 PostgreSQL 17.5에서 기존 편집·집계·권한 흐름 4개가 DB마다 통과했다. 같은 원격 실행 계획의 세 모드에서 신규 검사의 소유자는 기존 `core` 작업이며 선행 검사의 배정은 모두 일치했다. [동시 구성과 한도](../../examples/helpdesk/template_lifetime_test.go) · [실행 소유 목록](../../scripts/ci/postgres-core-required.txt)
 
+후속 커밋 `e691d9df`에서 SQLite 집계의 기존 권한·질의 검사를 필수 목록에 명시했다. 같은 HTTP 실행 원본에서 이 항목의 시작과 성공을 확인했다. 그 항목을 제외한 입력은 저장소의 검사기가 거절했다. 세 모드에서 같은 상위 테스트를 실행하며 기존 항목의 소유자는 그대로였다. [실행 판독기](../../scripts/ci/go_test_events.py)
+
 Chromium 155.0.8059.12에서 집계 검사 34개와 편집 폼의 기존 행 20개를 통과했다. 서버를 닫은 뒤 새 SQLite 연결에서 티켓 30개를 확인했다. 브라우저 원본 53개 파일의 해시를 대조했다. 해당 제품 커밋의 Hosted 검증은 남아 있다. [실제 브라우저 검증기](../../scripts/ci/helpdesk_browser.py)
 
 ## T1 등록 필터의 호출 경계
