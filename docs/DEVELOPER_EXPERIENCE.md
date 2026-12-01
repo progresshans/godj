@@ -495,6 +495,20 @@ Helpdesk는 티켓 행의 필드 이름에 같은 접두사를 쓰고, 폼 전�
 
 `include`는 시작할 때 확인한 파일 이름을 받는다. `with`로 넘긴 이름은 해당 파일 안에서 바깥 이름을 가린다. `only`를 쓰면 전달한 값으로 새 컨텍스트를 구성하므로, 바깥 반복문의 위치가 필요할 때도 이름을 붙여 넘긴다. URL 역변환과 CSRF 토큰은 `Engine.Render`에 명시한 요청별 기능을 사용한다. 문자열과 템플릿의 인용 리터럴은 HTML로 출력할 때 이스케이프되며, 앱이 만든 `TrustedHTML`만 그 신뢰 속성을 유지한다. [Helpdesk의 오류 표시](../examples/helpdesk/editor_templates/ticket_errors.html) · [Django의 변수 범위](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#with) · [부분 템플릿 인수](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#include)
 
+### 집계 값이 없을 때 표시할 문구
+
+Helpdesk는 비용·평균 노력·총 경과 시간의 집계 값이 SQL NULL이면 `templates.Null()`을 전달한다. 템플릿에서는 표시할 문구를 한 번 정해 세 열에 쓴다.
+
+```html
+{% with fallback="Not set" %}
+  <td>{{ row.cost|default_if_none:fallback }}</td>
+  <td>{{ row.effort|default_if_none:fallback }}</td>
+  <td>{{ row.elapsed|default_if_none:fallback }}</td>
+{% endwith %}
+```
+
+`default_if_none`은 명시적인 null에 대체값을 적용한다. 빈 문자열은 빈칸으로, 0과 거짓은 각각 `0`과 `False`로 표시한다. `default`는 빈 문자열·빈 목록·0·거짓에도 대체값을 적용한다. 두 필터 모두 인용 문자열이나 현재 범위의 이름·객체 경로·목록 인덱스를 인수로 받는다. 대체값도 원래 값의 HTML 이스케이프 속성을 따른다. [Helpdesk 집계 화면](../examples/helpdesk/editor_templates/summary.html) · [Django 6.1의 기본값 필터](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#default-if-none)
+
 ## OpenAPI와 client
 
 ### 브라우저에서 API 문서와 자원 사용

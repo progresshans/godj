@@ -15,7 +15,7 @@ import (
 	"github.com/progresshans/godj/templates"
 )
 
-type bindingObservation struct {
+type templateObservation struct {
 	Source string
 	Output *string
 	Error  string
@@ -123,9 +123,9 @@ func TestBindingsMatchDjangoRendering(t *testing.T) {
 			CSRFToken          string `json:"csrf_token"`
 		}
 		Partials    map[string]string
-		Cases       map[string]bindingObservation
-		Differences map[string]bindingObservation
-		CSRF        map[string]bindingObservation
+		Cases       map[string]templateObservation
+		Differences map[string]templateObservation
+		CSRF        map[string]templateObservation
 	}
 	if err := json.Unmarshal(data, &reference); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestBindingsMatchDjangoRendering(t *testing.T) {
 		"outer": templates.String(reference.Inputs.Outer), "local": templates.String(reference.Inputs.Local),
 		"name": templates.String(reference.Inputs.Name), "words": templates.List(words...), "csrf_token": templates.String(reference.Inputs.CSRFToken),
 	})
-	observe := func(t *testing.T, sample bindingObservation, expected string, errorCode string, capabilities templates.Capabilities) {
+	observe := func(t *testing.T, sample templateObservation, expected string, errorCode string, capabilities templates.Capabilities) {
 		t.Helper()
 		files := maps.Clone(partials)
 		files["page"] = &fstest.MapFile{Data: []byte(sample.Source)}

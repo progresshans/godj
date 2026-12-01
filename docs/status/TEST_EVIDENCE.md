@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 템플릿 대체값과 Helpdesk 집계
+
+Apple Silicon에서 커밋 `59abb0bf`의 공개 렌더러를 Django 6.1의 실제 출력·오류 32개와 대조했다. 기준 `25fe8975`는 잘못된 문법 거절 2개를 통과했고 후보는 32개를 통과했다. CPython 3.12.13·3.13.15·3.14.10에서 같은 잠금 파일로 설치하고 템플릿 관찰 테스트 4개를 두 순서로 실행했다. Python 버전 필드만 제외한 의미 결과의 SHA-256은 모두 `e41a6226c9d49464ec1763979ec90d773e152e3c32d820c3e1796ea8b31e1331`이다. [Django 입력과 출력](../../templates/testdata/default-values-django61.json) · [Go 실행 대조](../../templates/default_values_test.go)
+
+Go 1.26.5에서 템플릿 패키지의 normal 실행은 상위·하위 테스트 154개의 통과를 기록했다. 대체값 필수 관측 40개가 normal·race·CGO=0에서 각각 실제 실행됐다. SQLite와 PostgreSQL 17.10의 Helpdesk HTTP 테스트에서는 NULL 집계, 0을 포함한 집계, 넓은 십진 합계, 유한하지 않은 값의 오류, 빈 카테고리를 확인했다. 필수 하위 검사 두 개를 기존 SQLite 상위 테스트에 연결한 뒤 세 모드 모두에서 실행할 패키지·상위 테스트·분할이 같은지 비교했다. [DB 동작](../../examples/helpdesk/ticket_summary_test.go) · [DB 검사 목록](../../scripts/ci/postgres-core-required.txt)
+
+같은 소스의 Chromium 155.0.8059.12에서 집계 검사 33개를 통과했다. 한 행의 세 결측값은 모두 `Not set`, 다른 행의 비용·노력·기간은 각각 `Not set`, `0`, `00:00:00`이었다. 같은 그룹의 실제 HTTP JSON 값과 대조했다. 브라우저 작업 전체는 57.636초였고, 실행 후 다시 연 SQLite 티켓 30개와 증거 파일 53개의 해시를 확인했다. [브라우저 검사](../../examples/helpdesk/testdata/browser/summary_probe.js)
+
+기존 1,000행 반복 렌더링에서 첫 구현 `97ee4656`은 159.848µs에서 173.943µs로 8.82% 느려졌다. 컴파일한 식과 큰 값을 매번 복사하는 경로를 줄인 후 기준과 후보를 한 CPU에서 각각 8번 교대로 측정했다. 중앙값은 160.143µs와 159.647µs였고 둘 다 15,104바이트·18회를 할당했다. 이 브랜치의 Hosted와 main 통합 검증은 남아 있다. [측정한 렌더링](../../templates/benchmark_test.go)
+
 ## T1 반복 순번과 중첩 범위의 main 통합
 
 템플릿 반복 순서와 부모 반복문 작업을 [PR #36](https://github.com/progresshans/godj/pull/36)에 통합했다.

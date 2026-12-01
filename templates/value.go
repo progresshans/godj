@@ -28,6 +28,7 @@ const (
 // caller-owned containers and share already immutable child values.
 type Value struct {
 	kind    ValueKind
+	missing bool // An unresolved output or binding renders empty, distinct from explicit null.
 	text    string
 	boolean bool
 	integer int64

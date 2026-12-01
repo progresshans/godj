@@ -383,6 +383,9 @@ func verifyHelpdeskTicketSummary(t *testing.T, ctx context.Context, runtime *sys
 			t.Fatal("summary HTML numeric columns", page.Body.String())
 		}
 		wide := client.request(http.MethodGet, helpdesk.TicketSummaryPath, "", false)
+		if !strings.Contains(wide.Body.String(), "<td>Not set</td><td>Not set</td><td>Not set</td>") {
+			t.Fatal("summary HTML lost the labels for three absent metrics", wide.Body.String())
+		}
 		if wide.Code != http.StatusOK || !strings.Contains(wide.Body.String(), "<td>2000000000000</td><td>2</td><td>00:00:00.000002</td>") {
 			t.Fatal("summary HTML lost exact metrics", wide.Code, wide.Body.String())
 		}

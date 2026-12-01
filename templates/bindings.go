@@ -115,11 +115,12 @@ func (item *node) boundContext(ctx context.Context, owner string, caller Context
 	if len(item.bindings) > 1 {
 		scope.names = make(map[string]Value, len(item.bindings)-1)
 	}
-	for index, binding := range item.bindings {
+	for index := range item.bindings {
+		binding := &item.bindings[index]
 		if err := ctx.Err(); err != nil {
 			return Context{}, renderError(owner, item.line, item.column, "context_canceled", err)
 		}
-		value, err := evaluate(binding.value, caller)
+		value, err := binding.value.evaluate(caller, outputExpression)
 		if err != nil {
 			return Context{}, renderError(owner, item.line, item.column, "evaluation_failed", err)
 		}

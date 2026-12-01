@@ -113,7 +113,11 @@ func run() error {
 			return err
 		}
 		for priority := int64(10); priority <= 30; priority++ {
-			if _, err = models.TicketObjects.Create(ctx, backend, models.NewTicketCreate("Legacy summary", category.ID).WithPriority(priority)); err != nil {
+			ticket := models.NewTicketCreate("Legacy summary", category.ID).WithPriority(priority)
+			if priority == 30 {
+				ticket = ticket.WithEffort(0).WithElapsed(duration.Duration{})
+			}
+			if _, err = models.TicketObjects.Create(ctx, backend, ticket); err != nil {
 				return err
 			}
 		}
