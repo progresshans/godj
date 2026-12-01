@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Article 패키지에서 Identity 그룹 클라이언트 설치
+
+기존 트리 `8cbb4234805f`에서 빌드한 Article tarball을 빈 npm 앱에 설치했다. 기본 모듈의 `request`는 로드됐고 `@godj-example/article-client/identity`는 `ERR_PACKAGE_PATH_NOT_EXPORTED`로 실패했다. 기존 Chromium 검사에서는 테스트 앱에 따로 생성한 Identity 파일로 그룹을 수정했다. [설치와 번들 확인](../../api/openapi/typescript/verify-client.mjs)
+
+제품 커밋 `33e83dbf`에서 Node 22.12.0/npm 10.9.0과 Node 24.11.1/npm 11.6.2로 각각 공개 예제를 빌드하고 독립 앱에 설치했다. 두 tarball은 20,711바이트로 SHA-256이 `d52be6a883921a7750938701a0e2a3adcbc74776fc21f5730c29150b052b8b0a`였다. 기본 모듈과 Identity 모듈의 JS·타입 선언을 설치본과 대조했다. README의 그룹 수정 예제가 strict TypeScript로 컴파일됐고 숫자형 버전, 필수 헤더 생략, 412에서 성공 헤더 읽기는 타입 검사에서 거절됐다. [패키지 내보내기](../../examples/article/browser-client/package.json) · [소비자 예제](../../examples/article/browser-client/README.md#그룹-조회와-수정)
+
+Apple Silicon의 Chromium 155.0.8059.12에서 SQLite와 PostgreSQL 17.5에 각각 설치형 그룹 클라이언트의 요청 6건과 문서 화면의 요청 6건을 보냈다. `9007199254740993`을 보낸 수정은 200과 다음 버전을 반환했고, 이전 버전을 다시 보내면 412가 나왔다. 독립 연결에서 두 그룹의 저장된 이름과 버전 `9007199254740994`를 확인했다. 실제 Helpdesk·Article·Identity 문서를 재생성한 외부 앱은 개발 의존성을 정리한 뒤 세 모듈을 로드했다. [실제 브라우저와 저장 행](../../scripts/ci/article_browser.py) · [설치한 생성기](../../api/openapi/typescript/verify-generator-package.mjs)
+
 ## Identity 문서 화면에서 그룹 버전으로 편집
 
 Apple Silicon에서 제품 커밋 `63dd1048`, 트리 `2e62cc1bf9fd`를 Chromium 155.0.8059.12으로 검증했다. 페이지와 검사만 추가한 `7edcc836`에서 그룹 조회의 실제 HTTP `Revision`은 `9007199254740993`이었지만 응답 화면에는 값이 없었다. 수정한 화면은 실제 HTTP 상태에 선언된 헤더의 원문을 표시한다. 인증 프로필에 등록된 헤더와 쿠키 값은 표시 대상에서 제외한다. [응답 표시](../../api/openapi/browse/explorer.js) · [Identity 화면과 문서의 등록](../../examples/article/internal/siteapp/siteapp.go)

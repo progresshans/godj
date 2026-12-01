@@ -85,3 +85,5 @@ main `3f58d4bc`에서 브라우저 SDK의 Helpdesk 일정 조회 실행 원본�
 Article이 게시한 Identity 문서로 그룹의 `If-Revision`을 보내고 성공 응답의 `Revision`을 `bigint`로 읽는다. 세션 문서 다섯 개의 개별 생성·타입 검사와 브라우저의 실제 그룹 편집, SQLite·PostgreSQL의 재조회를 확인했다. [조건부 그룹 수정 근거](../docs/status/TEST_EVIDENCE.md#a2-브라우저의-조건부-그룹-수정)
 
 Identity 문서 화면에서 그룹 조회 권한으로 버전 헤더를 읽고, 변경 권한으로 수정과 오래된 편집의 412를 확인했다. SQLite·PostgreSQL에서 화면과 독립 SDK의 저장 행을 다시 대조했다. [권한과 실제 헤더·DB 검증](../docs/status/TEST_EVIDENCE.md#identity-문서-화면에서-그룹-버전으로-편집)
+
+Article npm 패키지는 그룹용 ES 모듈과 타입 선언을 `@godj-example/article-client/identity`로 제공한다. 두 Node 버전에서 설치하고 Chromium에서 그룹 편집을 검증했다. [설치 경로와 실행 근거](../docs/status/TEST_EVIDENCE.md#article-패키지에서-identity-그룹-클라이언트-설치)
