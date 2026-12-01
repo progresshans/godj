@@ -27,11 +27,13 @@ class BrowserEvidenceTest(unittest.TestCase):
         ids = [str(key) for key in keys[:3]]
         result = {'initial': 3, 'total': 5, 'row_ids': ids, 'error_row_id': ids[0],
                   'groups': [f'Ticket {n} of 5' for n in range(1, 6)], 'error_field': 'external_reference',
-                  'error_code': 'invalid', 'post_status': 200, 'input_retained': True}
+                  'error_code': 'invalid', 'post_status': 200, 'input_retained': True,
+                  'fallback_message': 'Check this value.', 'specific_message': 'Enter a value.', 'required_status': 200}
         verify_ticket_editor(result, committed)
         for change in ({'row_ids': [ids[0], ids[0], ids[2]]}, {'row_ids': keys[:3]}, {'error_row_id': keys[0]},
                        {'initial': False}, {'total': 6}, {'groups': result['groups'][:-1]}, {'error_field': 'subject'},
-                       {'error_code': 'required'}, {'post_status': 303}, {'input_retained': False}):
+                       {'error_code': 'required'}, {'post_status': 303}, {'input_retained': False},
+                       {'fallback_message': ''}, {'specific_message': 'Check this value.'}, {'required_status': '200'}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 verify_ticket_editor(result | change, committed)
 
