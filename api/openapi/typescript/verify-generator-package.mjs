@@ -1,7 +1,7 @@
 // Install the actual CLI outside the checkout and regenerate both live SDKs.
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { copyFile, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,28 @@ const tool = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(tool, "../../..");
 const destination = resolve(output);
 const hash = async file => createHash("sha256").update(await readFile(file)).digest("hex");
+
+async function checkSelectionCollision(cli, project, spec, selection) {
+  const symbolic = join(project, "selection-symlink"), hard = join(project, "selection-hard-link");
+  await symlink(selection, symbolic);
+  await link(selection, hard);
+  const digest = await hash(selection);
+  const cases = { same: [selection, selection], symbolic_input: [symbolic, selection],
+    symbolic_output: [selection, symbolic], hard_output: [selection, hard] };
+  const exits = {};
+  for (const [name, [input, output]] of Object.entries(cases)) {
+    const before = await lstat(output, { bigint: true });
+    const result = spawnSync(cli, [spec, output, "--operations", input], { cwd: project, encoding: "utf8", timeout: 90_000 });
+    const after = await lstat(output, { bigint: true });
+    if (result.error || result.signal || result.status !== 1 || !result.stderr.includes("Operation selection and generated output paths must differ") ||
+        before.dev !== after.dev || before.ino !== after.ino || await hash(input) !== digest || await hash(output) !== digest) {
+      throw new Error("The installed CLI did not preserve the operation selection: " + name);
+    }
+    exits[name] = result.status;
+  }
+  return { exits, selection_sha256: digest };
+}
+
 const scratch = await mkdtemp(join(tmpdir(), "godj-external-generator-"));
 let stage;
 try {
@@ -53,6 +75,13 @@ try {
     const invalid = spawnSync(cli, [spec, target, "missing-operation"], { cwd: project, encoding: "utf8", timeout: 90_000 });
     if (invalid.error || invalid.signal || invalid.status !== 1 || !invalid.stderr.includes("missing-operation") || await hash(target) !== generated) {
       throw new Error("Failed generation did not preserve " + example);
+    }
+    if (example === "article") {
+      const collision = await checkSelectionCollision(cli, project, spec, selection);
+      if (collision.selection_sha256 !== await hash(join(sdk, "operations.json")) || await hash(target) !== generated) {
+        throw new Error("The operation selection or the previously generated Article module changed");
+      }
+      receipt.selection_collision = { ...collision, generated_sha256: generated };
     }
     receipt.clients[example] = { schema_sha256: await hash(spec), operations_sha256: await hash(selection), operations: operations.length,
       source_sha256: generated, invalid_selection_exit: invalid.status };

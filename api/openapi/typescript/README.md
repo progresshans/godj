@@ -18,7 +18,7 @@ npm install --save-exact jsonc-parser@3.3.1
   helpdesk:label-list helpdesk:label-detail
 ```
 
-연산을 JSON 문자열 배열로 관리하면 `--operations operations.json`을 전달한다. 문서나 연산 선택에 오류가 있으면 명령이 실패하고 마지막 정상 소스가 보존된다.
+연산을 JSON 문자열 배열로 관리하면 `--operations operations.json`을 전달한다. 생성할 TypeScript 파일은 OpenAPI 문서와 연산 목록과 다른 파일로 지정한다. 문서나 연산 선택이 잘못됐거나 출력이 입력 파일을 가리키면 명령이 오류를 반환하고 입력과 이전 생성물을 보존한다.
 
 ## GoDj 저장소에서 예제 재생성
 
