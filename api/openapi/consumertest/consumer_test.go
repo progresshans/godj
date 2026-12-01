@@ -5,6 +5,8 @@ package consumertest_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,19 +26,10 @@ import (
 	"github.com/progresshans/godj/internal/wirejson"
 )
 
-var requiredConsumerChecks = []string{
-	"article_generated_versioned_pages",
-	"article_generated_shared_creation_throttle",
-	"account_reset_anonymous_csrf", "account_reset_mail_and_hidden_proof", "account_reset_atomic_completion", "generated_reset_unknown_no_retry",
-	"account_session_product_login", "account_session_password_csrf", "account_session_rotation_revocation", "account_session_product_logout", "generated_account_unknown_no_retry",
-	"article_bearer_bulk", "article_bearer_slug", "article_bearer_crud", "article_bearer_patch_presence", "article_bearer_put_defaults", "article_bearer_auth_errors",
-	"article_session_bulk", "article_session_slug", "article_session_csrf_crud", "article_session_invalid_csrf", "helpdesk_session_relations", "helpdesk_session_create_defaults",
-	"helpdesk_session_integer_values", "helpdesk_session_multiline_text", "helpdesk_session_datetime_values", "helpdesk_session_calendar_dates", "helpdesk_session_clock_times", "helpdesk_session_durations", "helpdesk_session_float_values", "helpdesk_session_decimal_values", "helpdesk_session_uuid_values", "helpdesk_session_url_values", "helpdesk_session_binary_digest", "helpdesk_session_uniqueness", "helpdesk_session_json_values", "helpdesk_session_json_search", "helpdesk_service_reports", "helpdesk_report_save", "helpdesk_bulk_tickets", "helpdesk_bulk_ticket_updates", "helpdesk_priority_raise", "helpdesk_ticket_summary", "helpdesk_report_status", "helpdesk_label_usage", "helpdesk_cost_preview", "helpdesk_deadline_preview", "helpdesk_deadline_calendar", "helpdesk_zoned_deadline_calendar", "helpdesk_service_preview", "helpdesk_category_labels", "helpdesk_label_ensure", "helpdesk_ticket_label_links", "helpdesk_ticket_collections", "helpdesk_session_read_only_denied", "generated_no_content_wire", "generated_article_bulk_wire", "generated_slug_wire", "generated_int64_wire", "generated_response_rejections", "pre_canceled_request",
-	"helpdesk_session_choices", "generated_choice_response_domain", "helpdesk_nullable_boolean_presence", "helpdesk_put_patch", "generated_nullable_boolean_wire", "generated_calendar_date_wire", "generated_clock_time_wire", "generated_duration_wire", "generated_float_wire", "generated_decimal_wire", "generated_uuid_wire", "generated_url_wire", "generated_binary_wire", "generated_json_wire", "generated_collection_wire", "generated_label_ensure_wire", "generated_report_save_wire", "generated_bulk_tickets_wire", "generated_bulk_ticket_updates_wire", "generated_priority_raise_wire", "generated_ticket_summary_wire", "generated_report_status_wire", "generated_label_usage_wire", "generated_cost_preview_wire", "generated_deadline_preview_wire", "generated_deadline_calendar_wire", "generated_service_preview_wire",
-	"identity_bearer_typed_headers", "identity_bearer_crud", "identity_bearer_auth_errors", "identity_bearer_unusable_password", "identity_bearer_password_status", "identity_bearer_last_login", "identity_bearer_email", "identity_stale_bearer_current_authorization",
-	"identity_session_typed_headers", "identity_session_crud", "identity_session_conditions_csrf", "identity_session_collection_presence", "identity_session_password_revocation", "identity_session_unusable_password", "identity_session_password_status", "identity_session_last_login", "identity_session_email", "identity_host_deletion", "identity_selected_history",
-	"generated_identity_revision_wire", "generated_identity_receipt_wire", "generated_identity_collection_rejections", "generated_identity_unknown_no_retry", "generated_identity_unusable_password_wire", "generated_identity_password_status_wire",
-}
+//go:embed testdata/client-checks.txt
+var consumerCheckList string
+
+var requiredConsumerChecks = strings.Fields(consumerCheckList)
 
 func TestGeneratedOpenAPIClientContract(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
@@ -49,7 +42,7 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 	}
 	locks := make(map[string][]byte)
 	profiles := []string{"articlebearer", "articlesession", "articlev2session", "helpdesksession", "identitysession", "identitybearer", "accountsession"}
-	for _, name := range []string{"go.mod", "go.sum", "ogen.yml", "ogen-articlev2.yml"} {
+	for _, name := range []string{"go.mod", "go.sum", "ogen.yml"} {
 		locks[name] = readConsumerFile(t, filepath.Join(module, name))
 	}
 	for _, name := range profiles {
@@ -61,11 +54,7 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 			t.Fatalf("schema %s differs from the actual API; regenerate the external consumer from the current declaration", name)
 		}
 		candidate := filepath.Join(t.TempDir(), name)
-		generatorConfig := "ogen.yml"
-		if name == "articlev2session" {
-			generatorConfig = "ogen-articlev2.yml"
-		}
-		command := exec.CommandContext(ctx, "go", "tool", "ogen", "-loglevel", "warn", "-config", generatorConfig, "-target", candidate,
+		command := exec.CommandContext(ctx, "go", "tool", "ogen", "-loglevel", "warn", "-config", "ogen.yml", "-target", candidate,
 			"-package", name, filepath.Join("specs", name+".json"))
 		command.Dir = module
 		command.Env = testenv.OfflineGo(os.Environ(), "-mod=readonly")
@@ -76,26 +65,12 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 			t.Fatalf("generated %s drift: %v", name, err)
 		}
 	}
-	flags := "-mod=readonly -trimpath"
-	if consumerRaceEnabled {
-		flags += " -race"
-	}
-	executable := filepath.Join(t.TempDir(), "consumer")
-	if runtime.GOOS == "windows" {
-		executable += ".exe"
-	}
-	build := exec.CommandContext(ctx, "go", "build", "-o", executable, "./cmd/consumer")
-	build.Dir = module
-	build.Env = testenv.OfflineGo(os.Environ(), flags)
-	if _, err := runConsumerCommand(build, false); err != nil {
-		t.Fatalf("build the external generated client: %v", err)
-	}
+	executable, distribution := buildExternalClient(t, ctx, module, fixtureRoot, profiles)
 	for name, before := range locks {
 		if !bytes.Equal(before, readConsumerFile(t, filepath.Join(module, name))) {
 			t.Fatalf("generation or compilation changed locked input %s", name)
 		}
 	}
-	verifyGeneratedClientBuildReuse(t, ctx, fixtureRoot, build.Env, profiles)
 	encoded, err := json.Marshal(input)
 	if err != nil {
 		t.Fatal("encode the private fixture input")
@@ -112,6 +87,9 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 	defer stop()
 	client := exec.CommandContext(execution, executable)
 	client.Dir = module
+	if distribution != "" {
+		client.Dir = filepath.Dir(executable)
+	}
 	client.Env = testenv.With(os.Environ(), map[string]string{"GODEBUG": "", "GORACE": ""})
 	client.Stdin = bytes.NewReader(encoded)
 	output, err := runConsumerCommand(client, true)
@@ -129,7 +107,62 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "openapi-client.json"), output, 0o600); err != nil {
 			t.Fatal(err)
 		}
+		if distribution != "" {
+			receipt, err := json.Marshal(map[string]string{
+				"binary_sha256": fmt.Sprintf("%x", sha256.Sum256(readConsumerFile(t, executable))),
+				"http_sha256":   fmt.Sprintf("%x", sha256.Sum256(output)),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(distribution, "execution.json"), receipt, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := copyRegularTree(distribution, filepath.Join(dir, "go-sdk")); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
+}
+
+func buildExternalClient(t *testing.T, ctx context.Context, module, original string, profiles []string) (string, string) {
+	t.Helper()
+	flags := "-mod=readonly -trimpath"
+	if consumerRaceEnabled {
+		flags += " -race"
+	}
+	env := testenv.OfflineGo(os.Environ(), flags)
+	executable := filepath.Join(t.TempDir(), "consumer")
+	if runtime.GOOS == "windows" {
+		executable += ".exe"
+	}
+	packaged := os.Getenv("GODJ_VERIFY_GO_SDK_MODULE") == "1"
+	args := []string{"build", "-o", executable, "./cmd/consumer"}
+	if packaged {
+		// Keep the original cross-directory cache check without linking a
+		// second executable. The installed client will own the HTTP run.
+		args = []string{"build"}
+		for _, name := range profiles {
+			args = append(args, "./"+name)
+		}
+	}
+	build := exec.CommandContext(ctx, "go", args...)
+	build.Dir, build.Env = module, env
+	if _, err := runConsumerCommand(build, false); err != nil {
+		t.Fatalf("build the generated client packages: %v", err)
+	}
+	verifyGeneratedClientBuildReuse(t, ctx, original, env, profiles)
+	if !packaged {
+		return executable, ""
+	}
+	distribution := filepath.Join(t.TempDir(), "go-sdk")
+	script := filepath.Join(repositoryRoot(t), "scripts", "ci", "go_sdk_module.py")
+	install := exec.CommandContext(ctx, "python3", "-B", script, "build", module, executable, distribution)
+	install.Env = env
+	if _, err := runConsumerCommand(install, false); err != nil {
+		t.Fatalf("install and link the versioned SDK in an external application: %v", err)
+	}
+	return executable, distribution
 }
 
 func verifyGeneratedClientBuildReuse(t *testing.T, ctx context.Context, original string, environment, profiles []string) {

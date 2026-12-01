@@ -24,10 +24,14 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 | 대상 | 생성·설치 방법 | 인증과 실제 사용 경로 |
 |---|---|---|
-| Go 서비스 | ogen v1.24.0으로 일곱 문서를 생성하고 별도 Go 모듈에서 빌드 | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [문서 원본](../api/openapi/consumertest/testdata/client/specs/) · [외부 모듈](../api/openapi/consumertest/README.md) |
+| Go 서비스 | ogen v1.24.0으로 일곱 문서의 SDK를 생성한다. 별도 앱이 모듈 ZIP을 버전 의존성으로 설치하고 필요한 패키지를 import한다. | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [설치 방법](../api/openapi/consumertest/README.md#다른-go-애플리케이션에서-sdk-사용) · [체크섬과 실행 결과](../docs/status/TEST_EVIDENCE.md#a2의-버전-의존성으로-설치한-go-sdk) |
 | 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 아홉 연산과 Article v2 네 연산을 사용한다. 정수 자릿수, 생략·null, 쓰기와 상태별 헤더를 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
 
+외부 프로젝트가 생성기 tarball을 개발 의존성으로 설치해 두 SDK를 재생성했다. `54162dfd`에서 개발 의존성을 제거하고 남은 JSON 런타임으로 두 모듈을 로드했다. [설치·배포 검증](../docs/status/TEST_EVIDENCE.md#a2-생성기를-외부-프로젝트에-설치)
+
 각 패키지가 제공하는 연산은 선택한 OpenAPI operation ID 목록에서 재현할 수 있다. 브라우저 생성기는 쿠키 인증과 공개 연산을 지원한다. 추가 클라이언트 언어와 해당 소비자·패키지 형식에 대한 결정은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+
+Article v2의 Go SDK는 목록·상세의 GET·HEAD·OPTIONS, 단건 및 일괄 생성, 전체·부분 수정과 삭제를 제공한다. 설치한 외부 앱이 1·2페이지를 차례로 읽고 헤더와 쓰기 결과를 확인했고, SQLite와 PostgreSQL에서 같은 버전 경로와 저장된 행을 확인했다. [생성 범위와 로컬 검증](../docs/status/TEST_EVIDENCE.md#article-v2의-전체-go-sdk와-외부-앱)
 
 ## TypeScript 패키지에서 실제 API 사용
 
@@ -56,3 +60,5 @@ Helpdesk 문서 화면에서 카테고리 밖의 실제 레이블 조회·수정
 main `1ad13760`에서 Article 생성 요청 제한 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-생성-요청-제한의-main-통합)
 
 main `ef6bf1af`에서 Article API 경로 버전 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-경로-버전의-main-통합)
+
+main `92c44227`에서 Article·Helpdesk API 문서 화면 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article과-helpdesk-api-문서-화면의-main-통합)

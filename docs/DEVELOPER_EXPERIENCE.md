@@ -465,6 +465,8 @@ Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 �
 
 앱에서 `browse.Routes`에 페이지 경로, 게시할 문서들의 URL과 `openapi.Document`, 문서를 보호하는 admission 및 permission 검사 함수를 전달한다. 제공한 순서가 문서 선택 순서다. 서버는 요청마다 해당 계정에 표시할 연산을 구하고, 브라우저는 같은 origin의 등록된 경로로 요청을 보낸다. [공개 설정](../api/openapi/browse/browse.go) · [필수·대안 권한 선언](../api/openapi/access.go)
 
+외부 TypeScript 프로젝트는 생성기 tarball을 설치해 저장한 OpenAPI 문서와 연산 ID 목록으로 SDK를 만든다. 생성된 모듈의 JSON 런타임은 앱의 배포 의존성에 등록한다. [생성기 설치와 명령](../api/openapi/typescript/README.md#외부-typescript-프로젝트에서-사용)
+
 **API document**에서 v1, v2 또는 기존 경로를 선택할 수 있다. v2의 페이지 번호와 크기를 읽고 새 Article을 생성하는 외부 브라우저 앱은 네 연산의 TypeScript 패키지를 설치한다. 같은 계정이 문서 화면과 설치형 클라이언트를 번갈아 사용해도 단건·일괄 생성은 한도를 공유한다. 429의 `Retry-After`는 다음 요청까지 기다릴 초를 나타낸다. [설치와 예제 코드](../examples/article/browser-client/README.md)
 
 Helpdesk에서는 `DocumentationRoutes(helpdesk.ViewLabel, webAuth.Authorized)`를 등록한다. 운영자가 문서 화면에서 호출한 목록과 상세는 배정된 Category를 따른다. 다른 Category의 레이블을 대상으로 한 조회·수정에는 404가 표시된다. [Helpdesk 설정과 사용법](../examples/helpdesk/README.md#json-api)
@@ -509,9 +511,10 @@ Helpdesk는 `application.API(helpdesk.APIConfig{Authentication: authentication, 
 정책이 없으며, [각 경로의 입력·권한·실패 계약](../examples/helpdesk/README.md)을 따른다.
 
 [실제 HTTP client 회귀](../examples/article/apiapp/openapi_test.go)는 문서와 생성·PATCH·HEAD의 응답을 대조한다.
-[외부 생성 client 회귀](../api/openapi/consumertest/README.md)는 별도 module의 고정 ogen v1.24.0 Go client로
-Article Bearer·Session, Helpdesk Session, Identity Bearer·Session과 Account Session의 여섯 profile을 검증한다.
-생성물과 입력 문서·설정·lock의 일치도 필수다.
+[고정 ogen v1.24.0의 Go SDK](../api/openapi/consumertest/README.md#다른-go-애플리케이션에서-sdk-사용)는
+Article Bearer·Session·v2 Session, Helpdesk Session, Identity Bearer·Session과 Account Session의 일곱 프로필을 제공한다.
+일반 통합 검사에서는 별도 앱이 버전 의존성으로 설치한 SDK로 HTTP를 호출한다.
+생성물과 입력 문서·설정·의존성 체크섬의 일치도 확인한다.
 
 ```sh
 make api-client-dependencies
@@ -522,6 +525,10 @@ Session은 실제 cookie·CSRF를 사용한다. Article/Helpdesk와 Identity 관
 Account client는 제품 login Form을 제출해 session을 만든 뒤 생성 password/reset API와 제품 logout을 사용한다.
 Reset 메일 조회는 fixture만 제공하며 제품 endpoint가 아니다. 임의 generator나 다른 언어의 정수/nullable 동작은
 별도 검증이 필요하다. 위 명령의 실행 위치·환경은 [검증 전략](TESTING.md)을, 문서/생성물 변경은 회귀 README의 갱신 절차를 따른다.
+
+### Go에서 Article v2 사용
+
+v2 문서로 생성한 `articlev2session` 패키지에서 목록·단건의 읽기와 메서드 조회, 생성·수정·삭제를 호출한다. 세션 쓰기에는 쿠키 저장소의 현재 CSRF 쿠키와 가장 최근 안전한 응답의 `X-Godj-Csrftoken` 값을 함께 전달한다. `HEAD`와 `OPTIONS`도 새 토큰을 돌려줄 수 있다. 생성 성공의 `Location`은 v2 상세 경로다. `PUT`에서 생략한 `published`에는 기본값이 적용되고, 생략한 `summary`는 보존된다. [외부 Go 앱의 사용 예](../api/openapi/consumertest/testdata/client/cmd/consumer/article_version.go) · [버전 간 요청 한도](../api/openapi/consumertest/testdata/client/cmd/consumer/article_throttle.go)
 
 ## PostgreSQL
 

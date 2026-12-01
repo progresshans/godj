@@ -51,13 +51,17 @@ function signatures(contract) {
   }).join("\n");
 }
 
+async function requireSeparateOutput(input, output, label) {
+  const inputInfo = await stat(input, { bigint: true });
+  const outputInfo = await stat(output, { bigint: true }).catch(error => { if (error.code !== "ENOENT") throw error; });
+  if (outputInfo && inputInfo.dev === outputInfo.dev && inputInfo.ino === outputInfo.ino) {
+    throw new Error(label + " and generated output paths must differ");
+  }
+}
+
 export async function generate(input, output, operations) {
   if (!input || !output) throw new Error("Usage: godj-openapi-typescript OPENAPI.json OUTPUT.ts OPERATION_ID... | --operations FILE.json");
-  const inputInfo = await stat(input);
-  const outputInfo = await stat(output).catch(error => { if (error.code !== "ENOENT") throw error; });
-  if (outputInfo && inputInfo.dev === outputInfo.dev && inputInfo.ino === outputInfo.ino) {
-    throw new Error("Input and generated output paths must differ");
-  }
+  await requireSeparateOutput(input, output, "Input");
   const text = await readFile(input, "utf8");
   // Numeric schema bounds need the source token too. A JS number rounds the
   // legal int64 maximum up before the generated client ever receives a response.
@@ -101,6 +105,7 @@ if (process.argv[1] && pathToFileURL(await realpath(process.argv[1])).href === i
     let operations = args;
     if (args[0] === "--operations") {
       if (args.length !== 2) throw new Error("Expected --operations and a JSON file of operation IDs");
+      await requireSeparateOutput(args[1], output, "Operation selection");
       operations = JSON.parse(await readFile(args[1], "utf8"));
     }
     await generate(input, output, operations);

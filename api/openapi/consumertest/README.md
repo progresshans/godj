@@ -48,6 +48,21 @@ Helpdesk 양 DB suite가 소유한다. 생성 코드만 있거나 synthetic wire
 
 Hosted integration 작업은 자식 프로세스가 출력한 검증 이름과 race 모드를 검사하고 DB 상태를 대조한 뒤 같은 원본을 `openapi-client.json`으로 게시한다. 일반·race·CGO=0 실행은 각자의 portable artifact에서 확인할 수 있다.
 
+## 다른 Go 애플리케이션에서 SDK 사용
+
+SDK를 제공하는 프로젝트에서는 서비스가 게시한 OpenAPI 문서로 아래의 고정된 `go tool ogen` 명령을 실행한다.
+생성된 패키지는 SDK 소유자의 Go 모듈 안에 둔다. 소비자는 그 모듈의 배포 버전을 `go.mod`에서 요구하고,
+필요한 프로필을 import한다. 이 저장소의 예제 모듈 경로는 `example.com/godj-openapi-client`다.
+실제 서버 호출·오류 처리 예는 [Article v2 소비자](testdata/client/cmd/consumer/article_version.go)와
+[Helpdesk 레이블 소비자](testdata/client/cmd/consumer/label_usage.go)에 있다. 배포할 모듈 경로와 버전 태그는
+SDK 소유자가 정한다. [Go 모듈 배포 안내](https://go.dev/doc/modules/publishing)
+
+Linux 일반 통합 작업은 일곱 SDK 패키지, 입력 문서, 고정 설정과 출처를 하나의 Go 모듈 ZIP으로 만든다.
+별도 앱은 로컬 모듈 프록시에서 검증용 버전 `v0.0.0`을 새 모듈 캐시에 내려받고,
+SDK를 일반 의존성으로 링크해 기존 전체 HTTP 검사를 실행한다. 부모가 DB를 대조한 뒤
+`go-sdk/` 아래의 원본 ZIP·소비자 모듈·실행 파일의 Go 빌드 정보와 `openapi-client.json`을 함께 게시한다.
+race와 CGO=0 통합 작업은 각각의 모드에서 생성 코드와 전체 HTTP 동작을 계속 검사한다.
+
 Helpdesk report status의 `helpdesk_report_status` receipt는 기존 fixture의 보고서 생성/변경 응답과 보존한 Ticket에서
 독립적으로 completion/closure/matched를 계산한다. 실제 read-only 권한의 generated HTTP로 all/same/different·기본값·
 빈/끝난 페이지와 total, 잘못된 page/enum, private cache 정책, 읽은 뒤 report/ticket 보존을 확인한다.
@@ -239,9 +254,7 @@ mkdir "$schema_update_dir/generated"
   cd "$schema_update_dir/client"
   export GOENV=off GOWORK=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly
   for profile in articlebearer articlesession articlev2session helpdesksession identitysession identitybearer accountsession; do
-    schema_config=ogen.yml
-    if [ "$profile" = articlev2session ]; then schema_config=ogen-articlev2.yml; fi
-    go tool ogen -loglevel warn -config "$schema_config" \
+    go tool ogen -loglevel warn -config ogen.yml \
       -target "$schema_update_dir/generated/$profile" -package "$profile" "specs/$profile.json"
     rm -rf "$schema_update_dir/client/$profile"
     cp -R "$schema_update_dir/generated/$profile" "$schema_update_dir/client/$profile"
@@ -252,7 +265,6 @@ mkdir "$schema_update_dir/generated"
 cmp "$schema_client_dir/go.mod" "$schema_update_dir/client/go.mod"
 cmp "$schema_client_dir/go.sum" "$schema_update_dir/client/go.sum"
 cmp "$schema_client_dir/ogen.yml" "$schema_update_dir/client/ogen.yml"
-cmp "$schema_client_dir/ogen-articlev2.yml" "$schema_update_dir/client/ogen-articlev2.yml"
 diff -ru "$schema_client_dir/specs" "$schema_update_dir/client/specs"
 ```
 
@@ -370,4 +382,4 @@ storage 오류의 단일 요청 처리를 검증한다. 합성 wire 응답은 na
 필터 뒤 total/행을 확인한다. Wire 검사는 필수 필드 누락·NULL/소수·범위 초과와 query echo 오류를 별도로 거부한다.
 Client는 실제 export schema와 고정 ogen으로 다시 생성하며 native HTTP 검증 상태는 TEST_EVIDENCE를 따른다.
 
-버전별 Article 소비자는 세션으로 `/api/v2/openapi.json`을 읽고, 그 문서와 일치하는 설정에서 목록 GET 하나를 생성한다. 두 번째 페이지까지 필수 `page`·`page_size`, 행과 버전별 링크를 검사한다. 상세·쓰기 경로는 기존 SDK와 두 DB의 네이티브 API 검증이 담당한다. [생성 범위](testdata/client/ogen-articlev2.yml) · [외부 클라이언트](testdata/client/cmd/consumer/article_version.go)
+Article v2의 Go 패키지는 서비스가 게시한 `/api/v2/openapi.json`의 연산을 모두 생성한다. 설치한 외부 앱은 페이지·경로·메서드, 생성·조회·부분 및 전체 수정·삭제와 일괄 생성을 실행한다. 기존 경로에서 같은 행을 읽고, 두 버전에서 계정 한도를 사용한 뒤 단건·일괄 쓰기의 429와 재시도 헤더를 확인한다. [생성 설정](testdata/client/ogen.yml) · [외부 클라이언트](testdata/client/cmd/consumer/article_version.go)

@@ -110,7 +110,8 @@ Darwin 필수 검사는 패키지 하나씩 실행하고 매번 시작·종료 �
 Credential·사용자 입력·secret을 포함한 임시 workspace는 공유 cache로 저장하지 않는다.
 동일 소스를 다른 디렉터리에서 재현하는 일반 compile에는 `-trimpath`를 사용한다. 소스 경로 자체나 cold/private
 build가 검증 대상이면 그 검사의 원래 조건을 유지한다. 소스·의존성·모델·module version·race/CGO 조건이 다른 결과는
-같은 cache로 간주하지 않는다. OpenAPI SDK는 실제 임시 module 빌드 뒤 원래 경로에서도 여섯 library가 재사용되는지 검사한다.
+같은 cache로 간주하지 않는다. OpenAPI SDK는 임시 모듈에서 빌드한 일곱 패키지를 원래 경로에서도 재사용하는지 검사한다.
+Linux 일반 통합 작업은 같은 패키지를 버전 의존성으로 설치한 실행 파일로 HTTP를 호출한다. 기존 실행 목록과 부모의 DB 검사를 함께 사용한다.
 
 계정 카탈로그 생성·전환과 공유 through 전환은 완성된 각 fixture의 테스트 바이너리를 한 번 준비한다. 공식 `go test -c`의 vet와 실제 바이너리의 Go 버전·OS·아키텍처·race·CGO를 확인한다. 매 분기에서 module 전체 파일의 지문을 다시 대조하고 consumer 디렉터리에서 새 프로세스를 실행한다. 10분 테스트 제한, backend별 임시 DB, 공식 test2json 원본, PID·종료 상태·필수 leaf를 확인한다. 소스가 바뀌면 기존 바이너리의 사용을 거부한다.
 

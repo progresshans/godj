@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "files": ["generate.mjs", "read-contract.mjs", "runtime.ts"],
   "bin": {
     "godj-openapi-typescript": "./generate.mjs"
   },
