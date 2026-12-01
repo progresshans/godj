@@ -74,6 +74,10 @@ Admin은 변경된 필드 이름을 목록으로 전달한다. `join`은 목록 
 
 WEB-027은 템플릿 값의 점 조회로 앱 함수를 호출할 수 없는 계약이다. 엔진 생성의 `Config.Libraries → Library.Filters → Filter.Apply`와 컴파일한 필터의 콜백 필드만 고정 함수 타입을 보관할 수 있다. 필터 선언을 값이나 요청 인수에 다시 넣거나 다른 함수를 옆 필드에 추가하면 정적 검사가 거절한다. [검사와 반례](../conformance/runners/godj/template_registry_contract_test.go) · [필수 실행 목록](../scripts/ci/relation-required.txt)
 
+## 내장 화면의 컴파일 결과와 소유권
+
+Helpdesk의 애플리케이션 인스턴스가 일반 화면과 편집기의 성공한 컴파일 결과를 각각 보관한다. 첫 페이지를 구성하기 전까지 파일을 읽지 않는다. 같은 프로필의 동시 첫 사용은 한 번 컴파일하고, 실패하면 다음 구성에서 다시 읽는다. 요청 값과 CSRF·URL 기능은 렌더링마다 전달한다. 다른 앱이나 프로필이 요청 상태를 공유하지 않는다. 실제 서버의 여덟 페이지 조립과 SQLite·PostgreSQL·Chromium에서 이를 확인했다. [개발자 사용 경로](../docs/DEVELOPER_EXPERIENCE.md#helpdesk-화면의-템플릿-수명) · [커밋과 실측 범위](../docs/status/TEST_EVIDENCE.md#t1-helpdesk-화면의-템플릿-수명)
+
 ## 남은 범위
 
 태그와 필터마다 지원할 문법·값·오류와 실제 소비자를 정리한다. Go에서 등록할 사용자 정의 태그의 인수·노드·출력 계약을 이어서 검증한다. 로더와 캐시의 소유권, 소스 변경과 실패, 오류 위치, 순환·취소·큰 입력·동시 렌더링을 공개 사용 경로로 검증한다. 지역화된 표현은 [L1](../docs/EXECUTION_PLAN.md#모델-성장과-사용자-표현)에서 이어간다. 현재 T1의 Hosted 검증과 이 후속 범위가 남아 있다.
