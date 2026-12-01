@@ -4,10 +4,16 @@
 package sourceaudit
 
 import (
+	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,7 +27,7 @@ import (
 // own lists. Go independently reports files selected for the current build
 // mode, including native sources and go:embed assets. Every local dependency
 // must be hashed and its containing path protected from symlink substitution.
-func RequireDependencies(t *testing.T, owned, protected func(string) bool, targets ...string) {
+func RequireDependencies(t *testing.T, maxFiles int, owned, protected func(string) bool, targets ...string) {
 	t.Helper()
 	root, err := os.Getwd()
 	if err != nil {
@@ -50,33 +56,34 @@ func RequireDependencies(t *testing.T, owned, protected func(string) bool, targe
 	command.Dir = root
 	command.Env = testenv.OfflineGo(os.Environ(), dependencyFlags)
 	command.WaitDelay = 5 * time.Second
-	var output, diagnostic gobuild.Capture
-	command.Stdout = &output
+	var diagnostic gobuild.Capture
 	command.Stderr = &diagnostic
-	if err := command.Run(); err != nil {
-		t.Fatalf("native dependency discovery failed: %v: %s", err, gobuild.Summary(output.Bytes(), diagnostic.Bytes(), command.Env))
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if output.Len() != len(output.Bytes()) || diagnostic.Len() != 0 {
-		t.Fatal("dependency discovery was truncated or had diagnostics")
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
 	}
-	seen := map[string]bool{}
-	for _, line := range strings.Split(string(output.Bytes()), "\n") {
-		if line == "" {
-			continue
-		}
-		absolute, err := strconv.Unquote(line)
-		if err != nil {
-			t.Fatal("invalid native dependency framing")
-		}
-		relative, err := filepath.Rel(root, absolute)
-		if err != nil || !filepath.IsLocal(relative) {
-			t.Fatal("native dependency escaped repository")
-		}
-		relative = filepath.ToSlash(relative)
-		if seen[relative] {
-			continue // One file may also be selected by go:embed.
-		}
-		seen[relative] = true
+	files, readErr := nativeFiles(stdout, root, maxFiles)
+	if readErr != nil {
+		cancel()
+		stdout.Close()
+	}
+	waitErr := command.Wait()
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if waitErr != nil {
+		t.Fatalf("native dependency discovery failed: %v: %s", waitErr, gobuild.Summary(nil, diagnostic.Bytes(), command.Env))
+	}
+	if diagnostic.Len() != 0 {
+		t.Fatalf("native dependency discovery emitted diagnostics: %s", gobuild.Summary(nil, diagnostic.Bytes(), command.Env))
+	}
+	if len(files) == 0 {
+		t.Fatal("native dependency discovery was empty")
+	}
+	for _, relative := range slices.Sorted(maps.Keys(files)) {
 		if !owned(relative) {
 			t.Error("unbound native dependency", relative)
 		}
@@ -85,7 +92,40 @@ func RequireDependencies(t *testing.T, owned, protected func(string) bool, targe
 			t.Error("dependency directory can hide behind a symlink", directory)
 		}
 	}
-	if len(seen) == 0 {
-		t.Fatal("native dependency discovery was empty")
+}
+
+// go list emits a quoted absolute path per line. A checkout prefix can repeat
+// thousands of times. Bound each frame and the owner's unique file count.
+func nativeFiles(output io.Reader, root string, maxFiles int) (map[string]struct{}, error) {
+	const maxFrame = 128 << 10
+	reader := bufio.NewReaderSize(output, maxFrame)
+	files := make(map[string]struct{})
+	for {
+		frame, err := reader.ReadSlice('\n')
+		if err == io.EOF && len(frame) == 0 {
+			return files, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("incomplete native dependency record: %w", err)
+		}
+		if len(frame) == 1 {
+			continue
+		}
+		absolute, err := strconv.Unquote(string(frame[:len(frame)-1]))
+		if err != nil || !filepath.IsAbs(absolute) {
+			return nil, errors.New("invalid absolute native dependency record")
+		}
+		relative, err := filepath.Rel(root, absolute)
+		if err != nil || !filepath.IsLocal(relative) || relative == "." {
+			return nil, errors.New("native dependency escaped repository or named the root")
+		}
+		relative = filepath.ToSlash(relative)
+		if _, exists := files[relative]; exists {
+			continue // One file may also be selected by go:embed.
+		}
+		if len(files) >= maxFiles {
+			return nil, fmt.Errorf("native dependencies exceed the owner's limit of %d files", maxFiles)
+		}
+		files[strings.Clone(relative)] = struct{}{}
 	}
 }
