@@ -3,6 +3,30 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 Article 생성 요청 제한의 main 통합
+
+Article 생성 요청 제한 작업을 [PR #27](https://github.com/progresshans/godj/pull/27)에 통합했다.
+
+커밋 `84c7b9e2`, 체크아웃 `64cb34fe`, 트리 `c0f0e088fed5`의 pr 검사 131개가 통과했다. Linux 124개와 macOS 7개였고, 실제 경과 시간은 1시간 13분 39초, 러너 점유 시간 합은 37시간 8분 44초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46555460489)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 112개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15442239032) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15444512256) · [Chromium](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15444051144) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15447866057)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15444051144)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15443773183) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15442634533)
+
+요청 제한에 해당하는 Go 검사 3개와 SQLite·PostgreSQL 상위·하위 실행 26개가 Linux normal·race·CGO=0에서 각각 통과했다. 고정 DRF의 요청 10건을 Linux와 Apple Silicon에서 다시 관찰했다. 각 모드의 외부 Go 검사 112개에는 Bearer 단건 생성과 Session 일괄 생성이 같은 한도를 사용하고 429와 재시도 헤더를 돌려주는 흐름이 포함됐다. [DB 실행](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15444512256) · [DRF 관측](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15442634533) · [Go 소비자](https://github.com/progresshans/godj/actions/runs/46555460489/artifacts/15442239032)
+
+커밋 `1ad13760`, 체크아웃 `1ad13760`, 트리 `c0f0e088fed5`의 full 검사 140개가 통과했다. Linux 124개와 macOS 16개였고, 실제 경과 시간은 1시간 14분 5초, 러너 점유 시간 합은 41시간 40분 11초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46564926728)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 112개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15448315418) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15449636602) · [Chromium](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15446844681) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15452071267)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15446844681)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15448530642) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15448647046)
+
+요청 제한에 해당하는 Go 검사 3개와 SQLite·PostgreSQL 상위·하위 실행 26개가 Linux normal·race·CGO=0에서 각각 통과했다. 고정 DRF의 요청 10건을 Linux와 Apple Silicon에서 다시 관찰했다. 각 모드의 외부 Go 검사 112개에는 Bearer 단건 생성과 Session 일괄 생성이 같은 한도를 사용하고 429와 재시도 헤더를 돌려주는 흐름이 포함됐다. [DB 실행](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15449636602) · [DRF 관측](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15448647046) · [Go 소비자](https://github.com/progresshans/godj/actions/runs/46564926728/artifacts/15448315418)
+
 ## A2의 Article 경로 버전
 
 Apple Silicon과 Go 1.26.5에서 제품 커밋 `222c7f4e`, 트리 `8ed57c751fe6`을 실행했다. 경로·요청 제한·모델 라우터 7개, Article API 56개, 사이트 2개가 통과했다. SQLite와 PostgreSQL 17.10에서 버전과 요청 제한 테스트·하위 테스트 50개가 실제로 시작해 통과했다. v1에서 만든 행을 v2에서 읽고, 남은 한 자리를 놓고 두 버전으로 여덟 요청을 보냈을 때 한 행만 더 저장됨을 확인했다. 두 DB의 Go 이벤트 SHA-256은 `2b8a13d5317dcd6c4e6eaee0065aa81cc98d1770cfa0443a63ce3b0728cb8182`다. [네이티브 DB와 링크](../../examples/article/versioned_api_test.go) · [계정별 동시 실행](../../examples/article/creation_throttle_test.go)

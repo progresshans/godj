@@ -41,3 +41,5 @@ Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사�
 브라우저에서는 설치한 TypeScript 패키지로 버전별 목록과 429 재시도 헤더를 읽는 경로, browsable API와 문서 UI의 실제 읽기·쓰기를 이어서 검증한다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
 
 모델 라우터는 main `3afc06c5`에서 관련 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-모델-라우터의-main-통합)
+
+main `1ad13760`에서 Article 생성 요청 제한 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-생성-요청-제한의-main-통합)
