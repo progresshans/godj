@@ -695,16 +695,18 @@ export interface operations {
 }
 
 
-import { parseTree, type Node as JSONNode, type ParseError } from "jsonc-parser";
+import { parseTree, visit, type Node as JSONNode, type ParseError } from "jsonc-parser";
 
 type Shape =
   | { kind: "ref"; name: string }
   | { kind: "nullable"; item: Shape }
   | { kind: "object"; fields: Record<string, Shape>; required: string[] }
   | { kind: "array"; item: Shape; minItems?: number; maxItems?: number }
-  | { kind: "int64" | "double"; minimum?: string; maximum?: string }
+  | { kind: "json"; allowNull: boolean }
+  | { kind: "int64" | "double"; minimum?: string; maximum?: string; enum?: string[] }
   | { kind: "string"; enum?: string[]; pattern?: string; minLength?: number; maxLength?: number; "x-godj-max-bytes"?: number; noNul?: boolean;
-      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean; format?: "date" | "date-time" | "clock" }
+      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean; binaryBytes?: number;
+      format?: "date" | "date-time" | "clock" | "uuid" }
   | { kind: "boolean" | "null" };
 
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
@@ -716,7 +718,7 @@ type Route = {
   request?: { required: boolean; shape: Shape };
   path: string;
   query: Record<string, QueryField>;
-  responses: Record<string, { media: string; body: Shape } | { media: null }>;
+  responses: Record<string, { media: string; body: Shape; maxContainers?: number } | { media: null }>;
 };
 type ClientContract = { operations: Record<string, Route>; models: Record<string, Shape> };
 export type ClientOptions = {
@@ -740,6 +742,77 @@ const utf8 = new TextEncoder();
 
 function wireError(path: string, expected: string): never {
   throw new TypeError(`Invalid API value at ${path}: expected ${expected}`);
+}
+
+declare const documentBrand: unique symbol;
+/** Validated JSON source, including the original spelling of every numeric token. */
+export type JSONDocument = Readonly<{ text: string; [documentBrand]: true }>;
+const documentSources = new WeakMap<object, string>();
+const maxDocumentBytes = 1 << 20;
+
+function boundContainers(text: string, limit: number) {
+  let depth = 0;
+  const enter = () => {
+    if (++depth > limit) throw new RangeError("JSON exceeds the declared depth");
+  };
+  const leave = () => { depth--; };
+  visit(text, { onObjectBegin: enter, onArrayBegin: enter, onObjectEnd: leave, onArrayEnd: leave });
+}
+
+function documentFromNode(root: JSONNode, source: string): JSONDocument {
+  const raw = source.slice(root.offset, root.offset + root.length);
+  if (raw.length > maxDocumentBytes || utf8.encode(raw).length > maxDocumentBytes) throw new RangeError("JSON document exceeds 1 MiB");
+  let values = 0, bytes = 0;
+  function stringSize(value: string) {
+    if (/[\u0000\uD800-\uDFFF]/u.test(value)) throw new TypeError("Invalid JSON document string");
+    let size = utf8.encode(JSON.stringify(value)).length;
+    // The model counts the canonical encoding, including Go's HTML escaping.
+    for (const char of value) {
+      if (char === "<" || char === ">" || char === "&") size += 5;
+      else if (char === "\u2028" || char === "\u2029") size += 3;
+    }
+    return size;
+  }
+  function measure(node: JSONNode, depth: number): void {
+    if (depth > 64 || ++values > 65_536) throw new RangeError("JSON document exceeds its value budget");
+    if (node.type === "object" || node.type === "array") {
+      const children = node.children ?? [];
+      if (children.length > 16_384) throw new RangeError("JSON document container is too large");
+      bytes += 2 + Math.max(0, children.length - 1);
+      if (node.type === "object") {
+        const keys = new Set<string>();
+        for (const property of children) {
+          const [key, value] = property.children!;
+          const name: string = key!.value;
+          if (keys.has(name)) throw new TypeError("Duplicate JSON document property");
+          keys.add(name);
+          bytes += stringSize(name) + 1;
+          measure(value!, depth + 1);
+        }
+      } else {
+        for (const item of children) measure(item, depth + 1);
+      }
+    } else if (node.type === "string") bytes += stringSize(node.value);
+    else {
+      if (node.type === "number" && node.length > 4096) throw new RangeError("JSON number token is too long");
+      bytes += node.length;
+    }
+    if (bytes > maxDocumentBytes) throw new RangeError("Canonical JSON document exceeds 1 MiB");
+  }
+  measure(root, 0);
+  const value = Object.freeze({ text: raw }) as JSONDocument;
+  documentSources.set(value, raw);
+  return value;
+}
+
+export function jsonDocument(text: string): JSONDocument {
+  if (typeof text !== "string") throw new TypeError("Expected JSON source text");
+  if (text.length > maxDocumentBytes || utf8.encode(text).length > maxDocumentBytes) throw new RangeError("JSON document exceeds 1 MiB");
+  boundContainers(text, 65);
+  const errors: ParseError[] = [];
+  const node = parseTree(text, errors, { disallowComments: true, allowTrailingComma: false });
+  if (!node || errors.length) throw new TypeError("Expected one JSON value");
+  return documentFromNode(node, text);
 }
 
 const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -770,6 +843,9 @@ function validDateTime(value: string, response: boolean) {
 function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, path: string, response = false) {
   if (/[\uD800-\uDFFF]/u.test(value)) return wireError(path, "Unicode scalar values");
   if (schema.format === "date" && !validDate(value)) return wireError(path, "a Gregorian date");
+  if (schema.format === "uuid" && (value.length !== 36 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value))) {
+    return wireError(path, "a lowercase hyphenated UUID");
+  }
   if (schema.format === "date-time" && !validDateTime(value, response)) {
     return wireError(path, response ? "a UTC instant with six fractional digits" : "a DateTime with an explicit offset in range");
   }
@@ -777,6 +853,17 @@ function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, 
     return wireError(path, "a normalized microsecond clock");
   }
   if (schema.enum && !schema.enum.includes(value)) return wireError(path, "a declared string value");
+  if (schema.binaryBytes !== undefined) {
+    const pad = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+    if (value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length / 4 * 3 - pad > schema.binaryBytes) {
+      return wireError(path, "standard padded base64 within the decoded byte limit");
+    }
+    if (response && pad) {
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+      const last = alphabet.indexOf(value[value.length - pad - 1]!);
+      if (last < 0 || (last & (pad === 2 ? 15 : 3)) !== 0) return wireError(path, "canonical base64 pad bits");
+    }
+  }
   if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) return wireError(path, "the declared string pattern");
   if (schema.minLength !== undefined || schema.maxLength !== undefined) {
     const length = Array.from(value).length;
@@ -801,11 +888,12 @@ function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, 
   return value;
 }
 
-type Bounds = { minimum?: string; maximum?: string };
+type Bounds = { minimum?: string; maximum?: string; enum?: string[] };
 
 function checkInt64(n: bigint, bounds: Bounds, path: string) {
   if (n < minimumInt64 || n > maximumInt64 || (bounds.minimum !== undefined && n < BigInt(bounds.minimum)) ||
       (bounds.maximum !== undefined && n > BigInt(bounds.maximum))) return wireError(path, "the declared int64 range");
+  if (bounds.enum && !bounds.enum.includes(String(n))) return wireError(path, "a declared int64 choice");
   return n;
 }
 
@@ -821,6 +909,9 @@ function decodeValue(node: JSONNode, schema: Shape, models: ClientContract["mode
       return decodeValue(node, models[schema.name]!, models, text, path);
     case "nullable":
       return node.type === "null" ? null : decodeValue(node, schema.item, models, text, path);
+    case "json":
+      if (node.type === "null") return schema.allowNull ? null : wireError(path, "a non-null JSON document");
+      return documentFromNode(node, text);
     case "null":
       return node.type === "null" ? null : wireError(path, "null");
     case "boolean":
@@ -920,6 +1011,11 @@ function encodeBody(value: unknown, schema: Shape, models: ClientContract["model
         return write(item, models[field.name]!, path);
       case "nullable":
         return item === null ? append("null") : write(item, field.item, path);
+      case "json": {
+        const raw = item === null ? "null" : item && typeof item === "object" ? documentSources.get(item) : undefined;
+        if (raw === undefined || (raw === "null" && !field.allowNull)) return wireError(path, "a validated JSON document");
+        return append(raw);
+      }
       case "null":
         return item === null ? append("null") : wireError(path, "null");
       case "boolean":
@@ -1045,6 +1141,7 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
     throw new TypeError("Undeclared API response for " + operation + " (" + response.status + ")");
   }
   const text = await readText(response, maximum);
+  if (declared.maxContainers !== undefined) boundContainers(text, declared.maxContainers);
   const errors: ParseError[] = [];
   const node = declared.media === "application/json"
     ? parseTree(text, errors, { disallowComments: true, allowTrailingComma: false })

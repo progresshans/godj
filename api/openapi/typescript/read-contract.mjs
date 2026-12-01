@@ -3,6 +3,8 @@ import { parseTree } from "jsonc-parser";
 const schemaRoot = "#/components/schemas/";
 const int64 = /^-?(?:0|[1-9][0-9]*)$/;
 const comparison = ["minimum", "maximum"];
+const int64Minimum = -(1n << 63n), int64Maximum = (1n << 63n) - 1n;
+export const integerTypeChoices = "x-godj-typescript-enum-tokens";
 const annotations = new Set(["title", "description", "default", "examples", "example", "deprecated", "readOnly", "writeOnly"]);
 const facets = new Set(["type", "format", "$ref", "anyOf", "properties", "additionalProperties", "required", "items",
   "minItems", "maxItems", "minimum", "maximum", "enum", "pattern", "minLength", "maxLength"]);
@@ -50,13 +52,47 @@ function lengthBounds(source, keys, path) {
   return out;
 }
 
+// openapi-typescript receives ordinary JSON. Its native numeric enum would
+// otherwise round large literals before the bigint type transform runs.
+export function forTypeGeneration(value, overrides) {
+  if (value instanceof NumericToken) return Number(value.text);
+  if (Array.isArray(value)) return value.map(child => forTypeGeneration(child, overrides));
+  if (!value || typeof value !== "object") return value;
+  const plain = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, forTypeGeneration(child, overrides)]));
+  if (value.type === "integer" && value.format === "int64") {
+    delete plain[integerTypeChoices];
+    const choices = overrides.get(value)?.enum;
+    if (choices) {
+      plain[integerTypeChoices] = choices;
+      delete plain.enum;
+    }
+  }
+  // A typeless JSON field also needs the transform when it is an array item.
+  if (overrides.get(value)?.kind === "json") plain.type = "object";
+  return plain;
+}
+
 // Compile the OpenAPI shapes used by these responses. Local component names
 // stay references so repeated models share one plan.
-function shape(source, path, useModel) {
+function shape(source, path, useModel, overrides) {
   if (!source || typeof source !== "object" || Array.isArray(source)) throw new Error(`Missing schema at ${path}`);
   const keys = Object.keys(source).filter(key => !annotations.has(key) && !key.startsWith("x-"));
-  for (const key of keys) if (!facets.has(key)) throw new Error(`Unsupported ${key} at ${path}`);
-  if (source.enum !== undefined && source.type !== "string") throw new Error(`Unsupported enum at ${path}`);
+  const json = source["x-godj-json"];
+  if (json !== undefined) {
+    const excludesNull = keys.length === 1 && keys[0] === "not" && source.not?.type === "null" && Object.keys(source.not).length === 1;
+    if ((keys.length && !excludesNull) || json?.numbers !== "exact-token" || json.objectOrder !== "canonical" ||
+        json.duplicateKeys !== "reject" || json.unicode !== "valid-scalar-no-nul" || json.nullInput !== "sql-null" ||
+        json.limits !== "request-and-model-budgets") throw new Error(`Unsupported JSON field at ${path}`);
+    const plan = { kind: "json", allowNull: !excludesNull };
+    overrides.set(source, plan);
+    return plan;
+  }
+  for (const key of keys) {
+    if (!facets.has(key) && !(key === "contentEncoding" && source.type === "string" && source["x-godj-binary"])) {
+      throw new Error(`Unsupported ${key} at ${path}`);
+    }
+  }
+  if (source.enum !== undefined && source.type !== "string" && source.type !== "integer") throw new Error(`Unsupported enum at ${path}`);
   if (source.$ref !== undefined) {
     if (typeof source.$ref !== "string" || !source.$ref.startsWith(schemaRoot) || keys.length !== 1) {
       throw new Error(`Unsupported schema reference at ${path}`);
@@ -70,7 +106,7 @@ function shape(source, path, useModel) {
     if (keys.length !== 1 || !Array.isArray(alternatives) || alternatives.length !== 2 || alternatives.filter(s => s.type === "null").length !== 1) {
       throw new Error(`Expected a nullable value at ${path}`);
     }
-    return { kind: "nullable", item: shape(alternatives.find(s => s.type !== "null"), path, useModel) };
+    return { kind: "nullable", item: shape(alternatives.find(s => s.type !== "null"), path, useModel, overrides) };
   }
   switch (source.type) {
     case "object": {
@@ -78,7 +114,7 @@ function shape(source, path, useModel) {
         throw new Error(`Expected a closed object at ${path}`);
       }
       const fields = Object.fromEntries(Object.entries(source.properties).map(([key, child]) =>
-        [key, shape(child, `${path}.${key}`, useModel)]));
+        [key, shape(child, `${path}.${key}`, useModel, overrides)]));
       const required = source.required ?? [];
       if (!Array.isArray(required) || new Set(required).size !== required.length || required.some(k => typeof k !== "string" || !Object.hasOwn(fields, k))) {
         throw new Error(`Invalid required properties at ${path}`);
@@ -86,7 +122,7 @@ function shape(source, path, useModel) {
       return { kind: "object", fields, required };
     }
     case "array":
-      return { kind: "array", item: shape(source.items, path + "[]", useModel), ...lengthBounds(source, ["minItems", "maxItems"], path) };
+      return { kind: "array", item: shape(source.items, path + "[]", useModel, overrides), ...lengthBounds(source, ["minItems", "maxItems"], path) };
     case "integer":
     case "number": {
       const integral = source.type === "integer";
@@ -95,13 +131,27 @@ function shape(source, path, useModel) {
       for (const key of comparison) {
         if (source[key] !== undefined) plan[key] = numberText(source[key], integral, path);
       }
+      if (source.enum !== undefined) {
+        if (!Array.isArray(source.enum) || !source.enum.length) throw new Error(`Invalid integer enum at ${path}`);
+        const values = source.enum.map(v => BigInt(numberText(v, true, path)));
+        if (new Set(values).size !== values.length || values.some(n => n < int64Minimum || n > int64Maximum ||
+            (plan.minimum !== undefined && n < BigInt(plan.minimum)) || (plan.maximum !== undefined && n > BigInt(plan.maximum)))) {
+          throw new Error(`Invalid integer enum at ${path}`);
+        }
+        plan.enum = values.map(String);
+        overrides.set(source, plan);
+      }
       return plan;
     }
     case "string": {
       const plan = { kind: "string", ...lengthBounds(source, ["minLength", "maxLength", "x-godj-max-bytes"], path) };
       if (source.format !== undefined) {
         const instant = source["x-godj-datetime"];
-        if (source.format !== "date" && !(source.format === "date-time" &&
+        const uuid = source["x-godj-uuid"];
+        const canonicalUUID = source.format === "uuid" && uuid?.representation === "lowercase-hyphenated" &&
+          numberText(uuid.bits, true, path) === "128" && uuid.input === "uuid-alias-or-exact-unsigned-integer" &&
+          uuid.integerMaximum === "340282366920938463463374607431768211455" && uuid.booleanInput === "zero-or-one" && uuid.floatingToken === "reject";
+        if (source.format !== "date" && !canonicalUUID && !(source.format === "date-time" &&
             instant?.timezone === "UTC" && instant.precision === "microsecond" && instant.subMicrosecond === "truncate" &&
             instant.minimum === "0001-01-01T00:00:00.000000Z" && instant.maximum === "9999-12-31T23:59:59.999999Z")) {
           throw new Error(`Unsupported string format at ${path}`);
@@ -124,6 +174,16 @@ function shape(source, path, useModel) {
       if (source.pattern !== undefined) {
         new RegExp(source.pattern, "u");
         plan.pattern = source.pattern;
+      }
+      const binary = source["x-godj-binary"];
+      if (binary !== undefined) {
+        if (source.contentEncoding !== "base64" || binary?.padding !== "standard-required" || binary.whitespace !== "reject" ||
+            binary.nonzeroPadBits !== "accepted-input-canonical-output") throw new Error(`Unsupported base64 policy at ${path}`);
+        const maximum = Number(numberText(binary.maximumDecodedBytes, true, path));
+        if (!Number.isSafeInteger(maximum) || maximum < 0 || maximum > (1 << 20)) throw new Error(`Invalid binary limit at ${path}`);
+        plan.binaryBytes = maximum;
+        // The runtime checks alphabet, padding and decoded length together.
+        if (plan.pattern === "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$") delete plan.pattern;
       }
       if (source["x-godj-no-nul"] === true) plan.noNul = true;
       const decimal = source["x-godj-decimal"];
@@ -166,7 +226,7 @@ function pathVariables(path) {
   return variables;
 }
 
-function parameters(path, route, op, useModel) {
+function parameters(path, route, op, compile) {
   const declared = new Map();
   for (const group of [route.parameters ?? [], op.parameters ?? []]) {
     const local = new Set();
@@ -182,7 +242,7 @@ function parameters(path, route, op, useModel) {
   const variables = pathVariables(path);
   const query = new Map(), segments = new Map();
   for (const p of declared.values()) {
-    const field = shape(p.schema, p.name, useModel);
+    const field = compile(p.schema, p.name);
     if (p.in === "path") {
       if (!variables.delete(p.name) || p.required !== true || (p.style && p.style !== "simple") || !["int64", "string"].includes(field.kind)) {
         throw new Error(`Invalid path parameter at ${op.operationId}: ${p.name}`);
@@ -223,17 +283,17 @@ function csrfHeader(document, op, method) {
   return header;
 }
 
-function requestBody(op, method, useModel) {
+function requestBody(op, method, compile) {
   if (!op.requestBody) return;
   const body = op.requestBody;
   const media = Object.keys(body.content ?? {});
   if (method === "get" || method === "head" || media.length !== 1 || media[0] !== "application/json") {
     throw new Error(`Unsupported request body for ${op.operationId}`);
   }
-  return { required: body.required === true, shape: shape(body.content[media[0]].schema, op.operationId + " request", useModel) };
+  return { required: body.required === true, shape: compile(body.content[media[0]].schema, op.operationId + " request") };
 }
 
-function responses(op, method, useModel) {
+function responses(op, method, compile) {
   const result = new Map();
   for (const [status, response] of Object.entries(op.responses ?? {})) {
     if (!/^[1-5][0-9]{2}$/.test(status)) throw new Error(`Unsupported status at ${op.operationId}`);
@@ -246,7 +306,7 @@ function responses(op, method, useModel) {
     if (media.length !== 1 || !["application/json", "text/plain"].includes(media[0])) {
       throw new Error(`Unsupported response at ${op.operationId} ${status}`);
     }
-    const body = shape(response.content[media[0]].schema, `${op.operationId} ${status}`, useModel);
+    const body = compile(response.content[media[0]].schema, `${op.operationId} ${status}`);
     if (media[0] === "text/plain" && body.kind !== "string") throw new Error("Expected text/plain string");
     result.set(status, { media: media[0], body });
   }
@@ -254,7 +314,34 @@ function responses(op, method, useModel) {
   return Object.fromEntries(result);
 }
 
-export function readContract(document, names) {
+function boundDocumentResponses(operations, models) {
+  const known = new WeakMap();
+  function containers(shape) {
+    if (known.has(shape)) return known.get(shape);
+    let result;
+    if (shape.kind === "ref") result = containers(models.get(shape.name));
+    else if (shape.kind === "nullable") result = containers(shape.item);
+    else if (shape.kind === "json") result = { depth: 65, document: true };
+    else if (shape.kind === "object" || shape.kind === "array") {
+      const children = shape.kind === "array" ? [shape.item] : Object.values(shape.fields);
+      result = children.reduce((bound, child) => {
+        const member = containers(child);
+        return { depth: Math.max(bound.depth, 1 + member.depth), document: bound.document || member.document };
+      }, { depth: 1, document: false });
+    } else result = { depth: 0, document: false };
+    known.set(shape, result);
+    return result;
+  }
+  for (const route of operations.values()) {
+    for (const response of Object.values(route.responses)) {
+      if (response.media !== "application/json") continue;
+      const bound = containers(response.body);
+      if (bound.document) response.maxContainers = bound.depth;
+    }
+  }
+}
+
+export function readContract(document, names, overrides = new WeakMap()) {
   if (!document.openapi?.startsWith("3.1.") || !Array.isArray(names) || !names.length ||
       names.some(name => typeof name !== "string" || !name) || new Set(names).size !== names.length) {
     throw new Error("Select distinct operation IDs from an OpenAPI 3.1 document");
@@ -262,11 +349,12 @@ export function readContract(document, names) {
   const schemas = document.components?.schemas ?? {};
   const models = new Map();
   const visiting = new Set();
+  function compile(source, path) { return shape(source, path, useModel, overrides); }
   function useModel(name) {
     if (models.has(name)) return;
     if (!Object.hasOwn(schemas, name) || visiting.has(name)) throw new Error(`Unknown or recursive schema: ${name}`);
     visiting.add(name);
-    models.set(name, shape(schemas[name], name, useModel));
+    models.set(name, compile(schemas[name], name));
     visiting.delete(name);
   }
   const operations = new Map();
@@ -278,10 +366,11 @@ export function readContract(document, names) {
       if (!Array.isArray(servers) || servers.some(server => server.url !== "/")) {
         throw new Error(`Expected root-relative same-origin routes at ${op.operationId}`);
       }
-      operations.set(op.operationId, { path, method, ...parameters(path, route, op, useModel),
-        csrfHeader: csrfHeader(document, op, method), request: requestBody(op, method, useModel), responses: responses(op, method, useModel) });
+      operations.set(op.operationId, { path, method, ...parameters(path, route, op, compile),
+        csrfHeader: csrfHeader(document, op, method), request: requestBody(op, method, compile), responses: responses(op, method, compile) });
     }
   }
   for (const name of names) if (!operations.has(name)) throw new Error(`Unknown operation: ${name}`);
+  boundDocumentResponses(operations, models);
   return { operations: Object.fromEntries(operations), models: Object.fromEntries(models) };
 }

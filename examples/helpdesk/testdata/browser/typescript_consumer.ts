@@ -1,4 +1,4 @@
-import { request } from "@godj-example/helpdesk-client";
+import { jsonDocument, request } from "@godj-example/helpdesk-client";
 
 async function readSchedules() {
   const asOf = "2024-02-29T09:00:00.000001999+09:00";
@@ -74,6 +74,64 @@ export async function verifyReads() {
   return { cases, schedules: await readSchedules() };
 }
 
+async function writeTickets(csrfToken: string) {
+  const before = await request("helpdesk:ticket-list");
+  if (before.status !== 200 || before.body.length !== 1) throw new Error("The label writes changed the ticket population.");
+  const seed = before.body[0]!;
+  if (seed.subject !== "Existing browser ticket" || seed.external_payload !== null || seed.external_reference !== null ||
+      seed.external_payload_digest !== null) throw new Error("Unexpected stored ticket fixture.");
+  const payload = jsonDocument('{"scientific":1e+80,"nested":[null,"text"],"decimal":1.2300,"amount":9007199254740993}');
+  const reference = "ec3f1530-c1ce-4e26-a0b0-4e4a24e37b20";
+  const created = await request("helpdesk:ticket-create", { csrfToken, body: {
+    subject: "  SDK exact ticket  ", priority: -1n, external_reference: reference, external_payload: payload,
+  } });
+  if (created.status !== 201 || created.body.subject !== "SDK exact ticket" || created.body.priority !== -1n ||
+      created.body.external_reference !== reference || !created.body.external_payload) throw new Error("Ticket creation lost its model values.");
+  const path = { id: created.body.id };
+  const detail = await request("helpdesk:ticket-detail", { path });
+  if (detail.status !== 200 || detail.body.ticket.external_payload?.text !== created.body.external_payload.text) throw new Error("Wrong saved JSON.");
+  const cleared = await request("helpdesk:ticket-patch", { path, csrfToken, body: { external_payload: null, priority: null } });
+  if (cleared.status !== 200 || cleared.body.external_payload !== null || cleared.body.external_payload_digest !== null || cleared.body.priority !== null ||
+      cleared.body.external_reference !== reference) throw new Error("PATCH lost the difference between null and omission.");
+  const replaced = await request("helpdesk:ticket-update", { path, csrfToken, body: {
+    subject: "SDK replacement", external_reference: reference, external_payload: jsonDocument('"JSON text"'), priority: 0n,
+  } });
+  if (replaced.status !== 200 || replaced.body.external_payload?.text !== '"JSON text"') throw new Error("PUT changed a JSON string document.");
+  const invalid = await request("helpdesk:ticket-bulk-create", { csrfToken, body: [
+    { subject: "SDK rejected companion" }, { subject: "SDK duplicate", external_reference: reference },
+  ] });
+  if (invalid.status !== 400) throw new Error("The duplicate UUID allowed a partial bulk write.");
+  const many = await request("helpdesk:ticket-bulk-create", { csrfToken, body: [{ subject: "SDK low" }, { subject: "SDK normal" }] });
+  if (many.status !== 201 || many.body.length !== 2) throw new Error("Expected two created tickets.");
+  const low = many.body[0]!.id, normal = many.body[1]!.id;
+  const changed = await request("helpdesk:ticket-bulk-update", { csrfToken, body: [
+    { id: low, priority: -1n, external_payload: jsonDocument("[-0,1.00e-4]") }, { id: normal, priority: 0n },
+  ] });
+  if (changed.status !== 200 || changed.body[0]?.external_payload?.text !== "[-0,1.00e-4]") throw new Error("Bulk update changed a number token.");
+  const raised = await request("helpdesk:ticket-raise-priority", { csrfToken, body: { ids: [normal, low] } });
+  if (raised.status !== 200 || raised.body.length !== 2) throw new Error("Priority action returned the wrong tickets.");
+  for (const id of [path.id, low, normal]) {
+    const removed = await request("helpdesk:ticket-delete", { path: { id }, csrfToken });
+    if (removed.status !== 204 || removed.body !== undefined) throw new Error("Ticket deletion returned a representation.");
+  }
+  const missing = await request("helpdesk:ticket-detail", { path });
+  if (missing.status !== 404 || missing.body.code !== "not_found") throw new Error("The deleted ticket is still visible.");
+  const retained = await request("helpdesk:ticket-patch", { csrfToken, path: { id: seed.id }, body: {
+    priority: 1n, external_reference: reference, external_payload: payload,
+  } });
+  const final = await request("helpdesk:ticket-list");
+  if (retained.status !== 200 || final.status !== 200 || final.body.length !== 1 || final.body[0]?.id !== seed.id) {
+    throw new Error("Final ticket population differs from the selected account's writes.");
+  }
+  return { id: String(seed.id), created: String(path.id), bulk: [String(low), String(normal)],
+    created_json: created.body.external_payload.text, created_base64: created.body.external_payload_digest,
+    updated_json: changed.body[0].external_payload.text,
+    priorities: raised.body.map(ticket => [String(ticket.id), String(ticket.priority)]),
+    rejected_fields: invalid.body.errors.map(error => [error.field, error.code, error.params.find(p => p.key === "index")?.value]),
+    retained_json: retained.body.external_payload?.text,
+    uuid: retained.body.external_reference, base64: retained.body.external_payload_digest, remaining: final.body.map(row => String(row.id)) };
+}
+
 export async function verifyWrites() {
   const cases: string[] = [];
   function check(value: boolean, name: string) {
@@ -117,5 +175,5 @@ export async function verifyWrites() {
     "DELETE returns no content and a fresh detail returns not found");
   const final = await request("helpdesk:label-list", { query: { search: "SDK" } });
   check(final.status === 200 && final.body.count === 1n && final.body.items[0]?.id === retained, "filtered list contains only the retained label");
-  return { cases, deleted_id: String(path.id), retained_id: String(retained) };
+  return { cases, deleted_id: String(path.id), retained_id: String(retained), tickets: await writeTickets(csrfToken) };
 }

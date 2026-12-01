@@ -5,6 +5,7 @@ The normal integration owner prepares node-tools with npm ci and installs its
 matching Chromium. This runner never uses a deployment or existing browser.
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -35,6 +36,9 @@ TYPESCRIPT_WIRE_CHECKS = {
     'invalid write input and byte budgets stop before transport',
     'calendar dates and UTC instants retain exact Gregorian days and six digits',
     'service clocks distinguish midnight microseconds and null',
+    'JSON field retains numeric tokens and validates Unicode duplicate names and model budgets',
+    'ticket reads preserve legacy int64 UUID raw JSON and canonical base64',
+    'ticket writes enforce bigint choices and distinguish omission null and validated JSON',
 }
 TYPESCRIPT_WRITE_CHECKS = {
     'server refuses an invalid write token', 'server returns typed field validation',
@@ -47,6 +51,9 @@ TYPESCRIPT_OPERATIONS = {
     'helpdesk:label-usage', 'helpdesk:ticket-summary', 'helpdesk:label-list', 'helpdesk:label-detail',
     'helpdesk:label-create', 'helpdesk:label-ensure', 'helpdesk:label-patch', 'helpdesk:label-update', 'helpdesk:label-delete',
     'helpdesk:deadline-calendar', 'helpdesk:deadline-preview', 'helpdesk:service-preview',
+    'helpdesk:ticket-list', 'helpdesk:ticket-detail', 'helpdesk:ticket-create', 'helpdesk:ticket-update',
+    'helpdesk:ticket-patch', 'helpdesk:ticket-delete', 'helpdesk:ticket-bulk-create', 'helpdesk:ticket-bulk-update',
+    'helpdesk:ticket-raise-priority',
 }
 SCHEDULE_AS_OF = '2024-02-29T09:00:00.000001999+09:00'
 SCHEDULE_SHIFT = '00:00:00.000001'
@@ -527,6 +534,42 @@ def verify_typescript(result, package, assets):
     return {'cases': cases, 'package': package, 'schedules': result['schedules'], 'schedule_requests': requests}
 
 
+def ticket_requests(seed, created, low, normal):
+    collection = '/api/tickets/'
+    def detail(pk):
+        return collection + pk + '/'
+    bulk = collection + 'bulk/'
+    return [
+        ['GET', collection, 200], ['POST', collection, 201], ['GET', detail(created), 200],
+        ['PATCH', detail(created), 200], ['PUT', detail(created), 200], ['POST', bulk, 400], ['POST', bulk, 201],
+        ['PATCH', bulk, 200], ['POST', collection + 'raise-priority/', 200],
+        *[['DELETE', detail(pk), 204] for pk in (created, low, normal)], ['GET', detail(created), 404],
+        ['PATCH', detail(seed), 200], ['GET', collection, 200],
+    ]
+
+
+def verify_ticket_writes(result, native):
+    data, row = result.get('tickets'), native.get('ticket')
+    if not isinstance(data, dict) or not isinstance(row, dict) or not isinstance(data.get('bulk'), list) or len(data['bulk']) != 2:
+        raise ValueError('missing installed ticket client or native result')
+    ids = [data.get('id'), data.get('created'), *data['bulk']]
+    if (any(not isinstance(v, str) or not re.fullmatch(r'[1-9][0-9]{0,18}', v) or int(v) >= 1 << 63 for v in ids)
+            or len(set(ids)) != 4 or data.get('remaining') != [ids[0]]):
+        raise ValueError('wrong retained or deleted ticket IDs')
+    if result.get('ticket_requests') != ticket_requests(*ids):
+        raise ValueError('ticket HTTP paths, methods or statuses differ')
+    text = '{"amount":9007199254740993,"decimal":1.2300,"nested":[null,"text"],"scientific":1e+80}'
+    digest = base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
+    reference = 'ec3f1530-c1ce-4e26-a0b0-4e4a24e37b20'
+    expected = {'id': int(ids[0]), 'subject': 'Existing browser ticket', 'priority': 1, 'reference': reference, 'json': text, 'base64': digest}
+    if row != expected or type(row.get('id')) is not int or type(row.get('priority')) is not int:
+        raise ValueError('reopened ticket differs from the stored fields and payload SHA-256')
+    if (data.get('created_json') != text or data.get('retained_json') != text or data.get('updated_json') != '[-0,1.00e-4]'
+            or data.get('uuid') != reference or data.get('created_base64') != digest or data.get('base64') != digest
+            or data.get('priorities') != [[ids[3], '1'], [ids[2], '0']] or data.get('rejected_fields') != [['external_reference', 'unique', '1']]):
+        raise ValueError('ticket choices, exact JSON, binary digest or bulk validation differ from the browser')
+
+
 def verify_client_writes(result, native):
     require_client_cases(result.get('cases'), TYPESCRIPT_WRITE_CHECKS)
     verify_selected_account(native)
@@ -554,6 +597,7 @@ def verify_client_writes(result, native):
             or event.get('model') != 'helpdesk.label' or event.get('object_id') != retained or event.get('action') != 'add'
             or event.get('changed_fields') not in (None, []) or type(event.get('sequence')) is not int or event['sequence'] <= 0):
         raise ValueError('missing durable label creation audit for the selected account')
+    verify_ticket_writes(result, native)
     return result
 
 

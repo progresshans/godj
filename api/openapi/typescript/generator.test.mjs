@@ -27,6 +27,59 @@ test("reads integer limits from the document before JavaScript rounds them", () 
   assert.throws(() => parseDocument('{"model":1,}'), /Invalid/);
 });
 
+test("generates exact bigint enum declarations and enforces non-null JSON and decoded binary limits", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "godj-ticket-codecs-"));
+  try {
+    const json = { numbers: "exact-token", objectOrder: "canonical", duplicateKeys: "reject",
+      unicode: "valid-scalar-no-nul", nullInput: "sql-null", limits: "request-and-model-budgets" };
+    const binary = { maximumDecodedBytes: 1, padding: "standard-required", whitespace: "reject",
+      nonzeroPadBits: "accepted-input-canonical-output" };
+    const properties = { choice: { type: "integer", format: "int64", enum: ["HIGH_A", "HIGH_B", "LOW"] },
+      buffer: { type: "string", contentEncoding: "base64", "x-godj-binary": binary },
+      document: { "x-godj-json": json, not: { type: "null" } } };
+    const shape = { type: "object", additionalProperties: false, required: Object.keys(properties), properties };
+    const content = { "application/json": { schema: shape } };
+    const operation = { operationId: "sample:save", requestBody: { required: true, content },
+      responses: { 200: { description: "Result", content } } };
+    const spec = { openapi: "3.1.1", info: { title: "Fields", version: "1" }, paths: { "/sample/": { post: operation } } };
+    const original = JSON.stringify(spec).replaceAll('"HIGH_A"', "9223372036854775806").replaceAll('"HIGH_B"', "9223372036854775807")
+      .replaceAll('"LOW"', "-9223372036854775808");
+    const input = join(dir, "schema.json"), output = join(dir, "client.ts"), module = join(dir, "client.mjs");
+    await writeFile(input, original);
+    await generate(input, output, [operation.operationId]);
+    const declarations = await readFile(output, "utf8");
+    for (const n of ["9223372036854775806n", "9223372036854775807n", "-9223372036854775808n"]) assert.ok(declarations.includes(n));
+    assert.match(declarations, /document: JSONDocument;/);
+    await build({ entryPoints: [output], outfile: module, format: "esm", platform: "browser", target: "es2022", bundle: true,
+      nodePaths: [fileURLToPath(new URL("./node_modules", import.meta.url))], logLevel: "silent" });
+    const { request, jsonDocument } = await import(pathToFileURL(module).href);
+    const sent = [];
+    const body = { choice: 9223372036854775806n, buffer: "AB==", document: jsonDocument('{"n":1e+999}') };
+    const result = '{"choice":9223372036854775807,"buffer":"AA==","document":1e+999}';
+    const options = { baseURL: "https://example.invalid", fetch: async (_url, init) => {
+      sent.push(init.body);
+      return new Response(result, { headers: { "Content-Type": "application/json" } });
+    } };
+    const response = await request(operation.operationId, { body }, options);
+    assert.equal(response.body.choice, 9223372036854775807n);
+    assert.equal(response.body.document.text, "1e+999");
+    assert.equal(sent[0], '{"choice":9223372036854775806,"buffer":"AB==","document":{"n":1e+999}}');
+    for (const change of [{ choice: 9223372036854775805n }, { buffer: "AAA=" }, { document: null }, { document: jsonDocument("null") }]) {
+      await assert.rejects(() => request(operation.operationId, { body: { ...body, ...change } }, options), TypeError);
+    }
+    assert.equal(sent.length, 1);
+    for (const invalid of [original.replaceAll("9223372036854775806", "9223372036854775807"),
+      original.replaceAll("9223372036854775807", "9223372036854775808"), original.replaceAll("exact-token", "rounded"),
+      original.replaceAll('"maximumDecodedBytes":1', '"maximumDecodedBytes":-1'), original.replaceAll("standard-required", "optional")]) {
+      await writeFile(input, invalid);
+      await assert.rejects(() => generate(input, output, [operation.operationId]));
+      assert.equal(await readFile(output, "utf8"), declarations);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("keeps Gregorian dates and offset DateTime input distinct from canonical UTC responses", async () => {
   const dir = await mkdtemp(join(tmpdir(), "godj-calendar-client-"));
   try {

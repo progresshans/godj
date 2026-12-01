@@ -86,7 +86,7 @@ try {
     receipt.clients[example] = { schema_sha256: await hash(spec), operations_sha256: await hash(selection), operations: operations.length,
       source_sha256: generated, invalid_selection_exit: invalid.status };
   }
-  command(join(project, "node_modules", ".bin", "tsc"), ["--strict", "--target", "ES2022", "--module", "NodeNext",
+  command(join(project, "node_modules", ".bin", "tsc"), ["--strict", "--verbatimModuleSyntax", "--target", "ES2022", "--module", "NodeNext",
     "--lib", "ES2022,DOM,DOM.Iterable", "--outDir", "dist", "src/helpdesk/client.ts", "src/article/client.ts"], project);
   command("npm", ["prune", ...offline, "--omit=dev"], project);
   const stillInstalled = await lstat(installed).catch(error => {

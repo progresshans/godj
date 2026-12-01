@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import openapiTS, { astToString } from "openapi-typescript";
 import ts from "typescript";
-import { parseDocument, readContract } from "./read-contract.mjs";
+import { forTypeGeneration, integerTypeChoices, parseDocument, readContract } from "./read-contract.mjs";
 
 // The upstream generator owns TypeScript declarations. Keep only the operations
 // and components selected for this particular browser application.
@@ -65,12 +65,24 @@ export async function generate(input, output, operations) {
   const text = await readFile(input, "utf8");
   // Numeric schema bounds need the source token too. A JS number rounds the
   // legal int64 maximum up before the generated client ever receives a response.
-  const contract = readContract(parseDocument(text), operations);
-  const ast = await openapiTS(documentForTypes(JSON.parse(text), contract), {
+  const document = parseDocument(text);
+  const overrides = new WeakMap();
+  const contract = readContract(document, operations, overrides);
+  const ast = await openapiTS(forTypeGeneration(documentForTypes(document, contract), overrides), {
     alphabetize: true,
     defaultNonNullable: false,
     transform(schema) {
+      if (schema["x-godj-json"]) {
+        const raw = ts.factory.createTypeReferenceNode("JSONDocument");
+        return schema.not ? raw : ts.factory.createUnionTypeNode([raw, ts.factory.createLiteralTypeNode(ts.factory.createNull())]);
+      }
       if (schema.type === "integer" && schema.format === "int64") {
+        if (schema[integerTypeChoices]) {
+          return ts.factory.createUnionTypeNode(schema[integerTypeChoices].map(token => {
+            const magnitude = ts.factory.createBigIntLiteral(token.replace(/^-/, "") + "n");
+            return ts.factory.createLiteralTypeNode(token.startsWith("-") ? ts.factory.createPrefixUnaryExpression(ts.SyntaxKind.MinusToken, magnitude) : magnitude);
+          }));
+        }
         return ts.factory.createKeywordTypeNode(ts.SyntaxKind.BigIntKeyword);
       }
     },

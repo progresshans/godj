@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { request } from "@godj-example/helpdesk-client";
+import { jsonDocument, request } from "@godj-example/helpdesk-client";
 
 const id = "helpdesk:label-usage";
 const wire = '{"category":{"id":-9223372036854775808,"name":"서비스"},"page":1,"page_size":20,"next_page":2,"usage":"all","factor":"1","delta":"0","elapsed_factor":"1","elapsed_divisor":"1","total_labels":9223372036854775807,"results":[]}';
@@ -145,4 +145,53 @@ for (const clock of ["24:00:00", "00:00:00.000000", "12:00:00.1", "12:00:00Z"]) 
   await assert.rejects(() => serviceReply({ ...slot, service_at: clock }), TypeError);
 }
 checks.push("service clocks distinguish midnight microseconds and null");
+
+const exact = '{"":9007199254740993,"deep":[-0,1.2300,1e+999,1e-999],"literal":"not JSON twice"}';
+const document = jsonDocument(exact);
+assert.equal(document.text, exact);
+assert.equal(Object.isFrozen(document), true);
+for (const bad of ['{"x":1,"\\u0078":2}', '{"x":"\\u0000"}', '"\\ud800"', '{"\\udc00":1}', '1 2', '/*a*/0', '[1,]',
+  '['.repeat(65) + '0' + ']'.repeat(65), '[' + '0,'.repeat(16_384) + '0]', '9'.repeat(4097), '"' + '<'.repeat(180_000) + '"']) {
+  assert.throws(() => jsonDocument(bad));
+}
+assert.equal(jsonDocument('['.repeat(64) + '0' + ']'.repeat(64)).text.length, 129);
+assert.equal(jsonDocument('9'.repeat(4096)).text.length, 4096);
+checks.push("JSON field retains numeric tokens and validates Unicode duplicate names and model budgets");
+
+const uuid = "ec3f1530-c1ce-4e26-a0b0-4e4a24e37b20";
+const ticket = { id: 1, subject: "Wire", details: null, closed: false, category: 1, priority: "__priority__", resolution: null,
+  due_at: null, reviewed: null, service_on: null, service_at: null, elapsed: null, effort: null, expected_cost: null,
+  external_reference: uuid, external_payload: "__json__", external_payload_digest: "AQ==", external_url: null, labels: [] };
+const line = JSON.stringify(ticket).replace('"__priority__"', "9223372036854775807").replace('"__json__"', exact);
+const ticketReply = wire => request("helpdesk:ticket-list", {},
+  { baseURL: options.baseURL, fetch: async () => new Response("[" + wire + "]", { headers: { "Content-Type": "application/json" } }) });
+const observedTicket = (await ticketReply(line)).body[0];
+assert.equal(observedTicket.priority, 9223372036854775807n);
+assert.equal(observedTicket.external_payload.text, exact);
+assert.equal(observedTicket.external_payload_digest, "AQ==");
+for (const invalid of [
+  line.replace(uuid, uuid.toUpperCase()), line.replace(uuid, uuid.replaceAll("-", "")),
+  line.replace('"AQ=="', '"AR=="'), line.replace('"AQ=="', '"AQ="'), line.replace('"AQ=="', '"_Q=="'),
+  line.replace(exact, '{"same":1,"same":2}'), line.replace(exact, '['.repeat(70) + '0' + ']'.repeat(70)),
+]) await assert.rejects(() => ticketReply(invalid));
+checks.push("ticket reads preserve legacy int64 UUID raw JSON and canonical base64");
+
+const sentTickets = [];
+const save = body => request("helpdesk:ticket-create", { csrfToken: "fixture", body: { subject: "Wire", ...body } },
+  { baseURL: options.baseURL, fetch: async (_url, init) => {
+    sentTickets.push(init.body);
+    return new Response(line, { status: 201, headers: { "Content-Type": "application/json" } });
+  } });
+await save({ priority: -1n, external_payload: document, external_reference: uuid });
+assert.ok(sentTickets[0].includes('"external_payload":' + exact));
+await save({ external_payload: null });
+await save({});
+assert.ok(sentTickets[1].includes('"external_payload":null'));
+assert.equal(sentTickets[2].includes("external_payload"), false);
+for (const invalid of [{ priority: 2n }, { priority: 1 }, { external_reference: uuid.toUpperCase() },
+                       { external_payload: { text: '{"forged":true}' } }, { external_payload: 9007199254740992 }]) {
+  await assert.rejects(() => save(invalid), TypeError);
+}
+assert.equal(sentTickets.length, 3);
+checks.push("ticket writes enforce bigint choices and distinguish omission null and validated JSON");
 console.log(JSON.stringify(checks));
