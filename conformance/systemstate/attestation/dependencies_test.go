@@ -9,6 +9,6 @@ import (
 )
 
 func TestSourceBindingOwnsNativeProductDependencies(t *testing.T) {
-	sourceaudit.RequireDependencies(t, sourcePathOwned, sourceSymlinkMayHideOwnedSource,
+	sourceaudit.RequireDependencies(t, maxSourceFiles, sourcePathOwned, sourceSymlinkMayHideOwnedSource,
 		"./conformance/systemstate/worker/cmd", "./conformance/systemstate/multiruntimeworker/cmd", "./examples/article/cmd/site")
 }
