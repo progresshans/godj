@@ -1,0 +1,135 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "inputs": {
+    "text": "A&B",
+    "trusted": "<i>Staff</i>",
+    "nil": null,
+    "blank": "",
+    "zero": 0,
+    "flag": false,
+    "yes": true,
+    "number": -12,
+    "empty": [],
+    "record": {},
+    "rows": [
+      "",
+      "R&D"
+    ]
+  },
+  "files": {
+    "part": "{% firstof rows.1 as saved %}{{ saved }}"
+  },
+  "cases": {
+    "priority": {
+      "source": "{% firstof text trusted %}",
+      "output": "A&amp;B"
+    },
+    "all_false": {
+      "source": "[{% firstof unknown nil blank flag zero empty record %}]",
+      "output": "[]"
+    },
+    "nested_and_literal": {
+      "source": "{% firstof rows.9 record.name rows.0 \"New ticket\" %}",
+      "output": "New ticket"
+    },
+    "present_number": {
+      "source": "{% firstof nil number text %}",
+      "output": "-12"
+    },
+    "present_boolean": {
+      "source": "{% firstof zero yes %}",
+      "output": "True"
+    },
+    "trusted": {
+      "source": "{% firstof blank trusted %}",
+      "output": "<i>Staff</i>"
+    },
+    "literal_markup": {
+      "source": "{% firstof absent \"<b>new</b>\" %}",
+      "output": "<b>new</b>"
+    },
+    "filtered_missing": {
+      "source": "{% firstof missing|default_if_none:text 'fallback' %}",
+      "output": "A&amp;B"
+    },
+    "selected_filter_argument_missing": {
+      "source": "{% firstof text|default:absent 'fallback' %}",
+      "error": "VariableDoesNotExist"
+    },
+    "unreached_filter_argument_missing": {
+      "source": "{% firstof text number|default:absent %}",
+      "output": "A&amp;B"
+    },
+    "fallback_filter": {
+      "source": "{% firstof nil rows.1|lower %}",
+      "output": "r&amp;d"
+    },
+    "assigned_html": {
+      "source": "{% firstof text as label %}{{ label }}|{{ label|length }}|{{ label|lower }}",
+      "output": "A&amp;B|7|a&amp;b"
+    },
+    "assigned_trusted": {
+      "source": "{% firstof trusted as label %}{{ label }}|{{ label|length }}",
+      "output": "<i>Staff</i>|12"
+    },
+    "assigned_integer_is_text": {
+      "source": "{% firstof number as label %}{{ label|length }}:{{ label }}",
+      "output": "3:-12"
+    },
+    "assigned_all_false": {
+      "source": "{% firstof zero empty as text %}[{{ text }}][{{ text|default_if_none:'absent' }}]",
+      "output": "[][]"
+    },
+    "assignment_without_candidates": {
+      "source": "{% firstof as text %}[{{ text }}]",
+      "output": "[]"
+    },
+    "if_scope": {
+      "source": "{% if yes %}{% firstof rows.1 as text %}{% endif %}{{ text }}",
+      "output": "R&amp;D"
+    },
+    "with_scope": {
+      "source": "{% with key=text %}{% firstof rows.1 as text %}{{ text }}{% endwith %}|{{ text }}",
+      "output": "R&amp;D|A&amp;B"
+    },
+    "loop_scope": {
+      "source": "{% for row in rows %}[{{ saved }}{% firstof row text as saved %}{{ saved }}]{% endfor %}|{{ saved }}",
+      "output": "[A&amp;B][A&amp;BR&amp;D]|"
+    },
+    "empty_loop_scope": {
+      "source": "{% for row in empty %}x{% empty %}{% firstof text as saved %}{{ saved }}{% endfor %}|{{ saved }}",
+      "output": "A&amp;B|"
+    },
+    "include_scope": {
+      "source": "{% firstof text as saved %}{% include 'part' %}|{{ saved }}",
+      "output": "R&amp;D|A&amp;B"
+    },
+    "block_scope": {
+      "source": "{% block area %}{% firstof rows.1 as text %}{{ text }}{% endblock %}|{{ text }}",
+      "output": "R&amp;D|A&amp;B"
+    },
+    "container_display": {
+      "source": "{% firstof rows text %}",
+      "output": "[&#x27;&#x27;, &#x27;R&amp;D&#x27;]"
+    },
+    "invalid_target": {
+      "source": "{% firstof text as record.label %}",
+      "output": ""
+    },
+    "no_arguments": {
+      "source": "{% firstof %}",
+      "error": "TemplateSyntaxError"
+    },
+    "bad_expression": {
+      "source": "{% firstof text|not_a_filter %}",
+      "error": "TemplateSyntaxError"
+    }
+  },
+  "sources": {
+    "django.template.base": "291d64aa8f37cebc6a64ca97c142ca931e9e44590cfec8a906b26a1dd7cf6821",
+    "django.template.defaulttags": "f29135015f1d2dd58accd916729d7990c2e759063fa55559fabb821b2f4ec20d",
+    "django.utils.html": "2f1bbae47e0b4b9ef0c5733e009ddd51a7bf4bb77f35e9bbf98d058d1f529a2e",
+    "django.utils.safestring": "a5fae9177b8978059c17ed276883d1afa4230e899407cc9ce24d6048dfb31110"
+  }
+}

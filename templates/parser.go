@@ -40,6 +40,7 @@ const (
 	nodeCSRF
 	nodeLoad
 	nodeSimpleTag
+	nodeFirstOf
 )
 
 type node struct {
@@ -53,6 +54,7 @@ type node struct {
 	writesScope bool
 	tag         *registeredTag
 	bindings    []binding
+	choices     []expression
 	expression  expression
 	children    []*node
 	alternate   []*node
@@ -272,6 +274,23 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		return item, nil
 	}
 	switch command {
+	case "firstof":
+		item := positioned(nodeFirstOf)
+		parts, err := item.splitTagArguments(rest)
+		if err != nil || rest == "" {
+			return nil, parseError(p.name, item.line, item.column, "invalid_firstof", err)
+		}
+		if err := p.chargeNodes(item, 1+len(parts)); err != nil {
+			return nil, err
+		}
+		item.choices = make([]expression, len(parts))
+		for i, part := range parts {
+			item.choices[i], err = p.parseExpression(part, false)
+			if err != nil {
+				return nil, parseError(p.name, item.line, item.column, "invalid_firstof", err)
+			}
+		}
+		return item, nil
 	case "if":
 		expression, err := p.parseExpression(rest, true)
 		if err != nil {
@@ -500,7 +519,7 @@ func inspectNodes(compiled *compiledTemplate, nodes []*node) (bool, error) {
 			item.writesScope = alternate
 		case nodeIf:
 			writes = writes || children || alternate
-		case nodeSimpleTag:
+		case nodeSimpleTag, nodeFirstOf:
 			writes = writes || item.name != ""
 		}
 	}

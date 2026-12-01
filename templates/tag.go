@@ -60,17 +60,25 @@ func prepareTag(tag SimpleTag) (*registeredTag, error) {
 	return &registeredTag{declaration: tag, parameters: names}, nil
 }
 
-func (p *parser) bindTag(item *node, source string) error {
+func (item *node) splitTagArguments(source string) ([]string, error) {
 	parts, err := splitUnquoted(source, 0)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if n := len(parts); n >= 2 && parts[n-2] == "as" {
 		if !validIdentifier(parts[n-1]) {
-			return fmt.Errorf("invalid assignment name")
+			return nil, fmt.Errorf("invalid assignment name")
 		}
 		item.name = parts[n-1]
 		parts = parts[:n-2]
+	}
+	return parts, nil
+}
+
+func (p *parser) bindTag(item *node, source string) error {
+	parts, err := item.splitTagArguments(source)
+	if err != nil {
+		return err
 	}
 	params := item.tag.declaration.Parameters
 	if len(parts) > len(params) {

@@ -149,7 +149,7 @@ func ticketEditorChecked(form forms.Form, name string) bool {
 func ticketEditorErrors(diagnostics validation.Errors) (templates.Value, error) {
 	values := make([]templates.Value, 0, diagnostics.Len())
 	for _, failure := range diagnostics.All() {
-		message := "Check this value."
+		var message string
 		switch string(failure.Code()) {
 		case "required":
 			message = "Enter a value."

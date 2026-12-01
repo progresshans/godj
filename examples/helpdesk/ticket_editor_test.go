@@ -36,7 +36,7 @@ func TestTicketEditorRejectsUnusableConfiguration(t *testing.T) {
 	}
 }
 
-func assertTicketAlertScope(t *testing.T, body, code, row string) {
+func assertTicketAlertScope(t *testing.T, body, code, row, message string) {
 	t.Helper()
 	document, err := html.Parse(strings.NewReader(body))
 	if err != nil {
@@ -48,6 +48,9 @@ func assertTicketAlertScope(t *testing.T, body, code, row string) {
 			continue
 		}
 		found = true
+		if node.FirstChild == nil || node.FirstChild != node.LastChild || node.FirstChild.Type != html.TextNode || node.FirstChild.Data != message {
+			t.Fatalf("error %q lost its displayed message %q", code, message)
+		}
 		if node.Parent == nil || !slices.Contains(node.Attr, html.Attribute{Key: "role", Val: "alert"}) {
 			t.Fatalf("error %q has no accessible alert", code)
 		}
@@ -173,7 +176,7 @@ func verifyHelpdeskTicketEditor(t *testing.T, ctx context.Context, runtime *syst
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := []string{"mixed", "unchanged", "invalid_row", "duplicate_identity", "deleted_outside_identity", "empty_extra_identity", "forbidden_label", "protected_delete", "duplicate_tuple", "late_unique", "audit_failure", "collection_failure", "read_failure", "rollback_unknown", "commit_unknown", "cancellation", "late_scope_change", "forged_initial", "duplicate_management", "forged_parent", "deleted_forged_parent", "empty_extra_forged_parent", "repeated_parent"}
+	cases := []string{"mixed", "unchanged", "invalid_row", "invalid_reference", "duplicate_identity", "deleted_outside_identity", "empty_extra_identity", "forbidden_label", "protected_delete", "duplicate_tuple", "late_unique", "audit_failure", "collection_failure", "read_failure", "rollback_unknown", "commit_unknown", "cancellation", "late_scope_change", "forged_initial", "duplicate_management", "forged_parent", "deleted_forged_parent", "empty_extra_forged_parent", "repeated_parent"}
 	for _, mode := range cases {
 		t.Run(mode, func(t *testing.T) {
 			category, err := models.CategoryObjects.Create(ctx, runtime, models.NewCategoryCreate("Editor "+mode))
@@ -255,6 +258,9 @@ func verifyHelpdeskTicketEditor(t *testing.T, ctx context.Context, runtime *syst
 			case "invalid_row":
 				values.Set("tickets-2-subject", strings.Repeat("x", 121))
 				wantCode = "max_length"
+			case "invalid_reference":
+				values.Set("tickets-0-external_reference", "not-a-uuid")
+				wantCode = "invalid"
 			case "duplicate_identity":
 				values.Set("tickets-1-id", strconv.FormatInt(first.ID, 10))
 				values.Set("tickets-1-DELETE", "on")
@@ -334,9 +340,11 @@ func verifyHelpdeskTicketEditor(t *testing.T, ctx context.Context, runtime *syst
 				t.Fatal("batch transaction was missing or retried", backend.atomics)
 			}
 			if mode == "invalid_row" {
-				assertTicketAlertScope(t, response.Body.String(), wantCode, "tickets-2")
+				assertTicketAlertScope(t, response.Body.String(), wantCode, "tickets-2", "This value is too long.")
+			} else if mode == "invalid_reference" {
+				assertTicketAlertScope(t, response.Body.String(), wantCode, "tickets-0", "Check this value.")
 			} else if mode == "forged_initial" {
-				assertTicketAlertScope(t, response.Body.String(), wantCode, "")
+				assertTicketAlertScope(t, response.Body.String(), wantCode, "", "The selected tickets changed. Reload the page and review your changes.")
 			} else if wantCode != "" && !strings.Contains(response.Body.String(), `data-error-code="`+wantCode+`"`) {
 				t.Fatal("stable whole/row diagnostic missing", wantCode, response.Body.String())
 			}

@@ -531,6 +531,16 @@ Helpdesk는 집계한 우선순위와 미결 비율을 정수로 전달한다. �
 
 애플리케이션 필터는 이름, 인수 규칙, `func(context.Context, templates.Value, ...templates.Value) (templates.Value, error)`를 선언한다. 기본값은 추가 인수 0개다. `FilterOptionalArgument`와 `FilterRequiredArgument`는 리터럴이나 현재 범위의 변수를 하나 받는다. 콜백이 반환한 `String`은 이스케이프된다. 신뢰한 Go 코드가 만든 HTML에는 `TrustedHTML`을 명시한다. 같은 엔진이 여러 요청에서 콜백을 호출하므로 콜백은 동시 사용과 작업 취소를 처리해야 한다. [공개 API](../templates/library.go) · [이름 범위와 자원 한도](../work/0141-template-language-and-extensions.md#애플리케이션이-등록하는-필터)
 
+### 폼 오류의 기본 문구 고르기
+
+Helpdesk 티켓 편집기는 필드별 메시지가 있으면 그 내용을 표시한다. 선택한 필드에 전용 문구가 없으면 템플릿이 공통 메시지를 표시한다.
+
+```django
+{% firstof error.message "Check this value." %}
+```
+
+`firstof`는 왼쪽부터 평가해 처음 참인 값을 출력한다. 누락·null·빈 문자열·빈 목록·빈 객체·0·거짓을 건너뛴다. 모든 후보가 거짓이면 빈 문자열을 표시한다. `{% firstof error.message fallback as label %}`은 렌더링된 텍스트를 현재 범위에 저장한다. 예를 들어 일반 문자열 `A&B`에서 만든 `label`의 길이는 `A&amp;B`의 다섯 글자짜리 엔티티를 포함해 7이다. `{{ label }}`은 브라우저에 `A&B`로 보인다. [실제 오류 템플릿](../examples/helpdesk/editor_templates/ticket_errors.html) · [Django firstof](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#firstof)
+
 ### Go 태그로 페이지 링크 만들기
 
 Helpdesk 집계 핸들러는 현재 쿼리 결과로 이전·다음 페이지의 존재 여부를 판단한다. 템플릿은 앱이 등록한 태그에 페이지 번호와 두 필터 값을 넘겨 링크를 만든다. 없는 페이지는 `Null`을 받아 링크를 생략한다.
