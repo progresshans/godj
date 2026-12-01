@@ -72,6 +72,15 @@ async (page, fixture) => {
   const guestDoc = await page.request.get(origin + raw);
   check(guest.status() === 403 && guestDoc.status() === 403 &&
     (await guest.json()).code === "not_authenticated" && (await guestDoc.json()).code === "not_authenticated", "Anonymous page/document admission differs.");
+  async function identityAdmission() {
+    const results = [];
+    for (const path of ["/docs/identity/", "/api/identity/openapi.json"]) {
+      const response = await page.request.get(origin + path);
+      results.push([response.status(), (await response.json()).code]);
+    }
+    return results;
+  }
+  const identityAccess = {guest: await identityAdmission()};
   const source = await login("reader");
   schema = JSON.parse(source);
   check(schema.info.title === "Article API" && schema.info.version === "development", "Wrong published Article document.");
@@ -101,6 +110,7 @@ async (page, fixture) => {
   roles.reader.without_csrf = missingReader.status;
   observations.push({role: "reader", via: "api", method: "POST", path: list, ...rejected, location: null});
 
+  identityAccess.article_reader = await identityAdmission();
   check(await login("editor") === source, "Accounts received different public API contracts.");
   await createForm("editor");
   check(roles.editor.can_submit_post, "Editor cannot open the real write form.");
@@ -147,5 +157,6 @@ async (page, fixture) => {
   await page.getByRole("searchbox").fill("");
   check(pageErrors.length === 0, "The browser reported a script error.");
   return {browser_version: page.context().browser().version(), document: source, operations: total, guest: [guest.status(), guestDoc.status()],
-    missing_csrf: withoutToken, roles, observations, followed, edited, removed_id: disposable.id, paging_id: batch[0].id};
+    identity_access: identityAccess, missing_csrf: withoutToken, roles, observations, followed, edited,
+    removed_id: disposable.id, paging_id: batch[0].id};
 }

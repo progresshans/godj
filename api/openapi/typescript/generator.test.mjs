@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -25,6 +26,93 @@ test("reads integer limits from the document before JavaScript rounds them", () 
   assert.equal(contract.models.Meter.fields.value.maximum, "9223372036854775806");
   assert.throws(() => parseDocument('{"model":1,"model":1}'), /Duplicate/);
   assert.throws(() => parseDocument('{"model":1,}'), /Invalid/);
+});
+
+test("encodes declared integer headers and reads exact status-specific response fields", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "godj-revision-client-"));
+  try {
+    const integer = { type: "integer", format: "int64" };
+    const revision = { ...integer, minimum: 1, maximum: "MAX_WRITE", "x-godj-header-integer": "canonical-decimal", "x-godj-max-bytes": 19 };
+    const parameter = (name, schema, required = true) => ({ in: "header", name, required, schema });
+    const op = { operationId: "counter:advance", parameters: [parameter("If-Revision", revision), parameter("X-Count", {
+      ...integer, minimum: 0, "x-godj-header-integer": "unsigned-digits", "x-godj-max-bytes": 2 }, false)],
+      responses: { 204: { description: "Saved", headers: { Revision: { required: true, schema: integer },
+        "X-Optional": { schema: { ...integer, "x-godj-header-integer": "canonical-decimal" } } } },
+        412: { description: "Stale", content: { "text/plain": { schema: { type: "string" } } } } } };
+    const spec = { openapi: "3.1.1", info: { title: "Counter", version: "1" }, paths: {
+      "/counter/": { parameters: [parameter("if-revision", { ...integer, maximum: 2 })], patch: op },
+    } };
+    const input = join(dir, "counter.json"), output = join(dir, "client.ts"), module = join(dir, "client.mjs");
+    const publish = async value => {
+      await writeFile(input, JSON.stringify(value).replaceAll('"MAX_WRITE"', "9223372036854775806"));
+      await generate(input, output, [op.operationId]);
+    };
+    await publish(spec);
+    const savedSource = await readFile(output, "utf8");
+    const deps = fileURLToPath(new URL("./node_modules", import.meta.url));
+    await symlink(deps, join(dir, "node_modules"), "dir");
+    await writeFile(join(dir, "package.json"), '{"type":"module"}');
+    await writeFile(join(dir, "use.ts"), `import { request } from "./client.js";
+      const result = await request("counter:advance", {headers: {"If-Revision": 9007199254740993n}});
+      if (result.status === 204) {
+        const saved: bigint = result.integerHeaders.Revision;
+        const optional: bigint | undefined = result.integerHeaders["X-Optional"];
+        void [saved, optional];
+      } else {
+        // @ts-expect-error The conflict response declares no Revision field.
+        result.integerHeaders.Revision;
+      }
+      // @ts-expect-error The header is required.
+      request("counter:advance", {});
+      // @ts-expect-error A number could already have been rounded.
+      request("counter:advance", {headers: {"If-Revision": 1}});
+      // @ts-expect-error The operation has overridden the inherited spelling.
+      request("counter:advance", {headers: {"if-revision": 1n}});
+    `);
+    execFileSync(process.execPath, [join(deps, "typescript/bin/tsc"), "--noEmit", "--strict", "--exactOptionalPropertyTypes",
+      "--module", "NodeNext", "--verbatimModuleSyntax", "--target", "ES2022", "use.ts"], {cwd: dir});
+    await build({ entryPoints: [output], outfile: module, bundle: true, platform: "browser", format: "esm", target: "es2022",
+      nodePaths: [fileURLToPath(new URL("./node_modules", import.meta.url))], logLevel: "silent" });
+    const { request } = await import(pathToFileURL(module).href);
+    const calls = [];
+    const send = (headers, reply = { Revision: "9223372036854775807" }) =>
+      request(op.operationId, { headers }, { baseURL: "https://example.invalid", fetch: async (_url, init) => {
+        calls.push([...new Headers(init.headers)]);
+        return new Response(null, { status: 204, headers: reply });
+      } });
+    const value = { "If-Revision": 9223372036854775806n };
+    const result = await send(value);
+    assert.equal(result.integerHeaders.Revision, 9223372036854775807n);
+    assert.equal(result.headers.get("Revision"), "9223372036854775807");
+    assert.equal(Object.hasOwn(result.integerHeaders, "X-Optional"), false);
+    assert.deepEqual(calls[0], [["accept", "application/json"], ["if-revision", "9223372036854775806"]]);
+    const optional = await send({ ...value, "X-Count": 0n }, { revision: "-9223372036854775808", "X-Optional": "0" });
+    assert.equal(optional.integerHeaders.Revision, -9223372036854775808n);
+    assert.equal(optional.integerHeaders["X-Optional"], 0n);
+    assert.equal(Object.isFrozen(optional.integerHeaders), true);
+    for (const wrong of [undefined, {}, { "If-Revision": 9007199254740992 }, { "If-Revision": 0n },
+      { "If-Revision": 9223372036854775807n }, { ...value, "X-Count": 100n }, { ...value, "if-revision": 1n }]) {
+      await assert.rejects(() => send(wrong), TypeError);
+    }
+    assert.equal(calls.length, 2);
+    for (const reply of [{}, { Revision: "" }, { Revision: "9223372036854775808" }, { Revision: "1, 1" },
+      { Revision: "1.0" }, { Revision: "-0x1" }, { Revision: "1", "X-Optional": "+1" }, { Revision: "1", "X-Optional": "01" }]) {
+      await assert.rejects(() => send(value, reply), TypeError);
+    }
+    const stale = await request(op.operationId, { headers: value }, { baseURL: "https://example.invalid",
+      fetch: async () => new Response("stale", { status: 412, headers: { "Content-Type": "text/plain" } }) });
+    assert.equal(stale.body, "stale");
+    assert.deepEqual(Object.keys(stale.integerHeaders), []);
+    for (const name of ["Cookie", "Authorization", "Content-Length", "Sec-Fetch-Site", "bad header"]) {
+      const changed = structuredClone(spec); changed.paths["/counter/"].patch.parameters.push(parameter(name, integer));
+      await assert.rejects(() => publish(changed), /header/);
+    }
+    const duplicate = structuredClone(spec); duplicate.paths["/counter/"].patch.parameters.push(parameter("IF-REVISION", revision));
+    await assert.rejects(() => publish(duplicate), /duplicate/);
+    assert.equal(await readFile(output, "utf8"), savedSource);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("generates exact bigint enum declarations and enforces non-null JSON and decoded binary limits", async () => {

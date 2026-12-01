@@ -21,6 +21,8 @@ export async function contract() {
   // @ts-expect-error Authenticated JSON writes need the CSRF token.
   await request("godj_conformance:version-v2__article-create", {body: {title: "Missing token"}});
   const page = await request("godj_conformance:version-v2__article-list");
+  // @ts-expect-error This status union does not declare a numeric retry header.
+  page.integerHeaders["Retry-After"];
   if (page.status === 200) {
     const label: bigint = page.body.page_size;
     return label;

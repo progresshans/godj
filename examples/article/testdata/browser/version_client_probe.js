@@ -25,7 +25,7 @@ async (page, action) => {
     check(response.status() === status, "Wrong versioned write response " + response.status());
     await page.waitForFunction(value => !document.getElementById("response").hidden &&
       document.getElementById("response-body").textContent === value, body);
-    return {body: JSON.parse(body), headers: response.headers()};
+    return {body: JSON.parse(body), headers: response.headers(), status: response.status()};
   }
   if (action.phase === "prepare") {
     const versions = await page.getByLabel("API document").locator("option").allTextContents();
@@ -38,22 +38,30 @@ async (page, action) => {
     check(one.info.version === "v1" && two.info.version === "v2" &&
       !one.components.schemas.ArticlePage.required.includes("page") && two.components.schemas.ArticlePage.required.includes("page_size"),
       "The selector served the wrong page representation.");
-    return {document: v2, v1_document: v1, versions, v1_id: String(created.body.id), location: created.headers.location};
+    const identity = await page.request.get(origin + "/api/identity/openapi.json", {headers: {Accept: "application/json"}});
+    check(identity.status() === 200, "Cannot read selected-account OpenAPI.");
+    return {document: v2, v1_document: v1, identity_document: await identity.text(), versions,
+      v1_id: String(created.body.id), location: created.headers.location};
   }
   check(action.phase === "consume", "Unknown probe phase.");
   const assets = await respond("/__article_client/consumer.js", () => page.goto(origin + "/__article_client/index.html"));
   check(assets.status() === 200, "Independent package bundle was not served.");
-  const methodRequests = [];
+  const methodRequests = [], groupRequests = [];
   function recordMethod(response) {
     const url = new URL(response.url()), method = response.request().method();
     if (url.origin === origin && url.pathname.startsWith("/api/v2/articles/") && ["HEAD", "OPTIONS"].includes(method)) {
       methodRequests.push([method, url.pathname + url.search, response.status()]);
     }
+    if (url.origin === origin && url.pathname.startsWith("/api/identity/groups/")) {
+      groupRequests.push([method, url.pathname + url.search, response.status(),
+        response.request().headers()["if-revision"] ?? null, response.headers().revision ?? null]);
+    }
   }
   page.on("response", recordMethod);
-  let sdk;
+  let sdk, group;
   try {
     sdk = await page.evaluate(id => window.GoDjArticleConsumer.exercise(id), action.v1_id);
+    group = await page.evaluate(() => window.GoDjArticleConsumer.editGroup());
   } finally {
     page.off("response", recordMethod);
   }
@@ -66,5 +74,6 @@ async (page, action) => {
   await select("v1");
   const earlier = await submit("v1", true, "Earlier version after quota", 429);
   check(earlier.body.code === "throttled" && earlier.headers["retry-after"] === "60", "The earlier version admitted an extra write.");
-  return {sdk, method_requests: methodRequests, v2_status: 429, v1_status: 429, retry_after: earlier.headers["retry-after"]};
+  return {sdk, method_requests: methodRequests, group, group_requests: groupRequests,
+    v2_status: denied.status, v1_status: earlier.status, retry_after: earlier.headers["retry-after"]};
 }

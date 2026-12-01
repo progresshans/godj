@@ -60,7 +60,7 @@ export async function exercise(v1ID: string) {
   const denied = await request("godj_conformance:version-v2__article-bulk-create", {
     csrfToken, body: [{title: "Over quota"}],
   });
-  if (denied.status !== 429 || denied.body.code !== "throttled" || denied.headers.get("Retry-After") !== "60" ||
+  if (denied.status !== 429 || denied.body.code !== "throttled" || denied.integerHeaders["Retry-After"] !== 60n || denied.headers.get("Retry-After") !== "60" ||
       denied.headers.get("Cache-Control") !== "no-store") throw new Error("Missing shared quota response.");
   return {v1_id: shared.body.id.toString(), v2_id: created.body.id.toString(), location: created.headers.get("Location"),
     pages: [first.body.page.toString(), last.body.page.toString()], count: full.body.count.toString(),

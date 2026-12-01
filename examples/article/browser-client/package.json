@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/client.d.ts",
       "import": "./dist/client.js"
+    },
+    "./identity": {
+      "types": "./dist/identity.d.ts",
+      "import": "./dist/identity.js"
     }
   },
   "files": ["dist"],

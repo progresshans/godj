@@ -9,6 +9,7 @@
     return result;
   };
   const methods = new Set(["get", "head", "options", "post", "put", "patch", "delete"]);
+  const fieldName = /^[!#$%&'*+.^_`|~0-9a-z-]+$/i;
   let spec, current, docRequest, activeRequest, responseHeaders, sending = false;
   let operations = [], controls = [];
   const maxBytes = 8 * 1024 * 1024;
@@ -62,7 +63,7 @@
   }
 
   function editableHeader(name) {
-    return typeof name === "string" && /^[!#$%&'*+.^_`|~0-9a-z-]+$/i.test(name) &&
+    return typeof name === "string" && fieldName.test(name) &&
       !/^(authorization|cookie|set-cookie|host|origin|referer|content-type|content-length|connection|accept)$/i.test(name) &&
       !/^(proxy-|sec-)/i.test(name);
   }
@@ -343,6 +344,26 @@
     }
   }
 
+  function renderResponseHeaders(operation, response) {
+    const list = get("headers");
+    list.replaceChildren();
+    const hidden = new Set(["authorization", "authentication-info", "cookie", "set-cookie", "set-cookie2"]);
+    for (const scheme of Object.values(spec.components?.securitySchemes ?? {})) {
+      if (scheme?.in === "header" && typeof scheme.name === "string") hidden.add(scheme.name.toLowerCase());
+    }
+    const declared = operation.responses?.[response.status]?.headers ?? {};
+    const names = ["Content-Type", "Location", "Retry-After", "Allow", "Cache-Control", ...Object.keys(declared)];
+    const displayed = new Set();
+    for (const name of names) {
+      const key = name.toLowerCase();
+      if (!fieldName.test(name) || hidden.has(key) || /^(proxy-|sec-)/.test(key) || displayed.has(key)) continue;
+      const value = response.headers.get(name);
+      if (value === null) continue;
+      displayed.add(key);
+      list.append(node("dt", name), node("dd", value));
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (!current || sending || get("send").disabled) return;
@@ -391,11 +412,7 @@
       if (["GET", "HEAD", "OPTIONS"].includes(entry.method) && response.ok && editableHeader(rotated) &&
           response.headers.has(rotated)) responseHeaders = response.headers;
       const data = await bodyText(response);
-      const list = get("headers");
-      list.replaceChildren();
-      for (const name of ["Content-Type", "Location", "Retry-After", "Allow", "Cache-Control"]) {
-        if (response.headers.has(name)) list.append(node("dt", name), node("dd", response.headers.get(name)));
-      }
+      renderResponseHeaders(entry.op, response);
       get("response-status").textContent = "HTTP " + response.status;
       get("response-body").textContent = data || "(empty body)";
       renderResourceLinks(response, data);

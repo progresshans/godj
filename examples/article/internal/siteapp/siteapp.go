@@ -343,9 +343,21 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	if err != nil {
 		return nil, err
 	}
-	identitySchema, err := apiRuntime.RequireAny(identity.ViewUser, func(*web.Request, auth.Principal) (web.Response, error) { return identityDocument.Response() }, identity.ChangeUser, identity.ViewGroup, identity.ChangeGroup, identity.ViewPermission, identity.ChangePermission)
+	protectIdentityDocument := func(handler api.AuthenticatedHandler) (web.Handler, error) {
+		return apiRuntime.RequireAny(identity.ViewUser, handler, identity.ChangeUser, identity.ViewGroup, identity.ChangeGroup, identity.ViewPermission, identity.ChangePermission)
+	}
+	identitySchema, err := protectIdentityDocument(func(*web.Request, auth.Principal) (web.Response, error) { return identityDocument.Response() })
 	if err != nil {
 		return nil, err
+	}
+	const identityDocumentPath = identityapi.BasePath + "openapi.json"
+	identityExplorer, err := browse.Routes(browse.Config{
+		Name: apiapp.Namespace + ":identity-api-explorer", Path: "/docs/identity/", Title: "Identity API",
+		Documents: []browse.Document{{Label: "Identity", Path: identityDocumentPath, Contract: identityDocument}},
+		Protect:   protectIdentityDocument, Authorize: webRuntime.Authorized,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("article site application: identity API explorer: %w", err)
 	}
 	account, err := identityaccount.New(identityaccount.Config{Apps: projectSettings.Apps(), Namespace: apiapp.Namespace, Auth: webRuntime, PasswordReset: resetSurface})
 	if err != nil {
@@ -353,9 +365,10 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	}
 	routes := append(adminSite.Routes(), publication.Routes...)
 	routes = append(routes, explorer...)
+	routes = append(routes, identityExplorer...)
 	routes = append(routes, identityAPI.Routes()...)
 	routes = append(routes, account.Routes()...)
-	routes = append(routes, web.Route{Name: apiapp.Namespace + ":identity-openapi", Method: http.MethodGet, Path: identityapi.BasePath + "openapi.json", Handler: identitySchema})
+	routes = append(routes, web.Route{Name: apiapp.Namespace + ":identity-openapi", Method: http.MethodGet, Path: identityDocumentPath, Handler: identitySchema})
 	middleware := append(articleAPI.Middleware(), identityAPI.Middleware()...)
 	middleware = append(middleware, account.Middleware()...)
 	application, err := webapp.NewComposedApplication(configured.backend, routes, middleware)

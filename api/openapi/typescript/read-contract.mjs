@@ -226,22 +226,63 @@ function pathVariables(path) {
   return variables;
 }
 
-function parameters(path, route, op, compile) {
+// Header field names are case-insensitive, including an operation override of
+// a path item's declaration. Feed the same effective declarations to both generators.
+export function effectiveParameters(route, op) {
   const declared = new Map();
   for (const group of [route.parameters ?? [], op.parameters ?? []]) {
     const local = new Set();
     for (const p of group) {
-      const key = JSON.stringify([p.in, p.name]);
-      if (!["query", "path"].includes(p.in) || typeof p.name !== "string" || !p.name || local.has(key) || p.allowReserved) {
+      if (!["query", "path", "header"].includes(p.in) || typeof p.name !== "string" || !p.name || p.allowReserved) {
+        throw new Error(`Unsupported parameter at ${op.operationId}`);
+      }
+      const key = JSON.stringify([p.in, p.in === "header" ? p.name.toLowerCase() : p.name]);
+      if (local.has(key)) {
         throw new Error(`Unsupported or duplicate parameter at ${op.operationId}`);
       }
       local.add(key);
       declared.set(key, p);
     }
   }
+  return [...declared.values()];
+}
+
+const fieldName = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$(?![\s\S])/;
+// Fetch owns its forbidden request headers. GoDj's transport, representation
+// and authentication headers also have their own producer.
+const reservedHeaders = new Set(["accept", "authorization", "content-type", "accept-charset", "accept-encoding",
+  "access-control-request-headers", "access-control-request-method", "connection", "content-length", "cookie",
+  "cookie2", "date", "dnt", "expect", "host", "keep-alive", "origin", "permissions-policy", "referer", "set-cookie",
+  "te", "trailer", "transfer-encoding", "upgrade", "via"]);
+
+function integerHeader(schema, required, path, compile) {
+  const shape = compile(schema, path);
+  if (shape.kind !== "int64") throw new Error(`Expected an int64 header at ${path}`);
+  const minimum = shape.minimum === undefined ? int64Minimum : BigInt(shape.minimum);
+  const maximum = shape.maximum === undefined ? int64Maximum : BigInt(shape.maximum);
+  if (minimum < int64Minimum || maximum > int64Maximum || minimum > maximum ||
+      (required !== undefined && typeof required !== "boolean")) throw new Error(`Invalid header declaration at ${path}`);
+  const grammar = schema["x-godj-header-integer"];
+  if (grammar !== undefined && !["canonical-decimal", "unsigned-digits"].includes(grammar)) throw new Error(`Unsupported header grammar at ${path}`);
+  if (grammar === "unsigned-digits" && minimum < 0n) throw new Error(`Invalid unsigned header at ${path}`);
+  const maximumBytes = lengthBounds(schema, ["x-godj-max-bytes"], path)["x-godj-max-bytes"];
+  if (maximumBytes !== undefined && (maximumBytes < 1 || maximumBytes > (1 << 20))) throw new Error(`Invalid header byte limit at ${path}`);
+  return { shape, required: required === true, grammar, maximumBytes };
+}
+
+function parameters(path, route, op, compile, csrf) {
   const variables = pathVariables(path);
-  const query = new Map(), segments = new Map();
-  for (const p of declared.values()) {
+  const query = new Map(), segments = new Map(), headers = new Map();
+  for (const p of effectiveParameters(route, op)) {
+    if (p.in === "header") {
+      const name = p.name.toLowerCase();
+      if (!fieldName.test(p.name) || reservedHeaders.has(name) || name === csrf?.toLowerCase() ||
+          /^(sec-|proxy-)/.test(name) || (p.style && p.style !== "simple") || p.content || p.allowEmptyValue) {
+        throw new Error(`Unsupported application header at ${op.operationId}: ${p.name}`);
+      }
+      headers.set(p.name, integerHeader(p.schema, p.required, p.name, compile));
+      continue;
+    }
     const field = compile(p.schema, p.name);
     if (p.in === "path") {
       if (!variables.delete(p.name) || p.required !== true || (p.style && p.style !== "simple") || !["int64", "string"].includes(field.kind)) {
@@ -256,7 +297,8 @@ function parameters(path, route, op, compile) {
     }
   }
   if (variables.size) throw new Error(`Missing path parameters at ${op.operationId}`);
-  return { pathParameters: Object.fromEntries(segments), query: Object.fromEntries(query) };
+  return { pathParameters: Object.fromEntries(segments), query: Object.fromEntries(query),
+    headerParameters: headers.size ? Object.fromEntries(headers) : undefined };
 }
 
 // GoDj publishes the masked header and its companion HttpOnly cookie together.
@@ -297,10 +339,21 @@ function responses(op, method, compile) {
   const result = new Map();
   for (const [status, response] of Object.entries(op.responses ?? {})) {
     if (!/^[1-5][0-9]{2}$/.test(status)) throw new Error(`Unsupported status at ${op.operationId}`);
+    const headers = new Map(), seen = new Set();
+    for (const [name, header] of Object.entries(response.headers ?? {})) {
+      const folded = name.toLowerCase();
+      if (!fieldName.test(name) || seen.has(folded)) throw new Error(`Invalid or duplicate response header at ${op.operationId}: ${name}`);
+      seen.add(folded);
+      if (header.schema?.type === "integer") {
+        if (["set-cookie", "set-cookie2"].includes(folded) || (header.style && header.style !== "simple")) throw new Error(`Unsupported response header: ${name}`);
+        headers.set(name, integerHeader(header.schema, header.required, name, compile));
+      }
+    }
+    const headerPlan = headers.size ? { integerHeaders: Object.fromEntries(headers) } : {};
     const media = Object.keys(response.content ?? {});
     if (method === "head" || status === "204" || status === "205" || (method === "options" && media.length === 0)) {
       if (media.length) throw new Error(`Unexpected body at ${op.operationId} ${status}`);
-      result.set(status, { media: null });
+      result.set(status, { media: null, ...headerPlan });
       continue;
     }
     if (media.length !== 1 || !["application/json", "text/plain"].includes(media[0])) {
@@ -308,7 +361,7 @@ function responses(op, method, compile) {
     }
     const body = compile(response.content[media[0]].schema, `${op.operationId} ${status}`);
     if (media[0] === "text/plain" && body.kind !== "string") throw new Error("Expected text/plain string");
-    result.set(status, { media: media[0], body });
+    result.set(status, { media: media[0], body, ...headerPlan });
   }
   if (!result.size) throw new Error(`No responses for ${op.operationId}`);
   return Object.fromEntries(result);
@@ -366,8 +419,10 @@ export function readContract(document, names, overrides = new WeakMap()) {
       if (!Array.isArray(servers) || servers.some(server => server.url !== "/")) {
         throw new Error(`Expected root-relative same-origin routes at ${op.operationId}`);
       }
-      operations.set(op.operationId, { path, method, ...parameters(path, route, op, compile),
-        csrfHeader: csrfHeader(document, op, method), request: requestBody(op, method, compile), responses: responses(op, method, compile) });
+      const csrf = csrfHeader(document, op, method);
+      const reservedCSRF = document.components?.securitySchemes?.csrfHeader?.name;
+      operations.set(op.operationId, { path, method, ...parameters(path, route, op, compile, typeof reservedCSRF === "string" ? reservedCSRF : csrf),
+        csrfHeader: csrf, request: requestBody(op, method, compile), responses: responses(op, method, compile) });
     }
   }
   for (const name of names) if (!operations.has(name)) throw new Error(`Unknown operation: ${name}`);

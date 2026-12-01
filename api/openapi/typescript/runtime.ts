@@ -13,15 +13,19 @@ type Shape =
   | { kind: "boolean" | "null" };
 
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
-type OperationInput = { path?: object; query?: object; body?: unknown; csrfToken?: string };
+type IntegerHeader = { shape: Extract<Shape, { kind: "int64" | "double" }>; required: boolean;
+  grammar?: "canonical-decimal" | "unsigned-digits"; maximumBytes?: number };
+type OperationInput = { path?: object; query?: object; headers?: object; body?: unknown; csrfToken?: string };
 type Route = {
   method: "get" | "head" | "options" | "post" | "patch" | "put" | "delete";
   pathParameters: Record<string, Shape>;
+  headerParameters?: Record<string, IntegerHeader>;
   csrfHeader?: string;
   request?: { required: boolean; shape: Shape };
   path: string;
   query: Record<string, QueryField>;
-  responses: Record<string, { media: string; body: Shape; maxContainers?: number } | { media: null }>;
+  responses: Record<string, ({ media: string; body: Shape; maxContainers?: number } | { media: null }) &
+    { integerHeaders?: Record<string, IntegerHeader> }>;
 };
 type ClientContract = { operations: Record<string, Route>; models: Record<string, Shape> };
 export type ClientOptions = {
@@ -31,10 +35,11 @@ export type ClientOptions = {
   maxResponseBytes?: number;
   maxRequestBytes?: number;
 };
-export type ClientResponse<R> = {
+export type ClientResponse<R, H = {}> = {
   [S in keyof R & number]: {
     status: S;
     headers: Headers;
+    integerHeaders: Readonly<S extends keyof H ? H[S] : {}>;
     body: R[S] extends { content: infer C } ? C[keyof C] : undefined;
   }
 }[keyof R & number];
@@ -403,15 +408,59 @@ function requestURL(route: Route, input: OperationInput, base: string | URL | un
   return url;
 }
 
+function setIntegerHeaders(headers: Headers, fields: Route["headerParameters"], supplied: unknown) {
+  if (!fields && supplied === undefined) return;
+  const values = supplied === undefined ? {} : record(supplied, "headers");
+  for (const name of Object.keys(values)) {
+    if (!fields || !Object.hasOwn(fields, name)) wireError("headers." + name, "a declared header parameter");
+  }
+  for (const [name, field] of Object.entries(fields ?? {})) {
+    const path = "headers." + name;
+    if (!Object.hasOwn(values, name)) {
+      if (field.required) wireError(path, "a required header");
+      continue;
+    }
+    const value = values[name];
+    if (typeof value !== "bigint") return wireError(path, "an int64 as bigint");
+    const text = String(checkInt64(value, field.shape, path));
+    if (field.maximumBytes !== undefined && text.length > field.maximumBytes) wireError(path, "the declared header byte limit");
+    headers.set(name, text);
+  }
+}
+
+const noIntegerHeaders: Readonly<Record<string, bigint>> = Object.freeze(Object.create(null));
+
+function readIntegerHeaders(headers: Headers, fields: Route["headerParameters"]) {
+  if (!fields) return noIntegerHeaders;
+  const values: Record<string, bigint> = Object.create(null);
+  for (const [name, field] of Object.entries(fields)) {
+    const text = headers.get(name), path = "headers." + name;
+    if (text === null) {
+      if (field.required) wireError(path, "a required response header");
+      continue;
+    }
+    if (field.maximumBytes !== undefined && text.length > field.maximumBytes) wireError(path, "the declared header byte limit");
+    // Bound the magnitude before converting it, even for a zero-padded field.
+    const match = /^([+-]?)0*([0-9]{1,19})$(?![\s\S])/.exec(text);
+    if (!match) return wireError(path, "one decimal int64 field");
+    const value = checkInt64(BigInt(match[1]! + match[2]!), field.shape, path);
+    if ((field.grammar === "canonical-decimal" && String(value) !== text) ||
+        (field.grammar === "unsigned-digits" && match[1])) wireError(path, "the declared integer grammar");
+    values[name] = value;
+  }
+  return Object.freeze(values);
+}
+
 async function sendRequest(contract: ClientContract, operation: string, input: OperationInput, options: ClientOptions) {
   if (!Object.hasOwn(contract.operations, operation)) throw new TypeError("Unknown API operation");
-  if (Object.keys(record(input, "input")).some(key => !["path", "query", "body", "csrfToken"].includes(key))) {
+  if (Object.keys(record(input, "input")).some(key => !["path", "query", "headers", "body", "csrfToken"].includes(key))) {
     return wireError("input", "declared arguments");
   }
   options.signal?.throwIfAborted();
   const route = contract.operations[operation]!;
   const url = requestURL(route, input, options.baseURL);
   const headers = new Headers({ Accept: "application/json" });
+  setIntegerHeaders(headers, route.headerParameters, input.headers);
   if (route.csrfHeader) {
     if (!Object.hasOwn(input, "csrfToken") || typeof input.csrfToken !== "string" || !input.csrfToken.trim()) {
       return wireError("csrfToken", "the token from an authenticated safe response");
@@ -434,11 +483,18 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
   const response = await send(url, { method: route.method.toUpperCase(), headers, body,
     credentials: "same-origin", redirect: "error", signal: options.signal ?? null });
   const declared = route.responses[response.status];
+  let integerHeaders;
+  try {
+    integerHeaders = readIntegerHeaders(response.headers, declared?.integerHeaders);
+  } catch (error) {
+    await response.body?.cancel().catch(() => {});
+    throw error;
+  }
   if (declared?.media === null) {
     // A bodyless response may expose an empty stream. HEAD may also carry
     // Content-Length and Content-Type for the corresponding GET.
     await readText(response, 0);
-    return { status: response.status, headers: response.headers, body: undefined };
+    return { status: response.status, headers: response.headers, integerHeaders, body: undefined };
   }
   if (!declared || !declared.media || response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== declared.media) {
     await response.body?.cancel();
@@ -451,5 +507,5 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
     ? parseTree(text, errors, { disallowComments: true, allowTrailingComma: false })
     : { type: "string" as const, value: text, offset: 0, length: text.length };
   if (!node || errors.length) return wireError("response", "JSON");
-  return { status: response.status, headers: response.headers, body: decodeValue(node, declared.body, contract.models, text, "response") };
+  return { status: response.status, headers: response.headers, integerHeaders, body: decodeValue(node, declared.body, contract.models, text, "response") };
 }

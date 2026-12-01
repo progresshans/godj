@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import openapiTS, { astToString } from "openapi-typescript";
 import ts from "typescript";
-import { forTypeGeneration, integerTypeChoices, parseDocument, readContract } from "./read-contract.mjs";
+import { effectiveParameters, forTypeGeneration, integerTypeChoices, parseDocument, readContract } from "./read-contract.mjs";
 
 // The upstream generator owns TypeScript declarations. Keep only the operations
 // and components selected for this particular browser application.
@@ -14,8 +14,8 @@ function documentForTypes(source, contract) {
   for (const { path, method } of Object.values(contract.operations)) {
     const route = source.paths[path];
     const operation = route[method];
-    paths[path] ??= route.parameters ? { parameters: route.parameters } : {};
-    paths[path][method] = operation;
+    paths[path] ??= {};
+    paths[path][method] = { ...operation, parameters: effectiveParameters(route, operation) };
     for (const entry of operation.security ?? source.security ?? []) for (const name of Object.keys(entry)) auth.add(name);
   }
   const schemas = Object.fromEntries(Object.keys(contract.models).map(name => [name, source.components.schemas[name]]));
@@ -39,15 +39,25 @@ function signatures(contract) {
     const fields = [];
     const hasPath = Object.keys(route.pathParameters).length > 0;
     const needsQuery = Object.values(route.query).some(p => p.required);
+    const needsHeaders = Object.values(route.headerParameters ?? {}).some(p => p.required);
     if (hasPath) fields.push(`path: NonNullable<${op}["parameters"]["path"]>`);
     if (Object.keys(route.query).length) {
       fields.push(`query${needsQuery ? "" : "?"}: NonNullable<${op}["parameters"]["query"]>`);
     }
+    if (route.headerParameters) fields.push(`headers${needsHeaders ? "" : "?"}: NonNullable<${op}["parameters"]["header"]>`);
     if (route.request) fields.push(`body${route.request.required ? "" : "?"}: NonNullable<${op}["requestBody"]>["content"]["application/json"]`);
     if (route.csrfHeader) fields.push("csrfToken: string");
-    const required = hasPath || needsQuery || route.request?.required || route.csrfHeader;
+    const required = hasPath || needsQuery || needsHeaders || route.request?.required || route.csrfHeader;
     const input = fields.length ? `{ ${fields.join("; ")} }` : "Record<string, never>";
-    return `export function request(operation: ${id}, input${required ? "" : "?"}: ${input}, options?: ClientOptions): Promise<ClientResponse<${op}["responses"]>>;`;
+    const responseTypes = op + '["responses"]';
+    const integers = [];
+    for (const [status, response] of Object.entries(route.responses)) {
+      if (!response.integerHeaders) continue;
+      const keys = Object.keys(response.integerHeaders).map(key => JSON.stringify(key)).join(" | ");
+      integers.push(`${status}: Pick<${responseTypes}[${status}]["headers"], ${keys}>`);
+    }
+    const headerTypes = integers.length ? `, { ${integers.join("; ")} }` : "";
+    return `export function request(operation: ${id}, input${required ? "" : "?"}: ${input}, options?: ClientOptions): Promise<ClientResponse<${responseTypes}${headerTypes}>>;`;
   }).join("\n");
 }
 

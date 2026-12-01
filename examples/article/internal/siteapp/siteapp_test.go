@@ -136,7 +136,7 @@ func TestNewPublishesOnlyInstalledFreshAccountDomain(t *testing.T) {
 	if _, err := application.Reverse(apiapp.Namespace + ":article-api-explorer"); err == nil {
 		t.Fatal("fresh application published the authenticated API explorer")
 	}
-	for _, path := range []string{apiapp.OpenAPIPath, "/api/v1/openapi.json", "/api/v2/openapi.json", "/docs/api/"} {
+	for _, path := range []string{apiapp.OpenAPIPath, "/api/v1/openapi.json", "/api/v2/openapi.json", "/docs/api/", "/api/identity/openapi.json", "/docs/identity/"} {
 		response := httptest.NewRecorder()
 		application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != http.StatusNotFound || response.Body.String() != "Not Found\n" {
