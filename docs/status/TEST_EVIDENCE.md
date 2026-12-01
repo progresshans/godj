@@ -3,6 +3,12 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## TypeScript 생성기에서 입력 파일 보존
+
+Darwin/arm64의 독립 npm 프로젝트에 설치한 CLI로 검증했다. `17ebb274`에서 출력과 연산 목록을 같은 파일로 지정하자 종료 코드 0과 함께 46바이트 JSON 목록이 24,423바이트 TypeScript 모듈로 바뀌었다. `2c6e76d1`의 CLI는 같은 경로, 입력 또는 출력 쪽 심볼릭 링크, 하드 링크 네 경우를 모두 종료 코드 1로 거절했다. 목록의 바이트와 파일 연결을 확인했다. 다른 출력 파일로 생성하면 목록을 보존하고 수정 전 정상 실행과 같은 모듈을 만들었다.
+
+[PR #29의 Article](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15461054576)과 [Helpdesk 원본](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462025766)에서 실제 OpenAPI 문서를 읽었다. 설치한 수정 CLI는 예제 SDK 두 개를 재생성하고 TypeScript를 컴파일했다. 생성기를 제거한 배포 프로젝트에서도 두 모듈을 불러왔다. Article의 연산 목록과 정상 생성물의 SHA-256을 충돌 거절 후 다시 대조했다. [OpenAPI 입력 회귀 검사](../../api/openapi/typescript/generator.test.mjs) · [설치 CLI의 연산 목록 회귀 검사](../../api/openapi/typescript/verify-generator-package.mjs)
+
 ## Article v2의 전체 Go SDK와 외부 앱
 
 Apple Silicon에서 제품 커밋 `60569a3d`, 트리 `97d661a3e6cd`를 Go 1.26.5로 실행했다. 서비스가 게시한 Article v2 문서에는 11개 연산이 있다. 목록 GET만 선택하던 설정을 제거한 뒤 고정 ogen v1.24.0이 일곱 문서의 연산 120개를 모두 생성했다. 생성된 메서드의 operation ID와 HTTP 메서드·경로를 각 문서와 대조했다. 같은 SDK 형식의 파일 크기는 344,267바이트에서 354,188바이트로 증가했다. 외부 앱은 새 모듈 캐시에 `example.com/godj-openapi-client@v0.0.0`을 내려받아 링크했고, 모듈 체크섬은 `h1:CDgFYiPZbOrl/Tb6F4tvN0X4q+Hc09TtMRDggOoHcXQ=`이었다. [고정 생성 입력](../../api/openapi/consumertest/testdata/client/specs/articlev2session.json) · [독립 설치 검증](../../scripts/ci/go_sdk_module.py)
