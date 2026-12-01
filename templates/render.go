@@ -15,8 +15,9 @@ type boundedOutput struct {
 }
 
 var (
-	errOutputLimit = errors.New("output limit exceeded")
-	errLoopLimit   = errors.New("loop item limit exceeded")
+	errOutputLimit    = errors.New("output limit exceeded")
+	errLoopLimit      = errors.New("loop item limit exceeded")
+	errFilterArgument = errors.New("undefined filter argument")
 )
 
 func (output *boundedOutput) append(value string) error {
@@ -349,44 +350,56 @@ func (expr *expression) evaluate(ctx context.Context, state *renderState, values
 		// their missing input to null before applying filters.
 		value = Value{missing: use == outputExpression}
 	}
+	if len(expr.filters) > 0 {
+		if err := expr.applyFilters(ctx, state, values, &value); err != nil {
+			// A missing filter argument invalidates the entire condition,
+			// including a negation. Outputs and sequences report the error.
+			if use == conditionExpression && err == errFilterArgument {
+				return Bool(false), nil
+			}
+			return Value{}, err
+		}
+	}
+	if expr.negate {
+		return Bool(!value.truth()), nil
+	}
+	return value, nil
+}
+
+func (expr *expression) applyFilters(ctx context.Context, state *renderState, values Context, value *Value) error {
 	for i := range expr.filters {
 		current := &expr.filters[i]
 		switch current.kind {
 		case filterDefault, filterDefaultIfNone, filterJoin:
 			var argument Value
 			if !current.arg.resolve(values, &argument) {
-				// A missing filter argument invalidates the entire condition,
-				// including a negation. Outputs and sequences report the error.
-				if use == conditionExpression {
-					return Bool(false), nil
-				}
-				return Value{}, fmt.Errorf("undefined filter argument")
+				return errFilterArgument
 			}
 			if current.kind == filterJoin {
-				joined, err := state.join(ctx, value, argument)
+				joined, err := state.join(ctx, *value, argument)
 				if err != nil {
-					return Value{}, err
+					return err
 				}
-				value = joined
+				*value = joined
 			} else if current.kind == filterDefault && !value.truth() ||
 				current.kind == filterDefaultIfNone && value.kind == ValueNull && !value.missing {
-				value = argument
+				*value = argument
 			}
 		case filterLength:
 			switch value.kind {
 			case ValueString, ValueSafeHTML:
-				value = Integer(int64(utf8.RuneCountInString(value.text)))
+				*value = Integer(int64(utf8.RuneCountInString(value.text)))
 			case ValueList:
-				value = Integer(int64(len(value.list)))
+				*value = Integer(int64(len(value.list)))
 			case ValueObject:
-				value = Integer(int64(len(value.object)))
+				*value = Integer(int64(len(value.object)))
 			default:
-				value = Integer(0)
+				*value = Integer(0)
 			}
 		case filterLower:
 			switch value.kind {
 			case ValueNull:
-				value = String("")
+				*value = String("")
 			case ValueString, ValueSafeHTML:
 				// Lowercase preserves our five escaped text entities. A change
 				// to application-supplied markup still returns ordinary text.
@@ -395,16 +408,13 @@ func (expr *expression) evaluate(ctx context.Context, state *renderState, values
 					value.kind = ValueString
 				}
 			default:
-				return Value{}, fmt.Errorf("lower requires a string")
+				return fmt.Errorf("lower requires a string")
 			}
 		default:
-			return Value{}, fmt.Errorf("unknown filter")
+			return fmt.Errorf("unknown filter")
 		}
 	}
-	if expr.negate {
-		return Bool(!value.truth()), nil
-	}
-	return value, nil
+	return nil
 }
 
 func expressionError(owner string, item *node, cause error) error {
