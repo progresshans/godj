@@ -53,7 +53,7 @@ Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사�
 
 브라우저에서 v1·v2와 기존 경로를 선택하고 같은 계정의 생성 한도와 쓰기 양식을 확인했다. v1이 만든 행을 설치한 v2 TypeScript 패키지로 읽고 두 버전의 429 헤더와 다시 연 SQLite 행을 대조했다. [화면과 독립 클라이언트 근거](../docs/status/TEST_EVIDENCE.md#a2의-버전별-문서-화면과-브라우저-클라이언트)
 
-Helpdesk 문서 화면에서 카테고리 밖의 실제 레이블 조회·수정을 거절하고, 선택한 레이블의 생성·수정·삭제를 일반 API와 대조했다. SQLite와 PostgreSQL의 문서·객체 조회, 고정 DRF의 queryset과 CSRF를 확인했다. 선행 PR 통합 후 두 앱의 같은 소스로 Hosted 브라우저·데이터베이스·패키지 원본을 확인한다. [객체 범위 실행 근거](../docs/status/TEST_EVIDENCE.md#helpdesk-문서-화면과-객체-범위) 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+Helpdesk 문서 화면에서 카테고리 밖의 실제 레이블 조회·수정을 거절하고, 선택한 레이블의 생성·수정·삭제를 일반 API와 대조했다. SQLite와 PostgreSQL의 문서·객체 조회, 고정 DRF의 queryset과 CSRF를 확인했다. [객체 범위 실행 근거](../docs/status/TEST_EVIDENCE.md#helpdesk-문서-화면과-객체-범위) 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
 
 모델 라우터는 main `3afc06c5`에서 관련 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-모델-라우터의-main-통합)
 
@@ -62,3 +62,5 @@ main `1ad13760`에서 Article 생성 요청 제한 실행 원본을 확인했다
 main `ef6bf1af`에서 Article API 경로 버전 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-경로-버전의-main-통합)
 
 main `92c44227`에서 Article·Helpdesk API 문서 화면 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article과-helpdesk-api-문서-화면의-main-통합)
+
+main `677fae53`에서 외부 앱의 생성기와 Go SDK 설치 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-외부-생성기와-go-sdk-설치의-main-통합)
