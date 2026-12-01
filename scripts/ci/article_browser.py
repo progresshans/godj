@@ -134,6 +134,23 @@ def execute(tools, output, fixture):
     (output / "browser.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
+def verify_method_discovery(versions, article_id, document):
+    collection = "/api/v2/articles/"
+    detail = collection + str(article_id) + "/"
+    missing = collection + "9223372036854775807/"
+    observation = versions["sdk"]["discovery"]
+    for path, key in ((collection, "list_allow"), (collection + "{id}/", "detail_allow")):
+        methods = sorted(name.upper() for name, operation in document["paths"][path].items()
+                         if isinstance(operation, dict) and "operationId" in operation)
+        require("HEAD" in methods and "OPTIONS" in methods and observation[key] == ", ".join(methods),
+                "OPTIONS Allow differs from the served routes")
+    expected = [["HEAD", collection, 200], ["HEAD", detail, 200], ["HEAD", collection + "?page=bad", 400],
+                ["HEAD", missing, 404], ["HEAD", collection, 403], ["OPTIONS", collection, 200],
+                ["OPTIONS", missing, 200], ["OPTIONS", collection, 403]]
+    require(versions["method_requests"] == expected and observation["heads"] == [r[2] for r in expected[:5]] and
+            observation["anonymous_options"] == "not_authenticated", "browser and SDK method observations differ")
+
+
 def verify(output):
     row, receipt = read(output / "native.json"), read(output / "browser.json")
     require((receipt["source_checkout"], receipt["source_tree"]) == (git("HEAD"), git("HEAD^{tree}")), "browser executed a different tree")
@@ -148,7 +165,9 @@ def verify(output):
     package, versions = receipt["package"], receipt["versions"]
     verify_package(package, SDK.parent, output, output / "openapi-v2.json")
     require(package["operations"] == read(SDK / "operations.json") and package["wire_checks"] ==
-            ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields"], "installed browser package differs")
+            ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields",
+             "HEAD retains representation headers and empty status bodies", "HEAD rejects bytes undeclared status and unexpected input",
+             "OPTIONS validates its declared method representation"], "installed browser package differs")
     reference = read(ROOT / "api/openapi/browse/testdata/session-forms-drf318.json")
     require(receipt["guest"] == [reference["anonymous_status"]] * 2 and receipt["roles"] == reference["roles"] and
             receipt["missing_csrf"] == {"status": 403, "code": "csrf_rejected"}, "browser and DRF form or admission outcomes differ")
@@ -159,6 +178,7 @@ def verify(output):
             row["rows"][edited["title"]] == edited["id"], "wrong persisted Article")
     sdk = versions["sdk"]
     v1, v2 = row["rows"]["Version one from explorer"], row["rows"]["Version two from installed client"]
+    verify_method_discovery(versions, v1, read(output / "openapi-v2.json"))
     require(row["total"] == len(row["rows"]) == len(set(row["rows"].values())) == 3 and
             versions["versions"] == ["v1", "v2", "Unversioned"] and versions["v1_id"] == sdk["v1_id"] == str(v1) and
             sdk["v2_id"] == str(v2) and versions["location"] == f"/api/v1/articles/{v1}/" and sdk["location"] == f"/api/v2/articles/{v2}/" and
