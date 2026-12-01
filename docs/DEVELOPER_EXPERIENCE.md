@@ -467,7 +467,7 @@ Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 �
 
 외부 TypeScript 프로젝트는 생성기 tarball을 설치해 저장한 OpenAPI 문서와 연산 ID 목록으로 SDK를 만든다. 생성된 모듈의 JSON 런타임은 앱의 배포 의존성에 등록한다. [생성기 설치와 명령](../api/openapi/typescript/README.md#외부-typescript-프로젝트에서-사용)
 
-**API document**에서 v1, v2 또는 기존 경로를 선택할 수 있다. v2의 페이지 번호와 크기를 읽고 새 Article을 생성하는 외부 브라우저 앱은 네 연산의 TypeScript 패키지를 설치한다. 같은 계정이 문서 화면과 설치형 클라이언트를 번갈아 사용해도 단건·일괄 생성은 한도를 공유한다. 429의 `Retry-After`는 다음 요청까지 기다릴 초를 나타낸다. [설치와 예제 코드](../examples/article/browser-client/README.md)
+**API document**에서 v1, v2 또는 기존 경로를 선택할 수 있다. 독립 브라우저 앱은 Article v2 패키지로 페이지를 읽고 Article을 생성한다. 목록·상세의 `HEAD`로 상태와 헤더를 읽고, `OPTIONS`로 그 경로의 메서드를 조회할 수 있다. 같은 계정의 단건·일괄 생성은 문서 화면과 설치형 클라이언트에서 한도를 공유한다. 429의 `Retry-After`는 다음 요청까지 기다릴 초를 나타낸다. [설치와 예제 코드](../examples/article/browser-client/README.md)
 
 Helpdesk에서는 `DocumentationRoutes(helpdesk.ViewLabel, webAuth.Authorized)`를 등록한다. 운영자가 문서 화면에서 호출한 목록과 상세는 배정된 Category를 따른다. 다른 Category의 레이블을 대상으로 한 조회·수정에는 404가 표시된다. [Helpdesk 설정과 사용법](../examples/helpdesk/README.md#json-api)
 
