@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 등록 태그와 Helpdesk 페이지 이동
+
+기준 `7fe397a9`의 공개 엔진은 Helpdesk 페이지 링크용 태그에서 `unknown_tag`를 반환했다. 제품 `6850e464`에서 별도 Go 모듈이 공개 API로 위치·키워드 인수를 선언하고 두 링크를 렌더링했다. 출력은 `A&amp;B /tickets/?p=2&amp;min_open=3 / /tickets/?p=2`였다. 같은 엔진의 템플릿을 동시에 렌더링해도 요청 값과 대입 결과가 분리됐다. [공개 선언](../../templates/tag.go) · [렌더링과 실패 사례](../../templates/tag_test.go)
+
+Apple Silicon에서 잠금 파일의 Django 6.1로 CPython 3.12.13·3.13.15·3.14.10의 관찰 테스트 7개를 정순·역순으로 실행했다. 태그 사례 45개의 Python 버전 외 의미 결과는 세 환경 모두 SHA-256 `1342c8b00b15c05ba70b7a15050f441375534cb135c2f2c02ee05319a4d36f59`였다. Go 1.26.5 일반 모드에서 템플릿 검사 343개가 통과했다. 태그 필수 검사 67개와 별도 conformance 패키지의 호출 경계 필수 검사 22개는 normal·race·CGO=0에서 각각 통과했다. `go vet`는 템플릿·Helpdesk·해당 conformance 패키지에서 통과했다. [차이를 포함한 Django 기준](../../templates/testdata/simple-tags-django61.json) · [요청 값의 호출 경계](../../conformance/runners/godj/template_registry_contract_test.go)
+
+인증된 Helpdesk HTTP 경로를 SQLite와 전용 PostgreSQL 17.5에서 실행했다. 두 페이지에 표시된 이전·다음 링크를 DB의 행 수와 맞췄고 기존 쿼리 수 검사도 통과했다. Chromium 155.0.8059.12에서 최소 미결 건수 1과 비율 6667을 함께 적용하고, 그린 다음·이전 링크의 주소와 실제 문서 요청의 200 응답을 대조했다. 집계 검사 35개와 서버 종료 후 SQLite 재조회가 통과했다. [실제 화면](../../examples/helpdesk/editor_templates/summary.html) · [두 DB 검사](../../examples/helpdesk/ticket_summary_test.go) · [브라우저 검사](../../examples/helpdesk/testdata/browser/summary_probe.js)
+
+대입을 사용하지 않는 기존 1,000행 렌더링을 같은 CPU에서 여섯 번씩 교대로 측정했다. 기준 중앙값은 159.650µs, 후보는 159.398µs였고 양쪽 모두 호출당 15,104바이트와 할당 18회였다. 이 커밋에 대한 Linux·Hosted macOS·PostgreSQL 17.10의 검증은 남아 있다. [반복문 벤치마크](../../templates/benchmark_test.go) · [원격 태그 필수 관측](../../scripts/ci/portable-core-required.txt)
+
 ## T1 Admin 변경 이력의 필드 목록 main 통합
 
 Admin 변경 이력의 필드 목록 작업을 [PR #39](https://github.com/progresshans/godj/pull/39)에 통합했다.
