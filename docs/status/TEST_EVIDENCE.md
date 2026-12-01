@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 브라우저의 조건부 그룹 수정
+
+Apple Silicon의 커밋 `a5290a4b`에서 Article이 세션으로 제공한 Identity 문서로 그룹 목록·단건 조회·부분 수정 클라이언트를 생성했다. Chromium 155.0.8059.12에서 같은 그룹을 두 편집자가 읽고 순서대로 수정하는 요청 6건을 실행했다. 처음 읽은 버전 `9007199254740993`이 `If-Revision`으로 전송됐다. 첫 수정은 200과 `Revision: 9007199254740994`, 이전 버전의 수정은 412와 `revision_conflict`를 반환했다. HTTP가 끝난 뒤 새 SQLite 연결에서 첫 수정만 저장된 것을 확인했다. [그룹 편집 소비자](../../examples/article/testdata/browser/identity_consumer.ts) · [HTTP와 저장 행 검증](../../scripts/ci/article_browser.py)
+
+임시 PostgreSQL 17.5에서도 같은 커밋의 Article 사이트와 Chromium을 실행했다. 테스트용 DB 연결을 PostgreSQL로 교체했고 제품 코드와 소비자 번들은 같은 소스에서 만들었다. 요청 6건의 메서드·경로·상태·요청 및 응답 버전이 SQLite와 일치했고, 별도 SQL 연결에서도 최종 그룹 이름과 버전을 읽었다. SQLite에서 두 앱의 Chromium과 생성기 설치 검증은 88.791초, PostgreSQL의 Article 검증은 29.148초였다.
+
+이전 `5b52720a`의 배포용 생성기는 Identity 세션 22개 연산 중 정수 요청 헤더를 사용하는 10개를 거절했다. 같은 일곱 문서로 새 생성기를 설치해 개별 생성과 strict TypeScript 컴파일을 실행했다. 세션 문서의 연산은 Account 6개, Article 11개, Article v2 11개, Helpdesk 37개, Identity 22개 모두 생성됐다. 브라우저 생성기는 현재 Bearer 문서의 Article 11개와 Identity 22개를 지원하지 않는다. Go SDK의 Session·Bearer 검증은 별도로 유지한다. [공개 문서](../../api/openapi/consumertest/testdata/client/specs/) · [기존 Go 소비자](../../api/openapi/consumertest/README.md)
+
+외부 앱에 설치한 생성기 tarball의 SHA-256은 `dc33156d9fc428e2ec04532a1841e9bd682bcd6d036e322ef771b109a946b416`다. 이 CLI가 만든 그룹 클라이언트는 Chromium에서 사용한 원본과 바이트 단위로 일치했고, 개발 의존성을 제거한 뒤에도 세 클라이언트를 로드했다. 정수 헤더 852개 입력에서 응답을 읽는 852개 판정은 Go의 십진 int64 판독·범위와, 요청을 보내는 852개 판정은 Go의 선언된 `If-Revision` 파서와 일치했다. 숫자를 반올림하거나 요청·원본 파일·설치 결과를 바꾼 18개 사례는 검증기가 거절했다. 해당 커밋의 Hosted PR과 main 검증은 남아 있다. [생성기 설치 경로](../../api/openapi/typescript/verify-generator-package.mjs) · [정수 헤더 경계 검사](../../api/openapi/typescript/generator.test.mjs)
+
 ## A2 브라우저 SDK의 일정 조회 main 통합
 
 브라우저 SDK의 Helpdesk 일정 조회 작업을 [PR #33](https://github.com/progresshans/godj/pull/33)에 통합했다.

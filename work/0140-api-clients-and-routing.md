@@ -12,11 +12,14 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 | 요구 | 실제 소비자에서 확인할 값 |
 |---|---|
-| 선택적 출력 | 생략·null·빈 값·0·거짓·int64 경계가 HTTP, schema, 생성 클라이언트에서 구분된다. 선언을 공유하는 동시 요청과 취소 시 일부 응답을 게시하지 않는 동작을 검증한다. |
-| 모델 viewset과 router | Article과 관계형 Helpdesk가 같은 공개 경로로 CRUD와 업무 endpoint를 등록한다. 경로 충돌, method, 모델별 권한과 객체 범위, 필터·페이지를 실제 요청으로 확인한다. |
-| Go와 브라우저 TypeScript 클라이언트 | Go는 고정 ogen으로 생성한 SDK를 외부 모듈에서 사용한다. TypeScript는 브라우저에서 설치 가능한 패키지를 사용해 요청·응답·오류와 헤더를 읽는다. 두 소비자에서 세션과 CSRF, 숫자 정밀도, 생략·null을 확인한다. 생성 도구와 패키지 형식, 그 밖에 지원할 언어는 [Q-016](../docs/OPEN_QUESTIONS.md)에 근거를 남기고 각각 실행한다. |
-| 요청 제한과 버전 | 동시 요청, 같은 자원에 이르는 경로와 버전 선택이 정책을 일관되게 적용하는지 검사한다. 제한이 걸렸을 때 상태·헤더·오류를 생성 클라이언트에서도 읽는다. |
-| Browsable API와 문서 UI | 브라우저가 게시된 버전의 문서를 읽고 실제 읽기·쓰기 요청을 보낸다. 계정·객체 권한과 CSRF에 따른 성공·거절을 일반 API와 대조한다. |
+| A2-01 선택적 출력 | HTTP·OpenAPI·생성 클라이언트가 생략·null·빈 값·0·거짓·int64 경계를 구분한다. 동시 요청과 취소 시 부분 응답 게시 여부를 확인한다. [typed 출력](../api/output/README.md) |
+| A2-02 모델 viewset과 router | Article과 관계형 Helpdesk가 같은 공개 경로로 CRUD·업무 endpoint를 등록한다. 경로 충돌, 메서드, 모델 권한·객체 범위, 필터·페이지를 실제 요청으로 확인한다. [등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) |
+| A2-03 Go 클라이언트 | 고정 ogen으로 생성한 SDK를 외부 모듈이 버전 의존성으로 설치한다. 두 인증 방식, 본문·오류·헤더·큰 정수·생략·null을 실제 앱에서 확인한다. [Go 설치와 HTTP 계약](../api/openapi/consumertest/README.md) |
+| A2-04 브라우저 TypeScript | 게시한 문서를 CLI에 입력해 외부 앱을 빌드한다. 설치형 패키지, 같은 origin의 세션·CSRF, 상태별 응답과 정수 헤더, 생략·null·숫자 원문을 Chromium과 DB에서 확인한다. [브라우저 생성기](../api/openapi/typescript/README.md) |
+| A2-05 요청 제한 | 같은 자원으로 가는 단건·일괄 요청, 동시 요청과 계정 격리를 확인한다. 생성 클라이언트에서 429와 재시도 헤더를 읽는다. [요청 제한 근거](../docs/status/TEST_EVIDENCE.md#a2의-article-생성-요청-제한) |
+| A2-06 경로 버전 | 기존·v1·v2의 경로 생성과 응답·페이지, 두 서버 인스턴스에서의 권한·계정 한도·저장된 행을 비교한다. [버전 검증](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전) |
+| A2-07 Browsable API와 문서 UI | 브라우저가 게시된 버전의 문서를 읽고 실제 읽기·쓰기 요청을 보낸다. 객체 권한과 CSRF의 성공·거절을 일반 API와 대조한다. [문서 화면의 검증](../docs/status/TEST_EVIDENCE.md#helpdesk-문서-화면과-객체-범위) |
+| A2-08 언어·배포 대상 확정 | Go와 브라우저 TypeScript를 포함해 지원할 언어·소비자·배포 형식을 확정하고, 선택한 각각의 지원 범위를 독립 설치와 실제 호출로 검증한다. 추가 언어 결정은 열려 있다. [Q-016](../docs/OPEN_QUESTIONS.md) |
 
 선택적 응답은 main `5ff58325`에서 SQLite·PostgreSQL의 인증된 페이지, 세 모드의 생성 Go 클라이언트와 Chromium의 필드 생략 검사를 통과했다. [PR 및 main 원본](../docs/status/TEST_EVIDENCE.md#a2-선택적-응답의-main-통합)
 
@@ -78,3 +81,5 @@ main `52112cca`에서 브라우저 SDK의 HTTP 메서드 조회 실행 원본을
 Ticket SDK는 티켓 단건·일괄 쓰기와 우선순위 명령을 제공한다. JSON 원문은 `jsonDocument`로 전달하며 모델이 계산한 해시를 응답에서 읽는다. SQLite의 실제 브라우저 요청 15건과 PostgreSQL에서 저장 시 확장된 숫자·해시를 대조했다. [생성 범위와 실제 HTTP·DB 근거](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-ticket-모델-필드)
 
 main `3f58d4bc`에서 브라우저 SDK의 Helpdesk 일정 조회 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-일정-조회-main-통합)
+
+Article이 게시한 Identity 문서로 그룹의 `If-Revision`을 보내고 성공 응답의 `Revision`을 `bigint`로 읽는다. 세션 문서 다섯 개의 개별 생성·타입 검사와 브라우저의 실제 그룹 편집, SQLite·PostgreSQL의 재조회를 확인했다. [조건부 그룹 수정 근거](../docs/status/TEST_EVIDENCE.md#a2-브라우저의-조건부-그룹-수정)
