@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 등록 필터와 Helpdesk 집계 표시
+
+기준 `b6164628`의 공개 템플릿 엔진은 Helpdesk 라이브러리를 불러오는 첫 태그에서 `unknown_tag`를 반환했다. 제품 `c69c24b5`에서는 엔진을 만들 때 등록한 라이브러리의 필터가 사용 위치에서 결정된다. CPython 3.12.13·3.13.15·3.14.10에 잠금 파일의 Django 6.1을 설치해 템플릿 관찰기 6개를 정순과 역순으로 실행했다. 필터 로딩 사례 37개의 의미 결과는 세 환경에서 SHA-256 `fa2bc8a27ee865207d2fa73f91609113028853f07e4af936ea7ec0e4434d020f`로 일치했다. GoDj는 인용한 HTML 인수를 일반 텍스트로 전달한다. [Django 실제 입력·출력](../../templates/testdata/libraries-django61.json) · [공개 Go API 비교](../../templates/library_test.go)
+
+Go 1.26.5와 Apple Silicon에서 일반 모드의 템플릿 테스트·하위 테스트 276개가 통과했다. 새 필수 항목 73개는 race와 CGO 비활성 모드에서도 각각 통과했다. 로드 순서와 파일 범위, 인수 개수, 등록 선언 변경 후 기존 엔진, 동시 렌더링, 콜백이 보관한 자식·부모 반복문 값, 결과의 깊이·크기·순회 한도를 검사했다. 오류와 취소가 함께 발생해도 양쪽 원인을 확인할 수 있었다. 렌더러는 부분 HTML을 폐기하고 진단 문자열에서 콜백의 오류 본문을 숨겼다. 별도 Go 모듈이 이 커밋의 소스를 로컬 의존성으로 연결해 자체 필터를 등록한 결과는 `A&amp;B 66.66%`였다. 같은 커밋에서 `go vet ./templates`도 통과했다. [원격 core 필수 실행](../../scripts/ci/portable-core-required.txt)
+
+SQLite와 전용 PostgreSQL 17.5에서 인증된 Helpdesk의 실제 HTML과 JSON API를 조회해 첫 페이지 20개 그룹의 우선순위·상향 레이블·미결 비율을 행별로 대조했다. 같은 HTTP 응답에서 추가로 확인하므로 기존 snapshot·쿼리 수는 그대로였다. Chromium 155.0.8059.12에서 집계 검사 34개와 서버 종료 후 SQLite 재조회를 통과했다. JSON 정수 `6666`, 화면의 기계 판독값 `6666`과 표시값 `66.66%`가 일치했다. 브라우저 원본에서 파일 53개의 해시를 확인했다. [두 DB의 공통 HTTP 흐름](../../examples/helpdesk/ticket_summary_test.go) · [브라우저 대조](../../examples/helpdesk/testdata/browser/summary_probe.js)
+
+기존 1,000행 반복문을 한 CPU에서 기준과 후보 각각 6회 교대로 측정했다. 중앙값은 기준 159.307µs, 후보 161.610µs였고, 둘 다 호출당 15,104바이트와 18회 할당이었다. 이 제품 커밋의 Hosted 실행은 남아 있다. [반복문 벤치마크](../../templates/benchmark_test.go)
+
 ## T1 Admin 변경 이력과 감사 기록의 대조
 
 PR #39의 첫 제출 `77442177`에서 Linux 검사 10개가 같은 ADM-009 오류를 보고했다. Article Admin은 변경 필드를 `[published, summary]`로 표시했고 감사 기록에는 `published`와 `summary`가 순서대로 저장됐다. 관측기가 공백에서만 분리해 첫 필드 이름에 쉼표를 포함했다. Apple Silicon에서도 실제 Admin 요청과 `godjcheck` 비교에서 같은 차이를 재현했다. [프로젝트 검사 로그](https://github.com/progresshans/godj/actions/runs/46905753331/job/143547457007) · [CLI 계약 검사 로그](https://github.com/progresshans/godj/actions/runs/46905753331/job/143547457327)

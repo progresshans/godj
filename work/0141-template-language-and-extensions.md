@@ -70,7 +70,7 @@ Admin은 변경된 필드 이름을 목록으로 전달한다. `join`은 목록 
 
 공개 콜백이 받는 입력·인수와 반환값은 닫힌 `templates.Value`다. 순회 중인 카운터를 보관해도 그 시점의 자식·부모 위치를 읽는다. 일반 텍스트와 신뢰한 HTML의 구분은 값이 소유한다. 인용한 템플릿 인수는 일반 텍스트다. 콜백 오류·panic·유효하지 않은 결과는 부분 HTML을 폐기하고 템플릿과 위치를 알려 준다. 반환된 오류의 원인은 `errors.Is`와 `errors.As`로 확인할 수 있고 공개 메시지는 콜백의 오류 본문을 숨긴다. [확장 API](../templates/library.go) · [범위·실패·동시 요청 검사](../templates/library_test.go)
 
-`MaxLibraryEntries`는 등록한 라이브러리와 필터 이름 수의 합을 제한한다. 각 파일이 불러오는 필터는 기존 파싱 예산을 사용한다. 렌더링 한 번에 필터가 반환하는 문자열과 객체 키의 총 바이트는 `join`의 중간 HTML과 함께 `MaxOutputBytes` 안에 있어야 한다. 반환한 컨테이너의 원소 수 합은 `MaxLoopItems`, 깊이는 `MaxContextDepth`를 따른다. 결과를 순회하는 반복문도 기존의 렌더링별 순회 한도를 적용한다. 콜백 내부의 외부 작업과 할당은 등록한 애플리케이션이 소유한다. [Helpdesk의 사용 예](../docs/DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용)
+`MaxLibraryEntries`는 등록한 라이브러리와 필터 이름 수의 합을 제한한다. 각 파일이 불러오는 필터는 기존 파싱 예산을 사용한다. 렌더링 한 번에 필터가 반환하는 문자열과 객체 키의 총 바이트는 `join`의 중간 HTML과 함께 `MaxOutputBytes` 안에 있어야 한다. 반환한 컨테이너의 원소 수 합은 `MaxLoopItems`, 깊이는 `MaxContextDepth`를 따른다. 결과를 순회하는 반복문도 기존의 렌더링별 순회 한도를 적용한다. 콜백 내부의 외부 작업과 할당은 등록한 애플리케이션이 소유한다. [Helpdesk의 사용 예](../docs/DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용) · [Python·Go·DB·브라우저 검증](../docs/status/TEST_EVIDENCE.md#t1-등록-필터와-helpdesk-집계-표시)
 
 ## 남은 범위
 
