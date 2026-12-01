@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import io
 import json
@@ -9,7 +10,7 @@ from urllib.parse import urlencode
 
 from helpdesk_browser import SERVICE_PREVIEW_CHECKS, verify_service_preview, expected_service_values, DEADLINE_CALENDAR_CHECKS, verify_deadline_calendar, DEADLINE_PREVIEW_CHECKS, verify_deadline_preview, COST_PREVIEW_CHECKS, verify_cost_preview, LABEL_USAGE_CHECKS, verify_label_usage, REPORT_STATUS_CHECKS, SUMMARY_CHECKS, result_document, verify_committed, verify_report_status, verify_summary
 from helpdesk_browser import BROWSER_PERMISSIONS, verify_selected_account
-from helpdesk_browser import SCHEDULE_CALLS, SCHEDULE_VALUES
+from helpdesk_browser import SCHEDULE_CALLS, SCHEDULE_VALUES, ticket_requests
 from helpdesk_browser import FIXTURE, ROOT, TYPESCRIPT_CHECKS, TYPESCRIPT_OPERATIONS, TYPESCRIPT_WIRE_CHECKS, TYPESCRIPT_WRITE_CHECKS, verify_client_writes, verify_typescript
 
 
@@ -76,7 +77,22 @@ class BrowserEvidenceTest(unittest.TestCase):
                 {'id': 2, 'category': 1, 'name': 'Spare __prefix__', 'audit': []},
                 {'id': 4, 'category': 1, 'name': 'SDK retained', 'audit': [event]}]
         native = {'selected_account': account, 'labels': rows, 'label_audit_count': 1, 'ticket_count': 1, 'link_count': 0}
+        text = '{"amount":9007199254740993,"decimal":1.2300,"nested":[null,"text"],"scientific":1e+80}'
+        digest = base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
+        reference = 'ec3f1530-c1ce-4e26-a0b0-4e4a24e37b20'
+        native['ticket'] = {'id': 1, 'subject': 'Existing browser ticket', 'priority': 1, 'reference': reference, 'json': text, 'base64': digest}
+        result['tickets'] = {'id': '1', 'created': '2', 'bulk': ['3', '4'], 'remaining': ['1'], 'created_json': text,
+                             'retained_json': text, 'updated_json': '[-0,1.00e-4]', 'uuid': reference, 'created_base64': digest,
+                             'base64': digest, 'priorities': [['4', '1'], ['3', '0']], 'rejected_fields': [['external_reference', 'unique', '1']]}
+        result['ticket_requests'] = ticket_requests('1', '2', '3', '4')
         self.assertEqual(verify_client_writes(result, native), result)
+        for change in ({'ticket_requests': result['ticket_requests'][:-1]}, {'tickets': result['tickets'] | {'bulk': ['2', '4']}},
+                       {'tickets': result['tickets'] | {'retained_json': text.replace('1.2300', '1.23')}}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify_client_writes(result | change, native)
+        for change in ({'base64': 'AAAA'}, {'priority': True}, {'id': True}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify_client_writes(result, native | {'ticket': native['ticket'] | change})
         for change in ({'cases': cases[:-1]}, {'deleted_id': '4'}, {'retained_id': '5'}, {'deleted_id': True}):
             with self.subTest(result=change), self.assertRaises(ValueError):
                 verify_client_writes(result | change, native)

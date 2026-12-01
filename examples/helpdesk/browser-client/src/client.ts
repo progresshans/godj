@@ -94,6 +94,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tickets/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tickets
+         * @description Returns at most 20 tickets in the application's selected category, ordered by ascending identifier. The response is a bare array with a shared 65536-value budget; the 1 MiB byte, depth 16 and per-container limits still apply. Search matches the subject or stored external JSON text; source matches the value at external_payload.source. Nonempty filters combine with AND. Empty values omit the filter. Case and non-string JSON text conversion follow the selected database. Unknown or duplicate parameters, malformed encoding, invalid UTF-8, NUL, values over 64 UTF-8 bytes, and query strings over 2048 bytes return 400. Authentication and view permission checks run before parsing.
+         */
+        get: operations["helpdesk:ticket-list"];
+        put?: never;
+        /**
+         * Create a ticket
+         * @description The application assigns the selected category and checks its existence within the create transaction. Authentication, CSRF when required, and permission checks precede body parsing. Structural input validation precedes the category lookup; uniqueness checks follow it in the same transaction. External_payload_digest is a server-owned SHA-256 of the stored JSON, returned as padded base64 or null and rejected in requests. Existing rows retain null until a real ticket scalar write refreshes the digest; read and no-op requests preserve it. SQL null payload has no digest, while a stored JSON null has its own digest.
+         */
+        post: operations["helpdesk:ticket-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickets/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve a ticket and its category
+         * @description The identifier must be positive. The selected category is fixed by the application. Viewing a ticket includes its category identity and name; a separate category-view permission is not required. Authentication and permission checks precede the joined lookup. Labels are positive label identifiers in the selected category, sorted by identifier; viewing this owned relation does not require the standalone label-view permission.
+         */
+        get: operations["helpdesk:ticket-detail"];
+        /**
+         * Update a ticket
+         * @description Authentication, CSRF when required, and change permission checks precede body parsing. A nonpositive identifier returns 404. Structural input validation precedes the target lookup. Uniqueness checks follow the authorized target lookup and exclude the current ticket. Non-null external references are unique across all tickets; SQL null references are distinct. Duplicate input returns 400 validation_error with external_reference/unique; a concurrent storage conflict uses __all__/unique and rolls back the update. The target must belong to the application's selected category. The current row lookup and update share one transaction. Generated id and assigned category cannot be supplied. ChangeTicket and ViewLabel are required before parsing. Omitted labels preserve membership in both PUT and PATCH; an explicit empty array clears it. Null and non-integer members are rejected. Positive labels must all belong to the selected category. The complete desired set and admitted permissions are rechecked in the scalar write transaction. Retained links keep their identities. Omitted nullable fields preserve their stored values; explicit null clears them. Reviewed accepts only JSON true, false, or null. Service_on accepts ISO calendar, compact and week dates and returns YYYY-MM-DD without a clock or timezone. Service_at returns HH:MM:SS with six fractional digits when nonzero; omitted values are preserved and null clears the clock.
+         */
+        put: operations["helpdesk:ticket-update"];
+        post?: never;
+        /**
+         * Delete a ticket
+         * @description Deletes the scoped ticket and its label links in one coordinated transaction, retaining labels. An existing ServiceReport blocks the entire operation before any link is deleted. A confirmed protection returns 400 with __all__/protected; storage failures and uncertain outcomes remain errors. Authentication, CSRF and permission checks precede lookup.
+         */
+        delete: operations["helpdesk:ticket-delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Partially update a ticket
+         * @description Authentication, CSRF when required, and change permission checks precede body parsing. A nonpositive identifier returns 404. Structural input validation precedes the target lookup. Uniqueness checks follow the authorized target lookup and exclude the current ticket. Non-null external references are unique across all tickets; SQL null references are distinct. Duplicate input returns 400 validation_error with external_reference/unique; a concurrent storage conflict uses __all__/unique and rolls back the update. The target must belong to the application's selected category. The current row lookup and update share one transaction. Generated id and assigned category cannot be supplied. ChangeTicket and ViewLabel are required before parsing. Omitted labels preserve membership in both PUT and PATCH; an explicit empty array clears it. Null and non-integer members are rejected. Positive labels must all belong to the selected category. The complete desired set and admitted permissions are rechecked in the scalar write transaction. Retained links keep their identities. Omitted nullable fields preserve their stored values; explicit null clears them. Reviewed accepts only JSON true, false, or null. Service_on accepts ISO calendar, compact and week dates and returns YYYY-MM-DD without a clock or timezone. Service_at returns HH:MM:SS with six fractional digits when nonzero; omitted values are preserved and null clears the clock.
+         */
+        patch: operations["helpdesk:ticket-patch"];
+        trace?: never;
+    };
+    "/api/tickets/bulk/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create several tickets
+         * @description Creates every ticket, its selected label links and one add audit per ticket in one transaction. Authentication, required CSRF and add/label-view admission precede parsing. Category and labels are rechecked in the write transaction; all candidate uniqueness checks precede the native bulk INSERTs. A rejection or failed audit rolls back the entire request. Results retain input order and contain stored JSON with its server-owned digest. There is no conflict-ignore, partial success or automatic retry. An uncertain commit remains an execution error. Query parameters are rejected. Field diagnostics carry a zero-based index parameter; an integer-array field position uses item_index; a concurrent storage conflict uses __all__/unique without guessing a row. If diagnostics exceed the bounded response budget, __all__/too_many_errors rejects the complete request without listing partial diagnostics.
+         */
+        post: operations["helpdesk:ticket-bulk-create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update several tickets
+         * @description Updates every selected ticket, its supplied label membership and each actual change audit in one transaction. Authentication, required CSRF and change/label-view admission precede parsing. IDs must be unique and positive; every selected ticket must exist in the current category or the complete request returns 404 without identifying a missing or foreign row. Each row supplies its own partial field selection; omission preserves stored values, explicit null clears nullable fields and an empty labels array clears membership. An id-only row returns the existing ticket without an UPDATE or audit. Complete candidate and uniqueness validation precedes native bulk UPDATE groups. Each group retains the category predicate and must match all of its rows. A failure in any later batch, label write, stored output or audit rolls back the entire request. Results retain input order and use stored JSON and its server-owned digest. No partial success, conflict-ignore or automatic retry is supported; uncertain commits remain execution errors. Query parameters and client-supplied category/digest are rejected. Indexed diagnostics use a zero-based index parameter; concurrent storage conflicts use __all__/unique without guessing a row. The input does not provide a revision precondition: supplied fields replace their values at the transaction's current state.
+         */
+        patch: operations["helpdesk:ticket-bulk-update"];
+        trace?: never;
+    };
     "/api/tickets/deadline-calendar/": {
         parameters: {
             query?: never;
@@ -128,6 +208,26 @@ export interface paths {
         get: operations["helpdesk:deadline-preview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tickets/raise-priority/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raise selected ticket priorities
+         * @description Raises Low (-1) to Normal (0) and Normal to Urgent (1) using the current stored value; SQL null becomes Normal. Urgent and legacy values outside these choices are preserved. Authentication, required CSRF and change/label-view permissions precede parsing. All unique positive IDs must exist in the current category. Current selection, category, priority, stored label integrity, output and actual-change audits are checked in one transaction; failure rolls back the complete command. Numeric rows use one native expression UPDATE and null rows use a separate constant UPDATE; the original priority and category stay in each predicate and every intended row must match. Response order follows the input. Unchanged rows produce no write, digest repair or audit. Changed rows synchronize their stored JSON digest. There is no automatic retry or partial success; uncertain outcomes remain errors. Query parameters, duplicate IDs, unknown fields and client-supplied priority values are rejected.
+         */
+        post: operations["helpdesk:ticket-raise-priority"];
         delete?: never;
         options?: never;
         head?: never;
@@ -330,6 +430,93 @@ export interface components {
             /** Format: int64 */
             total_tickets: bigint;
         };
+        Ticket: {
+            /** Format: int64 */
+            readonly category: bigint;
+            closed: boolean;
+            details: string | null;
+            due_at: string | null;
+            effort: number | null;
+            elapsed: string | null;
+            expected_cost: string | null;
+            external_payload: JSONDocument | null;
+            readonly external_payload_digest: string | null;
+            external_reference: string | null;
+            external_url: string | null;
+            /** Format: int64 */
+            readonly id: bigint;
+            readonly labels: bigint[];
+            priority: bigint | null;
+            resolution: string | null;
+            reviewed: boolean | null;
+            service_at: string | null;
+            service_on: string | null;
+            subject: string;
+        };
+        TicketBulkPatch: {
+            closed?: boolean;
+            details?: string | null;
+            due_at?: string | null;
+            effort?: number | null;
+            elapsed?: string | null;
+            expected_cost?: string | null;
+            external_payload?: JSONDocument | null;
+            external_reference?: string | null;
+            external_url?: string | null;
+            /** Format: int64 */
+            id: bigint;
+            labels?: bigint[];
+            priority?: (1n | 0n | -1n) | null;
+            resolution?: string | null;
+            reviewed?: boolean | null;
+            service_at?: string | null;
+            service_on?: string | null;
+            subject?: string;
+        };
+        TicketCreate: {
+            /** @default false */
+            closed?: boolean;
+            details?: string | null;
+            due_at?: string | null;
+            effort?: number | null;
+            elapsed?: string | null;
+            expected_cost?: string | null;
+            external_payload?: JSONDocument | null;
+            external_reference?: string | null;
+            external_url?: string | null;
+            labels?: bigint[];
+            priority?: (1n | 0n | -1n) | null;
+            resolution?: string | null;
+            reviewed?: boolean | null;
+            service_at?: string | null;
+            service_on?: string | null;
+            subject: string;
+        };
+        TicketDetail: {
+            category: components["schemas"]["CategorySummary"];
+            ticket: components["schemas"]["Ticket"];
+        };
+        TicketPatch: {
+            closed?: boolean;
+            details?: string | null;
+            due_at?: string | null;
+            effort?: number | null;
+            elapsed?: string | null;
+            expected_cost?: string | null;
+            external_payload?: JSONDocument | null;
+            external_reference?: string | null;
+            external_url?: string | null;
+            labels?: bigint[];
+            priority?: (1n | 0n | -1n) | null;
+            resolution?: string | null;
+            reviewed?: boolean | null;
+            service_at?: string | null;
+            service_on?: string | null;
+            subject?: string;
+        };
+        TicketPriorityRaise: {
+            ids: bigint[];
+        };
         TicketSummary: {
             category: components["schemas"]["CategorySummary"];
             /** Format: int64 */
@@ -361,6 +548,25 @@ export interface components {
             }[];
             /** Format: int64 */
             total_groups: bigint;
+        };
+        TicketUpdate: {
+            /** @default false */
+            closed?: boolean;
+            details?: string | null;
+            due_at?: string | null;
+            effort?: number | null;
+            elapsed?: string | null;
+            expected_cost?: string | null;
+            external_payload?: JSONDocument | null;
+            external_reference?: string | null;
+            external_url?: string | null;
+            labels?: bigint[];
+            priority?: (1n | 0n | -1n) | null;
+            resolution?: string | null;
+            reviewed?: boolean | null;
+            service_at?: string | null;
+            service_on?: string | null;
+            subject: string;
         };
     };
     responses: never;
@@ -950,6 +1156,574 @@ export interface operations {
             };
         };
     };
+    "helpdesk:ticket-list": {
+        parameters: {
+            query?: {
+                /** @description Literal case-insensitive subject or whole external JSON substring, at most 64 UTF-8 bytes. Empty means no filter. JSON containment is a separate operation. */
+                search?: string;
+                /** @description Literal case-insensitive text substring at external_payload.source, at most 64 UTF-8 bytes. Empty means no filter. A missing source does not match a nonempty filter. */
+                source?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The selected category's tickets. */
+            200: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"][];
+                };
+            };
+            /** @description The query parameters are invalid. */
+            400: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The body must be one JSON object, limited to 4096 bytes and depth 16. The JSON string limit is 65536 bytes, subject to the smaller whole-body limit. Duplicate members and trailing data are rejected. Subject is required. Omitted closed defaults to false; omitted details, priority, resolution, due_at, reviewed, service_on, service_at, elapsed, effort, expected_cost, external_reference and external_payload become null. External_payload accepts any JSON value with exact number tokens and canonical object order. JSON null clears the SQL value; PUT/PATCH omission preserves it. Empty objects, arrays and strings are present values. Empty object keys are accepted inside external_payload. Duplicate keys, NUL, malformed Unicode and request or model budget overflows are rejected. JSON strings remain strings rather than being parsed a second time. The payload itself is limited to depth 14 so it also fits the detail/list response envelope. Native storage normalization is checked inside the transaction before a write is committed. External_reference uses a canonical lowercase hyphenated UUID string for clients and responses. Runtime input also accepts UUID aliases, exact unsigned 128-bit JSON integer tokens, and booleans as zero or one; floating tokens such as 1.0 are invalid. The all-zero UUID is a present value and is unique across all tickets, as is every non-null external reference. Multiple SQL null references are allowed. Duplicate input returns 400 validation_error with the external_reference field and unique code. A concurrent storage conflict returns the same code on __all__ without disclosing a stored value. The transaction rolls back on either rejection. Null clears the reference, while PUT/PATCH omission preserves it. Expected_cost is an exact decimal with up to 14 total digits and 2 decimal places, returned as a fixed-scale JSON string. Decimal strings and exact JSON number tokens are accepted; excess precision/scale and non-finite values are rejected before persistence. Null clears the cost, while PUT/PATCH omission preserves an existing value. Boolean, array and object values are invalid. Effort is a finite binary64 work quantity; JSON numbers, booleans and decimal strings follow field conversion, rounding to binary64. Non-finite inputs and overflowing JSON integers are rejected before persistence. Elapsed is a signed duration with microsecond precision, rendered as normalized [days ]HH:MM:SS[.ffffff]. Duration strings accept Django day/time and ISO week/day/time inputs; numbers follow the pinned DRF JSON-number profile. Service_at is a clock without a date or timezone, with microsecond precision; accepted ISO offsets are discarded without converting the clock. Service_on is a calendar date without a clock or timezone; ISO calendar, compact and week inputs normalize to YYYY-MM-DD in years 0001 through 9999. Reviewed accepts only JSON true, false, or null; false is distinct from null. Due_at requires an RFC 3339 timestamp with an explicit offset; instants are normalized to UTC microseconds, truncating finer precision. Empty details and resolution are distinct from null. Resolution is multiline text without a model length limit; the request body budget still applies. Priority accepts 1 (Urgent), 0 (Normal), -1 (Low), or null; zero is distinct from null. Existing stored priorities outside these input choices remain visible in responses. Subject, details and resolution text is trimmed. The generated id and assigned category cannot be supplied. Labels is an optional non-null integer array; omission creates an empty collection, duplicates are collapsed, and only positive label IDs in the selected category are accepted. AddTicket and ViewLabel are checked before parsing; the whole candidate set and admitted permissions are rechecked in the same transaction as the scalar write. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketCreate"];
+            };
+        };
+        responses: {
+            /** @description The created ticket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            /** @description The body cannot be parsed, a supplied field is invalid, or a non-null external reference is already in use. A concurrent uniqueness conflict uses the __all__ diagnostic field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The application's selected category no longer exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request body exceeds 4096 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request Content-Type is not supported application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A canonical non-negative int64 decimal path segment. Invalid spellings are not routed. */
+                id: bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket and its category summary. */
+            200: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The ticket does not exist in the selected category or its identifier is not positive. */
+            404: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A canonical non-negative int64 decimal path segment. Invalid spellings are not routed. */
+                id: bigint;
+            };
+            cookie?: never;
+        };
+        /** @description Uses the create input's parsing and normalization limits. Subject is required; omitted closed defaults to false. Omitted nullable fields are preserved. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketUpdate"];
+            };
+        };
+        responses: {
+            /** @description The updated ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            /** @description The body cannot be parsed, a supplied field is invalid, or a non-null external reference is already in use. A concurrent uniqueness conflict uses the __all__ diagnostic field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The ticket does not exist in the selected category or its identifier is not positive. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request body exceeds 4096 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request Content-Type is not supported application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A canonical non-negative int64 decimal path segment. Invalid spellings are not routed. */
+                id: bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket and its label links were deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A related object protects the ticket. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The ticket does not exist in the selected category or its identifier is not positive. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-patch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A canonical non-negative int64 decimal path segment. Invalid spellings are not routed. */
+                id: bigint;
+            };
+            cookie?: never;
+        };
+        /** @description Uses the create input's parsing and normalization limits. Every field is optional and defaults are not applied. Omitted fields, including closed, are preserved. An empty object returns the existing ticket without an UPDATE. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketPatch"];
+            };
+        };
+        responses: {
+            /** @description The updated ticket. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            /** @description The body cannot be parsed, a supplied field is invalid, or a non-null external reference is already in use. A concurrent uniqueness conflict uses the __all__ diagnostic field. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The ticket does not exist in the selected category or its identifier is not positive. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request body exceeds 4096 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request Content-Type is not supported application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-bulk-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A nonempty array of at most 40 TicketCreate objects; the whole body is limited to 163840 bytes, depth 16 and 65536 values. Every item's compact JSON is limited to 4096 bytes and the ordinary TicketCreate field policy. The single-request limits on duplicate keys, exact numbers, Unicode, NUL, read-only/unknown fields and external JSON still apply. Blank arrays and non-object items are rejected. Omitted fields use the same defaults and SQL nulls as single creation. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketCreate"][];
+            };
+        };
+        responses: {
+            /** @description All created tickets in input order; shared 1 MiB, depth 16 and 65536-value response budget. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"][];
+                };
+            };
+            /** @description Malformed input, invalid count, indexed validation or uniqueness rejection; nothing is created. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The selected category no longer exists. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The whole request exceeds its byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Exactly one supported application/json Content-Type is required. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-bulk-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A nonempty array of at most 40 TicketBulkPatch objects. Each object requires one exact positive int64 id and any TicketPatch fields. Duplicate IDs are rejected. The complete body is bounded to 163840 bytes, depth 16 and 65536 values; each compact object is bounded to 4096 bytes. TicketPatch's exact-number, Unicode, duplicate-key, external JSON and field validation rules apply. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketBulkPatch"][];
+            };
+        };
+        responses: {
+            /** @description All selected tickets in input order; one shared 1 MiB, depth 16 and 65536-value response budget. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"][];
+                };
+            };
+            /** @description Malformed input, duplicate or invalid IDs, indexed validation or uniqueness rejection; nothing is changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description At least one selected ticket is absent from the current category. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The whole request exceeds its byte limit. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Exactly one supported application/json Content-Type is required. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
     "helpdesk:deadline-calendar": {
         parameters: {
             query: {
@@ -1083,6 +1857,85 @@ export interface operations {
                 headers: {
                     /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
                     "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "helpdesk:ticket-raise-priority": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A closed object with ids: 1 to 40 unique exact positive int64 JSON integers. The complete body is limited to 4096 bytes; duplicate members, numeric fractions/exponents, nulls, strings and trailing data are rejected. Duplicate/invalid IDs carry a zero-based index parameter. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketPriorityRaise"];
+            };
+        };
+        responses: {
+            /** @description All selected tickets in input order, including unchanged priorities; one shared 1 MiB, depth 16 and 65536-value budget. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ticket"][];
+                };
+            };
+            /** @description Invalid selection; no ticket is changed. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description A selected ticket or its expected state is absent from the current category. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description The request exceeds 4096 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Exactly one supported application/json Content-Type is required. */
+            415: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -1245,16 +2098,18 @@ export interface operations {
 }
 
 
-import { parseTree, type Node as JSONNode, type ParseError } from "jsonc-parser";
+import { parseTree, visit, type Node as JSONNode, type ParseError } from "jsonc-parser";
 
 type Shape =
   | { kind: "ref"; name: string }
   | { kind: "nullable"; item: Shape }
   | { kind: "object"; fields: Record<string, Shape>; required: string[] }
   | { kind: "array"; item: Shape; minItems?: number; maxItems?: number }
-  | { kind: "int64" | "double"; minimum?: string; maximum?: string }
+  | { kind: "json"; allowNull: boolean }
+  | { kind: "int64" | "double"; minimum?: string; maximum?: string; enum?: string[] }
   | { kind: "string"; enum?: string[]; pattern?: string; minLength?: number; maxLength?: number; "x-godj-max-bytes"?: number; noNul?: boolean;
-      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean; format?: "date" | "date-time" | "clock" }
+      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean; binaryBytes?: number;
+      format?: "date" | "date-time" | "clock" | "uuid" }
   | { kind: "boolean" | "null" };
 
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
@@ -1266,7 +2121,7 @@ type Route = {
   request?: { required: boolean; shape: Shape };
   path: string;
   query: Record<string, QueryField>;
-  responses: Record<string, { media: string; body: Shape } | { media: null }>;
+  responses: Record<string, { media: string; body: Shape; maxContainers?: number } | { media: null }>;
 };
 type ClientContract = { operations: Record<string, Route>; models: Record<string, Shape> };
 export type ClientOptions = {
@@ -1290,6 +2145,78 @@ const utf8 = new TextEncoder();
 
 function wireError(path: string, expected: string): never {
   throw new TypeError(`Invalid API value at ${path}: expected ${expected}`);
+}
+
+declare const documentBrand: unique symbol;
+/** Validated JSON source, including the original spelling of every numeric token. */
+export type JSONDocument = Readonly<{ text: string; [documentBrand]: true }>;
+const documentSources = new WeakMap<object, string>();
+const maxDocumentBytes = 1 << 20;
+
+function boundContainers(text: string, limit: number) {
+  let depth = 0;
+  const enter = () => {
+    if (++depth > limit) throw new RangeError("JSON exceeds the declared depth");
+  };
+  const leave = () => { depth--; };
+  visit(text, { onObjectBegin: enter, onArrayBegin: enter, onObjectEnd: leave, onArrayEnd: leave });
+}
+
+function documentFromNode(root: JSONNode, source: string): JSONDocument {
+  const raw = source.slice(root.offset, root.offset + root.length);
+  if (raw.length > maxDocumentBytes || utf8.encode(raw).length > maxDocumentBytes) throw new RangeError("JSON document exceeds 1 MiB");
+  let values = 0, bytes = 0;
+  function stringSize(value: string) {
+    if (/[\u0000\uD800-\uDFFF]/u.test(value)) throw new TypeError("Invalid JSON document string");
+    let size = utf8.encode(JSON.stringify(value)).length;
+    // The model counts the canonical encoding, including Go's HTML escaping.
+    for (const char of value) {
+      if (char === "<" || char === ">" || char === "&") size += 5;
+      else if (char === "\u2028" || char === "\u2029") size += 3;
+    }
+    return size;
+  }
+  function measure(node: JSONNode, depth: number): void {
+    if (depth > 64 || ++values > 65_536) throw new RangeError("JSON document exceeds its value budget");
+    if (node.type === "object" || node.type === "array") {
+      const children = node.children ?? [];
+      if (children.length > 16_384) throw new RangeError("JSON document container is too large");
+      bytes += 2 + Math.max(0, children.length - 1);
+      if (node.type === "object") {
+        const keys = new Set<string>();
+        for (const property of children) {
+          const [key, value] = property.children!;
+          const name: string = key!.value;
+          if (keys.has(name)) throw new TypeError("Duplicate JSON document property");
+          keys.add(name);
+          bytes += stringSize(name) + 1;
+          measure(value!, depth + 1);
+        }
+      } else {
+        for (const item of children) measure(item, depth + 1);
+      }
+    } else if (node.type === "string") bytes += stringSize(node.value);
+    else {
+      if (node.type === "number" && node.length > 4096) throw new RangeError("JSON number token is too long");
+      bytes += node.length;
+    }
+    if (bytes > maxDocumentBytes) throw new RangeError("Canonical JSON document exceeds 1 MiB");
+  }
+  // The public serializer counts the root value as the first level.
+  measure(root, 1);
+  const value = Object.freeze({ text: raw }) as JSONDocument;
+  documentSources.set(value, raw);
+  return value;
+}
+
+export function jsonDocument(text: string): JSONDocument {
+  if (typeof text !== "string") throw new TypeError("Expected JSON source text");
+  if (text.length > maxDocumentBytes || utf8.encode(text).length > maxDocumentBytes) throw new RangeError("JSON document exceeds 1 MiB");
+  boundContainers(text, 64);
+  const errors: ParseError[] = [];
+  const node = parseTree(text, errors, { disallowComments: true, allowTrailingComma: false });
+  if (!node || errors.length) throw new TypeError("Expected one JSON value");
+  return documentFromNode(node, text);
 }
 
 const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -1320,6 +2247,9 @@ function validDateTime(value: string, response: boolean) {
 function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, path: string, response = false) {
   if (/[\uD800-\uDFFF]/u.test(value)) return wireError(path, "Unicode scalar values");
   if (schema.format === "date" && !validDate(value)) return wireError(path, "a Gregorian date");
+  if (schema.format === "uuid" && (value.length !== 36 || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value))) {
+    return wireError(path, "a lowercase hyphenated UUID");
+  }
   if (schema.format === "date-time" && !validDateTime(value, response)) {
     return wireError(path, response ? "a UTC instant with six fractional digits" : "a DateTime with an explicit offset in range");
   }
@@ -1327,6 +2257,17 @@ function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, 
     return wireError(path, "a normalized microsecond clock");
   }
   if (schema.enum && !schema.enum.includes(value)) return wireError(path, "a declared string value");
+  if (schema.binaryBytes !== undefined) {
+    const pad = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+    if (value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length / 4 * 3 - pad > schema.binaryBytes) {
+      return wireError(path, "standard padded base64 within the decoded byte limit");
+    }
+    if (response && pad) {
+      const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+      const last = alphabet.indexOf(value[value.length - pad - 1]!);
+      if (last < 0 || (last & (pad === 2 ? 15 : 3)) !== 0) return wireError(path, "canonical base64 pad bits");
+    }
+  }
   if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) return wireError(path, "the declared string pattern");
   if (schema.minLength !== undefined || schema.maxLength !== undefined) {
     const length = Array.from(value).length;
@@ -1351,11 +2292,12 @@ function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, 
   return value;
 }
 
-type Bounds = { minimum?: string; maximum?: string };
+type Bounds = { minimum?: string; maximum?: string; enum?: string[] };
 
 function checkInt64(n: bigint, bounds: Bounds, path: string) {
   if (n < minimumInt64 || n > maximumInt64 || (bounds.minimum !== undefined && n < BigInt(bounds.minimum)) ||
       (bounds.maximum !== undefined && n > BigInt(bounds.maximum))) return wireError(path, "the declared int64 range");
+  if (bounds.enum && !bounds.enum.includes(String(n))) return wireError(path, "a declared int64 choice");
   return n;
 }
 
@@ -1371,6 +2313,9 @@ function decodeValue(node: JSONNode, schema: Shape, models: ClientContract["mode
       return decodeValue(node, models[schema.name]!, models, text, path);
     case "nullable":
       return node.type === "null" ? null : decodeValue(node, schema.item, models, text, path);
+    case "json":
+      if (node.type === "null") return schema.allowNull ? null : wireError(path, "a non-null JSON document");
+      return documentFromNode(node, text);
     case "null":
       return node.type === "null" ? null : wireError(path, "null");
     case "boolean":
@@ -1470,6 +2415,11 @@ function encodeBody(value: unknown, schema: Shape, models: ClientContract["model
         return write(item, models[field.name]!, path);
       case "nullable":
         return item === null ? append("null") : write(item, field.item, path);
+      case "json": {
+        const raw = item === null ? "null" : item && typeof item === "object" ? documentSources.get(item) : undefined;
+        if (raw === undefined || (raw === "null" && !field.allowNull)) return wireError(path, "a validated JSON document");
+        return append(raw);
+      }
       case "null":
         return item === null ? append("null") : wireError(path, "null");
       case "boolean":
@@ -1595,6 +2545,7 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
     throw new TypeError("Undeclared API response for " + operation + " (" + response.status + ")");
   }
   const text = await readText(response, maximum);
+  if (declared.maxContainers !== undefined) boundContainers(text, declared.maxContainers);
   const errors: ParseError[] = [];
   const node = declared.media === "application/json"
     ? parseTree(text, errors, { disallowComments: true, allowTrailingComma: false })
@@ -1603,7 +2554,7 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
   return { status: response.status, headers: response.headers, body: decodeValue(node, declared.body, contract.models, text, "response") };
 }
 
-const routes: ClientContract = JSON.parse("{\"operations\":{\"helpdesk:label-list\":{\"path\":\"/api/labels/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"limit\":{\"kind\":\"int64\",\"required\":false},\"offset\":{\"kind\":\"int64\",\"required\":false},\"search\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelList\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-create\":{\"path\":\"/api/labels/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-ensure\":{\"path\":\"/api/labels/ensure/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelCreate\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelEnsureResult\"}},\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelEnsureResult\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-usage\":{\"path\":\"/api/labels/usage/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"usage\":{\"kind\":\"string\",\"required\":false},\"factor\":{\"kind\":\"string\",\"required\":false},\"delta\":{\"kind\":\"string\",\"required\":false},\"elapsed_factor\":{\"kind\":\"string\",\"required\":false},\"elapsed_divisor\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelUsage\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-delete\":{\"path\":\"/api/labels/{id}/\",\"method\":\"delete\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"responses\":{\"204\":{\"media\":null},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-detail\":{\"path\":\"/api/labels/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-patch\":{\"path\":\"/api/labels/{id}/\",\"method\":\"patch\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelPatch\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-update\":{\"path\":\"/api/labels/{id}/\",\"method\":\"put\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelUpdate\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:deadline-calendar\":{\"path\":\"/api/tickets/deadline-calendar/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"as_of\":{\"kind\":\"string\",\"required\":true},\"period\":{\"kind\":\"string\",\"required\":false},\"time_zone\":{\"kind\":\"string\",\"required\":false},\"from_date\":{\"kind\":\"string\",\"required\":false},\"until_date\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"DeadlineCalendar\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:deadline-preview\":{\"path\":\"/api/tickets/deadline-preview/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"as_of\":{\"kind\":\"string\",\"required\":true},\"shift\":{\"kind\":\"string\",\"required\":false},\"min_remaining\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"DeadlinePreview\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:service-preview\":{\"path\":\"/api/tickets/service-preview/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"shift\":{\"kind\":\"string\",\"required\":false},\"min_start\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"ServicePreview\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-summary\":{\"path\":\"/api/tickets/summary/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"min_open\":{\"kind\":\"int64\",\"required\":false},\"min_open_basis_points\":{\"kind\":\"int64\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"TicketSummary\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}}},\"models\":{\"Label\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"name\":{\"kind\":\"string\",\"maxLength\":64},\"category\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}},\"required\":[\"id\",\"name\",\"category\"]},\"LabelList\":{\"kind\":\"object\",\"fields\":{\"items\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Label\"},\"minItems\":0,\"maxItems\":100},\"count\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"limit\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"100\"},\"offset\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"2147483647\"}},\"required\":[\"items\",\"count\",\"limit\",\"offset\"]},\"GoDjAPIError\":{\"kind\":\"object\",\"fields\":{\"code\":{\"kind\":\"string\"},\"errors\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"field\":{\"kind\":\"string\"},\"code\":{\"kind\":\"string\"},\"params\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"key\":{\"kind\":\"string\"},\"value\":{\"kind\":\"string\"}},\"required\":[\"key\",\"value\"]}}},\"required\":[\"field\",\"code\",\"params\"]}}},\"required\":[\"code\",\"errors\"]},\"LabelCreate\":{\"kind\":\"object\",\"fields\":{\"name\":{\"kind\":\"string\"}},\"required\":[\"name\"]},\"LabelEnsureResult\":{\"kind\":\"object\",\"fields\":{\"label\":{\"kind\":\"ref\",\"name\":\"Label\"},\"created\":{\"kind\":\"boolean\"}},\"required\":[\"label\",\"created\"]},\"CategorySummary\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"name\":{\"kind\":\"string\"}},\"required\":[\"id\",\"name\"]},\"LabelUsage\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"previous_page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50000\"},\"next_page\":{\"kind\":\"int64\",\"minimum\":\"2\",\"maximum\":\"50001\"},\"usage\":{\"kind\":\"string\"},\"factor\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"delta\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"elapsed_factor\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"elapsed_divisor\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"total_labels\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"name\":{\"kind\":\"string\"},\"total\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"closed\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"expected_cost_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}}},\"adjusted_cost_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}}},\"effort_average\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"elapsed_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"adjusted_elapsed_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"id\",\"name\",\"total\",\"open\",\"closed\",\"expected_cost_total\",\"adjusted_cost_total\",\"effort_average\",\"elapsed_total\",\"adjusted_elapsed_total\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"usage\",\"factor\",\"delta\",\"elapsed_factor\",\"elapsed_divisor\",\"total_labels\",\"results\"]},\"LabelPatch\":{\"kind\":\"object\",\"fields\":{\"name\":{\"kind\":\"string\"}},\"required\":[]},\"LabelUpdate\":{\"kind\":\"object\",\"fields\":{\"name\":{\"kind\":\"string\"}},\"required\":[\"name\"]},\"DeadlineCalendar\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"as_of\":{\"kind\":\"string\",\"format\":\"date-time\"},\"period\":{\"kind\":\"string\",\"enum\":[\"day\",\"week\",\"month\",\"quarter\",\"year\"]},\"time_zone\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":32,\"x-godj-max-bytes\":32,\"enum\":[\"Africa/Abidjan\",\"Africa/Accra\",\"Africa/Addis_Ababa\",\"Africa/Algiers\",\"Africa/Asmara\",\"Africa/Asmera\",\"Africa/Bamako\",\"Africa/Bangui\",\"Africa/Banjul\",\"Africa/Bissau\",\"Africa/Blantyre\",\"Africa/Brazzaville\",\"Africa/Bujumbura\",\"Africa/Cairo\",\"Africa/Casablanca\",\"Africa/Ceuta\",\"Africa/Conakry\",\"Africa/Dakar\",\"Africa/Dar_es_Salaam\",\"Africa/Djibouti\",\"Africa/Douala\",\"Africa/El_Aaiun\",\"Africa/Freetown\",\"Africa/Gaborone\",\"Africa/Harare\",\"Africa/Johannesburg\",\"Africa/Juba\",\"Africa/Kampala\",\"Africa/Khartoum\",\"Africa/Kigali\",\"Africa/Kinshasa\",\"Africa/Lagos\",\"Africa/Libreville\",\"Africa/Lome\",\"Africa/Luanda\",\"Africa/Lubumbashi\",\"Africa/Lusaka\",\"Africa/Malabo\",\"Africa/Maputo\",\"Africa/Maseru\",\"Africa/Mbabane\",\"Africa/Mogadishu\",\"Africa/Monrovia\",\"Africa/Nairobi\",\"Africa/Ndjamena\",\"Africa/Niamey\",\"Africa/Nouakchott\",\"Africa/Ouagadougou\",\"Africa/Porto-Novo\",\"Africa/Sao_Tome\",\"Africa/Timbuktu\",\"Africa/Tripoli\",\"Africa/Tunis\",\"Africa/Windhoek\",\"America/Adak\",\"America/Anchorage\",\"America/Anguilla\",\"America/Antigua\",\"America/Araguaina\",\"America/Argentina/Buenos_Aires\",\"America/Argentina/Catamarca\",\"America/Argentina/ComodRivadavia\",\"America/Argentina/Cordoba\",\"America/Argentina/Jujuy\",\"America/Argentina/La_Rioja\",\"America/Argentina/Mendoza\",\"America/Argentina/Rio_Gallegos\",\"America/Argentina/Salta\",\"America/Argentina/San_Juan\",\"America/Argentina/San_Luis\",\"America/Argentina/Tucuman\",\"America/Argentina/Ushuaia\",\"America/Aruba\",\"America/Asuncion\",\"America/Atikokan\",\"America/Atka\",\"America/Bahia\",\"America/Bahia_Banderas\",\"America/Barbados\",\"America/Belem\",\"America/Belize\",\"America/Blanc-Sablon\",\"America/Boa_Vista\",\"America/Bogota\",\"America/Boise\",\"America/Buenos_Aires\",\"America/Cambridge_Bay\",\"America/Campo_Grande\",\"America/Cancun\",\"America/Caracas\",\"America/Catamarca\",\"America/Cayenne\",\"America/Cayman\",\"America/Chicago\",\"America/Chihuahua\",\"America/Ciudad_Juarez\",\"America/Coral_Harbour\",\"America/Cordoba\",\"America/Costa_Rica\",\"America/Coyhaique\",\"America/Creston\",\"America/Cuiaba\",\"America/Curacao\",\"America/Danmarkshavn\",\"America/Dawson\",\"America/Dawson_Creek\",\"America/Denver\",\"America/Detroit\",\"America/Dominica\",\"America/Edmonton\",\"America/Eirunepe\",\"America/El_Salvador\",\"America/Ensenada\",\"America/Fort_Nelson\",\"America/Fort_Wayne\",\"America/Fortaleza\",\"America/Glace_Bay\",\"America/Godthab\",\"America/Goose_Bay\",\"America/Grand_Turk\",\"America/Grenada\",\"America/Guadeloupe\",\"America/Guatemala\",\"America/Guayaquil\",\"America/Guyana\",\"America/Halifax\",\"America/Havana\",\"America/Hermosillo\",\"America/Indiana/Indianapolis\",\"America/Indiana/Knox\",\"America/Indiana/Marengo\",\"America/Indiana/Petersburg\",\"America/Indiana/Tell_City\",\"America/Indiana/Vevay\",\"America/Indiana/Vincennes\",\"America/Indiana/Winamac\",\"America/Indianapolis\",\"America/Inuvik\",\"America/Iqaluit\",\"America/Jamaica\",\"America/Jujuy\",\"America/Juneau\",\"America/Kentucky/Louisville\",\"America/Kentucky/Monticello\",\"America/Knox_IN\",\"America/Kralendijk\",\"America/La_Paz\",\"America/Lima\",\"America/Los_Angeles\",\"America/Louisville\",\"America/Lower_Princes\",\"America/Maceio\",\"America/Managua\",\"America/Manaus\",\"America/Marigot\",\"America/Martinique\",\"America/Matamoros\",\"America/Mazatlan\",\"America/Mendoza\",\"America/Menominee\",\"America/Merida\",\"America/Metlakatla\",\"America/Mexico_City\",\"America/Miquelon\",\"America/Moncton\",\"America/Monterrey\",\"America/Montevideo\",\"America/Montreal\",\"America/Montserrat\",\"America/Nassau\",\"America/New_York\",\"America/Nipigon\",\"America/Nome\",\"America/Noronha\",\"America/North_Dakota/Beulah\",\"America/North_Dakota/Center\",\"America/North_Dakota/New_Salem\",\"America/Nuuk\",\"America/Ojinaga\",\"America/Panama\",\"America/Pangnirtung\",\"America/Paramaribo\",\"America/Phoenix\",\"America/Port-au-Prince\",\"America/Port_of_Spain\",\"America/Porto_Acre\",\"America/Porto_Velho\",\"America/Puerto_Rico\",\"America/Punta_Arenas\",\"America/Rainy_River\",\"America/Rankin_Inlet\",\"America/Recife\",\"America/Regina\",\"America/Resolute\",\"America/Rio_Branco\",\"America/Rosario\",\"America/Santa_Isabel\",\"America/Santarem\",\"America/Santiago\",\"America/Santo_Domingo\",\"America/Sao_Paulo\",\"America/Scoresbysund\",\"America/Shiprock\",\"America/Sitka\",\"America/St_Barthelemy\",\"America/St_Johns\",\"America/St_Kitts\",\"America/St_Lucia\",\"America/St_Thomas\",\"America/St_Vincent\",\"America/Swift_Current\",\"America/Tegucigalpa\",\"America/Thule\",\"America/Thunder_Bay\",\"America/Tijuana\",\"America/Toronto\",\"America/Tortola\",\"America/Vancouver\",\"America/Virgin\",\"America/Whitehorse\",\"America/Winnipeg\",\"America/Yakutat\",\"America/Yellowknife\",\"Antarctica/Casey\",\"Antarctica/Davis\",\"Antarctica/DumontDUrville\",\"Antarctica/Macquarie\",\"Antarctica/Mawson\",\"Antarctica/McMurdo\",\"Antarctica/Palmer\",\"Antarctica/Rothera\",\"Antarctica/South_Pole\",\"Antarctica/Syowa\",\"Antarctica/Troll\",\"Antarctica/Vostok\",\"Arctic/Longyearbyen\",\"Asia/Aden\",\"Asia/Almaty\",\"Asia/Amman\",\"Asia/Anadyr\",\"Asia/Aqtau\",\"Asia/Aqtobe\",\"Asia/Ashgabat\",\"Asia/Ashkhabad\",\"Asia/Atyrau\",\"Asia/Baghdad\",\"Asia/Bahrain\",\"Asia/Baku\",\"Asia/Bangkok\",\"Asia/Barnaul\",\"Asia/Beirut\",\"Asia/Bishkek\",\"Asia/Brunei\",\"Asia/Calcutta\",\"Asia/Chita\",\"Asia/Choibalsan\",\"Asia/Chongqing\",\"Asia/Chungking\",\"Asia/Colombo\",\"Asia/Dacca\",\"Asia/Damascus\",\"Asia/Dhaka\",\"Asia/Dili\",\"Asia/Dubai\",\"Asia/Dushanbe\",\"Asia/Famagusta\",\"Asia/Gaza\",\"Asia/Harbin\",\"Asia/Hebron\",\"Asia/Ho_Chi_Minh\",\"Asia/Hong_Kong\",\"Asia/Hovd\",\"Asia/Irkutsk\",\"Asia/Istanbul\",\"Asia/Jakarta\",\"Asia/Jayapura\",\"Asia/Jerusalem\",\"Asia/Kabul\",\"Asia/Kamchatka\",\"Asia/Karachi\",\"Asia/Kashgar\",\"Asia/Kathmandu\",\"Asia/Katmandu\",\"Asia/Khandyga\",\"Asia/Kolkata\",\"Asia/Krasnoyarsk\",\"Asia/Kuala_Lumpur\",\"Asia/Kuching\",\"Asia/Kuwait\",\"Asia/Macao\",\"Asia/Macau\",\"Asia/Magadan\",\"Asia/Makassar\",\"Asia/Manila\",\"Asia/Muscat\",\"Asia/Nicosia\",\"Asia/Novokuznetsk\",\"Asia/Novosibirsk\",\"Asia/Omsk\",\"Asia/Oral\",\"Asia/Phnom_Penh\",\"Asia/Pontianak\",\"Asia/Pyongyang\",\"Asia/Qatar\",\"Asia/Qostanay\",\"Asia/Qyzylorda\",\"Asia/Rangoon\",\"Asia/Riyadh\",\"Asia/Saigon\",\"Asia/Sakhalin\",\"Asia/Samarkand\",\"Asia/Seoul\",\"Asia/Shanghai\",\"Asia/Singapore\",\"Asia/Srednekolymsk\",\"Asia/Taipei\",\"Asia/Tashkent\",\"Asia/Tbilisi\",\"Asia/Tehran\",\"Asia/Tel_Aviv\",\"Asia/Thimbu\",\"Asia/Thimphu\",\"Asia/Tokyo\",\"Asia/Tomsk\",\"Asia/Ujung_Pandang\",\"Asia/Ulaanbaatar\",\"Asia/Ulan_Bator\",\"Asia/Urumqi\",\"Asia/Ust-Nera\",\"Asia/Vientiane\",\"Asia/Vladivostok\",\"Asia/Yakutsk\",\"Asia/Yangon\",\"Asia/Yekaterinburg\",\"Asia/Yerevan\",\"Atlantic/Azores\",\"Atlantic/Bermuda\",\"Atlantic/Canary\",\"Atlantic/Cape_Verde\",\"Atlantic/Faeroe\",\"Atlantic/Faroe\",\"Atlantic/Jan_Mayen\",\"Atlantic/Madeira\",\"Atlantic/Reykjavik\",\"Atlantic/South_Georgia\",\"Atlantic/St_Helena\",\"Atlantic/Stanley\",\"Australia/ACT\",\"Australia/Adelaide\",\"Australia/Brisbane\",\"Australia/Broken_Hill\",\"Australia/Canberra\",\"Australia/Currie\",\"Australia/Darwin\",\"Australia/Eucla\",\"Australia/Hobart\",\"Australia/LHI\",\"Australia/Lindeman\",\"Australia/Lord_Howe\",\"Australia/Melbourne\",\"Australia/NSW\",\"Australia/North\",\"Australia/Perth\",\"Australia/Queensland\",\"Australia/South\",\"Australia/Sydney\",\"Australia/Tasmania\",\"Australia/Victoria\",\"Australia/West\",\"Australia/Yancowinna\",\"Brazil/Acre\",\"Brazil/DeNoronha\",\"Brazil/East\",\"Brazil/West\",\"CET\",\"CST6CDT\",\"Canada/Atlantic\",\"Canada/Central\",\"Canada/Eastern\",\"Canada/Mountain\",\"Canada/Newfoundland\",\"Canada/Pacific\",\"Canada/Saskatchewan\",\"Canada/Yukon\",\"Chile/Continental\",\"Chile/EasterIsland\",\"Cuba\",\"EET\",\"EST\",\"EST5EDT\",\"Egypt\",\"Eire\",\"Etc/GMT\",\"Etc/GMT+0\",\"Etc/GMT+1\",\"Etc/GMT+10\",\"Etc/GMT+11\",\"Etc/GMT+12\",\"Etc/GMT+2\",\"Etc/GMT+3\",\"Etc/GMT+4\",\"Etc/GMT+5\",\"Etc/GMT+6\",\"Etc/GMT+7\",\"Etc/GMT+8\",\"Etc/GMT+9\",\"Etc/GMT-0\",\"Etc/GMT-1\",\"Etc/GMT-10\",\"Etc/GMT-11\",\"Etc/GMT-12\",\"Etc/GMT-13\",\"Etc/GMT-14\",\"Etc/GMT-2\",\"Etc/GMT-3\",\"Etc/GMT-4\",\"Etc/GMT-5\",\"Etc/GMT-6\",\"Etc/GMT-7\",\"Etc/GMT-8\",\"Etc/GMT-9\",\"Etc/GMT0\",\"Etc/Greenwich\",\"Etc/UCT\",\"Etc/UTC\",\"Etc/Universal\",\"Etc/Zulu\",\"Europe/Amsterdam\",\"Europe/Andorra\",\"Europe/Astrakhan\",\"Europe/Athens\",\"Europe/Belfast\",\"Europe/Belgrade\",\"Europe/Berlin\",\"Europe/Bratislava\",\"Europe/Brussels\",\"Europe/Bucharest\",\"Europe/Budapest\",\"Europe/Busingen\",\"Europe/Chisinau\",\"Europe/Copenhagen\",\"Europe/Dublin\",\"Europe/Gibraltar\",\"Europe/Guernsey\",\"Europe/Helsinki\",\"Europe/Isle_of_Man\",\"Europe/Istanbul\",\"Europe/Jersey\",\"Europe/Kaliningrad\",\"Europe/Kiev\",\"Europe/Kirov\",\"Europe/Kyiv\",\"Europe/Lisbon\",\"Europe/Ljubljana\",\"Europe/London\",\"Europe/Luxembourg\",\"Europe/Madrid\",\"Europe/Malta\",\"Europe/Mariehamn\",\"Europe/Minsk\",\"Europe/Monaco\",\"Europe/Moscow\",\"Europe/Nicosia\",\"Europe/Oslo\",\"Europe/Paris\",\"Europe/Podgorica\",\"Europe/Prague\",\"Europe/Riga\",\"Europe/Rome\",\"Europe/Samara\",\"Europe/San_Marino\",\"Europe/Sarajevo\",\"Europe/Saratov\",\"Europe/Simferopol\",\"Europe/Skopje\",\"Europe/Sofia\",\"Europe/Stockholm\",\"Europe/Tallinn\",\"Europe/Tirane\",\"Europe/Tiraspol\",\"Europe/Ulyanovsk\",\"Europe/Uzhgorod\",\"Europe/Vaduz\",\"Europe/Vatican\",\"Europe/Vienna\",\"Europe/Vilnius\",\"Europe/Volgograd\",\"Europe/Warsaw\",\"Europe/Zagreb\",\"Europe/Zaporozhye\",\"Europe/Zurich\",\"Factory\",\"GB\",\"GB-Eire\",\"GMT\",\"GMT+0\",\"GMT-0\",\"GMT0\",\"Greenwich\",\"HST\",\"Hongkong\",\"Iceland\",\"Indian/Antananarivo\",\"Indian/Chagos\",\"Indian/Christmas\",\"Indian/Cocos\",\"Indian/Comoro\",\"Indian/Kerguelen\",\"Indian/Mahe\",\"Indian/Maldives\",\"Indian/Mauritius\",\"Indian/Mayotte\",\"Indian/Reunion\",\"Iran\",\"Israel\",\"Jamaica\",\"Japan\",\"Kwajalein\",\"Libya\",\"MET\",\"MST\",\"MST7MDT\",\"Mexico/BajaNorte\",\"Mexico/BajaSur\",\"Mexico/General\",\"NZ\",\"NZ-CHAT\",\"Navajo\",\"PRC\",\"PST8PDT\",\"Pacific/Apia\",\"Pacific/Auckland\",\"Pacific/Bougainville\",\"Pacific/Chatham\",\"Pacific/Chuuk\",\"Pacific/Easter\",\"Pacific/Efate\",\"Pacific/Enderbury\",\"Pacific/Fakaofo\",\"Pacific/Fiji\",\"Pacific/Funafuti\",\"Pacific/Galapagos\",\"Pacific/Gambier\",\"Pacific/Guadalcanal\",\"Pacific/Guam\",\"Pacific/Honolulu\",\"Pacific/Johnston\",\"Pacific/Kanton\",\"Pacific/Kiritimati\",\"Pacific/Kosrae\",\"Pacific/Kwajalein\",\"Pacific/Majuro\",\"Pacific/Marquesas\",\"Pacific/Midway\",\"Pacific/Nauru\",\"Pacific/Niue\",\"Pacific/Norfolk\",\"Pacific/Noumea\",\"Pacific/Pago_Pago\",\"Pacific/Palau\",\"Pacific/Pitcairn\",\"Pacific/Pohnpei\",\"Pacific/Ponape\",\"Pacific/Port_Moresby\",\"Pacific/Rarotonga\",\"Pacific/Saipan\",\"Pacific/Samoa\",\"Pacific/Tahiti\",\"Pacific/Tarawa\",\"Pacific/Tongatapu\",\"Pacific/Truk\",\"Pacific/Wake\",\"Pacific/Wallis\",\"Pacific/Yap\",\"Poland\",\"Portugal\",\"ROC\",\"ROK\",\"Singapore\",\"Turkey\",\"UCT\",\"US/Alaska\",\"US/Aleutian\",\"US/Arizona\",\"US/Central\",\"US/East-Indiana\",\"US/Eastern\",\"US/Hawaii\",\"US/Indiana-Starke\",\"US/Michigan\",\"US/Mountain\",\"US/Pacific\",\"US/Samoa\",\"UTC\",\"Universal\",\"W-SU\",\"WET\",\"Zulu\"],\"noNul\":true},\"from_date\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"until_date\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"total_groups\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"period_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"total\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"overdue\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"first_due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"last_due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}}},\"required\":[\"period_start\",\"total\",\"open\",\"overdue\",\"first_due_at\",\"last_due_at\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"as_of\",\"period\",\"time_zone\",\"from_date\",\"until_date\",\"total_groups\",\"results\"]},\"DeadlinePreview\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"as_of\":{\"kind\":\"string\",\"format\":\"date-time\"},\"shift\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true},\"min_remaining\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"total_tickets\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"subject\":{\"kind\":\"string\"},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"adjusted_due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"remaining\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"id\",\"subject\",\"due_at\",\"adjusted_due_at\",\"remaining\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"as_of\",\"shift\",\"min_remaining\",\"total_tickets\",\"results\"]},\"ServicePreview\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"shift\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true},\"min_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"total_tickets\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"subject\":{\"kind\":\"string\"},\"service_on\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"service_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":15,\"format\":\"clock\",\"pattern\":\"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\"}},\"elapsed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"service_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"adjusted_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"finish_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"deadline_slack\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"id\",\"subject\",\"service_on\",\"service_at\",\"elapsed\",\"due_at\",\"service_start\",\"adjusted_start\",\"finish_at\",\"deadline_slack\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"shift\",\"min_start\",\"total_tickets\",\"results\"]},\"TicketSummary\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"min_open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"min_open_basis_points\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"10000\"},\"total_groups\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"priority\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}},\"priority_label\":{\"kind\":\"string\"},\"raise_to_priority\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"raise_to_label\":{\"kind\":\"string\"},\"would_change\":{\"kind\":\"boolean\"},\"total\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"closed\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"open_basis_points\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"10000\"},\"expected_cost_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}}},\"effort_average\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"elapsed_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"priority\",\"priority_label\",\"raise_to_priority\",\"raise_to_label\",\"would_change\",\"total\",\"open\",\"closed\",\"open_basis_points\",\"expected_cost_total\",\"effort_average\",\"elapsed_total\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"min_open\",\"min_open_basis_points\",\"total_groups\",\"results\"]}}}");
+const routes: ClientContract = JSON.parse("{\"operations\":{\"helpdesk:label-list\":{\"path\":\"/api/labels/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"limit\":{\"kind\":\"int64\",\"required\":false},\"offset\":{\"kind\":\"int64\",\"required\":false},\"search\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelList\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-create\":{\"path\":\"/api/labels/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-ensure\":{\"path\":\"/api/labels/ensure/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelCreate\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelEnsureResult\"}},\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelEnsureResult\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-usage\":{\"path\":\"/api/labels/usage/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"usage\":{\"kind\":\"string\",\"required\":false},\"factor\":{\"kind\":\"string\",\"required\":false},\"delta\":{\"kind\":\"string\",\"required\":false},\"elapsed_factor\":{\"kind\":\"string\",\"required\":false},\"elapsed_divisor\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"LabelUsage\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-delete\":{\"path\":\"/api/labels/{id}/\",\"method\":\"delete\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"responses\":{\"204\":{\"media\":null},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-detail\":{\"path\":\"/api/labels/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-patch\":{\"path\":\"/api/labels/{id}/\",\"method\":\"patch\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelPatch\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:label-update\":{\"path\":\"/api/labels/{id}/\",\"method\":\"put\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"LabelUpdate\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Label\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-list\":{\"path\":\"/api/tickets/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"source\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Ticket\"}},\"maxContainers\":66},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-create\":{\"path\":\"/api/tickets/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"TicketCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Ticket\"},\"maxContainers\":65},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-bulk-update\":{\"path\":\"/api/tickets/bulk/\",\"method\":\"patch\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"TicketBulkPatch\"},\"minItems\":1,\"maxItems\":40}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Ticket\"},\"minItems\":1,\"maxItems\":40},\"maxContainers\":66},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-bulk-create\":{\"path\":\"/api/tickets/bulk/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"TicketCreate\"},\"minItems\":1,\"maxItems\":40}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Ticket\"},\"minItems\":1,\"maxItems\":40},\"maxContainers\":66},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:deadline-calendar\":{\"path\":\"/api/tickets/deadline-calendar/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"as_of\":{\"kind\":\"string\",\"required\":true},\"period\":{\"kind\":\"string\",\"required\":false},\"time_zone\":{\"kind\":\"string\",\"required\":false},\"from_date\":{\"kind\":\"string\",\"required\":false},\"until_date\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"DeadlineCalendar\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:deadline-preview\":{\"path\":\"/api/tickets/deadline-preview/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"as_of\":{\"kind\":\"string\",\"required\":true},\"shift\":{\"kind\":\"string\",\"required\":false},\"min_remaining\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"DeadlinePreview\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-raise-priority\":{\"path\":\"/api/tickets/raise-priority/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"TicketPriorityRaise\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Ticket\"},\"minItems\":1,\"maxItems\":40},\"maxContainers\":66},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:service-preview\":{\"path\":\"/api/tickets/service-preview/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"shift\":{\"kind\":\"string\",\"required\":false},\"min_start\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"ServicePreview\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-summary\":{\"path\":\"/api/tickets/summary/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"p\":{\"kind\":\"int64\",\"required\":false},\"min_open\":{\"kind\":\"int64\",\"required\":false},\"min_open_basis_points\":{\"kind\":\"int64\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"TicketSummary\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-delete\":{\"path\":\"/api/tickets/{id}/\",\"method\":\"delete\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"responses\":{\"204\":{\"media\":null},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-detail\":{\"path\":\"/api/tickets/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"TicketDetail\"},\"maxContainers\":66},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-patch\":{\"path\":\"/api/tickets/{id}/\",\"method\":\"patch\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"TicketPatch\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Ticket\"},\"maxContainers\":65},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"helpdesk:ticket-update\":{\"path\":\"/api/tickets/{id}/\",\"method\":\"put\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"TicketUpdate\"}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Ticket\"},\"maxContainers\":65},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}}},\"models\":{\"Label\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"name\":{\"kind\":\"string\",\"maxLength\":64},\"category\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}},\"required\":[\"id\",\"name\",\"category\"]},\"LabelList\":{\"kind\":\"object\",\"fields\":{\"items\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Label\"},\"minItems\":0,\"maxItems\":100},\"count\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"limit\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"100\"},\"offset\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"2147483647\"}},\"required\":[\"items\",\"count\",\"limit\",\"offset\"]},\"GoDjAPIError\":{\"kind\":\"object\",\"fields\":{\"code\":{\"kind\":\"string\"},\"errors\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"field\":{\"kind\":\"string\"},\"code\":{\"kind\":\"string\"},\"params\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"key\":{\"kind\":\"string\"},\"value\":{\"kind\":\"string\"}},\"required\":[\"key\",\"value\"]}}},\"required\":[\"field\",\"code\",\"params\"]}}},\"required\":[\"code\",\"errors\"]},\"LabelCreate\":{\"kind\":\"object\",\"fields\":{\"name\":{\"kind\":\"string\"}},\"required\":[\"name\"]},\"LabelEnsureResult\":{\"kind\":\"object\",\"fields\":{\"label\":{\"kind\":\"ref\",\"name\":\"Label\"},\"created\":{\"kind\":\"boolean\"}},\"required\":[\"label\",\"created\"]},\"CategorySummary\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"name\":{\"kind\":\"string\"}},\"required\":[\"id\",\"name\"]},\"LabelUsage\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"previous_page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50000\"},\"next_page\":{\"kind\":\"int64\",\"minimum\":\"2\",\"maximum\":\"50001\"},\"usage\":{\"kind\":\"string\"},\"factor\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"delta\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"elapsed_factor\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"elapsed_divisor\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}},\"total_labels\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"name\":{\"kind\":\"string\"},\"total\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"closed\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"expected_cost_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}}},\"adjusted_cost_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}}},\"effort_average\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"elapsed_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"adjusted_elapsed_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"id\",\"name\",\"total\",\"open\",\"closed\",\"expected_cost_total\",\"adjusted_cost_total\",\"effort_average\",\"elapsed_total\",\"adjusted_elapsed_total\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"usage\",\"factor\",\"delta\",\"elapsed_factor\",\"elapsed_divisor\",\"total_labels\",\"results\"]},\"LabelPatch\":{\"kind\":\"object\",\"fields\":{\"name\":{\"kind\":\"string\"}},\"required\":[]},\"LabelUpdate\":{\"kind\":\"object\",\"fields\":{\"name\":{\"kind\":\"string\"}},\"required\":[\"name\"]},\"Ticket\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"subject\":{\"kind\":\"string\",\"maxLength\":120},\"details\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":400}},\"closed\":{\"kind\":\"boolean\"},\"category\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"priority\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}},\"resolution\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"reviewed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"boolean\"}},\"service_on\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"service_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":15,\"format\":\"clock\",\"pattern\":\"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\"}},\"elapsed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"effort\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"expected_cost\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":4,\"maxLength\":16,\"pattern\":\"^-?(0|[1-9][0-9]{0,11})\\\\.[0-9]{2}$\"}},\"external_reference\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":36,\"maxLength\":36,\"format\":\"uuid\",\"pattern\":\"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\"}},\"external_payload\":{\"kind\":\"json\",\"allowNull\":true},\"external_payload_digest\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":1398104,\"binaryBytes\":1048576}},\"external_url\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":200}},\"labels\":{\"kind\":\"array\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}}},\"required\":[\"id\",\"subject\",\"details\",\"closed\",\"category\",\"priority\",\"resolution\",\"due_at\",\"reviewed\",\"service_on\",\"service_at\",\"elapsed\",\"effort\",\"expected_cost\",\"external_reference\",\"external_payload\",\"external_payload_digest\",\"external_url\",\"labels\"]},\"TicketCreate\":{\"kind\":\"object\",\"fields\":{\"subject\":{\"kind\":\"string\"},\"details\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"closed\":{\"kind\":\"boolean\"},\"priority\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\",\"enum\":[\"1\",\"0\",\"-1\"]}},\"resolution\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"reviewed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"boolean\"}},\"service_on\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"service_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":15,\"format\":\"clock\",\"pattern\":\"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\"}},\"elapsed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"effort\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"expected_cost\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":4,\"maxLength\":16,\"pattern\":\"^-?(0|[1-9][0-9]{0,11})\\\\.[0-9]{2}$\"}},\"external_reference\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":36,\"maxLength\":36,\"format\":\"uuid\",\"pattern\":\"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\"}},\"external_payload\":{\"kind\":\"json\",\"allowNull\":true},\"external_url\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"labels\":{\"kind\":\"array\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}}},\"required\":[\"subject\"]},\"TicketBulkPatch\":{\"kind\":\"object\",\"fields\":{\"subject\":{\"kind\":\"string\"},\"details\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"closed\":{\"kind\":\"boolean\"},\"priority\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\",\"enum\":[\"1\",\"0\",\"-1\"]}},\"resolution\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"reviewed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"boolean\"}},\"service_on\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"service_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":15,\"format\":\"clock\",\"pattern\":\"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\"}},\"elapsed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"effort\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"expected_cost\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":4,\"maxLength\":16,\"pattern\":\"^-?(0|[1-9][0-9]{0,11})\\\\.[0-9]{2}$\"}},\"external_reference\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":36,\"maxLength\":36,\"format\":\"uuid\",\"pattern\":\"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\"}},\"external_payload\":{\"kind\":\"json\",\"allowNull\":true},\"external_url\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"labels\":{\"kind\":\"array\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}},\"id\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"}},\"required\":[\"id\"]},\"DeadlineCalendar\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"as_of\":{\"kind\":\"string\",\"format\":\"date-time\"},\"period\":{\"kind\":\"string\",\"enum\":[\"day\",\"week\",\"month\",\"quarter\",\"year\"]},\"time_zone\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":32,\"x-godj-max-bytes\":32,\"enum\":[\"Africa/Abidjan\",\"Africa/Accra\",\"Africa/Addis_Ababa\",\"Africa/Algiers\",\"Africa/Asmara\",\"Africa/Asmera\",\"Africa/Bamako\",\"Africa/Bangui\",\"Africa/Banjul\",\"Africa/Bissau\",\"Africa/Blantyre\",\"Africa/Brazzaville\",\"Africa/Bujumbura\",\"Africa/Cairo\",\"Africa/Casablanca\",\"Africa/Ceuta\",\"Africa/Conakry\",\"Africa/Dakar\",\"Africa/Dar_es_Salaam\",\"Africa/Djibouti\",\"Africa/Douala\",\"Africa/El_Aaiun\",\"Africa/Freetown\",\"Africa/Gaborone\",\"Africa/Harare\",\"Africa/Johannesburg\",\"Africa/Juba\",\"Africa/Kampala\",\"Africa/Khartoum\",\"Africa/Kigali\",\"Africa/Kinshasa\",\"Africa/Lagos\",\"Africa/Libreville\",\"Africa/Lome\",\"Africa/Luanda\",\"Africa/Lubumbashi\",\"Africa/Lusaka\",\"Africa/Malabo\",\"Africa/Maputo\",\"Africa/Maseru\",\"Africa/Mbabane\",\"Africa/Mogadishu\",\"Africa/Monrovia\",\"Africa/Nairobi\",\"Africa/Ndjamena\",\"Africa/Niamey\",\"Africa/Nouakchott\",\"Africa/Ouagadougou\",\"Africa/Porto-Novo\",\"Africa/Sao_Tome\",\"Africa/Timbuktu\",\"Africa/Tripoli\",\"Africa/Tunis\",\"Africa/Windhoek\",\"America/Adak\",\"America/Anchorage\",\"America/Anguilla\",\"America/Antigua\",\"America/Araguaina\",\"America/Argentina/Buenos_Aires\",\"America/Argentina/Catamarca\",\"America/Argentina/ComodRivadavia\",\"America/Argentina/Cordoba\",\"America/Argentina/Jujuy\",\"America/Argentina/La_Rioja\",\"America/Argentina/Mendoza\",\"America/Argentina/Rio_Gallegos\",\"America/Argentina/Salta\",\"America/Argentina/San_Juan\",\"America/Argentina/San_Luis\",\"America/Argentina/Tucuman\",\"America/Argentina/Ushuaia\",\"America/Aruba\",\"America/Asuncion\",\"America/Atikokan\",\"America/Atka\",\"America/Bahia\",\"America/Bahia_Banderas\",\"America/Barbados\",\"America/Belem\",\"America/Belize\",\"America/Blanc-Sablon\",\"America/Boa_Vista\",\"America/Bogota\",\"America/Boise\",\"America/Buenos_Aires\",\"America/Cambridge_Bay\",\"America/Campo_Grande\",\"America/Cancun\",\"America/Caracas\",\"America/Catamarca\",\"America/Cayenne\",\"America/Cayman\",\"America/Chicago\",\"America/Chihuahua\",\"America/Ciudad_Juarez\",\"America/Coral_Harbour\",\"America/Cordoba\",\"America/Costa_Rica\",\"America/Coyhaique\",\"America/Creston\",\"America/Cuiaba\",\"America/Curacao\",\"America/Danmarkshavn\",\"America/Dawson\",\"America/Dawson_Creek\",\"America/Denver\",\"America/Detroit\",\"America/Dominica\",\"America/Edmonton\",\"America/Eirunepe\",\"America/El_Salvador\",\"America/Ensenada\",\"America/Fort_Nelson\",\"America/Fort_Wayne\",\"America/Fortaleza\",\"America/Glace_Bay\",\"America/Godthab\",\"America/Goose_Bay\",\"America/Grand_Turk\",\"America/Grenada\",\"America/Guadeloupe\",\"America/Guatemala\",\"America/Guayaquil\",\"America/Guyana\",\"America/Halifax\",\"America/Havana\",\"America/Hermosillo\",\"America/Indiana/Indianapolis\",\"America/Indiana/Knox\",\"America/Indiana/Marengo\",\"America/Indiana/Petersburg\",\"America/Indiana/Tell_City\",\"America/Indiana/Vevay\",\"America/Indiana/Vincennes\",\"America/Indiana/Winamac\",\"America/Indianapolis\",\"America/Inuvik\",\"America/Iqaluit\",\"America/Jamaica\",\"America/Jujuy\",\"America/Juneau\",\"America/Kentucky/Louisville\",\"America/Kentucky/Monticello\",\"America/Knox_IN\",\"America/Kralendijk\",\"America/La_Paz\",\"America/Lima\",\"America/Los_Angeles\",\"America/Louisville\",\"America/Lower_Princes\",\"America/Maceio\",\"America/Managua\",\"America/Manaus\",\"America/Marigot\",\"America/Martinique\",\"America/Matamoros\",\"America/Mazatlan\",\"America/Mendoza\",\"America/Menominee\",\"America/Merida\",\"America/Metlakatla\",\"America/Mexico_City\",\"America/Miquelon\",\"America/Moncton\",\"America/Monterrey\",\"America/Montevideo\",\"America/Montreal\",\"America/Montserrat\",\"America/Nassau\",\"America/New_York\",\"America/Nipigon\",\"America/Nome\",\"America/Noronha\",\"America/North_Dakota/Beulah\",\"America/North_Dakota/Center\",\"America/North_Dakota/New_Salem\",\"America/Nuuk\",\"America/Ojinaga\",\"America/Panama\",\"America/Pangnirtung\",\"America/Paramaribo\",\"America/Phoenix\",\"America/Port-au-Prince\",\"America/Port_of_Spain\",\"America/Porto_Acre\",\"America/Porto_Velho\",\"America/Puerto_Rico\",\"America/Punta_Arenas\",\"America/Rainy_River\",\"America/Rankin_Inlet\",\"America/Recife\",\"America/Regina\",\"America/Resolute\",\"America/Rio_Branco\",\"America/Rosario\",\"America/Santa_Isabel\",\"America/Santarem\",\"America/Santiago\",\"America/Santo_Domingo\",\"America/Sao_Paulo\",\"America/Scoresbysund\",\"America/Shiprock\",\"America/Sitka\",\"America/St_Barthelemy\",\"America/St_Johns\",\"America/St_Kitts\",\"America/St_Lucia\",\"America/St_Thomas\",\"America/St_Vincent\",\"America/Swift_Current\",\"America/Tegucigalpa\",\"America/Thule\",\"America/Thunder_Bay\",\"America/Tijuana\",\"America/Toronto\",\"America/Tortola\",\"America/Vancouver\",\"America/Virgin\",\"America/Whitehorse\",\"America/Winnipeg\",\"America/Yakutat\",\"America/Yellowknife\",\"Antarctica/Casey\",\"Antarctica/Davis\",\"Antarctica/DumontDUrville\",\"Antarctica/Macquarie\",\"Antarctica/Mawson\",\"Antarctica/McMurdo\",\"Antarctica/Palmer\",\"Antarctica/Rothera\",\"Antarctica/South_Pole\",\"Antarctica/Syowa\",\"Antarctica/Troll\",\"Antarctica/Vostok\",\"Arctic/Longyearbyen\",\"Asia/Aden\",\"Asia/Almaty\",\"Asia/Amman\",\"Asia/Anadyr\",\"Asia/Aqtau\",\"Asia/Aqtobe\",\"Asia/Ashgabat\",\"Asia/Ashkhabad\",\"Asia/Atyrau\",\"Asia/Baghdad\",\"Asia/Bahrain\",\"Asia/Baku\",\"Asia/Bangkok\",\"Asia/Barnaul\",\"Asia/Beirut\",\"Asia/Bishkek\",\"Asia/Brunei\",\"Asia/Calcutta\",\"Asia/Chita\",\"Asia/Choibalsan\",\"Asia/Chongqing\",\"Asia/Chungking\",\"Asia/Colombo\",\"Asia/Dacca\",\"Asia/Damascus\",\"Asia/Dhaka\",\"Asia/Dili\",\"Asia/Dubai\",\"Asia/Dushanbe\",\"Asia/Famagusta\",\"Asia/Gaza\",\"Asia/Harbin\",\"Asia/Hebron\",\"Asia/Ho_Chi_Minh\",\"Asia/Hong_Kong\",\"Asia/Hovd\",\"Asia/Irkutsk\",\"Asia/Istanbul\",\"Asia/Jakarta\",\"Asia/Jayapura\",\"Asia/Jerusalem\",\"Asia/Kabul\",\"Asia/Kamchatka\",\"Asia/Karachi\",\"Asia/Kashgar\",\"Asia/Kathmandu\",\"Asia/Katmandu\",\"Asia/Khandyga\",\"Asia/Kolkata\",\"Asia/Krasnoyarsk\",\"Asia/Kuala_Lumpur\",\"Asia/Kuching\",\"Asia/Kuwait\",\"Asia/Macao\",\"Asia/Macau\",\"Asia/Magadan\",\"Asia/Makassar\",\"Asia/Manila\",\"Asia/Muscat\",\"Asia/Nicosia\",\"Asia/Novokuznetsk\",\"Asia/Novosibirsk\",\"Asia/Omsk\",\"Asia/Oral\",\"Asia/Phnom_Penh\",\"Asia/Pontianak\",\"Asia/Pyongyang\",\"Asia/Qatar\",\"Asia/Qostanay\",\"Asia/Qyzylorda\",\"Asia/Rangoon\",\"Asia/Riyadh\",\"Asia/Saigon\",\"Asia/Sakhalin\",\"Asia/Samarkand\",\"Asia/Seoul\",\"Asia/Shanghai\",\"Asia/Singapore\",\"Asia/Srednekolymsk\",\"Asia/Taipei\",\"Asia/Tashkent\",\"Asia/Tbilisi\",\"Asia/Tehran\",\"Asia/Tel_Aviv\",\"Asia/Thimbu\",\"Asia/Thimphu\",\"Asia/Tokyo\",\"Asia/Tomsk\",\"Asia/Ujung_Pandang\",\"Asia/Ulaanbaatar\",\"Asia/Ulan_Bator\",\"Asia/Urumqi\",\"Asia/Ust-Nera\",\"Asia/Vientiane\",\"Asia/Vladivostok\",\"Asia/Yakutsk\",\"Asia/Yangon\",\"Asia/Yekaterinburg\",\"Asia/Yerevan\",\"Atlantic/Azores\",\"Atlantic/Bermuda\",\"Atlantic/Canary\",\"Atlantic/Cape_Verde\",\"Atlantic/Faeroe\",\"Atlantic/Faroe\",\"Atlantic/Jan_Mayen\",\"Atlantic/Madeira\",\"Atlantic/Reykjavik\",\"Atlantic/South_Georgia\",\"Atlantic/St_Helena\",\"Atlantic/Stanley\",\"Australia/ACT\",\"Australia/Adelaide\",\"Australia/Brisbane\",\"Australia/Broken_Hill\",\"Australia/Canberra\",\"Australia/Currie\",\"Australia/Darwin\",\"Australia/Eucla\",\"Australia/Hobart\",\"Australia/LHI\",\"Australia/Lindeman\",\"Australia/Lord_Howe\",\"Australia/Melbourne\",\"Australia/NSW\",\"Australia/North\",\"Australia/Perth\",\"Australia/Queensland\",\"Australia/South\",\"Australia/Sydney\",\"Australia/Tasmania\",\"Australia/Victoria\",\"Australia/West\",\"Australia/Yancowinna\",\"Brazil/Acre\",\"Brazil/DeNoronha\",\"Brazil/East\",\"Brazil/West\",\"CET\",\"CST6CDT\",\"Canada/Atlantic\",\"Canada/Central\",\"Canada/Eastern\",\"Canada/Mountain\",\"Canada/Newfoundland\",\"Canada/Pacific\",\"Canada/Saskatchewan\",\"Canada/Yukon\",\"Chile/Continental\",\"Chile/EasterIsland\",\"Cuba\",\"EET\",\"EST\",\"EST5EDT\",\"Egypt\",\"Eire\",\"Etc/GMT\",\"Etc/GMT+0\",\"Etc/GMT+1\",\"Etc/GMT+10\",\"Etc/GMT+11\",\"Etc/GMT+12\",\"Etc/GMT+2\",\"Etc/GMT+3\",\"Etc/GMT+4\",\"Etc/GMT+5\",\"Etc/GMT+6\",\"Etc/GMT+7\",\"Etc/GMT+8\",\"Etc/GMT+9\",\"Etc/GMT-0\",\"Etc/GMT-1\",\"Etc/GMT-10\",\"Etc/GMT-11\",\"Etc/GMT-12\",\"Etc/GMT-13\",\"Etc/GMT-14\",\"Etc/GMT-2\",\"Etc/GMT-3\",\"Etc/GMT-4\",\"Etc/GMT-5\",\"Etc/GMT-6\",\"Etc/GMT-7\",\"Etc/GMT-8\",\"Etc/GMT-9\",\"Etc/GMT0\",\"Etc/Greenwich\",\"Etc/UCT\",\"Etc/UTC\",\"Etc/Universal\",\"Etc/Zulu\",\"Europe/Amsterdam\",\"Europe/Andorra\",\"Europe/Astrakhan\",\"Europe/Athens\",\"Europe/Belfast\",\"Europe/Belgrade\",\"Europe/Berlin\",\"Europe/Bratislava\",\"Europe/Brussels\",\"Europe/Bucharest\",\"Europe/Budapest\",\"Europe/Busingen\",\"Europe/Chisinau\",\"Europe/Copenhagen\",\"Europe/Dublin\",\"Europe/Gibraltar\",\"Europe/Guernsey\",\"Europe/Helsinki\",\"Europe/Isle_of_Man\",\"Europe/Istanbul\",\"Europe/Jersey\",\"Europe/Kaliningrad\",\"Europe/Kiev\",\"Europe/Kirov\",\"Europe/Kyiv\",\"Europe/Lisbon\",\"Europe/Ljubljana\",\"Europe/London\",\"Europe/Luxembourg\",\"Europe/Madrid\",\"Europe/Malta\",\"Europe/Mariehamn\",\"Europe/Minsk\",\"Europe/Monaco\",\"Europe/Moscow\",\"Europe/Nicosia\",\"Europe/Oslo\",\"Europe/Paris\",\"Europe/Podgorica\",\"Europe/Prague\",\"Europe/Riga\",\"Europe/Rome\",\"Europe/Samara\",\"Europe/San_Marino\",\"Europe/Sarajevo\",\"Europe/Saratov\",\"Europe/Simferopol\",\"Europe/Skopje\",\"Europe/Sofia\",\"Europe/Stockholm\",\"Europe/Tallinn\",\"Europe/Tirane\",\"Europe/Tiraspol\",\"Europe/Ulyanovsk\",\"Europe/Uzhgorod\",\"Europe/Vaduz\",\"Europe/Vatican\",\"Europe/Vienna\",\"Europe/Vilnius\",\"Europe/Volgograd\",\"Europe/Warsaw\",\"Europe/Zagreb\",\"Europe/Zaporozhye\",\"Europe/Zurich\",\"Factory\",\"GB\",\"GB-Eire\",\"GMT\",\"GMT+0\",\"GMT-0\",\"GMT0\",\"Greenwich\",\"HST\",\"Hongkong\",\"Iceland\",\"Indian/Antananarivo\",\"Indian/Chagos\",\"Indian/Christmas\",\"Indian/Cocos\",\"Indian/Comoro\",\"Indian/Kerguelen\",\"Indian/Mahe\",\"Indian/Maldives\",\"Indian/Mauritius\",\"Indian/Mayotte\",\"Indian/Reunion\",\"Iran\",\"Israel\",\"Jamaica\",\"Japan\",\"Kwajalein\",\"Libya\",\"MET\",\"MST\",\"MST7MDT\",\"Mexico/BajaNorte\",\"Mexico/BajaSur\",\"Mexico/General\",\"NZ\",\"NZ-CHAT\",\"Navajo\",\"PRC\",\"PST8PDT\",\"Pacific/Apia\",\"Pacific/Auckland\",\"Pacific/Bougainville\",\"Pacific/Chatham\",\"Pacific/Chuuk\",\"Pacific/Easter\",\"Pacific/Efate\",\"Pacific/Enderbury\",\"Pacific/Fakaofo\",\"Pacific/Fiji\",\"Pacific/Funafuti\",\"Pacific/Galapagos\",\"Pacific/Gambier\",\"Pacific/Guadalcanal\",\"Pacific/Guam\",\"Pacific/Honolulu\",\"Pacific/Johnston\",\"Pacific/Kanton\",\"Pacific/Kiritimati\",\"Pacific/Kosrae\",\"Pacific/Kwajalein\",\"Pacific/Majuro\",\"Pacific/Marquesas\",\"Pacific/Midway\",\"Pacific/Nauru\",\"Pacific/Niue\",\"Pacific/Norfolk\",\"Pacific/Noumea\",\"Pacific/Pago_Pago\",\"Pacific/Palau\",\"Pacific/Pitcairn\",\"Pacific/Pohnpei\",\"Pacific/Ponape\",\"Pacific/Port_Moresby\",\"Pacific/Rarotonga\",\"Pacific/Saipan\",\"Pacific/Samoa\",\"Pacific/Tahiti\",\"Pacific/Tarawa\",\"Pacific/Tongatapu\",\"Pacific/Truk\",\"Pacific/Wake\",\"Pacific/Wallis\",\"Pacific/Yap\",\"Poland\",\"Portugal\",\"ROC\",\"ROK\",\"Singapore\",\"Turkey\",\"UCT\",\"US/Alaska\",\"US/Aleutian\",\"US/Arizona\",\"US/Central\",\"US/East-Indiana\",\"US/Eastern\",\"US/Hawaii\",\"US/Indiana-Starke\",\"US/Michigan\",\"US/Mountain\",\"US/Pacific\",\"US/Samoa\",\"UTC\",\"Universal\",\"W-SU\",\"WET\",\"Zulu\"],\"noNul\":true},\"from_date\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"until_date\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"total_groups\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"period_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"total\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"overdue\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"first_due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"last_due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}}},\"required\":[\"period_start\",\"total\",\"open\",\"overdue\",\"first_due_at\",\"last_due_at\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"as_of\",\"period\",\"time_zone\",\"from_date\",\"until_date\",\"total_groups\",\"results\"]},\"DeadlinePreview\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"as_of\":{\"kind\":\"string\",\"format\":\"date-time\"},\"shift\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true},\"min_remaining\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"total_tickets\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"subject\":{\"kind\":\"string\"},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"adjusted_due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"remaining\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"id\",\"subject\",\"due_at\",\"adjusted_due_at\",\"remaining\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"as_of\",\"shift\",\"min_remaining\",\"total_tickets\",\"results\"]},\"TicketPriorityRaise\":{\"kind\":\"object\",\"fields\":{\"ids\":{\"kind\":\"array\",\"item\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"minItems\":1,\"maxItems\":40}},\"required\":[\"ids\"]},\"ServicePreview\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"shift\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true},\"min_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"total_tickets\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"subject\":{\"kind\":\"string\"},\"service_on\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"service_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":15,\"format\":\"clock\",\"pattern\":\"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\"}},\"elapsed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"service_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"adjusted_start\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"finish_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"deadline_slack\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"id\",\"subject\",\"service_on\",\"service_at\",\"elapsed\",\"due_at\",\"service_start\",\"adjusted_start\",\"finish_at\",\"deadline_slack\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"shift\",\"min_start\",\"total_tickets\",\"results\"]},\"TicketSummary\":{\"kind\":\"object\",\"fields\":{\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"50001\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"20\",\"maximum\":\"20\"},\"min_open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"min_open_basis_points\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"10000\"},\"total_groups\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"priority\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}},\"priority_label\":{\"kind\":\"string\"},\"raise_to_priority\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"raise_to_label\":{\"kind\":\"string\"},\"would_change\":{\"kind\":\"boolean\"},\"total\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"open\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"closed\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"open_basis_points\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"10000\"},\"expected_cost_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":1,\"maxLength\":2002,\"pattern\":\"^-?(0|[1-9][0-9]*)(\\\\.[0-9]*[1-9])?$\",\"decimal\":{\"digits\":1000,\"minExponent\":-1000,\"maxExponent\":1000}}},\"effort_average\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"elapsed_total\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}}},\"required\":[\"priority\",\"priority_label\",\"raise_to_priority\",\"raise_to_label\",\"would_change\",\"total\",\"open\",\"closed\",\"open_basis_points\",\"expected_cost_total\",\"effort_average\",\"elapsed_total\"]},\"minItems\":0,\"maxItems\":20}},\"required\":[\"category\",\"page\",\"page_size\",\"min_open\",\"min_open_basis_points\",\"total_groups\",\"results\"]},\"TicketDetail\":{\"kind\":\"object\",\"fields\":{\"ticket\":{\"kind\":\"ref\",\"name\":\"Ticket\"},\"category\":{\"kind\":\"ref\",\"name\":\"CategorySummary\"}},\"required\":[\"ticket\",\"category\"]},\"TicketPatch\":{\"kind\":\"object\",\"fields\":{\"subject\":{\"kind\":\"string\"},\"details\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"closed\":{\"kind\":\"boolean\"},\"priority\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\",\"enum\":[\"1\",\"0\",\"-1\"]}},\"resolution\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"reviewed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"boolean\"}},\"service_on\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"service_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":15,\"format\":\"clock\",\"pattern\":\"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\"}},\"elapsed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"effort\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"expected_cost\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":4,\"maxLength\":16,\"pattern\":\"^-?(0|[1-9][0-9]{0,11})\\\\.[0-9]{2}$\"}},\"external_reference\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":36,\"maxLength\":36,\"format\":\"uuid\",\"pattern\":\"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\"}},\"external_payload\":{\"kind\":\"json\",\"allowNull\":true},\"external_url\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"labels\":{\"kind\":\"array\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}}},\"required\":[]},\"TicketUpdate\":{\"kind\":\"object\",\"fields\":{\"subject\":{\"kind\":\"string\"},\"details\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"closed\":{\"kind\":\"boolean\"},\"priority\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\",\"enum\":[\"1\",\"0\",\"-1\"]}},\"resolution\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"due_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date-time\"}},\"reviewed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"boolean\"}},\"service_on\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"format\":\"date\"}},\"service_at\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":15,\"format\":\"clock\",\"pattern\":\"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\"}},\"elapsed\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":8,\"maxLength\":26,\"pattern\":\"^(-?[1-9][0-9]{0,8} )?([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\\\.[0-9]{6})?$\",\"duration\":true}},\"effort\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"double\",\"minimum\":\"-1.7976931348623157e+308\",\"maximum\":\"1.7976931348623157e+308\"}},\"expected_cost\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":4,\"maxLength\":16,\"pattern\":\"^-?(0|[1-9][0-9]{0,11})\\\\.[0-9]{2}$\"}},\"external_reference\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"minLength\":36,\"maxLength\":36,\"format\":\"uuid\",\"pattern\":\"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\"}},\"external_payload\":{\"kind\":\"json\",\"allowNull\":true},\"external_url\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"labels\":{\"kind\":\"array\",\"item\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"}}},\"required\":[\"subject\"]}}}");
 
 export function request(operation: "helpdesk:label-list", input?: { query?: NonNullable<operations["helpdesk:label-list"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:label-list"]["responses"]>>;
 export function request(operation: "helpdesk:label-create", input: { body: NonNullable<operations["helpdesk:label-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:label-create"]["responses"]>>;
@@ -1613,10 +2564,19 @@ export function request(operation: "helpdesk:label-delete", input: { path: NonNu
 export function request(operation: "helpdesk:label-detail", input: { path: NonNullable<operations["helpdesk:label-detail"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:label-detail"]["responses"]>>;
 export function request(operation: "helpdesk:label-patch", input: { path: NonNullable<operations["helpdesk:label-patch"]["parameters"]["path"]>; body: NonNullable<operations["helpdesk:label-patch"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:label-patch"]["responses"]>>;
 export function request(operation: "helpdesk:label-update", input: { path: NonNullable<operations["helpdesk:label-update"]["parameters"]["path"]>; body: NonNullable<operations["helpdesk:label-update"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:label-update"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-list", input?: { query?: NonNullable<operations["helpdesk:ticket-list"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-list"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-create", input: { body: NonNullable<operations["helpdesk:ticket-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-create"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-bulk-update", input: { body: NonNullable<operations["helpdesk:ticket-bulk-update"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-bulk-update"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-bulk-create", input: { body: NonNullable<operations["helpdesk:ticket-bulk-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-bulk-create"]["responses"]>>;
 export function request(operation: "helpdesk:deadline-calendar", input: { query: NonNullable<operations["helpdesk:deadline-calendar"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:deadline-calendar"]["responses"]>>;
 export function request(operation: "helpdesk:deadline-preview", input: { query: NonNullable<operations["helpdesk:deadline-preview"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:deadline-preview"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-raise-priority", input: { body: NonNullable<operations["helpdesk:ticket-raise-priority"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-raise-priority"]["responses"]>>;
 export function request(operation: "helpdesk:service-preview", input?: { query?: NonNullable<operations["helpdesk:service-preview"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:service-preview"]["responses"]>>;
 export function request(operation: "helpdesk:ticket-summary", input?: { query?: NonNullable<operations["helpdesk:ticket-summary"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-summary"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-delete", input: { path: NonNullable<operations["helpdesk:ticket-delete"]["parameters"]["path"]>; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-delete"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-detail", input: { path: NonNullable<operations["helpdesk:ticket-detail"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-detail"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-patch", input: { path: NonNullable<operations["helpdesk:ticket-patch"]["parameters"]["path"]>; body: NonNullable<operations["helpdesk:ticket-patch"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-patch"]["responses"]>>;
+export function request(operation: "helpdesk:ticket-update", input: { path: NonNullable<operations["helpdesk:ticket-update"]["parameters"]["path"]>; body: NonNullable<operations["helpdesk:ticket-update"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["helpdesk:ticket-update"]["responses"]>>;
 export async function request(operation: string, input: OperationInput = {}, options: ClientOptions = {}) {
   return sendRequest(routes, operation, input, options);
 }

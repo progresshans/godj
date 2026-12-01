@@ -1,7 +1,22 @@
-import { request } from "@godj-example/helpdesk-client";
+import { jsonDocument, request, type JSONDocument } from "@godj-example/helpdesk-client";
 
 // Compile-only examples for the independent application's API contract.
 export async function typeChecks() {
+  const ticket = await request("helpdesk:ticket-create", { csrfToken: "token", body: {
+    subject: "SDK", priority: -1n, external_payload: jsonDocument('{"n":9007199254740993}'),
+  } });
+  // @ts-expect-error Only the declared integer choices are accepted on input.
+  await request("helpdesk:ticket-patch", { path: { id: 1n }, csrfToken: "x", body: { priority: 2n } });
+  // @ts-expect-error An ordinary JS object cannot retain arbitrary JSON number tokens.
+  await request("helpdesk:ticket-update", { path: { id: 1n }, csrfToken: "x", body: { subject: "x", external_payload: { n: 2 } } });
+  // @ts-expect-error Only the server assigns the payload digest.
+  await request("helpdesk:ticket-create", { csrfToken: "x", body: { subject: "x", external_payload_digest: "AA==" } });
+  if (ticket.status === 201) {
+    const json: JSONDocument | null = ticket.body.external_payload;
+    const legacyPriority: bigint | null = ticket.body.priority;
+    const digest: string | null = ticket.body.external_payload_digest;
+    return [json?.text, legacyPriority, digest];
+  }
   // @ts-expect-error The calendar needs an explicit reference instant.
   await request("helpdesk:deadline-calendar", { query: { from_date: "2024-02-29" } });
   // @ts-expect-error JavaScript Date would discard submillisecond precision.

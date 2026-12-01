@@ -22,7 +22,7 @@ npm install --save-exact jsonc-parser@3.3.1
 
 ## GoDj 저장소에서 예제 재생성
 
-저장소 루트에서 다음 명령으로 Helpdesk가 사용하는 열두 연산을 다시 생성한다. operation ID를 명령행에 직접 나열해도 된다.
+저장소 루트에서 다음 명령으로 Helpdesk 패키지의 21개 연산을 다시 생성한다. operation ID를 명령행에 직접 나열해도 된다.
 
 ```sh
 npm ci --prefix api/openapi/typescript
@@ -41,5 +41,9 @@ node api/openapi/typescript/generate.mjs \
 `date`는 연도 1부터 9999까지의 그레고리력 날짜 문자열이다. GoDj의 `x-godj-datetime` 정책을 선언한 `date-time`도 문자열로 전달한다. 입력에는 오프셋을 포함할 수 있으며 서버가 마이크로초 아래 자릿수를 버린다. 응답에서는 UTC의 여섯 자리 소수초를 보존한다. 달력 날짜는 시간대 변환 없이 읽을 수 있다. [OpenAPI 날짜·시각 형식](https://spec.openapis.org/registry/format/date-time.html) · [GoDj의 시각 계약](https://github.com/progresshans/godj/blob/main/internal/temporal/datetime.go)
 
 현재 범위는 사이트 루트 기준 경로, 문자열·int64 경로 변수, scalar query, JSON 쓰기, 공개 또는 쿠키 인증, 상태별 JSON·plain text·빈 응답이다. 닫힌 객체·배열·nullable 값과 같은 문서의 schema 참조를 지원한다. 지원하지 않는 인증 방식이나 참조는 생성 단계에서 오류를 내며, 마지막으로 생성한 파일을 보존한다. 요청·응답 각각의 기본 한도는 1 MiB다. `maxRequestBytes`·`maxResponseBytes`로 각각 8 MiB까지 지정할 수 있다.
+
+GoDj의 JSON 모델 필드는 `jsonDocument(source)`로 만든다. 숫자를 JavaScript의 `number`로 바꾸면 큰 정수나 소수의 원래 자릿수를 잃을 수 있다. `JSONDocument.text`는 그 값을 수신한 JSON 표현 그대로 돌려준다. 서버에서 객체 키를 정렬하거나 DB가 숫자 표현을 정규화할 수 있다. 중복 키, 잘못된 유니코드, 모델의 크기·깊이 한도 초과는 쓰기 전에 오류가 된다. nullable 필드의 SQL NULL은 `null`로 전달한다. [GoDj JSON 값 계약](https://github.com/progresshans/godj/blob/main/jsonvalue/value.go)
+
+정수 선택지가 있는 필드는 허용값마다 `bigint` 리터럴 타입을 생성한다. 단건 쓰기에서 티켓의 우선순위로 `-1n`, `0n`, `1n`을 사용할 수 있다. 응답 문서가 모든 int64를 허용하면 과거에 저장된 값도 읽는다. UUID는 소문자와 하이픈을 쓴 문자열이며 바이너리는 패딩을 포함한 표준 Base64다. 클라이언트는 디코딩한 바이트 수를 기준으로 길이를 확인한다.
 
 검증기는 실행 중인 Helpdesk·Article의 문서를 사용한다. 외부 프로젝트에 설치한 생성기로 두 SDK 소스를 재생성해 저장된 소스와 대조한다. Chromium은 패키징한 SDK로 실제 앱에 요청을 보내고, 서버 종료 뒤 새 SQLite 연결에서 남은 행을 확인한다.

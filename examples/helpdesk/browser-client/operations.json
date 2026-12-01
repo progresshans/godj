@@ -10,5 +10,14 @@
   "helpdesk:label-delete",
   "helpdesk:deadline-calendar",
   "helpdesk:deadline-preview",
-  "helpdesk:service-preview"
+  "helpdesk:service-preview",
+  "helpdesk:ticket-list",
+  "helpdesk:ticket-detail",
+  "helpdesk:ticket-create",
+  "helpdesk:ticket-update",
+  "helpdesk:ticket-patch",
+  "helpdesk:ticket-delete",
+  "helpdesk:ticket-bulk-create",
+  "helpdesk:ticket-bulk-update",
+  "helpdesk:ticket-raise-priority"
 ]

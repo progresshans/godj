@@ -61,14 +61,23 @@ func writeBrowserClientEvidence(ctx context.Context, databaseURL string, actor a
 	if err != nil {
 		return err
 	}
-	tickets, err := models.TicketObjects.Using(backend).Count(ctx)
+	tickets, err := models.TicketObjects.Using(backend).All(ctx)
 	if err != nil {
 		return err
 	}
+	if len(tickets) != 1 {
+		return fmt.Errorf("expected one retained browser ticket, got %d", len(tickets))
+	}
+	ticket := tickets[0]
+	if ticket.Priority == nil || ticket.ExternalPayload == nil || ticket.ExternalPayloadDigest == nil || ticket.ExternalReference == nil {
+		return fmt.Errorf("browser ticket %d has incomplete stored fields", ticket.ID)
+	}
+	stored := map[string]any{"id": ticket.ID, "subject": ticket.Subject, "priority": *ticket.Priority,
+		"reference": ticket.ExternalReference.String(), "json": ticket.ExternalPayload.Text, "base64": ticket.ExternalPayloadDigest.Base64()}
 	links, err := models.TicketLabelObjects.Using(backend).Count(ctx)
 	if err != nil {
 		return err
 	}
 	return json.NewEncoder(os.Stdout).Encode(map[string]any{"selected_account": selected, "labels": rows,
-		"label_audit_count": audits, "ticket_count": tickets, "link_count": links})
+		"label_audit_count": audits, "ticket_count": len(tickets), "link_count": links, "ticket": stored})
 }
