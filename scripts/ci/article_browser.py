@@ -18,6 +18,7 @@ from browser_client_package import verify_package
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "examples/article/testdata/browser/explorer_probe.js"
 VERSION_PROBE = PROBE.with_name("version_client_probe.js")
+IDENTITY_EXPLORER = PROBE.with_name("identity_explorer_probe.js")
 SCHEMA = ROOT / "api/openapi/consumertest/testdata/client/specs/articlesession.json"
 SDK = ROOT / "examples/article/browser-client"
 METHOD_REFERENCE = ROOT / "api/viewset/testdata/article-methods-drf318.json"
@@ -44,7 +45,7 @@ def require(condition, message):
 
 def execute(tools, output, fixture):
     require(re.fullmatch(r"http://127\.0\.0\.1:[1-9][0-9]{0,4}", fixture["origin"]), "expected the local Article fixture")
-    require(set(fixture) == {"origin", "editor", "reader", "assets"}, "unexpected fixture configuration")
+    require(set(fixture) == {"origin", "editor", "reader", "group_reader", "assets"}, "unexpected fixture configuration")
     assets = Path(fixture["assets"]).resolve(strict=True)
     require(assets.is_dir() and not list(assets.iterdir()), "expected the independent browser app's empty build directory")
     output.mkdir(exist_ok=True, parents=True)
@@ -79,7 +80,7 @@ def execute(tools, output, fixture):
                 if not detail:
                     detail = completed.stderr.strip() or text.partition("### Ran Playwright code")[0].strip()
                 detail = detail[:1200]
-                for key in ("editor", "reader"):
+                for key in ("editor", "reader", "group_reader"):
                     detail = detail.replace(fixture[key], "(redacted)")
                 raise ValueError(f"Chromium {args[0]} exited {completed.returncode} (stdout {len(text)}, stderr {len(completed.stderr)}): {detail}")
             return text
@@ -91,7 +92,7 @@ def execute(tools, output, fixture):
             response = result_document(browser("run-code", "--filename", script))
             if "result" not in response:
                 reason = response.get("reason", "missing result")
-                for key in ("editor", "reader"):
+                for key in ("editor", "reader", "group_reader"):
                     reason = reason.replace(fixture[key], "(redacted)")
                 raise ValueError(source.name + " " + options.get("phase", "explore") + ": " + reason)
             return response["result"]
@@ -129,15 +130,21 @@ def execute(tools, output, fixture):
             require(result_document(browser("run-code", "--filename", layout_probe)) == {"fluid": True, "send": True},
                     "the narrow viewport lost the request form or overflows horizontally")
             browser("screenshot", "--filename=" + str(output / "mobile.png"))
+            observed = probe(IDENTITY_EXPLORER, {"group_reader": fixture["group_reader"]})
+            require(observed.pop("document").encode() == identity.read_bytes(),
+                    "the explorer and the independent client fetched different Identity documents")
+            (output / "identity-explorer.json").write_text(json.dumps(observed, indent=2) + "\n")
         finally:
             browser("close")
     (output / "openapi.json").write_bytes(result.pop("document").encode("utf-8"))
     for screenshot in ("desktop.png", "mobile.png"):
         require((output / screenshot).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "missing screenshot")
     receipt = {"source_checkout": git("HEAD"), "source_tree": git("HEAD^{tree}"), "cli_version": cli_version, "core_version": core_version,
-               "probe_sha256": digest(PROBE), "version_probe_sha256": digest(VERSION_PROBE), "browser_closed": True, "mobile_form": True,
+               "probe_sha256": digest(PROBE), "version_probe_sha256": digest(VERSION_PROBE),
+               "identity_explorer_sha256": digest(IDENTITY_EXPLORER), "browser_closed": True, "mobile_form": True,
                "files": {p: digest(output / p) for p in ("openapi.json", "openapi-v1.json", "openapi-v2.json", "openapi-identity.json",
-                                                          "identity.ts", "group-requests.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png")}, **result}
+                                                          "identity.ts", "group-requests.json", "identity-explorer.json",
+                                                          "consumer.js", "client.tgz", "desktop.png", "mobile.png")}, **result}
     (output / "browser.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
@@ -196,20 +203,51 @@ def verify_group_revision(versions, group, package, output):
                 ["GET", path, 200, None, saved]], "group requests, revision headers or committed state differ")
 
 
+def verify_identity_explorer(observation, native, access):
+    require(set(observation) == {"page_status", "schema_status", "requests", "id", "initial", "saved", "name", "conflict", "group_reader"}
+            and isinstance(observation["requests"], list), "invalid Identity explorer observation")
+    denied = {"guest": [[403, "not_authenticated"]] * 2, "article_reader": [[403, "permission_denied"]] * 2}
+    reader = observation["group_reader"]
+    require(access == denied and (observation["page_status"], observation["schema_status"]) == (200, 200) and
+            reader == {"page_status": 200, "schema_status": 200, "article_status": 403, "write_form": False} and reader["write_form"] is False,
+            "the Identity page and document disagree on account access")
+    group = native["explorer_group"]
+    require(set(group) == {"id", "original", "saved", "name"} and
+            type(group["id"]) is int and 0 < group["id"] < 1 << 63 and group["id"] != native["group"]["id"] and
+            type(group["original"]) is int and group["original"] == (1 << 53) + 1 and
+            type(group["saved"]) is int and group["saved"] == group["original"] + 1 and group["name"] == "Explorer revision saved",
+            "the reopened Identity group differs from the confirmed form edit")
+    pk, original, saved = (str(group[k]) for k in ("id", "original", "saved"))
+    collection = "/api/identity/groups/"
+    path = collection + pk + "/"
+    expected = [("editor", "GET", collection, 200, None, None), ("editor", "GET", path, 200, None, original),
+                ("editor", "PATCH", path, 200, original, saved), ("editor", "PATCH", path, 412, original, None),
+                ("editor", "GET", path, 200, None, saved), ("group_reader", "GET", path, 200, None, saved)]
+    require((observation["id"], observation["initial"], observation["saved"], observation["name"], observation["conflict"]) ==
+            (pk, original, saved, group["name"], "revision_conflict") and len(observation["requests"]) == len(expected),
+            "missing Identity explorer result or request")
+    for call, (role, method, url, status, sent, revision) in zip(observation["requests"], expected, strict=True):
+        require(call == {"role": role, "method": method, "path": url, "status": status, "sent": sent, "received": revision,
+                         "displayed": revision, "csrf_received": method == "GET"} and type(call["csrf_received"]) is bool,
+                "revision in the form, HTTP request, response or displayed header differs")
+
+
 def verify(output):
     row, receipt = read(output / "native.json"), read(output / "browser.json")
     require((receipt["source_checkout"], receipt["source_tree"]) == (git("HEAD"), git("HEAD^{tree}")), "browser executed a different tree")
     require(receipt["probe_sha256"] == digest(PROBE) and receipt["version_probe_sha256"] == digest(VERSION_PROBE) and
+            receipt["identity_explorer_sha256"] == digest(IDENTITY_EXPLORER) and
             receipt["browser_closed"] is True and receipt["mobile_form"] is True,
             "browser run is incomplete")
     require(set(receipt["files"]) == {"openapi.json", "openapi-v1.json", "openapi-v2.json", "openapi-identity.json", "identity.ts", "group-requests.json",
-                                     "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
+                                     "identity-explorer.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
             all(digest(output / p) == wanted for p, wanted in receipt["files"].items()), "browser files differ")
     require((output / "openapi.json").read_bytes() == SCHEMA.read_bytes(), "served schema differs from the SDK input")
     require((output / "openapi-v2.json").read_bytes() == SCHEMA.with_name("articlev2session.json").read_bytes() and
             read(output / "openapi-v1.json")["info"]["version"] == "v1", "wrong version document")
     package, versions = receipt["package"], receipt["versions"]
     verify_group_revision(versions, row.get("group"), package, output)
+    verify_identity_explorer(read(output / "identity-explorer.json"), row, receipt["identity_access"])
     verify_package(package, SDK.parent, output, output / "openapi-v2.json")
     require(package["operations"] == read(SDK / "operations.json") and package["wire_checks"] ==
             ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields",
