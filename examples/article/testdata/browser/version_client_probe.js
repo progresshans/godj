@@ -25,7 +25,7 @@ async (page, action) => {
     check(response.status() === status, "Wrong versioned write response " + response.status());
     await page.waitForFunction(value => !document.getElementById("response").hidden &&
       document.getElementById("response-body").textContent === value, body);
-    return {body: JSON.parse(body), headers: response.headers()};
+    return {body: JSON.parse(body), headers: response.headers(), status: response.status()};
   }
   if (action.phase === "prepare") {
     const versions = await page.getByLabel("API document").locator("option").allTextContents();
