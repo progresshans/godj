@@ -33,6 +33,7 @@ def observe():
         ("quoted_filter_escaped", r'{% for word in words|default:"open \"work order\" list" %}'),
         ("quoted_filter_unicode_space", '{% for word in words|default:"두\u2003단어" %}'),
         ("quoted_filter_syntax_space", "{%\tfor\tword\u2003in\twords|default:'two words'\u2003reversed %}"),
+        ("quoted_filter_command_space", "{% for\u00a0word in words|default:'two words' %}"),
         ("quoted_filter_extra_modifier", '{% for word in words|default:"two words" reversed extra %}'),
         ("quoted_filter_unclosed", '{% for word in words|default:"two words %}'),
     ]

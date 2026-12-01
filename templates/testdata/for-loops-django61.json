@@ -119,6 +119,12 @@
       "output": "1=C;2=B;3=A&amp;B;"
     },
     {
+      "name": "quoted_filter_command_space",
+      "source": "{% for word in words|default:'two words' %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "output": "1=A&amp;B;2=B;3=C;"
+    },
+    {
       "name": "quoted_filter_extra_modifier",
       "source": "{% for word in words|default:\"two words\" reversed extra %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
       "has_root": false,

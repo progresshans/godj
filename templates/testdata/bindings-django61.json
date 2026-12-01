@@ -31,6 +31,10 @@
       "source": "{% with local=name %}{% with local=outer copy=local %}{{ local }}:{{ copy }}{% endwith %}/{{ local }}{% endwith %}/{{ local }}",
       "output": "North:A&amp;B/A&amp;B/Home"
     },
+    "unicode_command_spacing": {
+      "source": "{% with local=name %}{% include 'pair' with outer='work in progress' %}{% endwith %}",
+      "output": "A&amp;B:work in progress:"
+    },
     "legacy_multiple": {
       "source": "{% with words|length as count and name as local %}{{ count }}:{{ local }}{% endwith %}",
       "output": "2:A&amp;B"

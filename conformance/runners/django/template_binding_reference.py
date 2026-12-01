@@ -25,6 +25,7 @@ def observe():
     samples = {
         "sibling_bindings": "{% with outer=name local=outer %}{{ outer }}:{{ local }}{% endwith %}|{{ outer }}:{{ local }}",
         "nested_restore": "{% with local=name %}{% with local=outer copy=local %}{{ local }}:{{ copy }}{% endwith %}/{{ local }}{% endwith %}/{{ local }}",
+        "unicode_command_spacing": "{% with\u00a0local=name %}{% include\u2003'pair' with outer='work in progress' %}{% endwith %}",
         "legacy_multiple": "{% with words|length as count and name as local %}{{ count }}:{{ local }}{% endwith %}",
         "legacy_separator": "{% with name as local and %}{{ local }}{% endwith %}",
         "quoted_filter": """{% with label=missing|default:"two words=a|b:c" n=-17 %}{{ label }}:{{ n }}{% endwith %}""",

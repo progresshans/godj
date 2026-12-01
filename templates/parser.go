@@ -644,7 +644,7 @@ func parseStringLiteral(source string) (string, error) {
 
 func splitCommand(source string) (string, string) {
 	source = strings.TrimSpace(source)
-	index := strings.IndexAny(source, " \t\r\n")
+	index := strings.IndexFunc(source, unicode.IsSpace)
 	if index < 0 {
 		return source, ""
 	}
