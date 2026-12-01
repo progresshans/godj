@@ -42,6 +42,8 @@ Django 6.1의 기본 엔진은 태그 28개와 필터 57개를 등록한다. 등
 
 ## 목록과 중첩 범위
 
+반복문과 바인딩은 따옴표로 감싼 필터 인수를 하나의 값으로 읽는다. 태그 이름 뒤에도 인수 사이와 같은 공백 규칙을 적용한다. [공개 렌더러와 Django의 대조](../docs/status/TEST_EVIDENCE.md#t1-반복문-필터-인수의-따옴표와-공백)
+
 `with`와 부분 템플릿의 명명 인수는 모두 호출한 쪽의 컨텍스트에서 평가한다. `only`는 새 값 범위를 만든다. Django 6.1의 `csrf_token` 태그는 이 범위에 토큰 값을 넘긴 경우 숨은 입력을 출력한다. GoDj에서 토큰을 제공할 권한은 `Engine.Render`에 넘긴 요청별 `Capabilities.CSRF`에 있다. 신뢰된 부분 템플릿도 이 기능을 공유하며, 같은 이름의 문자열만 넘기면 태그가 `csrf_capability_missing` 오류를 반환한다. 인용한 HTML 리터럴은 이스케이프하고, null은 빈 출력으로 렌더링하며, `endwith`에 추가 인수를 쓰면 해당 위치에서 진단한다. [고정 Django 관찰](../templates/testdata/bindings-django61.json) · [GoDj 검증](../templates/bindings_test.go)
 
 첫 소비자는 여러 티켓 폼을 한 화면에서 편집하는 Helpdesk다. 현재 페이지의 폼과 빈 추가 행을 포함해 각 필드셋에 순번과 총수를 표시한다. 템플릿 엔진이 정순·역순 순회, 처음·마지막 행, 남은 개수, 부모 반복문과 빈 분기의 범위를 제공한다. 고정 Django의 실제 렌더링, Go의 공개 렌더러, SQLite·PostgreSQL을 사용하는 HTTP 폼을 대조했다. [개발자 사용법](../docs/DEVELOPER_EXPERIENCE.md#템플릿에서-목록의-위치-표시) · [로컬 검증](../docs/status/TEST_EVIDENCE.md#t1-반복문의-위치와-중첩-범위)

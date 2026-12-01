@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 반복문 필터 인수의 따옴표와 공백
+
+기존 소스 `3a11c33b`에서 공백이 든 필터 인수를 `for`에 전달하면 여섯 경우 모두 `invalid_for`가 발생했다. Django 6.1은 같은 목록을 순회했다. 필터 인수를 수정한 중간 커밋 `08bb0b40`에서는 태그 이름과 첫 인수 사이에 줄 바꿈 방지 공백(U+00A0)을 두면 `unknown_tag`가 발생했다. `a3fd2576`에서 반복문은 다른 태그와 같은 인수 파서를 사용하고 태그 이름과 인수 경계가 같은 유니코드 공백을 인식한다. [반복문 기준 관찰](../../conformance/runners/django/template_loop_reference.py) · [바인딩 기준 관찰](../../conformance/runners/django/template_binding_reference.py)
+
+Apple Silicon에서 Python 3.12.13·3.13.15·3.14.10의 실제 Django 결과를 비교했다. 반복문 관측 19개의 출력·구문 오류가 일치했다. 태그 구분 공백, 인용 부호, 이스케이프, 필터 구분 문자와 역순을 조합한 별도 공개 렌더러 비교 258건에서 렌더링 240건과 구문 오류 18건이 일치했다. Go 1.26.5의 템플릿 패키지 일반 모드에서 124개가 통과했고, 그중 반복문과 바인딩 54개를 race와 CGO=0에서도 확인했다. SQLite·PostgreSQL 17.5의 실제 Helpdesk 편집 폼에서 저장과 행 오류를 검사했다. Chromium에서는 기존 20개·추가 2개의 필드셋과 오류 행을 확인하고 SQLite 티켓 30개를 다시 읽었다. [Go 렌더러 검사](../../templates/loop_test.go) · [브라우저 편집 폼](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js)
+
+일반 ASCII 반복문 32개를 담은 템플릿에서 `templates.New`를 여섯 차례 번갈아 측정했다. 중앙값은 기존 42.68µs·297회 할당, 모든 인수를 따옴표 파서로 읽은 첫 구현 45.10µs·329회, 인용 부호가 없는 인수에 표준 공백 분할을 사용한 최종 구현 43.00µs·297회였다. 최종 할당량은 기존과 같은 36,992바이트였다. [인수 파서](../../templates/parser.go)
+
 ## T1 지역 변수와 부분 템플릿의 입력
 
 CPython 3.14.10·Django 6.1에서 형제·중첩 변수 바인딩, 목록 안의 이름 가리기, 포함 인수, 상속, 오류, CSRF를 실제로 렌더링했다. 32개 비교 중 28개는 공개 출력 또는 구문 오류가 일치한다. GoDj의 문자열 리터럴 이스케이프, null의 빈 출력, 종료 태그의 추가 인수 거절, `only`에서도 요청에 부여한 CSRF 기능 사용은 별도로 관찰했다. 이전 `c1d13d8e`에 같은 검사 32개를 실행하면 6개가 통과하고 26개가 실패했다. 고정 관찰 SHA-256은 `1d4e771001cd0b2e70022e2d072ac1d46a34e14886fdbe54247ddc8b465a1956`다. [Django 입력과 실제 결과](../../templates/testdata/bindings-django61.json) · [공개 Go 렌더링 비교](../../templates/bindings_test.go)
