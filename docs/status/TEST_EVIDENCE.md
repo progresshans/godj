@@ -3,6 +3,30 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 Article 경로 버전의 main 통합
+
+Article API 경로 버전 작업을 [PR #28](https://github.com/progresshans/godj/pull/28)에 통합했다.
+
+커밋 `f77b1ab3`, 체크아웃 `317544a2`, 트리 `2c8307f32a47`의 pr 검사 131개가 통과했다. Linux 124개와 macOS 7개였고, 실제 경과 시간은 1시간 7분 43초, 러너 점유 시간 합은 37시간 9분 31초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46574063281)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 113개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15451883774) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15453711111) · [Chromium](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15452547510) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15455422519)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15452547510)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15452880021) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15452164641)
+
+기존·v1·v2의 페이지와 문서, 경로 역변환, 버전 간 생성 한도를 확인했다. Linux 세 모드 각각에서 경로 등록 검사 2개와 SQLite·PostgreSQL의 버전 상위·하위 테스트 22개가 통과했다. 두 사이트에서 익명 문서 403, v1 생성 201, v2 조회 200, 제한 429와 60초 재시도, 인증 문서 200을 관찰했다. 실제 v2 문서는 외부 Go SDK의 생성 입력과 일치했다. Linux와 Apple Silicon은 고정 DRF에서 세 경로의 페이지와 지원하지 않는 두 버전을 대조했다. [두 사이트와 SDK](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15451883774) · [DB 실행](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15453711111) · [DRF](https://github.com/progresshans/godj/actions/runs/46574063281/artifacts/15451433247)
+
+커밋 `ef6bf1af`, 체크아웃 `ef6bf1af`, 트리 `2c8307f32a47`의 full 검사 140개가 통과했다. Linux 124개와 macOS 16개였고, 실제 경과 시간은 1시간 16분 26초, 러너 점유 시간 합은 40시간 53분 18초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46582321183)
+
+관련 원본 15개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 113개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15454604319) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15457159304) · [Chromium](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15456575241) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15459263302)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15456575241)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15456432189) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15455983030)
+
+기존·v1·v2의 페이지와 문서, 경로 역변환, 버전 간 생성 한도를 확인했다. Linux 세 모드 각각에서 경로 등록 검사 2개와 SQLite·PostgreSQL의 버전 상위·하위 테스트 22개가 통과했다. 두 사이트에서 익명 문서 403, v1 생성 201, v2 조회 200, 제한 429와 60초 재시도, 인증 문서 200을 관찰했다. 실제 v2 문서는 외부 Go SDK의 생성 입력과 일치했다. Linux와 Apple Silicon은 고정 DRF에서 세 경로의 페이지와 지원하지 않는 두 버전을 대조했다. [두 사이트와 SDK](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15454604319) · [DB 실행](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15457159304) · [DRF](https://github.com/progresshans/godj/actions/runs/46582321183/artifacts/15456695105)
+
 ## Helpdesk 문서 화면과 객체 범위
 
 Apple Silicon 커밋 `8c3ba023`에서 Chromium 155.0.8059.12이 로그인한 Helpdesk의 `/docs/api/`를 열었다. 화면은 `/api/openapi.json`에서 37개 연산을 읽었다. 그 HTTP 응답을 입력으로 독립 TypeScript 패키지를 생성하고 설치했다. 문서 SHA-256은 `c8af881febad645ac12f0534e424a5e4b1c72a4b119f766a579099ab891e47a7`, tarball SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`다. [공개 경로](../../examples/helpdesk/api_documentation.go) · [설치와 브라우저 실행](../../scripts/ci/helpdesk_browser.py)

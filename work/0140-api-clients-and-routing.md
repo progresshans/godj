@@ -39,13 +39,13 @@ Helpdesk의 설치형 TypeScript SDK는 main `57d75ad2`의 실제 Chromium·SQLi
 
 ## 모델에 API 경로 연결
 
-Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. 모델 라우터를 포함한 브랜치의 Hosted CI와 main 통합은 남아 있다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
+Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
 
 ## 계정별 요청 제한과 버전
 
 Article의 단건·일괄 생성은 한 계정의 한도를 공유한다. SQLite와 PostgreSQL에서 권한과 CSRF, 입력 오류, 만료 경계, 같은 계정의 동시 요청을 확인했다. 외부 Go 클라이언트는 Bearer로 단건 생성 한도에 도달한 뒤 Session으로 일괄 생성의 429와 재시도 헤더를 읽었다. [개발자 설정](../docs/DEVELOPER_EXPERIENCE.md#단건-생성과-일괄-생성의-계정별-요청-한도) · [검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-생성-요청-제한)
 
-Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사용한다. 기본 선택은 v1이고 v2는 페이지 번호와 크기를 함께 반환한다. SQLite·PostgreSQL, 두 사이트 인스턴스와 독립 Go 클라이언트로 버전별 경로·문서·저장된 행을 확인했다. 이 변경을 포함한 PR과 main의 Hosted 검증이 남아 있다. [앱의 설정](../docs/DEVELOPER_EXPERIENCE.md#article-api의-경로-버전-선택) · [버전 검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전)
+Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사용한다. 기본 선택은 v1이고 v2는 페이지 번호와 크기를 함께 반환한다. SQLite·PostgreSQL, 두 사이트 인스턴스와 독립 Go 클라이언트로 버전별 경로·문서·저장된 행을 확인했다. [앱의 설정](../docs/DEVELOPER_EXPERIENCE.md#article-api의-경로-버전-선택) · [버전 검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전)
 
 브라우저에서 v1·v2와 기존 경로를 선택하고 같은 계정의 생성 한도와 쓰기 양식을 확인했다. v1이 만든 행을 설치한 v2 TypeScript 패키지로 읽고 두 버전의 429 헤더와 다시 연 SQLite 행을 대조했다. [화면과 독립 클라이언트 근거](../docs/status/TEST_EVIDENCE.md#a2의-버전별-문서-화면과-브라우저-클라이언트)
 
@@ -54,3 +54,5 @@ Helpdesk 문서 화면에서 카테고리 밖의 실제 레이블 조회·수정
 모델 라우터는 main `3afc06c5`에서 관련 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-모델-라우터의-main-통합)
 
 main `1ad13760`에서 Article 생성 요청 제한 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-생성-요청-제한의-main-통합)
+
+main `ef6bf1af`에서 Article API 경로 버전 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-경로-버전의-main-통합)
