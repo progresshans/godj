@@ -25,7 +25,7 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 | 대상 | 생성·설치 방법 | 인증과 실제 사용 경로 |
 |---|---|---|
 | Go 서비스 | ogen v1.24.0으로 일곱 문서의 SDK를 생성한다. 별도 앱이 모듈 ZIP을 버전 의존성으로 설치하고 필요한 패키지를 import한다. | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [설치 방법](../api/openapi/consumertest/README.md#다른-go-애플리케이션에서-sdk-사용) · [체크섬과 실행 결과](../docs/status/TEST_EVIDENCE.md#a2의-버전-의존성으로-설치한-go-sdk) |
-| 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 아홉 연산과 Article v2 여덟 연산을 사용한다. 정수 자릿수, 생략·null, 쓰기, 본문 없는 HEAD와 OPTIONS의 메서드 목록을 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
+| 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 열두 연산과 Article v2 여덟 연산을 사용한다. 정수 자릿수, 생략·null, 쓰기, 본문 없는 HEAD와 OPTIONS의 메서드 목록, 일정의 날짜와 마이크로초를 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
 
 외부 프로젝트가 생성기 tarball을 개발 의존성으로 설치해 두 SDK를 재생성했다. `54162dfd`에서 개발 의존성을 제거하고 남은 JSON 런타임으로 두 모듈을 로드했다. [설치·배포 검증](../docs/status/TEST_EVIDENCE.md#a2-생성기를-외부-프로젝트에-설치)
 
@@ -70,3 +70,5 @@ main `677fae53`에서 외부 앱의 생성기와 Go SDK 설치 실행 원본을 
 설치한 Article SDK로 목록·단건의 HEAD와 OPTIONS를 호출해 검색 오류, 없는 페이지·행, 로그인 여부에 따른 상태와 허용 메서드를 비교한다. 목록 HEAD에서 받은 CSRF 토큰은 같은 세션의 쓰기에 사용했다. [브라우저·DRF 관측과 남은 생성 범위](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-head와-options)
 
 main `e6e85d32`에서 독립 네이티브 소스 검증 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#긴-체크아웃의-네이티브-소스-검증-main-통합)
+
+Helpdesk의 세 일정 조회는 설치한 SDK에 날짜·UTC 마이크로초를 문자열로 제공한다. 실제 브라우저 응답과 다시 연 티켓 행으로 검증했다. [일정 조회의 실행과 남은 Ticket 연산](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-날짜와-일정)

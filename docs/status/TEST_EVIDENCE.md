@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 브라우저 SDK의 날짜와 일정
+
+Apple Silicon의 커밋 `dc575909`에서 Chromium 155.0.8059.12로 실행 중인 Helpdesk의 문서를 받아 생성기를 외부 프로젝트에 설치했다. 마감 달력·마감 미리보기·서비스 일정은 이전 `c92aa098`의 생성기가 날짜·시각 형식에서 거절한 연산이다. 같은 문서의 각 연산을 생성하고 성공한 연산을 함께 strict TypeScript로 컴파일했을 때 Helpdesk는 26/37에서 29/37이 됐고 Article v2는 11/11이었다. 새 생성기 tarball의 SHA-256은 `c5a11dbd6fa45de20106789dad9b7e101290979c2085572ec77a21bae713ac90`이다. [생성 도구](../../api/openapi/typescript/) · [컴파일에 사용한 문서](../../api/openapi/consumertest/testdata/client/specs/)
+
+Helpdesk 앱에 설치한 SDK는 열두 연산을 포함한다. 일정 API에 보낸 요청 8건에서 정상 응답 5건, 잘못된 날짜·오프셋 없는 시각에 대한 400 두 건, 익명 요청의 403 한 건을 확인했다. `+09:00` 입력의 9자리 소수초는 UTC 6자리로 돌아왔다. 윤일 범위, `US/Eastern`의 날짜 그룹, 서비스 시작·종료의 1마이크로초 차이를 브라우저가 기록한 URL·상태와 재접속한 SQLite의 티켓 30개로 대조했다. 서비스 시작 하한을 적용한 결과는 26개였다. 두 앱의 Chromium과 독립 생성기 설치·실행은 89.604초 걸렸다. [외부 소비자](../../examples/helpdesk/testdata/browser/typescript_consumer.ts) · [브라우저 원본 검증](../../scripts/ci/helpdesk_browser.py)
+
+생성된 클라이언트와 Go의 달력·시각 판독기에 날짜 678개와 시각 447개의 입력·출력, 시계 220개의 출력을 전달했다. 유효성 판정 2,470건이 일치했다. Python 3.12.13·3.13.15·3.14.10의 Django 6.1·DRF 3.18.0에서도 날짜·시각·시계 관측을 실행했다. DRF는 정각의 시각에서 소수초를 생략할 수 있고 GoDj의 응답은 UTC 6자리를 사용한다. 이 SDK의 Hosted 실행은 남아 있다. [Go 날짜](../../calendar/date.go) · [Go 시각](../../internal/temporal/datetime.go) · [설치한 SDK의 경계 검사](../../examples/helpdesk/testdata/browser/typescript_wire.mjs)
+
+Helpdesk 문서의 Ticket 관련 여덟 연산에서 생성기가 처음 보고한 오류는 UUID 또는 정수 enum이다. Ticket의 JSON 숫자 원문과 바이너리 인코딩도 두 스키마를 지원할 때 함께 확인할 범위다. [Ticket 스키마](../../api/openapi/consumertest/testdata/client/specs/helpdesksession.json)
+
 ## 긴 체크아웃의 네이티브 소스 검증 main 통합
 
 독립 네이티브 소스 검증 작업을 [PR #31](https://github.com/progresshans/godj/pull/31)에 통합했다.
