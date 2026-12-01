@@ -25,6 +25,18 @@ def observe():
         ("missing_sequence", "{% for word in reversed %}x{% endfor %}", False),
         ("extra_modifier", "{% for word in words reversed extra %}x{% endfor %}", False),
     ]
+    loop_body = "{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}"
+    quoted_inputs = [
+        ("quoted_filter_words", '{% for word in words|default:"no matching items" %}'),
+        ("quoted_filter_modifier", "{% for word in words|default:'words reversed' reversed %}"),
+        ("quoted_filter_separators", '{% for word in words|default:"west | day: 1" %}'),
+        ("quoted_filter_escaped", r'{% for word in words|default:"open \"work order\" list" %}'),
+        ("quoted_filter_unicode_space", '{% for word in words|default:"두\u2003단어" %}'),
+        ("quoted_filter_syntax_space", "{%\tfor\tword\u2003in\twords|default:'two words'\u2003reversed %}"),
+        ("quoted_filter_extra_modifier", '{% for word in words|default:"two words" reversed extra %}'),
+        ("quoted_filter_unclosed", '{% for word in words|default:"two words %}'),
+    ]
+    samples.extend((name, opening + loop_body, False) for name, opening in quoted_inputs)
     results = []
     for name, source, has_root in samples:
         context = {"words": values["words"], "groups": values["groups"], "reversed": values["words"]}

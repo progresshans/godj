@@ -81,6 +81,54 @@
       "source": "{% for word in words reversed extra %}x{% endfor %}",
       "has_root": false,
       "error": "TemplateSyntaxError"
+    },
+    {
+      "name": "quoted_filter_words",
+      "source": "{% for word in words|default:\"no matching items\" %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "output": "1=A&amp;B;2=B;3=C;"
+    },
+    {
+      "name": "quoted_filter_modifier",
+      "source": "{% for word in words|default:'words reversed' reversed %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "output": "1=C;2=B;3=A&amp;B;"
+    },
+    {
+      "name": "quoted_filter_separators",
+      "source": "{% for word in words|default:\"west | day: 1\" %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "output": "1=A&amp;B;2=B;3=C;"
+    },
+    {
+      "name": "quoted_filter_escaped",
+      "source": "{% for word in words|default:\"open \\\"work order\\\" list\" %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "output": "1=A&amp;B;2=B;3=C;"
+    },
+    {
+      "name": "quoted_filter_unicode_space",
+      "source": "{% for word in words|default:\"두 단어\" %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "output": "1=A&amp;B;2=B;3=C;"
+    },
+    {
+      "name": "quoted_filter_syntax_space",
+      "source": "{%\tfor\tword in\twords|default:'two words' reversed %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "output": "1=C;2=B;3=A&amp;B;"
+    },
+    {
+      "name": "quoted_filter_extra_modifier",
+      "source": "{% for word in words|default:\"two words\" reversed extra %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "error": "TemplateSyntaxError"
+    },
+    {
+      "name": "quoted_filter_unclosed",
+      "source": "{% for word in words|default:\"two words %}{{ forloop.counter }}={{ word }};{% empty %}empty{% endfor %}",
+      "has_root": false,
+      "error": "TemplateSyntaxError"
     }
   ]
 }

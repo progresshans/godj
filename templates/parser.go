@@ -274,7 +274,10 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		}
 		return item, nil
 	case "for":
-		parts := strings.Fields(rest)
+		parts, err := splitUnquoted(rest, 0)
+		if err != nil {
+			return nil, parseError(p.name, current.line, current.column, "invalid_for", err)
+		}
 		reversed := len(parts) > 0 && parts[len(parts)-1] == "reversed"
 		if reversed {
 			parts = parts[:len(parts)-1]
