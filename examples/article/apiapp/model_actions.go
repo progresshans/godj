@@ -59,7 +59,7 @@ func (a *Application) createAction(input endpoint.Input[orm.ModelInput[articlemo
 					if err != nil {
 						return output.Prepared[articlemodels.Article]{}, err
 					}
-					uri, err := request.ReverseWith(DetailRouteName, web.Int64Argument("id", row.ID))
+					uri, err := a.version.Reverse(request, DetailRouteName, web.Int64Argument("id", row.ID))
 					if err != nil {
 						return output.Prepared[articlemodels.Article]{}, err
 					}

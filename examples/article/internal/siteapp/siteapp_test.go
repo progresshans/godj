@@ -133,10 +133,12 @@ func TestNewPublishesOnlyInstalledFreshAccountDomain(t *testing.T) {
 	if _, err := application.Reverse(apiapp.OpenAPIRouteName); err == nil {
 		t.Fatal("fresh application published API")
 	}
-	response := httptest.NewRecorder()
-	application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, apiapp.OpenAPIPath, nil))
-	if response.Code != http.StatusNotFound || response.Body.String() != "Not Found\n" {
-		t.Fatal("fresh API document visible")
+	for _, path := range []string{apiapp.OpenAPIPath, "/api/v1/openapi.json", "/api/v2/openapi.json"} {
+		response := httptest.NewRecorder()
+		application.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+		if response.Code != http.StatusNotFound || response.Body.String() != "Not Found\n" {
+			t.Fatal("fresh API document visible", path)
+		}
 	}
 	if _, err := accounttest.Provision(ctx, absent, "later-admin", "later-provision-secret"); err != nil {
 		t.Fatal(err)

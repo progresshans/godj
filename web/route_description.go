@@ -2,6 +2,16 @@ package web
 
 import "strings"
 
+// SplitRouteName validates the route name and returns the app label and local
+// name used by the router. Application construction checks label installation.
+func SplitRouteName(name string) (string, string, error) {
+	label, local, found := strings.Cut(name, ":")
+	if !found || label == "" || !validRoutePart(local) {
+		return "", "", &Error{Code: CodeInvalidRoute, Field: "name", Detail: "name must be <installed-app-label>:<route>"}
+	}
+	return label, local, nil
+}
+
 // ValidateRouteDeclarations uses the same compiler as application routing to
 // check names, methods, paths and conflicting route languages. It does not
 // execute handlers. Installed namespace membership and collisions with routes

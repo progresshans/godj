@@ -52,6 +52,7 @@ type identityEndpoint struct {
 // The parent independently requires every name. A successful process cannot
 // omit a flow, publish partial results, or infer race instrumentation at runtime.
 var requiredChecks = [...]string{
+	"article_generated_versioned_pages",
 	"article_generated_shared_creation_throttle",
 	"generated_no_content_wire",
 	"account_reset_anonymous_csrf", "account_reset_mail_and_hidden_proof", "account_reset_atomic_completion", "generated_reset_unknown_no_retry",
@@ -188,6 +189,8 @@ func run(ctx context.Context, config input) ([]string, error) {
 		{run: func(ctx context.Context) error { return checkArticleSession(ctx, config.ArticleSession) }, checks: []string{
 			"article_session_bulk", "article_session_slug", "article_session_csrf_crud", "article_session_invalid_csrf",
 		}},
+		{run: func(ctx context.Context) error { return checkArticleVersionedPages(ctx, config.ArticleSession) },
+			checks: []string{"article_generated_versioned_pages"}},
 		{run: func(ctx context.Context) error {
 			return checkArticleCreationThrottle(ctx, config.ArticleBearer, config.ArticleSession)
 		}, checks: []string{"article_generated_shared_creation_throttle"}},

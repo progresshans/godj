@@ -351,6 +351,10 @@ jobs:
           GODJ_PORTABLE_EVIDENCE_DIR: ${{ runner.temp }}/portable-go
         run: make ${{ matrix.make_targets }}
 
+      - name: Verify the Article site and external client receipts
+        if: matrix.shard == 'integration'
+        run: python3 scripts/ci/article_version_evidence.py "$RUNNER_TEMP/portable-go"
+
       - name: Publish portable test evidence
         if: always() && steps.portable-go.outcome != 'skipped'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

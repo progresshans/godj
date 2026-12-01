@@ -36,6 +36,10 @@ Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 �
 
 Article의 단건·일괄 생성은 한 계정의 한도를 공유한다. SQLite와 PostgreSQL에서 권한과 CSRF, 입력 오류, 만료 경계, 같은 계정의 동시 요청을 확인했다. 외부 Go 클라이언트는 Bearer로 단건 생성 한도에 도달한 뒤 Session으로 일괄 생성의 429와 재시도 헤더를 읽었다. [개발자 설정](../docs/DEVELOPER_EXPERIENCE.md#단건-생성과-일괄-생성의-계정별-요청-한도) · [검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-생성-요청-제한)
 
-다음 범위는 경로에서 선택한 버전의 응답·링크·OpenAPI를 제공하고, 같은 자원에 접근하는 버전별 경로가 한도를 공유하는지 확인하는 일이다. 브라우저 TypeScript의 제한 응답, browsable API와 문서 UI의 실제 읽기·쓰기도 남아 있다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+Article의 기존 경로와 v1·v2는 동일한 권한과 생성 한도를 사용한다. 기본 선택은 v1이고 v2는 페이지 번호와 크기를 함께 반환한다. SQLite·PostgreSQL, 두 사이트 인스턴스와 독립 Go 클라이언트로 버전별 경로·문서·저장된 행을 확인했다. 이 변경을 포함한 PR과 main의 Hosted 검증이 남아 있다. [앱의 설정](../docs/DEVELOPER_EXPERIENCE.md#article-api의-경로-버전-선택) · [버전 검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전)
+
+브라우저에서는 설치한 TypeScript 패키지로 버전별 목록과 429 재시도 헤더를 읽는 경로, browsable API와 문서 UI의 실제 읽기·쓰기를 이어서 검증한다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
 
 모델 라우터는 main `3afc06c5`에서 관련 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-모델-라우터의-main-통합)
+
+main `1ad13760`에서 Article 생성 요청 제한 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-생성-요청-제한의-main-통합)

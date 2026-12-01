@@ -71,7 +71,7 @@ func (q listQuery) options() articleapp.ListOptions {
 	return options
 }
 
-func (q listQuery) relativeURI(page int) string {
+func (q listQuery) relativeURI(path string, page int) string {
 	parts := make([]string, 0, 4)
 	if q.search != nil {
 		parts = append(parts, "search="+url.QueryEscape(*q.search))
@@ -86,7 +86,7 @@ func (q listQuery) relativeURI(page int) string {
 		parts = append(parts, "page="+strconv.Itoa(page))
 	}
 	if len(parts) == 0 {
-		return ListPath
+		return path
 	}
-	return ListPath + "?" + strings.Join(parts, "&")
+	return path + "?" + strings.Join(parts, "&")
 }

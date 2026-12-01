@@ -134,9 +134,9 @@ func validateRoute(registry *apps.Registry, route Route) (*routePattern, error) 
 	if err != nil {
 		return nil, err
 	}
-	label, name, found := strings.Cut(route.Name, ":")
-	if !found || label == "" || strings.Contains(name, ":") || !validRoutePart(name) {
-		return nil, &Error{Code: CodeInvalidRoute, Field: "name", Detail: "name must be <installed-app-label>:<route>"}
+	label, _, err := SplitRouteName(route.Name)
+	if err != nil {
+		return nil, err
 	}
 	if registry != nil {
 		if _, installed := registry.Lookup(label); !installed {

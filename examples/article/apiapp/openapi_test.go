@@ -17,6 +17,38 @@ import (
 	websessionauth "github.com/progresshans/godj/web/sessionauth"
 )
 
+func TestArticleDefaultVersionPublishesV1WithoutChangingLegacyRoutes(t *testing.T) {
+	article := newHarness(t).adapter
+	getDocument := func(app *apiapp.Application) []byte {
+		t.Helper()
+		doc, err := app.OpenAPI()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc.Bytes()
+	}
+	legacy := getDocument(article)
+	selectVersion := func(name string) *apiapp.Application {
+		t.Helper()
+		mount, err := article.Version(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mount
+	}
+	defaultDoc := getDocument(selectVersion(""))
+	if !bytes.Equal(defaultDoc, getDocument(selectVersion("v1"))) || bytes.Equal(defaultDoc, legacy) ||
+		bytes.Equal(defaultDoc, getDocument(selectVersion("v2"))) {
+		t.Fatal("the default Article version must publish the canonical v1 paths and document")
+	}
+	if unknown, err := article.Version("V1"); err == nil || unknown != nil {
+		t.Fatal("accepted a version with the wrong case")
+	}
+	if !bytes.Equal(legacy, getDocument(article)) {
+		t.Fatal("selecting Article versions changed the unversioned document")
+	}
+}
+
 func TestArticleOpenAPIDescribesPublishedRoutesAndModelContracts(t *testing.T) {
 	harness := newHarness(t)
 	document, err := harness.adapter.OpenAPI()

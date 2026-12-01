@@ -43,15 +43,18 @@ const (
 // Application is an immutable Article API adapter. Routes returns detached
 // route declarations whose handlers share this read-only configuration.
 type Application struct {
-	repository   articleapp.Repository
-	selected     *selectedAccess
-	body         bodyinput.Body[orm.ModelInput[articlemodels.Article]]
-	response     output.Output[articlemodels.Article]
-	bulkResponse output.Output[[]articlemodels.Article]
-	pageResponse output.Output[articlePage]
-	document     *openapi.Document
-	jsonPolicy   api.JSONPolicy
-	creation     endpoint.Admission
+	repository     articleapp.Repository
+	selected       *selectedAccess
+	body           bodyinput.Body[orm.ModelInput[articlemodels.Article]]
+	response       output.Output[articlemodels.Article]
+	bulkResponse   output.Output[[]articlemodels.Article]
+	articleShape   output.Shape[articlemodels.Article]
+	authentication api.Authentication
+	versions       api.PathVersions
+	version        api.PathVersion
+	document       *openapi.Document
+	jsonPolicy     api.JSONPolicy
+	creation       endpoint.Admission
 }
 
 // Option configures an Article API at startup.
@@ -117,18 +120,20 @@ func New(backend articleapp.Backend, authentication api.Authentication, options 
 	if err != nil {
 		return nil, fmt.Errorf("article api typed bulk output: %w", err)
 	}
-	pageResponse, err := newPageOutput(shape)
+	versions, err := api.NewPathVersions("/api/", "v1", "v2")
 	if err != nil {
-		return nil, fmt.Errorf("article api page output: %w", err)
+		return nil, err
 	}
 	application := &Application{
 		repository: repository,
 		body:       body, response: response, bulkResponse: bulkResponse,
-		pageResponse: pageResponse,
-		jsonPolicy:   jsonPolicy,
-		creation:     endpoint.All(articleapp.ArticleAddPermission).Throttled(creationQuota),
+		articleShape:   shape,
+		authentication: authentication,
+		versions:       versions,
+		jsonPolicy:     jsonPolicy,
+		creation:       endpoint.All(articleapp.ArticleAddPermission).Throttled(creationQuota),
 	}
-	document, err := application.buildDocument(authentication)
+	document, err := application.buildDocument()
 	if err != nil {
 		return nil, err
 	}

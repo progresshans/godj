@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -162,10 +164,11 @@ func newConsumerFixtures(t *testing.T) (consumerInput, map[string][]byte, func(*
 		},
 	}
 	documents := map[string][]byte{
-		"accountsession":  accountDocument,
-		"articlebearer":   bearerDocument,
-		"articlesession":  sessionDocument,
-		"helpdesksession": helpdeskDocument.Bytes(),
+		"accountsession":   accountDocument,
+		"articlebearer":    bearerDocument,
+		"articlesession":   sessionDocument,
+		"articlev2session": readVersionedArticleDocument(t, sessionURL, articleSession),
+		"helpdesksession":  helpdeskDocument.Bytes(),
 	}
 	for name, document := range identityDocuments {
 		documents[name] = document
@@ -407,8 +410,33 @@ func newArticleConsumerAPI(t *testing.T, backend *sqlite.Backend, authentication
 	if err != nil {
 		t.Fatal("describe Article API:", err)
 	}
-	url := serveConsumerAPI(t, "article_generated_client", []apps.Config{{Name: "github.com/progresshans/godj/examples/article/articleapp", Label: apiapp.Namespace}}, adapter.Routes(), adapter.Middleware())
+	routes, err := adapter.PublishedRoutes()
+	if err != nil {
+		t.Fatal("publish Article routes:", err)
+	}
+	url := serveConsumerAPI(t, "article_generated_client", []apps.Config{{Name: "github.com/progresshans/godj/examples/article/articleapp", Label: apiapp.Namespace}}, routes, adapter.Middleware())
 	return url, document.Bytes()
+}
+
+func readVersionedArticleDocument(t *testing.T, server, session string) []byte {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server+"/api/v2/openapi.json", nil)
+	if err != nil {
+		t.Fatal("construct versioned document request")
+	}
+	request.AddCookie(&http.Cookie{Name: websessionauth.DefaultSessionCookieName, Value: session})
+	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal("read the protected Article v2 document")
+	}
+	defer response.Body.Close()
+	const maximum = 1 << 20
+	body, err := io.ReadAll(io.LimitReader(response.Body, maximum+1))
+	if err != nil || response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != api.JSONContentType || len(body) > maximum {
+		t.Fatal("versioned Article document was unavailable or incomplete", response.StatusCode)
+	}
+	return body
 }
 
 func serveConsumerAPI(t *testing.T, name string, installed []apps.Config, routes []web.Route, middleware []web.Middleware) string {

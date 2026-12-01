@@ -449,6 +449,12 @@ Article은 목록과 단건 GET에 사용한 설정을 `viewset.HeadOf`에 전�
 
 Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 기본 60건을 허용한다. 어댑터를 여러 개 구성한다면 시작할 때 만든 `quota`를 각각의 `apiapp.WithCreationThrottle(quota)`에 전달한다. 같은 계정은 Session과 Bearer를 바꿔도 이미 사용한 한도를 공유한다. 유효한 자격 증명과 생성 권한을 확인한 뒤 입력을 읽으므로 잘못된 본문은 승인 한 건을 사용한다. 초과 요청의 응답에서 클라이언트는 `Retry-After`를 정수 초로 읽을 수 있다. [예제의 설정](../examples/article/apiapp/app.go) · [외부 Go 클라이언트](../api/openapi/consumertest/testdata/client/cmd/consumer/article_throttle.go)
 
+### Article API의 경로 버전 선택
+
+인증된 Article 프로젝트는 `/api/articles/`, `/api/v1/articles/`, `/api/v2/articles/`에서 같은 데이터와 계정 권한을 사용한다. v2의 목록 응답에는 현재 페이지 번호 `page`와 크기 `page_size`가 들어간다. 다음·이전 링크와 생성 응답의 `Location`은 요청한 버전으로 돌아간다. 각 버전의 `openapi.json`은 Article 조회 권한을 요구한다. [Article 경로 등록](../examples/article/apiapp/versions.go) · [두 버전의 네이티브 요청](../examples/article/versioned_api_test.go)
+
+앱에서 `api.NewPathVersions("/api/", "v1", "v2")`로 허용할 버전을 선언한다. `Select("")`는 기본값인 v1을 고른다. 선택한 값을 `viewset.Config.Version`에 전달하면 같은 모델 등록으로 버전별 경로를 만들 수 있다. `PathVersion.Reverse`는 해당 버전의 경로 이름을 사용한다. Article의 `PublishedRoutes()`는 기존 경로와 두 버전을 함께 등록한다. 여러 사이트 인스턴스에서 한도를 공유하려면 각 구성의 `WithArticleCreationThrottle`에 같은 정책을 전달한다. [경로 선택과 역방향 생성](../api/versioning.go) · [사이트 설정 예제](../examples/article/internal/siteapp/version_api_test.go)
+
 ## OpenAPI와 client
 
 Article 개발 서버에서 Admin에 로그인한 뒤 `/api/openapi.json`을 조회한다. 문서는 Article view 권한으로 보호되며,

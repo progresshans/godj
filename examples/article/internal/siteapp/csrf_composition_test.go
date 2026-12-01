@@ -144,7 +144,7 @@ type siteAppCSRFFixture struct {
 	password     string
 }
 
-func newSiteAppCSRFFixture(t *testing.T, ring websessionauth.CSRFKeyRing) siteAppCSRFFixture {
+func newSiteAppCSRFFixture(t *testing.T, ring websessionauth.CSRFKeyRing, options ...func(Config) Config) siteAppCSRFFixture {
 	t.Helper()
 	// A full repository race run schedules several CPU-intensive password
 	// profile tests at once. Keep this fixture bounded while allowing both
@@ -169,6 +169,9 @@ func newSiteAppCSRFFixture(t *testing.T, ring websessionauth.CSRFKeyRing) siteAp
 	if ring.Valid() {
 		firstConfig = firstConfig.WithCSRFKeyRing(ring)
 		secondConfig = secondConfig.WithCSRFKeyRing(ring)
+	}
+	for _, configure := range options {
+		firstConfig, secondConfig = configure(firstConfig), configure(secondConfig)
 	}
 	first, err := New(ctx, firstConfig)
 	if err != nil {
