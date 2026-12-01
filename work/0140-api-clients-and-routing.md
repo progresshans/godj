@@ -32,4 +32,10 @@ Helpdesk의 설치형 TypeScript SDK는 main `57d75ad2`의 실제 Chromium·SQLi
 
 Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. 모델 라우터를 포함한 브랜치의 Hosted CI와 main 통합은 남아 있다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
 
-이어지는 A2 요구에는 요청 제한·버전 선택, browsable API와 문서 UI가 있다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+## 계정별 요청 제한과 버전
+
+Article의 단건·일괄 생성은 한 계정의 한도를 공유한다. SQLite와 PostgreSQL에서 권한과 CSRF, 입력 오류, 만료 경계, 같은 계정의 동시 요청을 확인했다. 외부 Go 클라이언트는 Bearer로 단건 생성 한도에 도달한 뒤 Session으로 일괄 생성의 429와 재시도 헤더를 읽었다. [개발자 설정](../docs/DEVELOPER_EXPERIENCE.md#단건-생성과-일괄-생성의-계정별-요청-한도) · [검증 결과](../docs/status/TEST_EVIDENCE.md#a2의-article-생성-요청-제한)
+
+다음 범위는 경로에서 선택한 버전의 응답·링크·OpenAPI를 제공하고, 같은 자원에 접근하는 버전별 경로가 한도를 공유하는지 확인하는 일이다. 브라우저 TypeScript의 제한 응답, browsable API와 문서 UI의 실제 읽기·쓰기도 남아 있다. 언어별 지원 연산과 인증 방식은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
+
+모델 라우터는 main `3afc06c5`에서 관련 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-모델-라우터의-main-통합)

@@ -33,11 +33,11 @@ var errArticleAccessDenied = errors.New("article API: current account permission
 // NewSelected composes the same Article representation and business rules with
 // current selected-account authorization in each native read/write scope. API
 // writes do not create Admin audit events. The backend remains caller-owned.
-func NewSelected(backend SelectedBackend, accounts ScopedAccountAuthorizer, overlay auth.Authorizer, authentication api.Authentication) (*Application, error) {
+func NewSelected(backend SelectedBackend, accounts ScopedAccountAuthorizer, overlay auth.Authorizer, authentication api.Authentication, options ...Option) (*Application, error) {
 	if nilDependency(backend) || nilDependency(accounts) || nilDependency(overlay) {
 		return nil, errors.New("article API: selected backend and account authorizer are required")
 	}
-	application, err := New(backend, authentication)
+	application, err := New(backend, authentication, options...)
 	if err != nil {
 		return nil, err
 	}

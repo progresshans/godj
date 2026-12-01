@@ -52,6 +52,7 @@ type identityEndpoint struct {
 // The parent independently requires every name. A successful process cannot
 // omit a flow, publish partial results, or infer race instrumentation at runtime.
 var requiredChecks = [...]string{
+	"article_generated_shared_creation_throttle",
 	"generated_no_content_wire",
 	"account_reset_anonymous_csrf", "account_reset_mail_and_hidden_proof", "account_reset_atomic_completion", "generated_reset_unknown_no_retry",
 	"account_session_product_login", "account_session_password_csrf", "account_session_rotation_revocation", "account_session_product_logout", "generated_account_unknown_no_retry",
@@ -187,6 +188,9 @@ func run(ctx context.Context, config input) ([]string, error) {
 		{run: func(ctx context.Context) error { return checkArticleSession(ctx, config.ArticleSession) }, checks: []string{
 			"article_session_bulk", "article_session_slug", "article_session_csrf_crud", "article_session_invalid_csrf",
 		}},
+		{run: func(ctx context.Context) error {
+			return checkArticleCreationThrottle(ctx, config.ArticleBearer, config.ArticleSession)
+		}, checks: []string{"article_generated_shared_creation_throttle"}},
 		{run: func(ctx context.Context) error { return checkHelpdeskSession(ctx, config.HelpdeskSession) }, phases: true, checks: []string{
 			"helpdesk_session_relations", "helpdesk_session_create_defaults", "helpdesk_session_integer_values", "helpdesk_session_multiline_text", "helpdesk_session_datetime_values", "helpdesk_session_calendar_dates", "helpdesk_session_clock_times", "helpdesk_session_durations", "helpdesk_session_float_values", "helpdesk_session_decimal_values", "helpdesk_session_uuid_values", "helpdesk_session_url_values", "helpdesk_session_binary_digest", "helpdesk_session_uniqueness", "helpdesk_session_json_values", "helpdesk_session_json_search", "helpdesk_service_reports", "helpdesk_report_save", "helpdesk_bulk_tickets", "helpdesk_bulk_ticket_updates", "helpdesk_priority_raise", "helpdesk_ticket_summary", "helpdesk_report_status", "helpdesk_label_usage", "helpdesk_cost_preview", "helpdesk_deadline_preview", "helpdesk_deadline_calendar", "helpdesk_zoned_deadline_calendar", "helpdesk_service_preview", "helpdesk_category_labels", "helpdesk_label_ensure", "helpdesk_ticket_label_links", "helpdesk_ticket_collections", "helpdesk_session_read_only_denied",
 			"helpdesk_session_choices", "helpdesk_nullable_boolean_presence", "helpdesk_put_patch",

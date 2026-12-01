@@ -70,4 +70,5 @@ const (
 	CodeUnsupportedMedia ResponseCode = "unsupported_media_type"
 	CodeNotAcceptable    ResponseCode = "not_acceptable"
 	CodeRequestTooLarge  ResponseCode = "request_too_large"
+	CodeThrottled        ResponseCode = "throttled"
 )

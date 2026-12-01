@@ -30,7 +30,7 @@ func (a *Application) bulkCreateAction(item endpoint.Input[orm.ModelInput[articl
 	return viewset.Bind(viewset.Custom{Name: "bulk-create", Path: "bulk", Method: http.MethodPost}, endpoint.Config[[]orm.ModelInput[articlemodels.Article], []articlemodels.Article]{
 		Summary:     "Create several Articles",
 		Description: "Authentication, required CSRF and add permission precede parsing. All rows and unique slugs are checked before native bulk INSERTs. Every batch, stored-row reload, complete output and mutation hook share one transaction. Results retain input order. Failure or an uncertain commit publishes no partial result and does not retry. Query parameters are rejected. Field errors carry the original zero-based index; a concurrent unique conflict is a whole-request rejection. This atomic bulk policy belongs to the Article application.",
-		Admission:   endpoint.All(articleapp.ArticleAddPermission), Input: endpoint.NoQuery(list), Output: a.bulkResponse,
+		Admission:   a.creation, Input: endpoint.NoQuery(list), Output: a.bulkResponse,
 		ErrorLimits: serializers.Limits{MaxValues: 1 << 16, MaxArrayItems: 1 << 14}, SummarizeValidationErrors: true,
 		Success: []endpoint.Status{{Code: http.StatusCreated, Description: "All created Articles in input order."}},
 		Errors: []endpoint.Status{

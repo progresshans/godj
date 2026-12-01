@@ -6,8 +6,10 @@ package apiapp
 import (
 	"fmt"
 	"reflect"
+	"time"
 
 	"github.com/progresshans/godj/api"
+	"github.com/progresshans/godj/api/endpoint"
 	bodyinput "github.com/progresshans/godj/api/input"
 	"github.com/progresshans/godj/api/openapi"
 	"github.com/progresshans/godj/api/output"
@@ -49,16 +51,37 @@ type Application struct {
 	pageResponse output.Output[articlePage]
 	document     *openapi.Document
 	jsonPolicy   api.JSONPolicy
+	creation     endpoint.Admission
 }
 
+// Option configures an Article API at startup.
+type Option struct{ creationQuota api.AccountThrottle }
+
+// WithCreationThrottle shares one quota for single and bulk Article creation.
+// Pass the same quota when serving multiple versions or authentication profiles.
+func WithCreationThrottle(quota api.AccountThrottle) Option { return Option{creationQuota: quota} }
+
 // New validates every construction dependency before publishing any route.
-func New(backend articleapp.Backend, authentication api.Authentication) (*Application, error) {
+// By default this instance admits 60 creation requests per account per minute.
+func New(backend articleapp.Backend, authentication api.Authentication, options ...Option) (*Application, error) {
 	repository, err := articleapp.NewRepository(backend)
 	if err != nil {
 		return nil, fmt.Errorf("article api repository: %w", err)
 	}
 	if nilAuthentication(authentication) {
 		return nil, fmt.Errorf("article api authentication: adapter is nil")
+	}
+	var creationQuota api.AccountThrottle
+	switch {
+	case len(options) == 0:
+		creationQuota, err = api.NewAccountThrottle(api.AccountThrottleConfig{Requests: 60, Period: time.Minute, MaxEntries: 8192})
+		if err != nil {
+			return nil, err
+		}
+	case len(options) == 1 && options[0].creationQuota != nil:
+		creationQuota = options[0].creationQuota
+	default:
+		return nil, fmt.Errorf("article api: expected one non-nil Article creation quota")
 	}
 	jsonPolicy, err := api.NewJSONPolicy("/api/")
 	if err != nil {
@@ -103,6 +126,7 @@ func New(backend articleapp.Backend, authentication api.Authentication) (*Applic
 		body:       body, response: response, bulkResponse: bulkResponse,
 		pageResponse: pageResponse,
 		jsonPolicy:   jsonPolicy,
+		creation:     endpoint.All(articleapp.ArticleAddPermission).Throttled(creationQuota),
 	}
 	document, err := application.buildDocument(authentication)
 	if err != nil {

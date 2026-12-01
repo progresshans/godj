@@ -557,6 +557,46 @@ type GodjConformanceArticleCreateRequestEntityTooLarge GoDjAPIError
 
 func (*GodjConformanceArticleCreateRequestEntityTooLarge) godjConformanceArticleCreateRes() {}
 
+// GodjConformanceArticleCreateTooManyRequestsHeaders wraps GoDjAPIError with response headers.
+type GodjConformanceArticleCreateTooManyRequestsHeaders struct {
+	CacheControl string
+	RetryAfter   int64
+	Response     GoDjAPIError
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *GodjConformanceArticleCreateTooManyRequestsHeaders) GetCacheControl() string {
+	return s.CacheControl
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GodjConformanceArticleCreateTooManyRequestsHeaders) GetRetryAfter() int64 {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *GodjConformanceArticleCreateTooManyRequestsHeaders) GetResponse() GoDjAPIError {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *GodjConformanceArticleCreateTooManyRequestsHeaders) SetCacheControl(val string) {
+	s.CacheControl = val
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GodjConformanceArticleCreateTooManyRequestsHeaders) SetRetryAfter(val int64) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GodjConformanceArticleCreateTooManyRequestsHeaders) SetResponse(val GoDjAPIError) {
+	s.Response = val
+}
+
+func (*GodjConformanceArticleCreateTooManyRequestsHeaders) godjConformanceArticleBulkCreateRes() {}
+func (*GodjConformanceArticleCreateTooManyRequestsHeaders) godjConformanceArticleCreateRes()     {}
+
 type GodjConformanceArticleCreateUnsupportedMediaType GoDjAPIError
 
 func (*GodjConformanceArticleCreateUnsupportedMediaType) godjConformanceArticleCreateRes() {}

@@ -4,6 +4,10 @@
 입력은 기존 `parameters.Query[T]`·`parameters.Header[T]`·`input.Body[T]`와 router의 경로 값을, 출력은 `output.Output[T]`를 사용한다.
 모델의 검증 원본·조회·transaction 경계와 응답 encode 시점은 각 API가 소유한다.
 
+인증된 계정의 여러 경로에 한도를 적용하려면 `endpoint.All(permission).Throttled(quota)` 또는 `endpoint.Authenticated().Throttled(quota)`를 사용한다. 인증·CSRF·권한을 검사한 뒤, typed 입력을 읽기 전에 승인 한 건을 기록한다. 이후 본문 검증에서 실패한 요청도 한 건을 사용한다. 한도 초과 응답은 HTTP 429, JSON 코드 `throttled`, 올림한 초 단위의 필수 `Retry-After`, `Cache-Control: no-store`를 제공한다. OpenAPI는 이 응답과 헤더를 같은 선언에서 생성한다. [실행 및 스키마 선언](throttle.go)
+
+`api.NewAccountThrottle`은 한 프로세스에서 자격 증명 도메인과 계정 ID별로 최근 승인 시각을 보관한다. `MaxEntries`는 한도 전체에서 동시에 보관할 승인 수다. 저장 용량이 가득 차면 `api.ErrThrottleCapacity`를 반환하고 요청 처리를 중단한다. 여러 서버에서 같은 한도를 적용할 때는 원자적으로 승인하는 공유 저장소를 `api.AccountThrottle` 함수로 연결한다. [메모리 구현](../throttle.go) · [이름이 같은 다른 도메인과 동시 요청 검사](../throttle_test.go)
+
 ```go
 type Query struct { Page int64 }
 type Result struct { Page int64 }
