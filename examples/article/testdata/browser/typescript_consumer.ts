@@ -11,7 +11,8 @@ async function discover(id: bigint) {
   const heads = [list, detail, invalid, missing, guest];
   const csrfToken = list.headers.get("X-Godj-Csrftoken");
   if (heads.some(r => r.body !== undefined) || heads.map(r => r.status).join() !== "200,200,400,404,403" || !csrfToken) {
-    throw new Error("HEAD did not preserve the authenticated headers, validation and lookup outcomes.");
+    throw new Error("Unexpected HEAD responses " + heads.map(r => r.status + "/" + typeof r.body).join(", ") +
+      " with a masked token present: " + Boolean(csrfToken));
   }
   const collection = await request("godj_conformance:version-v2__article-list-options");
   const resource = await request("godj_conformance:version-v2__article-detail-options", absent);
