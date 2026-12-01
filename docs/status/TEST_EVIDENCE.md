@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 브라우저 SDK의 Ticket 모델 필드
+
+커밋 `9d8aa69c`에서 설치한 공개 생성기로 Helpdesk 문서의 37개 연산을 개별 생성하고 하나의 모듈로 다시 생성해 strict TypeScript로 컴파일했다. 이전 `05fb9e70`에서 거절한 Ticket 연산 8개가 포함됐고 Article v2는 11/11이었다. 앱에 설치한 SDK에는 실제 사용하는 Helpdesk 21개와 Article 8개를 선택했다. 외부 프로젝트에서 두 SDK의 소스를 재생성한 뒤 `verbatimModuleSyntax`로 컴파일하고 개발 의존성을 제거한 상태로 로드했다. 생성기 tarball의 SHA-256은 `66f143f7765b8c3694c59c5b9b53f730bb2d5eab8547971542ad56601a848e44`이다. [생성기 설치 검증](../../api/openapi/typescript/verify-generator-package.mjs) · [Helpdesk 설치와 사용](../../examples/helpdesk/browser-client/README.md)
+
+Apple Silicon의 Chromium 155.0.8059.12에서 SQLite Helpdesk에 보낸 티켓 요청 15건을 메서드·경로·상태로 확인했다. 중복 UUID 일괄 생성은 두 번째 항목의 오류로 400을 반환했다. 성공한 일괄 생성·수정, 요청 순서의 우선순위 변경, 삭제 후 404, 생략과 명시적 null도 확인했다. 새 연결에서 다시 읽은 티켓 한 행의 UUID·우선순위·JSON·SHA-256이 브라우저 값과 일치했다. SQLite가 보낸 `9007199254740993`, `1.2300`, `1e+80`의 자릿수를 보존했다. 두 앱의 브라우저와 외부 생성기 설치 검증에는 89.247초가 걸렸다. [외부 앱](../../examples/helpdesk/testdata/browser/typescript_consumer.ts) · [HTTP 및 DB 검증기](../../scripts/ci/helpdesk_browser.py)
+
+같은 npm SDK와 Helpdesk를 PostgreSQL 17.5에 연결해 별도로 실행했다. 임시 클러스터의 DB 연결만 교체한 fixture에서 인증된 브라우저 요청 5건, JSON 지우기·복원, 재접속한 행과 SQL 원본을 확인했다. JSONB는 `1e+80`을 1 뒤에 0이 80개인 정수로 반환했다. SDK가 읽은 JSON과 DB에서 다시 읽은 JSON의 SHA-256은 `f014e222b4663c730070772559ce17e88236e7f031789a5b85fb09f9005c94ca`였다. 저장된 JSON에서 계산한 값이 SQLite의 해시와 다른 이유다. [저장된 값의 해시 계산](../../examples/helpdesk/payload_digest.go) · [PostgreSQL JSONB 계약](../BACKEND_MATRIX.md)
+
+공개 Go 모델과 API 직렬화기, 설치한 SDK에 같은 JSON 원문 708개를 전달했다. 공개 API와 SDK는 283개를 받아들이고 425개를 거절했으며, 수용한 283개 모두 원래 값의 숫자 표기와 값을 보존했다. 모델 단독으로 허용한 사례 5개에는 API에서 금지한 NUL과 루트를 포함해 64단계를 넘긴 값이 있었다. SDK의 경계 테스트에 루트 깊이 차이를 반영했다. 브라우저·DB 원본 검증기도 요청 생략, ID 교체, 숫자 자릿수·해시 변경 등 16개 변형을 거절했다. 이 커밋의 Hosted PR과 main 검증은 남아 있다. [API 직렬화기](../../serializers/json_field.go) · [SDK 회귀 검사](../../examples/helpdesk/testdata/browser/typescript_wire.mjs)
+
 ## A2 브라우저 SDK의 메서드 조회 main 통합
 
 브라우저 SDK의 HTTP 메서드 조회 작업을 [PR #32](https://github.com/progresshans/godj/pull/32)에 통합했다.
