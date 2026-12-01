@@ -4,15 +4,44 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"io/fs"
+	"sync"
 
 	"github.com/progresshans/godj/templates"
 )
 
 //go:embed editor_templates/*.html
-var pageTemplates embed.FS
+var pageTemplateFiles embed.FS
 
-// Each page compiles the same template directory with its own render limits.
-func newPageTemplates(limits templates.Limits) (*templates.Engine, error) {
+// Page construction can run concurrently. Each application retains only the
+// successfully compiled templates for its two render profiles.
+type pageEngines struct {
+	standard pageEngine
+	editor   pageEngine
+}
+
+type pageEngine struct {
+	source   fs.FS
+	limits   templates.Limits
+	mu       sync.Mutex
+	compiled *templates.Engine
+}
+
+func newPageEngines(source fs.FS) *pageEngines {
+	return &pageEngines{
+		standard: pageEngine{source: source},
+		editor: pageEngine{source: source, limits: templates.Limits{
+			MaxLoopItems: 20_000, MaxOutputBytes: TicketEditorMaxResponseBytes,
+		}},
+	}
+}
+
+func (p *pageEngine) load() (*templates.Engine, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.compiled != nil {
+		return p.compiled, nil
+	}
 	tickets := templates.Library{
 		Name: "helpdesk.tickets",
 		Filters: []templates.Filter{
@@ -20,9 +49,14 @@ func newPageTemplates(limits templates.Limits) (*templates.Engine, error) {
 			{Name: "ticket_priority", Apply: ticketPriorityFilter},
 		},
 	}
-	return templates.New(pageTemplates, templates.Config{
-		Root: "editor_templates", Limits: limits, Libraries: []templates.Library{tickets},
+	engine, err := templates.New(p.source, templates.Config{
+		Root: "editor_templates", Limits: p.limits, Libraries: []templates.Library{tickets},
 	})
+	if err != nil {
+		return nil, err
+	}
+	p.compiled = engine
+	return engine, nil
 }
 
 func openPercentFilter(_ context.Context, value templates.Value, _ ...templates.Value) (templates.Value, error) {

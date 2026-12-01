@@ -25,7 +25,7 @@ func (a *Application) LabelUsage(authentication *sessionauth.Runtime) (*LabelUsa
 	if !authentication.CookiesApplyTo(LabelUsagePath) || !authentication.AllowsNext(LabelUsagePath) {
 		return nil, errors.New("helpdesk: label usage requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := newPageTemplates(templates.Limits{})
+	engine, err := a.pages.standard.load()
 	if err != nil {
 		return nil, err
 	}

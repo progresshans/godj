@@ -531,6 +531,12 @@ Helpdesk는 집계한 우선순위와 미결 비율을 정수로 전달한다. �
 
 애플리케이션 필터는 이름, 인수 규칙, `func(context.Context, templates.Value, ...templates.Value) (templates.Value, error)`를 선언한다. 기본값은 추가 인수 0개다. `FilterOptionalArgument`와 `FilterRequiredArgument`는 리터럴이나 현재 범위의 변수를 하나 받는다. 콜백이 반환한 `String`은 이스케이프된다. 신뢰한 Go 코드가 만든 HTML에는 `TrustedHTML`을 명시한다. 같은 엔진이 여러 요청에서 콜백을 호출하므로 콜백은 동시 사용과 작업 취소를 처리해야 한다. [공개 API](../templates/library.go) · [이름 범위와 자원 한도](../work/0141-template-language-and-extensions.md#애플리케이션이-등록하는-필터)
 
+### Helpdesk 화면의 템플릿 수명
+
+같은 Helpdesk 애플리케이션에서 집계·미리보기 등 일곱 페이지는 처음 화면을 구성할 때 컴파일한 내장 템플릿을 공유한다. 티켓 편집기는 최대 응답 8 MiB와 반복 20,000회를 적용하는 별도 엔진을 쓴다. API만 구성하면 이 템플릿을 읽지 않는다.
+
+각 요청은 렌더링에 필요한 값과 CSRF·URL 기능을 전달한다. 엔진이 보관하는 것은 컴파일한 템플릿이다. 새 애플리케이션은 자체 엔진을 만들며, 컴파일 오류가 발생하면 다음 화면 구성에서 다시 시도할 수 있다. [Helpdesk의 엔진 소유권](../examples/helpdesk/template_filters.go) · [동시 구성과 제한 검증](../examples/helpdesk/template_lifetime_test.go)
+
 ## OpenAPI와 client
 
 ### 브라우저에서 API 문서와 자원 사용

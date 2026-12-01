@@ -63,7 +63,7 @@ func (a *Application) TicketEditor(config TicketEditorConfig) (*TicketEditor, er
 	if err != nil {
 		return nil, err
 	}
-	engine, err := newPageTemplates(templates.Limits{MaxLoopItems: 20_000, MaxOutputBytes: TicketEditorMaxResponseBytes})
+	engine, err := a.pages.editor.load()
 	if err != nil {
 		return nil, err
 	}

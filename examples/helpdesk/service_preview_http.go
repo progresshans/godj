@@ -27,7 +27,7 @@ func (a *Application) ServicePreview(authentication *sessionauth.Runtime) (*Serv
 	if !authentication.CookiesApplyTo(ServicePreviewPath) || !authentication.AllowsNext(ServicePreviewPath) {
 		return nil, errors.New("helpdesk: service preview requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := newPageTemplates(templates.Limits{})
+	engine, err := a.pages.standard.load()
 	if err != nil {
 		return nil, err
 	}

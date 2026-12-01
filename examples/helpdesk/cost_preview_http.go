@@ -25,7 +25,7 @@ func (a *Application) CostPreview(authentication *sessionauth.Runtime) (*CostPre
 	if !authentication.CookiesApplyTo(CostPreviewPath) || !authentication.AllowsNext(CostPreviewPath) {
 		return nil, errors.New("helpdesk: cost preview requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := newPageTemplates(templates.Limits{})
+	engine, err := a.pages.standard.load()
 	if err != nil {
 		return nil, err
 	}

@@ -27,7 +27,7 @@ func (a *Application) DeadlineCalendar(authentication *sessionauth.Runtime) (*De
 	if !authentication.CookiesApplyTo(DeadlineCalendarPath) || !authentication.AllowsNext(DeadlineCalendarPath) {
 		return nil, errors.New("helpdesk: deadline calendar requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := newPageTemplates(templates.Limits{})
+	engine, err := a.pages.standard.load()
 	if err != nil {
 		return nil, err
 	}

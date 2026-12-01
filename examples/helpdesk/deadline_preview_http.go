@@ -26,7 +26,7 @@ func (a *Application) DeadlinePreview(authentication *sessionauth.Runtime) (*Dea
 	if !authentication.CookiesApplyTo(DeadlinePreviewPath) || !authentication.AllowsNext(DeadlinePreviewPath) {
 		return nil, errors.New("helpdesk: deadline preview requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := newPageTemplates(templates.Limits{})
+	engine, err := a.pages.standard.load()
 	if err != nil {
 		return nil, err
 	}
