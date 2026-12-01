@@ -42,7 +42,7 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 	}
 	locks := make(map[string][]byte)
 	profiles := []string{"articlebearer", "articlesession", "articlev2session", "helpdesksession", "identitysession", "identitybearer", "accountsession"}
-	for _, name := range []string{"go.mod", "go.sum", "ogen.yml", "ogen-articlev2.yml"} {
+	for _, name := range []string{"go.mod", "go.sum", "ogen.yml"} {
 		locks[name] = readConsumerFile(t, filepath.Join(module, name))
 	}
 	for _, name := range profiles {
@@ -54,11 +54,7 @@ func TestGeneratedOpenAPIClientContract(t *testing.T) {
 			t.Fatalf("schema %s differs from the actual API; regenerate the external consumer from the current declaration", name)
 		}
 		candidate := filepath.Join(t.TempDir(), name)
-		generatorConfig := "ogen.yml"
-		if name == "articlev2session" {
-			generatorConfig = "ogen-articlev2.yml"
-		}
-		command := exec.CommandContext(ctx, "go", "tool", "ogen", "-loglevel", "warn", "-config", generatorConfig, "-target", candidate,
+		command := exec.CommandContext(ctx, "go", "tool", "ogen", "-loglevel", "warn", "-config", "ogen.yml", "-target", candidate,
 			"-package", name, filepath.Join("specs", name+".json"))
 		command.Dir = module
 		command.Env = testenv.OfflineGo(os.Environ(), "-mod=readonly")

@@ -6,6 +6,7 @@ import (
 
 	ab "example.com/godj-openapi-client/articlebearer"
 	as "example.com/godj-openapi-client/articlesession"
+	v2 "example.com/godj-openapi-client/articlev2session"
 )
 
 func checkArticleCreationThrottle(ctx context.Context, bearer, session endpoint) error {
@@ -59,6 +60,21 @@ func checkArticleCreationThrottle(ctx context.Context, bearer, session endpoint)
 	if err != nil || !ok || sTransport.lastStatus() != http.StatusTooManyRequests || response.RetryAfter != 60 ||
 		response.CacheControl != "no-store" || response.Response.Code != "throttled" || len(response.Response.Errors) != 0 {
 		return fail("Article quota not shared with the authenticated Session bulk route")
+	}
+	versioned, err := v2.NewClient(session.URL, versionSession{state}, v2.WithClient(sHTTP))
+	if err != nil {
+		return fail("v2 Article quota client setup")
+	}
+	checkLimited := func(result any, requestErr error) bool {
+		limit, ok := result.(*v2.GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders)
+		return requestErr == nil && ok && sTransport.lastStatus() == http.StatusTooManyRequests &&
+			limit.RetryAfter == 60 && limit.CacheControl == "no-store" && limit.Response.Code == "throttled" && len(limit.Response.Errors) == 0
+	}
+	if !checkLimited(versioned.GodjConformanceVersionV2ArticleCreate(ctx, &v2.ArticleCreate{Title: "v2 over quota"})) {
+		return fail("v2 single creation did not report the shared quota")
+	}
+	if !checkLimited(versioned.GodjConformanceVersionV2ArticleBulkCreate(ctx, []v2.ArticleCreate{{Title: "v2 over quota"}})) {
+		return fail("v2 bulk creation did not report the shared quota")
 	}
 	after, err := sessionArticleList(ctx, sClient, sTransport, state)
 	if err != nil || before.Count != after.Count {

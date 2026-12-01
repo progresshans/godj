@@ -31,6 +31,8 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 각 패키지가 제공하는 연산은 선택한 OpenAPI operation ID 목록에서 재현할 수 있다. 브라우저 생성기는 쿠키 인증과 공개 연산을 지원한다. 추가 클라이언트 언어와 해당 소비자·패키지 형식에 대한 결정은 [Q-016](../docs/OPEN_QUESTIONS.md)에서 추적한다.
 
+Article v2의 Go SDK는 목록·상세의 GET·HEAD·OPTIONS, 단건 및 일괄 생성, 전체·부분 수정과 삭제를 제공한다. 설치한 외부 앱이 실제 페이지·헤더와 쓰기 결과를 읽었고, SQLite와 PostgreSQL에서 같은 버전 경로와 저장된 행을 확인했다. [생성 범위와 로컬 검증](../docs/status/TEST_EVIDENCE.md#article-v2의-전체-go-sdk와-외부-앱)
+
 ## TypeScript 패키지에서 실제 API 사용
 
 개발자는 애플리케이션이 게시한 문서에서 필요한 operation ID를 선택하고, 생성한 ES 모듈과 타입 선언을 패키징한다. [Helpdesk 예제](../examples/helpdesk/browser-client/README.md)의 독립 앱은 로그인한 세션으로 레이블 두 페이지를 읽고 집계가 없는 필드의 null과 생략된 페이지 번호를 구분한다. 티켓 요약의 양쪽 int64 경계는 JSON 숫자의 원래 자릿수에서 읽는다. [초기 읽기 패키지 검증](../docs/status/TEST_EVIDENCE.md#a2의-typescript-읽기-클라이언트)

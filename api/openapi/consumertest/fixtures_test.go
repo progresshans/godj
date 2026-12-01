@@ -104,9 +104,11 @@ func newConsumerFixtures(t *testing.T) (consumerInput, map[string][]byte, func(*
 	}
 	bearerURL, bearerDocument := newArticleConsumerAPI(t, bearerBackend, bearer, quota)
 
-	sessionBackend := newConsumerBackend(t, "article-session", articleSources...)
+	sessionDBPath := filepath.Join(t.TempDir(), "article-session.sqlite3")
+	sessionBackend := newConsumerBackendAt(t, sessionDBPath, articleSources...)
+	versionCalls := new(articleVersionRequests)
 	articleSessionAuth, articleSession, articleViewSession := newConsumerSessionAuthentication(t, articleAll, articleView, apiapp.ListPath)
-	sessionURL, sessionDocument := newArticleConsumerAPI(t, sessionBackend, articleSessionAuth, quota)
+	sessionURL, sessionDocument := newArticleConsumerAPI(t, sessionBackend, articleSessionAuth, quota, versionCalls.observe)
 
 	helpdeskBackend := newConsumerBackend(t, "helpdesk-session", append(helpdeskmigrations.MigrationSources(), helpdesk.MigrationSources()...)...)
 	category, err := helpdeskmodels.CategoryObjects.Create(t.Context(), helpdeskBackend, helpdeskmodels.NewCategoryCreate("Hardware & repairs"))
@@ -178,17 +180,30 @@ func newConsumerFixtures(t *testing.T) (consumerInput, map[string][]byte, func(*
 		verifyIdentity(t)
 		verifyAccount(t)
 		helpdeskAccounts.verify(t)
+		reopenedSession, err := sqlite.Open(t.Context(), sessionDBPath)
+		if err != nil {
+			t.Fatal("reopen the Article SDK database:", err)
+		}
+		defer func() {
+			if err := reopenedSession.Close(); err != nil {
+				t.Error("close the reopened Article database:", err)
+			}
+		}()
 		for _, fixture := range []struct {
 			name    string
 			backend *sqlite.Backend
-		}{{"Article Bearer", bearerBackend}, {"Article Session", sessionBackend}} {
+			count   int
+		}{{"Article Bearer", bearerBackend, 3}, {"Article Session", reopenedSession, 5}} {
 			rows, err := articlemodels.ArticleObjects.Using(fixture.backend).OrderBy(articlemodels.ArticleFields.ID.Asc()).All(t.Context())
-			if err != nil || len(rows) != 3 || rows[0].Title != "Retained Slug Article" || rows[0].Published || rows[0].Summary != nil || rows[0].Slug == nil || *rows[0].Slug != "Client_읽기-주소" {
+			if err != nil || len(rows) != fixture.count || rows[0].Title != "Retained Slug Article" || rows[0].Published || rows[0].Summary != nil || rows[0].Slug == nil || *rows[0].Slug != "Client_읽기-주소" {
 				t.Fatalf("%s generated slug client final DB state differs: %v", fixture.name, err)
 			}
 			first, second := rows[1], rows[2]
 			if first.ID <= rows[0].ID || second.ID <= first.ID || first.Title != "Client bulk article first" || !first.Published || first.Summary == nil || *first.Summary != "bulk summary" || first.Slug == nil || *first.Slug != "Client_bulk" || second.Title != "Client bulk article second" || second.Published || second.Summary != nil || second.Slug != nil {
 				t.Fatalf("%s generated bulk client final DB state differs", fixture.name)
+			}
+			if fixture.backend == reopenedSession {
+				versionCalls.verify(t, documents["articlev2session"], rows[2].ID, rows[3:])
 			}
 		}
 		tickets, err := helpdeskmodels.TicketObjects.Using(helpdeskBackend).OrderBy(helpdeskmodels.TicketFields.ID.Asc()).All(t.Context())
@@ -381,7 +396,12 @@ func newConsumerFixtures(t *testing.T) (consumerInput, map[string][]byte, func(*
 
 func newConsumerBackend(t *testing.T, name string, sources ...definition.Source) *sqlite.Backend {
 	t.Helper()
-	backend, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), name+".sqlite3"))
+	return newConsumerBackendAt(t, filepath.Join(t.TempDir(), name+".sqlite3"), sources...)
+}
+
+func newConsumerBackendAt(t *testing.T, path string, sources ...definition.Source) *sqlite.Backend {
+	t.Helper()
+	backend, err := sqlite.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal("open isolated consumer database:", err)
 	}
@@ -400,7 +420,7 @@ func newConsumerBackend(t *testing.T, name string, sources ...definition.Source)
 	return backend
 }
 
-func newArticleConsumerAPI(t *testing.T, backend *sqlite.Backend, authentication api.Authentication, quota api.AccountThrottle) (string, []byte) {
+func newArticleConsumerAPI(t *testing.T, backend *sqlite.Backend, authentication api.Authentication, quota api.AccountThrottle, observers ...web.Middleware) (string, []byte) {
 	t.Helper()
 	adapter, err := apiapp.New(backend, authentication, apiapp.WithCreationThrottle(quota))
 	if err != nil {
@@ -414,7 +434,7 @@ func newArticleConsumerAPI(t *testing.T, backend *sqlite.Backend, authentication
 	if err != nil {
 		t.Fatal("publish Article routes:", err)
 	}
-	url := serveConsumerAPI(t, "article_generated_client", []apps.Config{{Name: "github.com/progresshans/godj/examples/article/articleapp", Label: apiapp.Namespace}}, routes, adapter.Middleware())
+	url := serveConsumerAPI(t, "article_generated_client", []apps.Config{{Name: "github.com/progresshans/godj/examples/article/articleapp", Label: apiapp.Namespace}}, routes, append(observers, adapter.Middleware()...))
 	return url, document.Bytes()
 }
 

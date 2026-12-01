@@ -6,5 +6,15 @@ package articlev2session
 type OperationName = string
 
 const (
-	GodjConformanceVersionV2ArticleListOperation OperationName = "GodjConformanceVersionV2ArticleList"
+	GodjConformanceVersionV2ArticleBulkCreateOperation    OperationName = "GodjConformanceVersionV2ArticleBulkCreate"
+	GodjConformanceVersionV2ArticleCreateOperation        OperationName = "GodjConformanceVersionV2ArticleCreate"
+	GodjConformanceVersionV2ArticleDeleteOperation        OperationName = "GodjConformanceVersionV2ArticleDelete"
+	GodjConformanceVersionV2ArticleDetailOperation        OperationName = "GodjConformanceVersionV2ArticleDetail"
+	GodjConformanceVersionV2ArticleDetailHeadOperation    OperationName = "GodjConformanceVersionV2ArticleDetailHead"
+	GodjConformanceVersionV2ArticleDetailOptionsOperation OperationName = "GodjConformanceVersionV2ArticleDetailOptions"
+	GodjConformanceVersionV2ArticleListOperation          OperationName = "GodjConformanceVersionV2ArticleList"
+	GodjConformanceVersionV2ArticleListHeadOperation      OperationName = "GodjConformanceVersionV2ArticleListHead"
+	GodjConformanceVersionV2ArticleListOptionsOperation   OperationName = "GodjConformanceVersionV2ArticleListOptions"
+	GodjConformanceVersionV2ArticlePartialUpdateOperation OperationName = "GodjConformanceVersionV2ArticlePartialUpdate"
+	GodjConformanceVersionV2ArticleUpdateOperation        OperationName = "GodjConformanceVersionV2ArticleUpdate"
 )

@@ -26,7 +26,7 @@ def require(condition, message):
 
 def sdk_files(source):
     documents = sorted((source / "specs").glob("*.json"))
-    paths = [source / name for name in ("go.mod", "go.sum", "LICENSE.ogen", "NOTICE.md", "ogen.yml", "ogen-articlev2.yml")]
+    paths = [source / name for name in ("go.mod", "go.sum", "LICENSE.ogen", "NOTICE.md", "ogen.yml")]
     paths.extend(documents)
     for document in documents:
         package = source / document.stem

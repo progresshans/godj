@@ -11,13 +11,89 @@ import (
 
 // SecuritySource is provider of security values (tokens, passwords, etc.).
 type SecuritySource interface {
+	// CsrfCookie provides csrfCookie security value.
+	// HttpOnly CSRF cookie paired with the masked request token.
+	CsrfCookie(ctx context.Context, operationName OperationName) (CsrfCookie, error)
+	// CsrfHeader provides csrfHeader security value.
+	// Masked token obtained from an authenticated safe response.
+	CsrfHeader(ctx context.Context, operationName OperationName) (CsrfHeader, error)
 	// SessionAuth provides sessionAuth security value.
 	SessionAuth(ctx context.Context, operationName OperationName) (SessionAuth, error)
 }
 
+// operationRolesCsrfCookie is a private map storing roles per operation.
+var operationRolesCsrfCookie = map[string][]string{
+	GodjConformanceVersionV2ArticleBulkCreateOperation:    []string{},
+	GodjConformanceVersionV2ArticleCreateOperation:        []string{},
+	GodjConformanceVersionV2ArticleDeleteOperation:        []string{},
+	GodjConformanceVersionV2ArticlePartialUpdateOperation: []string{},
+	GodjConformanceVersionV2ArticleUpdateOperation:        []string{},
+}
+
+// GetRolesForCsrfCookie returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForCsrfCookie(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForCsrfCookie(operation string) []string {
+	roles, ok := operationRolesCsrfCookie[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
+}
+
+// operationRolesCsrfHeader is a private map storing roles per operation.
+var operationRolesCsrfHeader = map[string][]string{
+	GodjConformanceVersionV2ArticleBulkCreateOperation:    []string{},
+	GodjConformanceVersionV2ArticleCreateOperation:        []string{},
+	GodjConformanceVersionV2ArticleDeleteOperation:        []string{},
+	GodjConformanceVersionV2ArticlePartialUpdateOperation: []string{},
+	GodjConformanceVersionV2ArticleUpdateOperation:        []string{},
+}
+
+// GetRolesForCsrfHeader returns the required roles for the given operation.
+//
+// This is useful for authorization scenarios where you need to know which roles
+// are required for an operation.
+//
+// Example:
+//
+//	requiredRoles := GetRolesForCsrfHeader(AddPetOperation)
+//
+// Returns nil if the operation has no role requirements or if the operation is unknown.
+func GetRolesForCsrfHeader(operation string) []string {
+	roles, ok := operationRolesCsrfHeader[operation]
+	if !ok {
+		return nil
+	}
+	// Return a copy to prevent external modification
+	result := make([]string, len(roles))
+	copy(result, roles)
+	return result
+}
+
 // operationRolesSessionAuth is a private map storing roles per operation.
 var operationRolesSessionAuth = map[string][]string{
-	GodjConformanceVersionV2ArticleListOperation: []string{},
+	GodjConformanceVersionV2ArticleBulkCreateOperation:    []string{},
+	GodjConformanceVersionV2ArticleCreateOperation:        []string{},
+	GodjConformanceVersionV2ArticleDeleteOperation:        []string{},
+	GodjConformanceVersionV2ArticleDetailOperation:        []string{},
+	GodjConformanceVersionV2ArticleDetailHeadOperation:    []string{},
+	GodjConformanceVersionV2ArticleDetailOptionsOperation: []string{},
+	GodjConformanceVersionV2ArticleListOperation:          []string{},
+	GodjConformanceVersionV2ArticleListHeadOperation:      []string{},
+	GodjConformanceVersionV2ArticleListOptionsOperation:   []string{},
+	GodjConformanceVersionV2ArticlePartialUpdateOperation: []string{},
+	GodjConformanceVersionV2ArticleUpdateOperation:        []string{},
 }
 
 // GetRolesForSessionAuth returns the required roles for the given operation.
@@ -41,6 +117,25 @@ func GetRolesForSessionAuth(operation string) []string {
 	return result
 }
 
+func (s *Client) securityCsrfCookie(ctx context.Context, operationName OperationName, req *http.Request) error {
+	t, err := s.sec.CsrfCookie(ctx, operationName)
+	if err != nil {
+		return errors.Wrap(err, "security source \"CsrfCookie\"")
+	}
+	req.AddCookie(&http.Cookie{
+		Name:  "godj_csrf",
+		Value: t.APIKey,
+	})
+	return nil
+}
+func (s *Client) securityCsrfHeader(ctx context.Context, operationName OperationName, req *http.Request) error {
+	t, err := s.sec.CsrfHeader(ctx, operationName)
+	if err != nil {
+		return errors.Wrap(err, "security source \"CsrfHeader\"")
+	}
+	req.Header.Set("X-Godj-Csrftoken", t.APIKey)
+	return nil
+}
 func (s *Client) securitySessionAuth(ctx context.Context, operationName OperationName, req *http.Request) error {
 	t, err := s.sec.SessionAuth(ctx, operationName)
 	if err != nil {

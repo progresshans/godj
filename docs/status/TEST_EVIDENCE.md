@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Article v2의 전체 Go SDK와 외부 앱
+
+Apple Silicon에서 제품 커밋 `3479b9d5`, 트리 `529f516f6e44`를 Go 1.26.5로 실행했다. 서비스가 게시한 Article v2 문서에는 11개 연산이 있다. 목록 GET만 선택하던 설정을 제거한 뒤 고정 ogen v1.24.0이 일곱 문서의 연산 120개를 모두 생성했다. 생성된 메서드의 operation ID와 HTTP 메서드·경로를 각 문서와 대조했다. 같은 SDK 형식의 파일 크기는 344,267바이트에서 354,188바이트로 증가했다. 외부 앱은 새 모듈 캐시에 `example.com/godj-openapi-client@v0.0.0`을 내려받아 링크했고, 모듈 체크섬은 `h1:CDgFYiPZbOrl/Tb6F4tvN0X4q+Hc09TtMRDggOoHcXQ=`이었다. [고정 생성 입력](../../api/openapi/consumertest/testdata/client/specs/articlev2session.json) · [독립 설치 검증](../../scripts/ci/go_sdk_module.py)
+
+외부 앱의 검사 116개가 통과했다. Article v2 서버가 받은 실제 요청 16건에는 두 페이지의 GET, 목록·단건 HEAD와 OPTIONS, CSRF 거절 403, 단건·일괄 생성 201, 상세 조회·PATCH·PUT, 삭제 204와 삭제 뒤 조회 404가 포함됐다. PUT에서 `published`에는 기본값이 적용됐고 생략한 `summary`는 보존됐다. 기존 경로의 Go SDK로 같은 행을 읽었다. 기존 경로에서 계정의 한도를 소진하자 v2의 두 생성 경로 모두 429와 60초의 재시도 헤더를 돌려줬다. SQLite를 새 연결로 열어 기존 세 행과 일괄 생성한 6·7번 행, 각 행의 null·기본값을 대조했다. [외부 앱의 실제 호출](../../api/openapi/consumertest/testdata/client/cmd/consumer/article_version.go) · [서버의 요청 기록과 DB 검사](../../api/openapi/consumertest/article_version_test.go)
+
+같은 커밋과 SDK로 PostgreSQL 17.5에서도 Article 세션의 16건을 실행했다. 로컬 전용 Go overlay가 테스트의 Article 세션 DB 생성·재연결만 PostgreSQL로 연결했다. 서버·모델·마이그레이션과 SDK는 같은 소스를 사용했다. 독립 psql 연결에서 전체 다섯 행과 두 새 행의 제목·불리언·summary·slug를 읽었다. 두 DB 실행의 v2 요청·저장 행 원본 SHA-256은 `78510953cf4c82f09f1b76d055a320c3b399d23642a7f588fcbf89531abadb01`으로 같았다. 필수 메서드 누락, 잘못된 자원 ID, 429·재시도 누락, 중복 쓰기, 저장값 변경 등 실제 원본을 바꾼 15개 사례를 모두 거절했다. [CI 원본 판독](../../scripts/ci/article_version_evidence.py) · [부정 사례](../../scripts/ci/test_article_version_evidence.py)
+
+이 커밋의 Hosted 검증은 남아 있다. 기존 Linux normal·race·CGO=0 통합 작업이 각각 v2 서버 원본과 외부 소비자 결과를 검사하고, normal이 설치한 모듈과 실행 파일을 함께 검증한다. PostgreSQL의 기존 네이티브 버전 검사는 각 모드의 DB 작업이 담당한다. 위의 PostgreSQL SDK 직접 실행은 Apple Silicon의 로컬 결과다.
+
 ## A2의 버전 의존성으로 설치한 Go SDK
 
 Apple Silicon의 Go 1.26.5에서 커밋 `2b7f120b`, 트리 `52b401625b42`를 검증했다. 일곱 실제 API 문서와 고정 ogen 생성물을 대조하고, 생성 라이브러리·문서·고정 설정·의존성·라이선스를 담은 344,267바이트의 ZIP을 만들었다. ZIP의 SHA-256은 `72aaaf8e56fca773bf4b16241210c260261f30ca1b8b8faa4680305810152276`이다. 외부 앱은 새 모듈 캐시에서 `example.com/godj-openapi-client@v0.0.0`을 설치했다. Go가 기록한 모듈 체크섬 `h1:kRBn/AAHO4iM2t4D3kTM9p3cfNzbbrA+y+EHoStX1Uk=`이 소스와 일치했다. 이 버전은 로컬 프록시에서 사용했다. [배포 모듈의 출처](../../api/openapi/consumertest/testdata/client/NOTICE.md) · [설치와 검증](../../scripts/ci/go_sdk_module.py)

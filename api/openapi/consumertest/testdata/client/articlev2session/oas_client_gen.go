@@ -22,6 +22,47 @@ func trimTrailingSlashes(u *url.URL) {
 
 // Invoker invokes operations described by OpenAPI v3 specification.
 type Invoker interface {
+	// GodjConformanceVersionV2ArticleBulkCreate invokes godj_conformance:version-v2__article-bulk-create operation.
+	//
+	// Authentication, required CSRF and add permission precede parsing. All rows and unique slugs are
+	// checked before native bulk INSERTs. Every batch, stored-row reload, complete output and mutation
+	// hook share one transaction. Results retain input order. Failure or an uncertain commit publishes no
+	// partial result and does not retry. Query parameters are rejected. Field errors carry the original
+	// zero-based index; a concurrent unique conflict is a whole-request rejection. This atomic bulk policy
+	// belongs to the Article application.
+	//
+	// POST /api/v2/articles/bulk/
+	GodjConformanceVersionV2ArticleBulkCreate(ctx context.Context, request []ArticleCreate) (GodjConformanceVersionV2ArticleBulkCreateRes, error)
+	// GodjConformanceVersionV2ArticleCreate invokes godj_conformance:version-v2__article-create operation.
+	//
+	// Create an Article.
+	//
+	// POST /api/v2/articles/
+	GodjConformanceVersionV2ArticleCreate(ctx context.Context, request *ArticleCreate) (GodjConformanceVersionV2ArticleCreateRes, error)
+	// GodjConformanceVersionV2ArticleDelete invokes godj_conformance:version-v2__article-delete operation.
+	//
+	// Delete an Article.
+	//
+	// DELETE /api/v2/articles/{id}/
+	GodjConformanceVersionV2ArticleDelete(ctx context.Context, params GodjConformanceVersionV2ArticleDeleteParams) (GodjConformanceVersionV2ArticleDeleteRes, error)
+	// GodjConformanceVersionV2ArticleDetail invokes godj_conformance:version-v2__article-detail operation.
+	//
+	// The identifier must be positive; a non-positive or missing Article returns 404.
+	//
+	// GET /api/v2/articles/{id}/
+	GodjConformanceVersionV2ArticleDetail(ctx context.Context, params GodjConformanceVersionV2ArticleDetailParams) (GodjConformanceVersionV2ArticleDetailRes, error)
+	// GodjConformanceVersionV2ArticleDetailHead invokes godj_conformance:version-v2__article-detail-head operation.
+	//
+	// Performs the same lookup as retrieval, without a response body.
+	//
+	// HEAD /api/v2/articles/{id}/
+	GodjConformanceVersionV2ArticleDetailHead(ctx context.Context, params GodjConformanceVersionV2ArticleDetailHeadParams) (GodjConformanceVersionV2ArticleDetailHeadRes, error)
+	// GodjConformanceVersionV2ArticleDetailOptions invokes godj_conformance:version-v2__article-detail-options operation.
+	//
+	// No Article lookup is performed.
+	//
+	// OPTIONS /api/v2/articles/{id}/
+	GodjConformanceVersionV2ArticleDetailOptions(ctx context.Context, params GodjConformanceVersionV2ArticleDetailOptionsParams) (GodjConformanceVersionV2ArticleDetailOptionsRes, error)
 	// GodjConformanceVersionV2ArticleList invokes godj_conformance:version-v2__article-list operation.
 	//
 	// Returns two Articles per page. Search matches titles only. Unknown or duplicate query parameters are
@@ -29,6 +70,32 @@ type Invoker interface {
 	//
 	// GET /api/v2/articles/
 	GodjConformanceVersionV2ArticleList(ctx context.Context, params GodjConformanceVersionV2ArticleListParams) (GodjConformanceVersionV2ArticleListRes, error)
+	// GodjConformanceVersionV2ArticleListHead invokes godj_conformance:version-v2__article-list-head operation.
+	//
+	// Runs the same query and validation as the list operation, without a response body.
+	//
+	// HEAD /api/v2/articles/
+	GodjConformanceVersionV2ArticleListHead(ctx context.Context, params GodjConformanceVersionV2ArticleListHeadParams) (GodjConformanceVersionV2ArticleListHeadRes, error)
+	// GodjConformanceVersionV2ArticleListOptions invokes godj_conformance:version-v2__article-list-options operation.
+	//
+	// Describe Article collection methods.
+	//
+	// OPTIONS /api/v2/articles/
+	GodjConformanceVersionV2ArticleListOptions(ctx context.Context) (GodjConformanceVersionV2ArticleListOptionsRes, error)
+	// GodjConformanceVersionV2ArticlePartialUpdate invokes godj_conformance:version-v2__article-partial-update operation.
+	//
+	// Authentication, CSRF when required, and permission checks precede the Article lookup. A missing
+	// Article returns 404 before the update body is parsed.
+	//
+	// PATCH /api/v2/articles/{id}/
+	GodjConformanceVersionV2ArticlePartialUpdate(ctx context.Context, request *ArticlePatch, params GodjConformanceVersionV2ArticlePartialUpdateParams) (GodjConformanceVersionV2ArticlePartialUpdateRes, error)
+	// GodjConformanceVersionV2ArticleUpdate invokes godj_conformance:version-v2__article-update operation.
+	//
+	// Authentication, CSRF when required, and permission checks precede the Article lookup. A missing
+	// Article returns 404 before the update body is parsed.
+	//
+	// PUT /api/v2/articles/{id}/
+	GodjConformanceVersionV2ArticleUpdate(ctx context.Context, request *ArticleReplace, params GodjConformanceVersionV2ArticleUpdateParams) (GodjConformanceVersionV2ArticleUpdateRes, error)
 }
 
 // Client implements OAS client.
@@ -70,6 +137,615 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 		return c.serverURL
 	}
 	return u
+}
+
+// GodjConformanceVersionV2ArticleBulkCreate invokes godj_conformance:version-v2__article-bulk-create operation.
+//
+// Authentication, required CSRF and add permission precede parsing. All rows and unique slugs are
+// checked before native bulk INSERTs. Every batch, stored-row reload, complete output and mutation
+// hook share one transaction. Results retain input order. Failure or an uncertain commit publishes no
+// partial result and does not retry. Query parameters are rejected. Field errors carry the original
+// zero-based index; a concurrent unique conflict is a whole-request rejection. This atomic bulk policy
+// belongs to the Article application.
+//
+// POST /api/v2/articles/bulk/
+func (c *Client) GodjConformanceVersionV2ArticleBulkCreate(ctx context.Context, request []ArticleCreate) (GodjConformanceVersionV2ArticleBulkCreateRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleBulkCreate(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleBulkCreate(ctx context.Context, request []ArticleCreate) (res GodjConformanceVersionV2ArticleBulkCreateRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v2/articles/bulk/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeGodjConformanceVersionV2ArticleBulkCreateRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityCsrfCookie(ctx, GodjConformanceVersionV2ArticleBulkCreateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfCookie\"")
+			}
+		}
+		{
+
+			switch err := c.securityCsrfHeader(ctx, GodjConformanceVersionV2ArticleBulkCreateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfHeader\"")
+			}
+		}
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleBulkCreateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 2
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000111},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleBulkCreateResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleCreate invokes godj_conformance:version-v2__article-create operation.
+//
+// Create an Article.
+//
+// POST /api/v2/articles/
+func (c *Client) GodjConformanceVersionV2ArticleCreate(ctx context.Context, request *ArticleCreate) (GodjConformanceVersionV2ArticleCreateRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleCreate(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleCreate(ctx context.Context, request *ArticleCreate) (res GodjConformanceVersionV2ArticleCreateRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v2/articles/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeGodjConformanceVersionV2ArticleCreateRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityCsrfCookie(ctx, GodjConformanceVersionV2ArticleCreateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfCookie\"")
+			}
+		}
+		{
+
+			switch err := c.securityCsrfHeader(ctx, GodjConformanceVersionV2ArticleCreateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfHeader\"")
+			}
+		}
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleCreateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 2
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000111},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleCreateResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleDelete invokes godj_conformance:version-v2__article-delete operation.
+//
+// Delete an Article.
+//
+// DELETE /api/v2/articles/{id}/
+func (c *Client) GodjConformanceVersionV2ArticleDelete(ctx context.Context, params GodjConformanceVersionV2ArticleDeleteParams) (GodjConformanceVersionV2ArticleDeleteRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleDelete(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleDelete(ctx context.Context, params GodjConformanceVersionV2ArticleDeleteParams) (res GodjConformanceVersionV2ArticleDeleteRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v2/articles/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityCsrfCookie(ctx, GodjConformanceVersionV2ArticleDeleteOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfCookie\"")
+			}
+		}
+		{
+
+			switch err := c.securityCsrfHeader(ctx, GodjConformanceVersionV2ArticleDeleteOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfHeader\"")
+			}
+		}
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleDeleteOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 2
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000111},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleDeleteResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleDetail invokes godj_conformance:version-v2__article-detail operation.
+//
+// The identifier must be positive; a non-positive or missing Article returns 404.
+//
+// GET /api/v2/articles/{id}/
+func (c *Client) GodjConformanceVersionV2ArticleDetail(ctx context.Context, params GodjConformanceVersionV2ArticleDetailParams) (GodjConformanceVersionV2ArticleDetailRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleDetail(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleDetail(ctx context.Context, params GodjConformanceVersionV2ArticleDetailParams) (res GodjConformanceVersionV2ArticleDetailRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v2/articles/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleDetailOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleDetailResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleDetailHead invokes godj_conformance:version-v2__article-detail-head operation.
+//
+// Performs the same lookup as retrieval, without a response body.
+//
+// HEAD /api/v2/articles/{id}/
+func (c *Client) GodjConformanceVersionV2ArticleDetailHead(ctx context.Context, params GodjConformanceVersionV2ArticleDetailHeadParams) (GodjConformanceVersionV2ArticleDetailHeadRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleDetailHead(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleDetailHead(ctx context.Context, params GodjConformanceVersionV2ArticleDetailHeadParams) (res GodjConformanceVersionV2ArticleDetailHeadRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v2/articles/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "HEAD", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleDetailHeadOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleDetailHeadResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleDetailOptions invokes godj_conformance:version-v2__article-detail-options operation.
+//
+// No Article lookup is performed.
+//
+// OPTIONS /api/v2/articles/{id}/
+func (c *Client) GodjConformanceVersionV2ArticleDetailOptions(ctx context.Context, params GodjConformanceVersionV2ArticleDetailOptionsParams) (GodjConformanceVersionV2ArticleDetailOptionsRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleDetailOptions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleDetailOptions(ctx context.Context, params GodjConformanceVersionV2ArticleDetailOptionsParams) (res GodjConformanceVersionV2ArticleDetailOptionsRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v2/articles/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "OPTIONS", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleDetailOptionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleDetailOptionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
 }
 
 // GodjConformanceVersionV2ArticleList invokes godj_conformance:version-v2__article-list operation.
@@ -213,6 +889,471 @@ func (c *Client) sendGodjConformanceVersionV2ArticleList(ctx context.Context, pa
 	}()
 
 	result, err := decodeGodjConformanceVersionV2ArticleListResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleListHead invokes godj_conformance:version-v2__article-list-head operation.
+//
+// Runs the same query and validation as the list operation, without a response body.
+//
+// HEAD /api/v2/articles/
+func (c *Client) GodjConformanceVersionV2ArticleListHead(ctx context.Context, params GodjConformanceVersionV2ArticleListHeadParams) (GodjConformanceVersionV2ArticleListHeadRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleListHead(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleListHead(ctx context.Context, params GodjConformanceVersionV2ArticleListHeadParams) (res GodjConformanceVersionV2ArticleListHeadRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v2/articles/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "search" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "search",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Search.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "published" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "published",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Published.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "ordering" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "ordering",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Ordering.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Page.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	r, err := ht.NewRequest(ctx, "HEAD", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleListHeadOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleListHeadResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleListOptions invokes godj_conformance:version-v2__article-list-options operation.
+//
+// Describe Article collection methods.
+//
+// OPTIONS /api/v2/articles/
+func (c *Client) GodjConformanceVersionV2ArticleListOptions(ctx context.Context) (GodjConformanceVersionV2ArticleListOptionsRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleListOptions(ctx)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleListOptions(ctx context.Context) (res GodjConformanceVersionV2ArticleListOptionsRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v2/articles/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "OPTIONS", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleListOptionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleListOptionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticlePartialUpdate invokes godj_conformance:version-v2__article-partial-update operation.
+//
+// Authentication, CSRF when required, and permission checks precede the Article lookup. A missing
+// Article returns 404 before the update body is parsed.
+//
+// PATCH /api/v2/articles/{id}/
+func (c *Client) GodjConformanceVersionV2ArticlePartialUpdate(ctx context.Context, request *ArticlePatch, params GodjConformanceVersionV2ArticlePartialUpdateParams) (GodjConformanceVersionV2ArticlePartialUpdateRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticlePartialUpdate(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticlePartialUpdate(ctx context.Context, request *ArticlePatch, params GodjConformanceVersionV2ArticlePartialUpdateParams) (res GodjConformanceVersionV2ArticlePartialUpdateRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v2/articles/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeGodjConformanceVersionV2ArticlePartialUpdateRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityCsrfCookie(ctx, GodjConformanceVersionV2ArticlePartialUpdateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfCookie\"")
+			}
+		}
+		{
+
+			switch err := c.securityCsrfHeader(ctx, GodjConformanceVersionV2ArticlePartialUpdateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfHeader\"")
+			}
+		}
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticlePartialUpdateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 2
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000111},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticlePartialUpdateResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GodjConformanceVersionV2ArticleUpdate invokes godj_conformance:version-v2__article-update operation.
+//
+// Authentication, CSRF when required, and permission checks precede the Article lookup. A missing
+// Article returns 404 before the update body is parsed.
+//
+// PUT /api/v2/articles/{id}/
+func (c *Client) GodjConformanceVersionV2ArticleUpdate(ctx context.Context, request *ArticleReplace, params GodjConformanceVersionV2ArticleUpdateParams) (GodjConformanceVersionV2ArticleUpdateRes, error) {
+	res, err := c.sendGodjConformanceVersionV2ArticleUpdate(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendGodjConformanceVersionV2ArticleUpdate(ctx context.Context, request *ArticleReplace, params GodjConformanceVersionV2ArticleUpdateParams) (res GodjConformanceVersionV2ArticleUpdateRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/api/v2/articles/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.Int64ToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeGodjConformanceVersionV2ArticleUpdateRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityCsrfCookie(ctx, GodjConformanceVersionV2ArticleUpdateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfCookie\"")
+			}
+		}
+		{
+
+			switch err := c.securityCsrfHeader(ctx, GodjConformanceVersionV2ArticleUpdateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"CsrfHeader\"")
+			}
+		}
+		{
+
+			switch err := c.securitySessionAuth(ctx, GodjConformanceVersionV2ArticleUpdateOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 2
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000111},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGodjConformanceVersionV2ArticleUpdateResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

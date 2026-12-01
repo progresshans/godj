@@ -526,6 +526,10 @@ Account client는 제품 login Form을 제출해 session을 만든 뒤 생성 pa
 Reset 메일 조회는 fixture만 제공하며 제품 endpoint가 아니다. 임의 generator나 다른 언어의 정수/nullable 동작은
 별도 검증이 필요하다. 위 명령의 실행 위치·환경은 [검증 전략](TESTING.md)을, 문서/생성물 변경은 회귀 README의 갱신 절차를 따른다.
 
+### Go에서 Article v2 사용
+
+v2 문서로 생성한 `articlev2session` 패키지에서 목록·단건의 읽기와 메서드 조회, 생성·수정·삭제를 호출한다. 세션 쓰기에는 쿠키 저장소의 현재 CSRF 쿠키와 가장 최근 안전한 응답의 `X-Godj-Csrftoken` 값을 함께 전달한다. `HEAD`와 `OPTIONS`도 새 토큰을 돌려줄 수 있다. 생성 성공의 `Location`은 v2 상세 경로다. `PUT`에서 생략한 `published`에는 기본값이 적용되고, 생략한 `summary`는 보존된다. [외부 Go 앱의 사용 예](../api/openapi/consumertest/testdata/client/cmd/consumer/article_version.go) · [버전 간 요청 한도](../api/openapi/consumertest/testdata/client/cmd/consumer/article_throttle.go)
+
 ## PostgreSQL
 
 공통 선택·검증·backend opener는 [settings/database](../settings/database/README.md)가 제공한다.

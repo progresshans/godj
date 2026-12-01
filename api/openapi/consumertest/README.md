@@ -254,9 +254,7 @@ mkdir "$schema_update_dir/generated"
   cd "$schema_update_dir/client"
   export GOENV=off GOWORK=off GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly
   for profile in articlebearer articlesession articlev2session helpdesksession identitysession identitybearer accountsession; do
-    schema_config=ogen.yml
-    if [ "$profile" = articlev2session ]; then schema_config=ogen-articlev2.yml; fi
-    go tool ogen -loglevel warn -config "$schema_config" \
+    go tool ogen -loglevel warn -config ogen.yml \
       -target "$schema_update_dir/generated/$profile" -package "$profile" "specs/$profile.json"
     rm -rf "$schema_update_dir/client/$profile"
     cp -R "$schema_update_dir/generated/$profile" "$schema_update_dir/client/$profile"
@@ -267,7 +265,6 @@ mkdir "$schema_update_dir/generated"
 cmp "$schema_client_dir/go.mod" "$schema_update_dir/client/go.mod"
 cmp "$schema_client_dir/go.sum" "$schema_update_dir/client/go.sum"
 cmp "$schema_client_dir/ogen.yml" "$schema_update_dir/client/ogen.yml"
-cmp "$schema_client_dir/ogen-articlev2.yml" "$schema_update_dir/client/ogen-articlev2.yml"
 diff -ru "$schema_client_dir/specs" "$schema_update_dir/client/specs"
 ```
 
@@ -385,4 +382,4 @@ storage 오류의 단일 요청 처리를 검증한다. 합성 wire 응답은 na
 필터 뒤 total/행을 확인한다. Wire 검사는 필수 필드 누락·NULL/소수·범위 초과와 query echo 오류를 별도로 거부한다.
 Client는 실제 export schema와 고정 ogen으로 다시 생성하며 native HTTP 검증 상태는 TEST_EVIDENCE를 따른다.
 
-버전별 Article 소비자는 세션으로 `/api/v2/openapi.json`을 읽고, 그 문서와 일치하는 설정에서 목록 GET 하나를 생성한다. 두 번째 페이지까지 필수 `page`·`page_size`, 행과 버전별 링크를 검사한다. 상세·쓰기 경로는 기존 SDK와 두 DB의 네이티브 API 검증이 담당한다. [생성 범위](testdata/client/ogen-articlev2.yml) · [외부 클라이언트](testdata/client/cmd/consumer/article_version.go)
+Article v2의 Go 패키지는 서비스가 게시한 `/api/v2/openapi.json`의 연산을 모두 생성한다. 설치한 외부 앱은 페이지·경로·메서드, 생성·조회·부분 및 전체 수정·삭제와 일괄 생성을 실행한다. 기존 경로에서 같은 행을 읽고, 두 버전에서 계정 한도를 사용한 뒤 단건·일괄 쓰기의 429와 재시도 헤더를 확인한다. [생성 설정](testdata/client/ogen.yml) · [외부 클라이언트](testdata/client/cmd/consumer/article_version.go)

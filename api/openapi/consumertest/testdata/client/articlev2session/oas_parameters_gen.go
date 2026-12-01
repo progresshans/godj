@@ -2,6 +2,30 @@
 
 package articlev2session
 
+// GodjConformanceVersionV2ArticleDeleteParams is parameters of godj_conformance:version-v2__article-delete operation.
+type GodjConformanceVersionV2ArticleDeleteParams struct {
+	// A canonical non-negative int64 decimal path segment. Invalid spellings are not routed.
+	ID int64
+}
+
+// GodjConformanceVersionV2ArticleDetailParams is parameters of godj_conformance:version-v2__article-detail operation.
+type GodjConformanceVersionV2ArticleDetailParams struct {
+	// A canonical non-negative int64 decimal path segment. Invalid spellings are not routed.
+	ID int64
+}
+
+// GodjConformanceVersionV2ArticleDetailHeadParams is parameters of godj_conformance:version-v2__article-detail-head operation.
+type GodjConformanceVersionV2ArticleDetailHeadParams struct {
+	// A canonical non-negative int64 decimal path segment. Invalid spellings are not routed.
+	ID int64
+}
+
+// GodjConformanceVersionV2ArticleDetailOptionsParams is parameters of godj_conformance:version-v2__article-detail-options operation.
+type GodjConformanceVersionV2ArticleDetailOptionsParams struct {
+	// A canonical non-negative int64 decimal path segment. Invalid spellings are not routed.
+	ID int64
+}
+
 // GodjConformanceVersionV2ArticleListParams is parameters of godj_conformance:version-v2__article-list operation.
 type GodjConformanceVersionV2ArticleListParams struct {
 	// Title substring, at most 64 UTF-8 bytes. An empty value is accepted. Duplicate values are rejected.
@@ -14,4 +38,30 @@ type GodjConformanceVersionV2ArticleListParams struct {
 	// Positive decimal page number. Omission or an empty value selects page 1. Two results per page.
 	// Invalid, overflowing, or out-of-range pages return 404; duplicate values return 400.
 	Page OptString `json:",omitempty,omitzero"`
+}
+
+// GodjConformanceVersionV2ArticleListHeadParams is parameters of godj_conformance:version-v2__article-list-head operation.
+type GodjConformanceVersionV2ArticleListHeadParams struct {
+	// Title substring, at most 64 UTF-8 bytes. An empty value is accepted. Duplicate values are rejected.
+	Search OptString `json:",omitempty,omitzero"`
+	// Exact lowercase true or false. Omission includes both values; empty or duplicate values are
+	// rejected.
+	Published OptGodjConformanceVersionV2ArticleListHeadPublished `json:",omitempty,omitzero"`
+	// Order by id ascending or descending. Omission orders by id ascending; duplicate values are rejected.
+	Ordering OptGodjConformanceVersionV2ArticleListHeadOrdering `json:",omitempty,omitzero"`
+	// Positive decimal page number. Omission or an empty value selects page 1. Two results per page.
+	// Invalid, overflowing, or out-of-range pages return 404; duplicate values return 400.
+	Page OptString `json:",omitempty,omitzero"`
+}
+
+// GodjConformanceVersionV2ArticlePartialUpdateParams is parameters of godj_conformance:version-v2__article-partial-update operation.
+type GodjConformanceVersionV2ArticlePartialUpdateParams struct {
+	// A canonical non-negative int64 decimal path segment. Invalid spellings are not routed.
+	ID int64
+}
+
+// GodjConformanceVersionV2ArticleUpdateParams is parameters of godj_conformance:version-v2__article-update operation.
+type GodjConformanceVersionV2ArticleUpdateParams struct {
+	// A canonical non-negative int64 decimal path segment. Invalid spellings are not routed.
+	ID int64
 }

@@ -67,6 +67,85 @@ func (s *Article) SetSlug(val NilString) {
 	s.Slug = val
 }
 
+func (*Article) godjConformanceVersionV2ArticlePartialUpdateRes() {}
+func (*Article) godjConformanceVersionV2ArticleUpdateRes()        {}
+
+// Ref: #/components/schemas/ArticleCreate
+type ArticleCreate struct {
+	Title     string       `json:"title"`
+	Published OptBool      `json:"published"`
+	Summary   OptNilString `json:"summary"`
+	Slug      OptNilString `json:"slug"`
+}
+
+// GetTitle returns the value of Title.
+func (s *ArticleCreate) GetTitle() string {
+	return s.Title
+}
+
+// GetPublished returns the value of Published.
+func (s *ArticleCreate) GetPublished() OptBool {
+	return s.Published
+}
+
+// GetSummary returns the value of Summary.
+func (s *ArticleCreate) GetSummary() OptNilString {
+	return s.Summary
+}
+
+// GetSlug returns the value of Slug.
+func (s *ArticleCreate) GetSlug() OptNilString {
+	return s.Slug
+}
+
+// SetTitle sets the value of Title.
+func (s *ArticleCreate) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetPublished sets the value of Published.
+func (s *ArticleCreate) SetPublished(val OptBool) {
+	s.Published = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *ArticleCreate) SetSummary(val OptNilString) {
+	s.Summary = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *ArticleCreate) SetSlug(val OptNilString) {
+	s.Slug = val
+}
+
+// ArticleHeaders wraps Article with response headers.
+type ArticleHeaders struct {
+	Location string
+	Response Article
+}
+
+// GetLocation returns the value of Location.
+func (s *ArticleHeaders) GetLocation() string {
+	return s.Location
+}
+
+// GetResponse returns the value of Response.
+func (s *ArticleHeaders) GetResponse() Article {
+	return s.Response
+}
+
+// SetLocation sets the value of Location.
+func (s *ArticleHeaders) SetLocation(val string) {
+	s.Location = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ArticleHeaders) SetResponse(val Article) {
+	s.Response = val
+}
+
+func (*ArticleHeaders) godjConformanceVersionV2ArticleCreateRes() {}
+
 // Ref: #/components/schemas/ArticlePage
 type ArticlePage struct {
 	Count    int64     `json:"count"`
@@ -165,6 +244,152 @@ func (s *ArticlePageHeaders) SetResponse(val ArticlePage) {
 
 func (*ArticlePageHeaders) godjConformanceVersionV2ArticleListRes() {}
 
+// Ref: #/components/schemas/ArticlePatch
+type ArticlePatch struct {
+	Title     OptString    `json:"title"`
+	Published OptBool      `json:"published"`
+	Summary   OptNilString `json:"summary"`
+	Slug      OptNilString `json:"slug"`
+}
+
+// GetTitle returns the value of Title.
+func (s *ArticlePatch) GetTitle() OptString {
+	return s.Title
+}
+
+// GetPublished returns the value of Published.
+func (s *ArticlePatch) GetPublished() OptBool {
+	return s.Published
+}
+
+// GetSummary returns the value of Summary.
+func (s *ArticlePatch) GetSummary() OptNilString {
+	return s.Summary
+}
+
+// GetSlug returns the value of Slug.
+func (s *ArticlePatch) GetSlug() OptNilString {
+	return s.Slug
+}
+
+// SetTitle sets the value of Title.
+func (s *ArticlePatch) SetTitle(val OptString) {
+	s.Title = val
+}
+
+// SetPublished sets the value of Published.
+func (s *ArticlePatch) SetPublished(val OptBool) {
+	s.Published = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *ArticlePatch) SetSummary(val OptNilString) {
+	s.Summary = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *ArticlePatch) SetSlug(val OptNilString) {
+	s.Slug = val
+}
+
+// Ref: #/components/schemas/ArticleReplace
+type ArticleReplace struct {
+	Title     string       `json:"title"`
+	Published OptBool      `json:"published"`
+	Summary   OptNilString `json:"summary"`
+	Slug      OptNilString `json:"slug"`
+}
+
+// GetTitle returns the value of Title.
+func (s *ArticleReplace) GetTitle() string {
+	return s.Title
+}
+
+// GetPublished returns the value of Published.
+func (s *ArticleReplace) GetPublished() OptBool {
+	return s.Published
+}
+
+// GetSummary returns the value of Summary.
+func (s *ArticleReplace) GetSummary() OptNilString {
+	return s.Summary
+}
+
+// GetSlug returns the value of Slug.
+func (s *ArticleReplace) GetSlug() OptNilString {
+	return s.Slug
+}
+
+// SetTitle sets the value of Title.
+func (s *ArticleReplace) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetPublished sets the value of Published.
+func (s *ArticleReplace) SetPublished(val OptBool) {
+	s.Published = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *ArticleReplace) SetSummary(val OptNilString) {
+	s.Summary = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *ArticleReplace) SetSlug(val OptNilString) {
+	s.Slug = val
+}
+
+type CsrfCookie struct {
+	APIKey string
+	Roles  []string
+}
+
+// GetAPIKey returns the value of APIKey.
+func (s *CsrfCookie) GetAPIKey() string {
+	return s.APIKey
+}
+
+// GetRoles returns the value of Roles.
+func (s *CsrfCookie) GetRoles() []string {
+	return s.Roles
+}
+
+// SetAPIKey sets the value of APIKey.
+func (s *CsrfCookie) SetAPIKey(val string) {
+	s.APIKey = val
+}
+
+// SetRoles sets the value of Roles.
+func (s *CsrfCookie) SetRoles(val []string) {
+	s.Roles = val
+}
+
+type CsrfHeader struct {
+	APIKey string
+	Roles  []string
+}
+
+// GetAPIKey returns the value of APIKey.
+func (s *CsrfHeader) GetAPIKey() string {
+	return s.APIKey
+}
+
+// GetRoles returns the value of Roles.
+func (s *CsrfHeader) GetRoles() []string {
+	return s.Roles
+}
+
+// SetAPIKey sets the value of APIKey.
+func (s *CsrfHeader) SetAPIKey(val string) {
+	s.APIKey = val
+}
+
+// SetRoles sets the value of Roles.
+func (s *CsrfHeader) SetRoles(val []string) {
+	s.Roles = val
+}
+
 // Ref: #/components/schemas/GoDjAPIError
 type GoDjAPIError struct {
 	Code   string                   `json:"code"`
@@ -191,7 +416,8 @@ func (s *GoDjAPIError) SetErrors(val []GoDjAPIErrorErrorsItem) {
 	s.Errors = val
 }
 
-func (*GoDjAPIError) godjConformanceVersionV2ArticleListRes() {}
+func (*GoDjAPIError) godjConformanceVersionV2ArticleDetailRes() {}
+func (*GoDjAPIError) godjConformanceVersionV2ArticleListRes()   {}
 
 type GoDjAPIErrorErrorsItem struct {
 	Field  string                             `json:"field"`
@@ -280,6 +506,442 @@ func (s *GoDjAPIErrorHeaders) SetResponse(val GoDjAPIError) {
 	s.Response = val
 }
 
+type GodjConformanceVersionV2ArticleBulkCreateBadRequest GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleBulkCreateBadRequest) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleBulkCreateCreatedApplicationJSON []Article
+
+func (*GodjConformanceVersionV2ArticleBulkCreateCreatedApplicationJSON) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleBulkCreateForbidden GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleBulkCreateForbidden) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleBulkCreateInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticleBulkCreateInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticleBulkCreateInternalServerError) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleBulkCreateNotAcceptable GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleBulkCreateNotAcceptable) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleBulkCreateRequestEntityTooLarge GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleBulkCreateRequestEntityTooLarge) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleBulkCreateUnsupportedMediaType GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleBulkCreateUnsupportedMediaType) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleCreateBadRequest GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleCreateBadRequest) godjConformanceVersionV2ArticleCreateRes() {}
+
+type GodjConformanceVersionV2ArticleCreateForbidden GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleCreateForbidden) godjConformanceVersionV2ArticleCreateRes() {}
+
+type GodjConformanceVersionV2ArticleCreateInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticleCreateInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticleCreateInternalServerError) godjConformanceVersionV2ArticleCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleCreateNotAcceptable GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleCreateNotAcceptable) godjConformanceVersionV2ArticleCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleCreateRequestEntityTooLarge GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleCreateRequestEntityTooLarge) godjConformanceVersionV2ArticleCreateRes() {
+}
+
+// GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders wraps GoDjAPIError with response headers.
+type GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders struct {
+	CacheControl string
+	RetryAfter   int64
+	Response     GoDjAPIError
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) GetCacheControl() string {
+	return s.CacheControl
+}
+
+// GetRetryAfter returns the value of RetryAfter.
+func (s *GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) GetRetryAfter() int64 {
+	return s.RetryAfter
+}
+
+// GetResponse returns the value of Response.
+func (s *GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) GetResponse() GoDjAPIError {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) SetCacheControl(val string) {
+	s.CacheControl = val
+}
+
+// SetRetryAfter sets the value of RetryAfter.
+func (s *GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) SetRetryAfter(val int64) {
+	s.RetryAfter = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) SetResponse(val GoDjAPIError) {
+	s.Response = val
+}
+
+func (*GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) godjConformanceVersionV2ArticleBulkCreateRes() {
+}
+func (*GodjConformanceVersionV2ArticleCreateTooManyRequestsHeaders) godjConformanceVersionV2ArticleCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleCreateUnsupportedMediaType GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleCreateUnsupportedMediaType) godjConformanceVersionV2ArticleCreateRes() {
+}
+
+type GodjConformanceVersionV2ArticleDeleteBadRequest GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleDeleteBadRequest) godjConformanceVersionV2ArticleDeleteRes() {}
+
+type GodjConformanceVersionV2ArticleDeleteForbidden GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleDeleteForbidden) godjConformanceVersionV2ArticleDeleteRes() {}
+
+type GodjConformanceVersionV2ArticleDeleteInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticleDeleteInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticleDeleteInternalServerError) godjConformanceVersionV2ArticleDeleteRes() {
+}
+
+// GodjConformanceVersionV2ArticleDeleteNoContent is response for GodjConformanceVersionV2ArticleDelete operation.
+type GodjConformanceVersionV2ArticleDeleteNoContent struct{}
+
+func (*GodjConformanceVersionV2ArticleDeleteNoContent) godjConformanceVersionV2ArticleDeleteRes() {}
+
+type GodjConformanceVersionV2ArticleDeleteNotAcceptable GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleDeleteNotAcceptable) godjConformanceVersionV2ArticleDeleteRes() {
+}
+
+type GodjConformanceVersionV2ArticleDeleteNotFound GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleDeleteNotFound) godjConformanceVersionV2ArticleDeleteRes() {}
+
+type GodjConformanceVersionV2ArticleDetailForbidden GoDjAPIErrorHeaders
+
+func (*GodjConformanceVersionV2ArticleDetailForbidden) godjConformanceVersionV2ArticleDetailRes() {}
+
+// GodjConformanceVersionV2ArticleDetailHeadForbidden is response for GodjConformanceVersionV2ArticleDetailHead operation.
+type GodjConformanceVersionV2ArticleDetailHeadForbidden struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailHeadForbidden) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailHeadForbidden) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+func (*GodjConformanceVersionV2ArticleDetailHeadForbidden) godjConformanceVersionV2ArticleDetailHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleDetailHeadInternalServerError is response for GodjConformanceVersionV2ArticleDetailHead operation.
+type GodjConformanceVersionV2ArticleDetailHeadInternalServerError struct{}
+
+func (*GodjConformanceVersionV2ArticleDetailHeadInternalServerError) godjConformanceVersionV2ArticleDetailHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleDetailHeadNotAcceptable is response for GodjConformanceVersionV2ArticleDetailHead operation.
+type GodjConformanceVersionV2ArticleDetailHeadNotAcceptable struct{}
+
+func (*GodjConformanceVersionV2ArticleDetailHeadNotAcceptable) godjConformanceVersionV2ArticleDetailHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleDetailHeadNotFound is response for GodjConformanceVersionV2ArticleDetailHead operation.
+type GodjConformanceVersionV2ArticleDetailHeadNotFound struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailHeadNotFound) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailHeadNotFound) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+func (*GodjConformanceVersionV2ArticleDetailHeadNotFound) godjConformanceVersionV2ArticleDetailHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleDetailHeadOK is response for GodjConformanceVersionV2ArticleDetailHead operation.
+type GodjConformanceVersionV2ArticleDetailHeadOK struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailHeadOK) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailHeadOK) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+func (*GodjConformanceVersionV2ArticleDetailHeadOK) godjConformanceVersionV2ArticleDetailHeadRes() {}
+
+type GodjConformanceVersionV2ArticleDetailInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticleDetailInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticleDetailInternalServerError) godjConformanceVersionV2ArticleDetailRes() {
+}
+
+type GodjConformanceVersionV2ArticleDetailNotFound GoDjAPIErrorHeaders
+
+func (*GodjConformanceVersionV2ArticleDetailNotFound) godjConformanceVersionV2ArticleDetailRes() {}
+
+// GodjConformanceVersionV2ArticleDetailOKHeaders wraps Article with response headers.
+type GodjConformanceVersionV2ArticleDetailOKHeaders struct {
+	XGodjCsrftoken OptString
+	Response       Article
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailOKHeaders) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// GetResponse returns the value of Response.
+func (s *GodjConformanceVersionV2ArticleDetailOKHeaders) GetResponse() Article {
+	return s.Response
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailOKHeaders) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GodjConformanceVersionV2ArticleDetailOKHeaders) SetResponse(val Article) {
+	s.Response = val
+}
+
+func (*GodjConformanceVersionV2ArticleDetailOKHeaders) godjConformanceVersionV2ArticleDetailRes() {}
+
+type GodjConformanceVersionV2ArticleDetailOptionsForbidden GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleDetailOptionsForbidden) godjConformanceVersionV2ArticleDetailOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleDetailOptionsInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticleDetailOptionsInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticleDetailOptionsInternalServerError) godjConformanceVersionV2ArticleDetailOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleDetailOptionsNotAcceptable GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleDetailOptionsNotAcceptable) godjConformanceVersionV2ArticleDetailOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleDetailOptionsOK struct {
+	Methods []GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem `json:"methods"`
+}
+
+// GetMethods returns the value of Methods.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOK) GetMethods() []GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem {
+	return s.Methods
+}
+
+// SetMethods sets the value of Methods.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOK) SetMethods(val []GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem) {
+	s.Methods = val
+}
+
+// GodjConformanceVersionV2ArticleDetailOptionsOKHeaders wraps GodjConformanceVersionV2ArticleDetailOptionsOK with response headers.
+type GodjConformanceVersionV2ArticleDetailOptionsOKHeaders struct {
+	Allow          string
+	XGodjCsrftoken OptString
+	Response       GodjConformanceVersionV2ArticleDetailOptionsOK
+}
+
+// GetAllow returns the value of Allow.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOKHeaders) GetAllow() string {
+	return s.Allow
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOKHeaders) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// GetResponse returns the value of Response.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOKHeaders) GetResponse() GodjConformanceVersionV2ArticleDetailOptionsOK {
+	return s.Response
+}
+
+// SetAllow sets the value of Allow.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOKHeaders) SetAllow(val string) {
+	s.Allow = val
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOKHeaders) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOKHeaders) SetResponse(val GodjConformanceVersionV2ArticleDetailOptionsOK) {
+	s.Response = val
+}
+
+func (*GodjConformanceVersionV2ArticleDetailOptionsOKHeaders) godjConformanceVersionV2ArticleDetailOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem string
+
+const (
+	GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemDELETE  GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem = "DELETE"
+	GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemGET     GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem = "GET"
+	GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemHEAD    GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem = "HEAD"
+	GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemOPTIONS GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem = "OPTIONS"
+	GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPATCH   GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem = "PATCH"
+	GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPUT     GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem = "PUT"
+)
+
+// AllValues returns all GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem values.
+func (GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem) AllValues() []GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem {
+	return []GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem{
+		GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemDELETE,
+		GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemGET,
+		GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemHEAD,
+		GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemOPTIONS,
+		GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPATCH,
+		GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPUT,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem) MarshalText() ([]byte, error) {
+	switch s {
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemDELETE:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemGET:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemHEAD:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemOPTIONS:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPATCH:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPUT:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem) UnmarshalText(data []byte) error {
+	switch GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItem(data) {
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemDELETE:
+		*s = GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemDELETE
+		return nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemGET:
+		*s = GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemGET
+		return nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemHEAD:
+		*s = GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemHEAD
+		return nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemOPTIONS:
+		*s = GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemOPTIONS
+		return nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPATCH:
+		*s = GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPATCH
+		return nil
+	case GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPUT:
+		*s = GodjConformanceVersionV2ArticleDetailOptionsOKMethodsItemPUT
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type GodjConformanceVersionV2ArticleListBadRequest GoDjAPIErrorHeaders
 
 func (*GodjConformanceVersionV2ArticleListBadRequest) godjConformanceVersionV2ArticleListRes() {}
@@ -287,6 +949,171 @@ func (*GodjConformanceVersionV2ArticleListBadRequest) godjConformanceVersionV2Ar
 type GodjConformanceVersionV2ArticleListForbidden GoDjAPIErrorHeaders
 
 func (*GodjConformanceVersionV2ArticleListForbidden) godjConformanceVersionV2ArticleListRes() {}
+
+// GodjConformanceVersionV2ArticleListHeadBadRequest is response for GodjConformanceVersionV2ArticleListHead operation.
+type GodjConformanceVersionV2ArticleListHeadBadRequest struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadBadRequest) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadBadRequest) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+func (*GodjConformanceVersionV2ArticleListHeadBadRequest) godjConformanceVersionV2ArticleListHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleListHeadForbidden is response for GodjConformanceVersionV2ArticleListHead operation.
+type GodjConformanceVersionV2ArticleListHeadForbidden struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadForbidden) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadForbidden) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+func (*GodjConformanceVersionV2ArticleListHeadForbidden) godjConformanceVersionV2ArticleListHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleListHeadInternalServerError is response for GodjConformanceVersionV2ArticleListHead operation.
+type GodjConformanceVersionV2ArticleListHeadInternalServerError struct{}
+
+func (*GodjConformanceVersionV2ArticleListHeadInternalServerError) godjConformanceVersionV2ArticleListHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleListHeadNotAcceptable is response for GodjConformanceVersionV2ArticleListHead operation.
+type GodjConformanceVersionV2ArticleListHeadNotAcceptable struct{}
+
+func (*GodjConformanceVersionV2ArticleListHeadNotAcceptable) godjConformanceVersionV2ArticleListHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleListHeadNotFound is response for GodjConformanceVersionV2ArticleListHead operation.
+type GodjConformanceVersionV2ArticleListHeadNotFound struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadNotFound) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadNotFound) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+func (*GodjConformanceVersionV2ArticleListHeadNotFound) godjConformanceVersionV2ArticleListHeadRes() {
+}
+
+// GodjConformanceVersionV2ArticleListHeadOK is response for GodjConformanceVersionV2ArticleListHead operation.
+type GodjConformanceVersionV2ArticleListHeadOK struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadOK) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListHeadOK) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+func (*GodjConformanceVersionV2ArticleListHeadOK) godjConformanceVersionV2ArticleListHeadRes() {}
+
+type GodjConformanceVersionV2ArticleListHeadOrdering string
+
+const (
+	GodjConformanceVersionV2ArticleListHeadOrderingID      GodjConformanceVersionV2ArticleListHeadOrdering = "id"
+	GodjConformanceVersionV2ArticleListHeadOrderingMinusID GodjConformanceVersionV2ArticleListHeadOrdering = "-id"
+)
+
+// AllValues returns all GodjConformanceVersionV2ArticleListHeadOrdering values.
+func (GodjConformanceVersionV2ArticleListHeadOrdering) AllValues() []GodjConformanceVersionV2ArticleListHeadOrdering {
+	return []GodjConformanceVersionV2ArticleListHeadOrdering{
+		GodjConformanceVersionV2ArticleListHeadOrderingID,
+		GodjConformanceVersionV2ArticleListHeadOrderingMinusID,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GodjConformanceVersionV2ArticleListHeadOrdering) MarshalText() ([]byte, error) {
+	switch s {
+	case GodjConformanceVersionV2ArticleListHeadOrderingID:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleListHeadOrderingMinusID:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GodjConformanceVersionV2ArticleListHeadOrdering) UnmarshalText(data []byte) error {
+	switch GodjConformanceVersionV2ArticleListHeadOrdering(data) {
+	case GodjConformanceVersionV2ArticleListHeadOrderingID:
+		*s = GodjConformanceVersionV2ArticleListHeadOrderingID
+		return nil
+	case GodjConformanceVersionV2ArticleListHeadOrderingMinusID:
+		*s = GodjConformanceVersionV2ArticleListHeadOrderingMinusID
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type GodjConformanceVersionV2ArticleListHeadPublished string
+
+const (
+	GodjConformanceVersionV2ArticleListHeadPublishedTrue  GodjConformanceVersionV2ArticleListHeadPublished = "true"
+	GodjConformanceVersionV2ArticleListHeadPublishedFalse GodjConformanceVersionV2ArticleListHeadPublished = "false"
+)
+
+// AllValues returns all GodjConformanceVersionV2ArticleListHeadPublished values.
+func (GodjConformanceVersionV2ArticleListHeadPublished) AllValues() []GodjConformanceVersionV2ArticleListHeadPublished {
+	return []GodjConformanceVersionV2ArticleListHeadPublished{
+		GodjConformanceVersionV2ArticleListHeadPublishedTrue,
+		GodjConformanceVersionV2ArticleListHeadPublishedFalse,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GodjConformanceVersionV2ArticleListHeadPublished) MarshalText() ([]byte, error) {
+	switch s {
+	case GodjConformanceVersionV2ArticleListHeadPublishedTrue:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleListHeadPublishedFalse:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GodjConformanceVersionV2ArticleListHeadPublished) UnmarshalText(data []byte) error {
+	switch GodjConformanceVersionV2ArticleListHeadPublished(data) {
+	case GodjConformanceVersionV2ArticleListHeadPublishedTrue:
+		*s = GodjConformanceVersionV2ArticleListHeadPublishedTrue
+		return nil
+	case GodjConformanceVersionV2ArticleListHeadPublishedFalse:
+		*s = GodjConformanceVersionV2ArticleListHeadPublishedFalse
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type GodjConformanceVersionV2ArticleListInternalServerError struct {
 	Data io.Reader
@@ -308,6 +1135,142 @@ func (*GodjConformanceVersionV2ArticleListInternalServerError) godjConformanceVe
 type GodjConformanceVersionV2ArticleListNotFound GoDjAPIErrorHeaders
 
 func (*GodjConformanceVersionV2ArticleListNotFound) godjConformanceVersionV2ArticleListRes() {}
+
+type GodjConformanceVersionV2ArticleListOptionsForbidden GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleListOptionsForbidden) godjConformanceVersionV2ArticleListOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleListOptionsInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticleListOptionsInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticleListOptionsInternalServerError) godjConformanceVersionV2ArticleListOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleListOptionsNotAcceptable GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleListOptionsNotAcceptable) godjConformanceVersionV2ArticleListOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleListOptionsOK struct {
+	Methods []GodjConformanceVersionV2ArticleListOptionsOKMethodsItem `json:"methods"`
+}
+
+// GetMethods returns the value of Methods.
+func (s *GodjConformanceVersionV2ArticleListOptionsOK) GetMethods() []GodjConformanceVersionV2ArticleListOptionsOKMethodsItem {
+	return s.Methods
+}
+
+// SetMethods sets the value of Methods.
+func (s *GodjConformanceVersionV2ArticleListOptionsOK) SetMethods(val []GodjConformanceVersionV2ArticleListOptionsOKMethodsItem) {
+	s.Methods = val
+}
+
+// GodjConformanceVersionV2ArticleListOptionsOKHeaders wraps GodjConformanceVersionV2ArticleListOptionsOK with response headers.
+type GodjConformanceVersionV2ArticleListOptionsOKHeaders struct {
+	Allow          string
+	XGodjCsrftoken OptString
+	Response       GodjConformanceVersionV2ArticleListOptionsOK
+}
+
+// GetAllow returns the value of Allow.
+func (s *GodjConformanceVersionV2ArticleListOptionsOKHeaders) GetAllow() string {
+	return s.Allow
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListOptionsOKHeaders) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// GetResponse returns the value of Response.
+func (s *GodjConformanceVersionV2ArticleListOptionsOKHeaders) GetResponse() GodjConformanceVersionV2ArticleListOptionsOK {
+	return s.Response
+}
+
+// SetAllow sets the value of Allow.
+func (s *GodjConformanceVersionV2ArticleListOptionsOKHeaders) SetAllow(val string) {
+	s.Allow = val
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceVersionV2ArticleListOptionsOKHeaders) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GodjConformanceVersionV2ArticleListOptionsOKHeaders) SetResponse(val GodjConformanceVersionV2ArticleListOptionsOK) {
+	s.Response = val
+}
+
+func (*GodjConformanceVersionV2ArticleListOptionsOKHeaders) godjConformanceVersionV2ArticleListOptionsRes() {
+}
+
+type GodjConformanceVersionV2ArticleListOptionsOKMethodsItem string
+
+const (
+	GodjConformanceVersionV2ArticleListOptionsOKMethodsItemGET     GodjConformanceVersionV2ArticleListOptionsOKMethodsItem = "GET"
+	GodjConformanceVersionV2ArticleListOptionsOKMethodsItemHEAD    GodjConformanceVersionV2ArticleListOptionsOKMethodsItem = "HEAD"
+	GodjConformanceVersionV2ArticleListOptionsOKMethodsItemOPTIONS GodjConformanceVersionV2ArticleListOptionsOKMethodsItem = "OPTIONS"
+	GodjConformanceVersionV2ArticleListOptionsOKMethodsItemPOST    GodjConformanceVersionV2ArticleListOptionsOKMethodsItem = "POST"
+)
+
+// AllValues returns all GodjConformanceVersionV2ArticleListOptionsOKMethodsItem values.
+func (GodjConformanceVersionV2ArticleListOptionsOKMethodsItem) AllValues() []GodjConformanceVersionV2ArticleListOptionsOKMethodsItem {
+	return []GodjConformanceVersionV2ArticleListOptionsOKMethodsItem{
+		GodjConformanceVersionV2ArticleListOptionsOKMethodsItemGET,
+		GodjConformanceVersionV2ArticleListOptionsOKMethodsItemHEAD,
+		GodjConformanceVersionV2ArticleListOptionsOKMethodsItemOPTIONS,
+		GodjConformanceVersionV2ArticleListOptionsOKMethodsItemPOST,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GodjConformanceVersionV2ArticleListOptionsOKMethodsItem) MarshalText() ([]byte, error) {
+	switch s {
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemGET:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemHEAD:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemOPTIONS:
+		return []byte(s), nil
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemPOST:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GodjConformanceVersionV2ArticleListOptionsOKMethodsItem) UnmarshalText(data []byte) error {
+	switch GodjConformanceVersionV2ArticleListOptionsOKMethodsItem(data) {
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemGET:
+		*s = GodjConformanceVersionV2ArticleListOptionsOKMethodsItemGET
+		return nil
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemHEAD:
+		*s = GodjConformanceVersionV2ArticleListOptionsOKMethodsItemHEAD
+		return nil
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemOPTIONS:
+		*s = GodjConformanceVersionV2ArticleListOptionsOKMethodsItemOPTIONS
+		return nil
+	case GodjConformanceVersionV2ArticleListOptionsOKMethodsItemPOST:
+		*s = GodjConformanceVersionV2ArticleListOptionsOKMethodsItemPOST
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type GodjConformanceVersionV2ArticleListOrdering string
 
@@ -391,6 +1354,97 @@ func (s *GodjConformanceVersionV2ArticleListPublished) UnmarshalText(data []byte
 	}
 }
 
+type GodjConformanceVersionV2ArticlePartialUpdateBadRequest GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticlePartialUpdateBadRequest) godjConformanceVersionV2ArticlePartialUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticlePartialUpdateForbidden GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticlePartialUpdateForbidden) godjConformanceVersionV2ArticlePartialUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticlePartialUpdateInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticlePartialUpdateInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticlePartialUpdateInternalServerError) godjConformanceVersionV2ArticlePartialUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticlePartialUpdateNotAcceptable GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticlePartialUpdateNotAcceptable) godjConformanceVersionV2ArticlePartialUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticlePartialUpdateNotFound GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticlePartialUpdateNotFound) godjConformanceVersionV2ArticlePartialUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticlePartialUpdateRequestEntityTooLarge GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticlePartialUpdateRequestEntityTooLarge) godjConformanceVersionV2ArticlePartialUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticlePartialUpdateUnsupportedMediaType GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticlePartialUpdateUnsupportedMediaType) godjConformanceVersionV2ArticlePartialUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticleUpdateBadRequest GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleUpdateBadRequest) godjConformanceVersionV2ArticleUpdateRes() {}
+
+type GodjConformanceVersionV2ArticleUpdateForbidden GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleUpdateForbidden) godjConformanceVersionV2ArticleUpdateRes() {}
+
+type GodjConformanceVersionV2ArticleUpdateInternalServerError struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GodjConformanceVersionV2ArticleUpdateInternalServerError) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GodjConformanceVersionV2ArticleUpdateInternalServerError) godjConformanceVersionV2ArticleUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticleUpdateNotAcceptable GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleUpdateNotAcceptable) godjConformanceVersionV2ArticleUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticleUpdateNotFound GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleUpdateNotFound) godjConformanceVersionV2ArticleUpdateRes() {}
+
+type GodjConformanceVersionV2ArticleUpdateRequestEntityTooLarge GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleUpdateRequestEntityTooLarge) godjConformanceVersionV2ArticleUpdateRes() {
+}
+
+type GodjConformanceVersionV2ArticleUpdateUnsupportedMediaType GoDjAPIError
+
+func (*GodjConformanceVersionV2ArticleUpdateUnsupportedMediaType) godjConformanceVersionV2ArticleUpdateRes() {
+}
+
 // NewNilString returns new NilString with value set to v.
 func NewNilString(v string) NilString {
 	return NilString{
@@ -430,6 +1484,144 @@ func (o NilString) Get() (v string, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o NilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptBool returns new OptBool with value set to v.
+func NewOptBool(v bool) OptBool {
+	return OptBool{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBool is optional bool.
+type OptBool struct {
+	Value bool
+	Set   bool
+}
+
+// IsSet returns true if OptBool was set.
+func (o OptBool) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBool) Reset() {
+	var v bool
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBool) SetTo(v bool) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBool) Get() (v bool, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGodjConformanceVersionV2ArticleListHeadOrdering returns new OptGodjConformanceVersionV2ArticleListHeadOrdering with value set to v.
+func NewOptGodjConformanceVersionV2ArticleListHeadOrdering(v GodjConformanceVersionV2ArticleListHeadOrdering) OptGodjConformanceVersionV2ArticleListHeadOrdering {
+	return OptGodjConformanceVersionV2ArticleListHeadOrdering{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGodjConformanceVersionV2ArticleListHeadOrdering is optional GodjConformanceVersionV2ArticleListHeadOrdering.
+type OptGodjConformanceVersionV2ArticleListHeadOrdering struct {
+	Value GodjConformanceVersionV2ArticleListHeadOrdering
+	Set   bool
+}
+
+// IsSet returns true if OptGodjConformanceVersionV2ArticleListHeadOrdering was set.
+func (o OptGodjConformanceVersionV2ArticleListHeadOrdering) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGodjConformanceVersionV2ArticleListHeadOrdering) Reset() {
+	var v GodjConformanceVersionV2ArticleListHeadOrdering
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGodjConformanceVersionV2ArticleListHeadOrdering) SetTo(v GodjConformanceVersionV2ArticleListHeadOrdering) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGodjConformanceVersionV2ArticleListHeadOrdering) Get() (v GodjConformanceVersionV2ArticleListHeadOrdering, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGodjConformanceVersionV2ArticleListHeadOrdering) Or(d GodjConformanceVersionV2ArticleListHeadOrdering) GodjConformanceVersionV2ArticleListHeadOrdering {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGodjConformanceVersionV2ArticleListHeadPublished returns new OptGodjConformanceVersionV2ArticleListHeadPublished with value set to v.
+func NewOptGodjConformanceVersionV2ArticleListHeadPublished(v GodjConformanceVersionV2ArticleListHeadPublished) OptGodjConformanceVersionV2ArticleListHeadPublished {
+	return OptGodjConformanceVersionV2ArticleListHeadPublished{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGodjConformanceVersionV2ArticleListHeadPublished is optional GodjConformanceVersionV2ArticleListHeadPublished.
+type OptGodjConformanceVersionV2ArticleListHeadPublished struct {
+	Value GodjConformanceVersionV2ArticleListHeadPublished
+	Set   bool
+}
+
+// IsSet returns true if OptGodjConformanceVersionV2ArticleListHeadPublished was set.
+func (o OptGodjConformanceVersionV2ArticleListHeadPublished) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGodjConformanceVersionV2ArticleListHeadPublished) Reset() {
+	var v GodjConformanceVersionV2ArticleListHeadPublished
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGodjConformanceVersionV2ArticleListHeadPublished) SetTo(v GodjConformanceVersionV2ArticleListHeadPublished) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGodjConformanceVersionV2ArticleListHeadPublished) Get() (v GodjConformanceVersionV2ArticleListHeadPublished, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGodjConformanceVersionV2ArticleListHeadPublished) Or(d GodjConformanceVersionV2ArticleListHeadPublished) GodjConformanceVersionV2ArticleListHeadPublished {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -522,6 +1714,74 @@ func (o OptGodjConformanceVersionV2ArticleListPublished) Get() (v GodjConformanc
 
 // Or returns value if set, or given parameter if does not.
 func (o OptGodjConformanceVersionV2ArticleListPublished) Or(d GodjConformanceVersionV2ArticleListPublished) GodjConformanceVersionV2ArticleListPublished {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilString returns new OptNilString with value set to v.
+func NewOptNilString(v string) OptNilString {
+	return OptNilString{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilString is optional nullable string.
+type OptNilString struct {
+	Value string
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilString was set.
+func (o OptNilString) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilString) Reset() {
+	var v string
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilString) SetTo(v string) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilString) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilString) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilString) Or(d string) string {
 	if v, ok := o.Get(); ok {
 		return v
 	}
