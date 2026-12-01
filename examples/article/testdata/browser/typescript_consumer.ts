@@ -5,12 +5,13 @@ async function discover(id: bigint) {
   const absent = {path: {id: 9223372036854775807n}};
   const list = await request("godj_conformance:version-v2__article-list-head");
   const detail = await request("godj_conformance:version-v2__article-detail-head", {path: {id}});
-  const invalid = await request("godj_conformance:version-v2__article-list-head", {query: {page: "bad"}});
+  const invalid = await request("godj_conformance:version-v2__article-list-head", {query: {search: "x".repeat(65)}});
+  const missingPage = await request("godj_conformance:version-v2__article-list-head", {query: {page: "bad"}});
   const missing = await request("godj_conformance:version-v2__article-detail-head", absent);
   const guest = await request("godj_conformance:version-v2__article-list-head", {}, anonymous);
-  const heads = [list, detail, invalid, missing, guest];
+  const heads = [list, detail, invalid, missingPage, missing, guest];
   const csrfToken = list.headers.get("X-Godj-Csrftoken");
-  if (heads.some(r => r.body !== undefined) || heads.map(r => r.status).join() !== "200,200,400,404,403" || !csrfToken) {
+  if (heads.some(r => r.body !== undefined) || heads.map(r => r.status).join() !== "200,200,400,404,404,403" || !csrfToken) {
     throw new Error("Unexpected HEAD responses " + heads.map(r => r.status + "/" + typeof r.body).join(", ") +
       " with a masked token present: " + Boolean(csrfToken));
   }

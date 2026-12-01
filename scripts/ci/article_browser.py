@@ -144,10 +144,11 @@ def verify_method_discovery(versions, article_id, document):
                          if isinstance(operation, dict) and "operationId" in operation)
         require("HEAD" in methods and "OPTIONS" in methods and observation[key] == ", ".join(methods),
                 "OPTIONS Allow differs from the served routes")
-    expected = [["HEAD", collection, 200], ["HEAD", detail, 200], ["HEAD", collection + "?page=bad", 400],
+    expected = [["HEAD", collection, 200], ["HEAD", detail, 200], ["HEAD", collection + "?search=" + "x" * 65, 400],
+                ["HEAD", collection + "?page=bad", 404],
                 ["HEAD", missing, 404], ["HEAD", collection, 403], ["OPTIONS", collection, 200],
                 ["OPTIONS", missing, 200], ["OPTIONS", collection, 403]]
-    require(versions["method_requests"] == expected and observation["heads"] == [r[2] for r in expected[:5]] and
+    require(versions["method_requests"] == expected and observation["heads"] == [status for method, _, status in expected if method == "HEAD"] and
             observation["anonymous_options"] == "not_authenticated", "browser and SDK method observations differ")
 
 
