@@ -1,0 +1,167 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "cases": {
+    "first_wins": {
+      "target": "part",
+      "sources": [
+        {
+          "part": "project"
+        },
+        {
+          "part": "application"
+        },
+        {
+          "part": "default"
+        }
+      ],
+      "origin": 1,
+      "output": "project"
+    },
+    "reverse_priority": {
+      "target": "part",
+      "sources": [
+        {
+          "part": "default"
+        },
+        {
+          "part": "project"
+        }
+      ],
+      "origin": 1,
+      "output": "default"
+    },
+    "empty_file_shadows": {
+      "target": "part",
+      "sources": [
+        {
+          "part": ""
+        },
+        {
+          "part": "default"
+        }
+      ],
+      "origin": 1,
+      "output": ""
+    },
+    "later_name": {
+      "target": "third",
+      "sources": [
+        {},
+        {
+          "unrelated": "first"
+        },
+        {
+          "third": "last"
+        }
+      ],
+      "origin": 3,
+      "output": "last"
+    },
+    "include_from_first": {
+      "target": "page",
+      "sources": [
+        {
+          "part": "{{ label }}"
+        },
+        {
+          "page": "start:{% include \"part\" %}",
+          "part": "default"
+        }
+      ],
+      "origin": 2,
+      "output": "start:R&amp;D"
+    },
+    "include_from_later": {
+      "target": "page",
+      "sources": [
+        {
+          "page": "start:{% include \"part\" %}"
+        },
+        {
+          "part": "{{ label }}"
+        }
+      ],
+      "origin": 1,
+      "output": "start:R&amp;D"
+    },
+    "distinct_parent": {
+      "target": "page",
+      "sources": [
+        {
+          "page": "{% extends \"base\" %}{% block content %}{{ label }}{% endblock %}"
+        },
+        {
+          "base": "[{% block content %}base{% endblock %}]"
+        }
+      ],
+      "origin": 1,
+      "output": "[R&amp;D]"
+    },
+    "invalid_shadowed": {
+      "target": "part",
+      "sources": [
+        {
+          "part": "project"
+        },
+        {
+          "part": "{% unknown_tag %}"
+        }
+      ],
+      "origin": 1,
+      "output": "project"
+    },
+    "invalid_first": {
+      "target": "part",
+      "sources": [
+        {
+          "part": "line one\n{% unknown_tag %}"
+        },
+        {
+          "part": "valid"
+        }
+      ],
+      "error": "TemplateSyntaxError"
+    },
+    "missing_include": {
+      "target": "page",
+      "sources": [
+        {},
+        {
+          "page": "start:{% include \"part\" %}"
+        }
+      ],
+      "origin": 2,
+      "error": "TemplateDoesNotExist"
+    },
+    "missing_name": {
+      "target": "none",
+      "sources": [
+        {
+          "page": "exists"
+        },
+        {}
+      ],
+      "error": "TemplateDoesNotExist"
+    },
+    "same_name_parent": {
+      "target": "base",
+      "sources": [
+        {
+          "base": "{% extends \"base\" %}{% block content %}{{ label }}{% endblock %}"
+        },
+        {
+          "base": "[{% block content %}base{% endblock %}]"
+        }
+      ],
+      "origin": 1,
+      "output": "[R&amp;D]"
+    }
+  },
+  "sources": {
+    "django.template.loaders.base": "639578834972f46b8d7bb050c5a2523043499efc735c99bb5e1493c737c5334b",
+    "django.template.loaders.locmem": "b7da741981765477f85c6e86820a7428198791d22e48ab8b7625573156f6887b",
+    "django.template.engine": "9be5db0f333f4f91cd90916635903523f964b2a34bcfe89f6c73388b82e0cea9",
+    "django.template.loader_tags": "03e4dc32358716f8f97c21a4960f45b3c171a6e84a4ff2cbee95ec39f0765335"
+  }
+}

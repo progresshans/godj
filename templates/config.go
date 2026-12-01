@@ -3,11 +3,13 @@ package templates
 import (
 	"context"
 	"fmt"
+	"io/fs"
 )
 
 // Limits bounds both startup parsing and each render. Zero fields select safe
 // defaults; negative values are invalid startup configuration.
 type Limits struct {
+	MaxSources        int // Primary and fallback filesystems admitted at startup.
 	MaxTemplates      int
 	MaxTemplateBytes  int
 	MaxTotalBytes     int
@@ -22,6 +24,7 @@ type Limits struct {
 
 func DefaultLimits() Limits {
 	return Limits{
+		MaxSources:        32,
 		MaxTemplates:      256,
 		MaxTemplateBytes:  1 << 20,
 		MaxTotalBytes:     8 << 20,
@@ -39,6 +42,10 @@ type Config struct {
 	Root      string
 	Limits    Limits
 	Libraries []Library
+	// Fallbacks are searched in order after the filesystem passed to New.
+	// Root applies to each filesystem. The first regular file for each
+	// template name owns its contents; includes use the same collection.
+	Fallbacks []fs.FS
 }
 
 func normalizeLimits(input Limits) (Limits, error) {
@@ -54,6 +61,7 @@ func normalizeLimits(input Limits) (Limits, error) {
 		&input.MaxContextDepth,
 		&input.MaxOutputBytes,
 		&input.MaxLibraryEntries,
+		&input.MaxSources,
 	}
 	fallback := []int{
 		defaults.MaxTemplates,
@@ -66,6 +74,7 @@ func normalizeLimits(input Limits) (Limits, error) {
 		defaults.MaxContextDepth,
 		defaults.MaxOutputBytes,
 		defaults.MaxLibraryEntries,
+		defaults.MaxSources,
 	}
 	for index, value := range values {
 		if *value < 0 {

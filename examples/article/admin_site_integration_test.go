@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 	"unicode/utf8"
 
@@ -78,6 +79,13 @@ func runArticleAdminSiteUserFlow(t *testing.T, fixture articleAdminSiteFixture) 
 		"next":                {articleAdminBasePath + "/articles/"},
 	})
 	loginResult.requireRedirect(t, articleAdminBasePath+"/articles/")
+	t.Run("project_template", func(t *testing.T) {
+		login.requireMarkers(t, "<title>Workshop administration login</title>")
+		home := fixture.request(t, http.MethodGet, articleAdminBasePath+"/", nil)
+		home.requireStatus(t, http.StatusOK)
+		home.requireMarkers(t, "<title>Workshop administration</title>", "<h1>Workshop administration</h1>", `href="/admin/articles/"`, `data-admin-logout`)
+		home.csrfToken(t)
+	})
 
 	list := fixture.request(t, http.MethodGet, articleAdminBasePath+"/articles/", nil)
 	list.requireStatus(t, http.StatusOK)
@@ -398,12 +406,13 @@ func newArticleAdminSiteFixtureWithBackend(t *testing.T, backend articleapp.Back
 		t.Fatal(err)
 	}
 	site, err := admin.NewSite(admin.SiteConfig{
-		Apps:      projectSettings.Apps(),
-		Namespace: "godj_conformance",
-		BasePath:  articleAdminBasePath,
-		Registry:  registry,
-		Auth:      authRuntime,
-		PageSize:  1,
+		Apps:              projectSettings.Apps(),
+		Namespace:         "godj_conformance",
+		BasePath:          articleAdminBasePath,
+		Registry:          registry,
+		Auth:              authRuntime,
+		PageSize:          1,
+		TemplateOverrides: fstest.MapFS{"site_title.html": &fstest.MapFile{Data: []byte("Workshop administration")}},
 	})
 	if err != nil {
 		t.Fatal(err)

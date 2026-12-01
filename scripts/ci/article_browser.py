@@ -255,6 +255,8 @@ def verify(output):
              "HEAD retains representation headers and empty status bodies", "HEAD rejects bytes undeclared status and unexpected input",
              "OPTIONS validates its declared method representation"], "installed browser package differs")
     reference = read(ROOT / "api/openapi/browse/testdata/session-forms-drf318.json")
+    require(receipt["login_titles"] == {"reader": "Article administration login", "editor": "Article administration login"},
+            "the Article Admin title was missing from an account login")
     require(receipt["guest"] == [reference["anonymous_status"]] * 2 and receipt["roles"] == reference["roles"] and
             receipt["missing_csrf"] == {"status": 403, "code": "csrf_rejected"}, "browser and DRF form or admission outcomes differ")
     edited, removed, paging = receipt["edited"], receipt["removed_id"], receipt["paging_id"]

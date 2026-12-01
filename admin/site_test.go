@@ -158,6 +158,9 @@ func TestSiteApplicationAuthenticationAuthorizationListAndRotation(t *testing.T)
 	if loginPage.Code != http.StatusOK || !strings.Contains(loginPage.Body.String(), `form method="post" action="/admin/login/"`) {
 		t.Fatalf("login form does not use the query-free POST path: %d %q", loginPage.Code, loginPage.Body.String())
 	}
+	if !strings.Contains(loginPage.Body.String(), "<title>GoDj administration login</title>") {
+		t.Fatal("default site lost its Admin title")
+	}
 	if loginPage.Header().Get("Content-Security-Policy") != "frame-ancestors 'none'" || loginPage.Header().Get("X-Frame-Options") != "DENY" {
 		t.Fatalf("rendered login framing headers = %#v", loginPage.Header())
 	}

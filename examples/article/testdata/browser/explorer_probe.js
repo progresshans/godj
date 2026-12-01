@@ -6,11 +6,14 @@ async (page, fixture) => {
   const followed = [];
   const roles = {reader: {}, editor: {}};
   const pageErrors = [];
+  const loginTitles = {};
   page.on("pageerror", error => pageErrors.push(error.name));
   function check(value, message) { if (!value) throw new Error(message); }
   async function login(role) {
     await page.context().clearCookies();
     await page.goto(origin + "/admin/login/");
+    loginTitles[role] = await page.title();
+    check(loginTitles[role] === "Article administration login", "The Admin login did not use the Article template.");
     await page.getByLabel("Username", {exact: true}).fill("explorer-" + role);
     await page.getByLabel("Password", {exact: true}).fill(fixture[role]);
     await Promise.all([
@@ -157,6 +160,6 @@ async (page, fixture) => {
   await page.getByRole("searchbox").fill("");
   check(pageErrors.length === 0, "The browser reported a script error.");
   return {browser_version: page.context().browser().version(), document: source, operations: total, guest: [guest.status(), guestDoc.status()],
-    identity_access: identityAccess, missing_csrf: withoutToken, roles, observations, followed, edited,
+    login_titles: loginTitles, identity_access: identityAccess, missing_csrf: withoutToken, roles, observations, followed, edited,
     removed_id: disposable.id, paging_id: batch[0].id};
 }

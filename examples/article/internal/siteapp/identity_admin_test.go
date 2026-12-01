@@ -91,6 +91,9 @@ func TestArticleCompositionPublishesIdentityAdminWithDurableUserCreation(t *test
 		return match[1]
 	}
 	login := call("GET", "/admin/login/", nil, 200)
+	if !strings.Contains(login, "<title>Article administration login</title>") {
+		t.Fatal("the embedded login form did not include the Article site title")
+	}
 	call("POST", "/admin/login/", url.Values{"csrfmiddlewaretoken": {token(login)}, "username": {"admin"}, "password": {"admin-secret-password"}, "next": {"/admin/"}}, 302)
 	root, err := models.UserObjects.Using(backend).Filter(models.UserFields.ID.Exact(bootstrap.Account.ID)).Get(t.Context())
 	if err != nil || root.LastLogin == nil {
@@ -101,6 +104,9 @@ func TestArticleCompositionPublishesIdentityAdminWithDurableUserCreation(t *test
 		t.Fatal("Article policy lost the read-only login timestamp")
 	}
 	index := call("GET", "/admin/", nil, 200)
+	if !strings.Contains(index, "<title>Article administration</title>") || !strings.Contains(index, "<h1>Article administration</h1>") {
+		t.Fatal("the authenticated Admin index did not render the site's title")
+	}
 	for _, path := range []string{"/admin/users/", "/admin/groups/", "/admin/permissions/", "/admin/articles/"} {
 		if !strings.Contains(index, path) {
 			t.Fatal("composition did not register model", path)

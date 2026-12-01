@@ -46,6 +46,8 @@ type SiteConfig struct {
 	// RenderLimits bounds the complete HTML page. Zero uses template defaults.
 	// The enclosing web.Application must allow the same output-byte budget.
 	RenderLimits templates.Limits
+	// TemplateOverrides contains trusted site templates. Unspecified names use the embedded Admin files.
+	TemplateOverrides fs.FS
 	// Widgets registers trusted control templates for explicitly named form fields.
 	Widgets WidgetConfig
 	// Uploads snapshots a multipart policy. nil uses uploads.DefaultConfig.
@@ -139,7 +141,12 @@ func NewSite(config SiteConfig) (*Site, error) {
 	if err != nil {
 		return nil, &ConfigError{Path: "site.templates", Code: "invalid", Cause: err}
 	}
-	engine, err := templates.New(templateFS, templates.Config{Limits: config.RenderLimits})
+	renderConfig := templates.Config{Limits: config.RenderLimits}
+	if config.TemplateOverrides != nil {
+		renderConfig.Fallbacks = []fs.FS{templateFS}
+		templateFS = config.TemplateOverrides
+	}
+	engine, err := templates.New(templateFS, renderConfig)
 	if err != nil {
 		return nil, &ConfigError{Path: "site.templates", Code: "invalid", Cause: err}
 	}
