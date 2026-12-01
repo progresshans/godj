@@ -72,3 +72,5 @@ main `677fae53`에서 외부 앱의 생성기와 Go SDK 설치 실행 원본을 
 main `e6e85d32`에서 독립 네이티브 소스 검증 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#긴-체크아웃의-네이티브-소스-검증-main-통합)
 
 Helpdesk의 세 일정 조회는 설치한 SDK에 날짜·UTC 마이크로초를 문자열로 제공한다. 실제 브라우저 응답과 다시 연 티켓 행으로 검증했다. [일정 조회의 실행과 남은 Ticket 연산](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-날짜와-일정)
+
+main `52112cca`에서 브라우저 SDK의 HTTP 메서드 조회 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-메서드-조회-main-통합)
