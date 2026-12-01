@@ -2,7 +2,6 @@ package helpdesk
 
 import (
 	"errors"
-	"io/fs"
 	"math"
 	"net/http"
 	"strconv"
@@ -28,11 +27,7 @@ func (a *Application) TicketSummary(authentication *sessionauth.Runtime) (*Ticke
 	if !authentication.CookiesApplyTo(TicketSummaryPath) || !authentication.AllowsNext(TicketSummaryPath) {
 		return nil, errors.New("helpdesk: ticket summary requires matching cookie paths and an allowed login destination")
 	}
-	files, err := fs.Sub(ticketEditorFiles, "editor_templates")
-	if err != nil {
-		return nil, err
-	}
-	engine, err := templates.New(files, templates.Config{})
+	engine, err := newPageTemplates(templates.Limits{})
 	if err != nil {
 		return nil, err
 	}
@@ -70,10 +65,14 @@ func (summary *TicketSummary) get(request *web.Request, actor auth.Principal) (w
 		if value, valid := row.elapsed.Get(); valid {
 			elapsed = templates.String(value.String())
 		}
+		priority := templates.Null()
+		if row.priority != nil {
+			priority = templates.Integer(*row.priority)
+		}
 		value, err := templates.Object(map[string]templates.Value{
-			"priority": templates.String(ticketSummaryPriorityLabel(row.priority)), "total": templates.Integer(row.total), "open": templates.Integer(row.open),
-			"closed": templates.Integer(row.closed), "open_rate": templates.String(ticketSummaryOpenRateLabel(row.openBasisPoints)),
-			"raise_to": templates.String(ticketSummaryPriorityLabel(&row.raiseTo)), "would_change": templates.Bool(row.priority == nil || *row.priority != row.raiseTo),
+			"priority": priority, "total": templates.Integer(row.total), "open": templates.Integer(row.open),
+			"closed": templates.Integer(row.closed), "open_basis_points": templates.Integer(row.openBasisPoints),
+			"raise_to": templates.Integer(row.raiseTo), "would_change": templates.Bool(row.priority == nil || *row.priority != row.raiseTo),
 			"cost": cost, "effort": effort, "elapsed": elapsed,
 		})
 		if err != nil {

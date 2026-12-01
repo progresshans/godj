@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"maps"
 	"math"
 	"net/http"
@@ -389,6 +390,18 @@ func verifyHelpdeskTicketSummary(t *testing.T, ctx context.Context, runtime *sys
 		if wide.Code != http.StatusOK || !strings.Contains(wide.Body.String(), "<td>2000000000000</td><td>2</td><td>00:00:00.000002</td>") {
 			t.Fatal("summary HTML lost exact metrics", wide.Code, wide.Body.String())
 		}
+		t.Run("registered_filter_results", func(t *testing.T) {
+			for _, group := range first.Results {
+				label := `<th scope="row">` + html.EscapeString(group.Label) + "</th>"
+				_, tail, found := strings.Cut(wide.Body.String(), label)
+				row, _, complete := strings.Cut(tail, "</tr>")
+				points := group.OpenBasisPoints
+				rate := fmt.Sprintf(`<data value="%d">%d.%02d%%</data>`, points, points/100, points%100)
+				if !found || !complete || !strings.Contains(row, rate) || !strings.Contains(row, html.EscapeString(group.RaiseLabel)) {
+					t.Fatalf("priority group %q did not render its API choices and rate %d", group.Label, points)
+				}
+			}
+		})
 		if backend.snapshots != 13 || backend.queries != 26 || backend.groups != 13 || backend.closed != 13 || *audits != 0 {
 			t.Fatal("summary must use one snapshot/two reads, close rows, and avoid audit", backend, *audits)
 		}

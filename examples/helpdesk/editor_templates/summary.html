@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ticket_priority open_percent from helpdesk.tickets %}<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ticket summary</title></head>
 <body><main><h1>Ticket summary</h1><p><a href="/tickets/cost-preview/">Preview expected cost adjustments</a> · <a href="/tickets/deadline-preview/">Preview deadline shifts</a> · <a href="/tickets/deadline-calendar/">Deadline calendar</a> · <a href="/tickets/service-preview/">Service schedule preview</a></p><p>Category: {{ category }}</p>
 <p><a href="/tickets/edit/">Edit tickets</a> · <a href="/admin/tickets/">Ticket details</a> · <a href="/labels/usage/">Label usage</a></p>
@@ -8,7 +8,7 @@
 <p>Totals and averages use provided values. Missing values are excluded.</p>
 <p>After raise previews one priority raise: Low becomes Normal, Normal becomes Urgent, and Not set becomes Normal. Other values stay unchanged. Running the command later uses the values stored at that time.</p>
 <table><caption>Tickets by priority, ordered by open count then priority</caption><thead><tr><th scope="col">Priority</th><th scope="col">After raise</th><th scope="col">Total tickets</th><th scope="col">Open tickets</th><th scope="col">Closed tickets</th><th scope="col">Open rate</th><th scope="col">Total expected cost</th><th scope="col">Average effort</th><th scope="col">Total elapsed</th></tr></thead><tbody>
-{% with fallback="Not set" %}{% for row in rows %}<tr><th scope="row">{{ row.priority }}</th><td>{{ row.raise_to }}{% if not row.would_change %} (unchanged){% endif %}</td><td>{{ row.total }}</td><td>{{ row.open }}</td><td>{{ row.closed }}</td><td>{{ row.open_rate }}</td><td>{{ row.cost|default_if_none:fallback }}</td><td>{{ row.effort|default_if_none:fallback }}</td><td>{{ row.elapsed|default_if_none:fallback }}</td></tr>{% empty %}<tr><td colspan="9">No priority groups on this page.</td></tr>{% endfor %}{% endwith %}
+{% with fallback="Not set" %}{% for row in rows %}<tr><th scope="row">{{ row.priority|ticket_priority }}</th><td>{{ row.raise_to|ticket_priority }}{% if not row.would_change %} (unchanged){% endif %}</td><td>{{ row.total }}</td><td>{{ row.open }}</td><td>{{ row.closed }}</td><td><data value="{{ row.open_basis_points }}">{{ row.open_basis_points|open_percent }}</data></td><td>{{ row.cost|default_if_none:fallback }}</td><td>{{ row.effort|default_if_none:fallback }}</td><td>{{ row.elapsed|default_if_none:fallback }}</td></tr>{% empty %}<tr><td colspan="9">No priority groups on this page.</td></tr>{% endfor %}{% endwith %}
 </tbody></table>
 <nav aria-label="Summary pages">{% if previous %}<a href="{{ previous }}">Previous page</a>{% endif %} {% if next %}<a href="{{ next }}">Next page</a>{% endif %}</nav>
 <p>Metrics and category details share one read snapshot for this request. Reloading or changing pages reads the current state.</p>

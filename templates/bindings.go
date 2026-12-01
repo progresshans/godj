@@ -13,7 +13,7 @@ type binding struct {
 
 // Keyword and legacy forms both resolve their right-hand sides in the caller.
 // Repeated names retain their first position and their final expression.
-func parseBindings(words []string, allowLegacy bool) ([]binding, error) {
+func (p *parser) parseBindings(words []string, allowLegacy bool) ([]binding, error) {
 	if len(words) == 0 {
 		return nil, fmt.Errorf("expected a variable assignment")
 	}
@@ -45,7 +45,7 @@ func parseBindings(words []string, allowLegacy bool) ([]binding, error) {
 		if !validIdentifier(name) {
 			return nil, fmt.Errorf("invalid binding name")
 		}
-		value, err := parseExpression(source, false)
+		value, err := p.parseExpression(source, false)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +59,7 @@ func parseBindings(words []string, allowLegacy bool) ([]binding, error) {
 	return result, nil
 }
 
-func parseInclude(item *node, source string) error {
+func (p *parser) parseInclude(item *node, source string) error {
 	words, err := splitUnquoted(source, 0)
 	if err != nil {
 		return err
@@ -85,7 +85,7 @@ func parseInclude(item *node, source string) error {
 			for end < len(words) && words[end] != "only" && words[end] != "with" {
 				end++
 			}
-			item.bindings, err = parseBindings(words[1:end], false)
+			item.bindings, err = p.parseBindings(words[1:end], false)
 			if err != nil {
 				return err
 			}

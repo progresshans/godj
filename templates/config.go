@@ -8,34 +8,37 @@ import (
 // Limits bounds both startup parsing and each render. Zero fields select safe
 // defaults; negative values are invalid startup configuration.
 type Limits struct {
-	MaxTemplates     int
-	MaxTemplateBytes int
-	MaxTotalBytes    int
-	MaxParseNodes    int
-	MaxParseDepth    int
-	MaxRenderDepth   int
-	MaxLoopItems     int
-	MaxContextDepth  int
-	MaxOutputBytes   int
+	MaxTemplates      int
+	MaxTemplateBytes  int
+	MaxTotalBytes     int
+	MaxParseNodes     int
+	MaxParseDepth     int
+	MaxRenderDepth    int
+	MaxLoopItems      int
+	MaxContextDepth   int
+	MaxOutputBytes    int
+	MaxLibraryEntries int // Total registered library and filter names.
 }
 
 func DefaultLimits() Limits {
 	return Limits{
-		MaxTemplates:     256,
-		MaxTemplateBytes: 1 << 20,
-		MaxTotalBytes:    8 << 20,
-		MaxParseNodes:    16_384,
-		MaxParseDepth:    64,
-		MaxRenderDepth:   64,
-		MaxLoopItems:     10_000,
-		MaxContextDepth:  64,
-		MaxOutputBytes:   1 << 20,
+		MaxTemplates:      256,
+		MaxTemplateBytes:  1 << 20,
+		MaxTotalBytes:     8 << 20,
+		MaxParseNodes:     16_384,
+		MaxParseDepth:     64,
+		MaxRenderDepth:    64,
+		MaxLoopItems:      10_000,
+		MaxContextDepth:   64,
+		MaxOutputBytes:    1 << 20,
+		MaxLibraryEntries: 1024,
 	}
 }
 
 type Config struct {
-	Root   string
-	Limits Limits
+	Root      string
+	Limits    Limits
+	Libraries []Library
 }
 
 func normalizeLimits(input Limits) (Limits, error) {
@@ -50,6 +53,7 @@ func normalizeLimits(input Limits) (Limits, error) {
 		&input.MaxLoopItems,
 		&input.MaxContextDepth,
 		&input.MaxOutputBytes,
+		&input.MaxLibraryEntries,
 	}
 	fallback := []int{
 		defaults.MaxTemplates,
@@ -61,6 +65,7 @@ func normalizeLimits(input Limits) (Limits, error) {
 		defaults.MaxLoopItems,
 		defaults.MaxContextDepth,
 		defaults.MaxOutputBytes,
+		defaults.MaxLibraryEntries,
 	}
 	for index, value := range values {
 		if *value < 0 {

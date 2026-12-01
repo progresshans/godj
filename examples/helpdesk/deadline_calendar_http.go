@@ -2,7 +2,6 @@ package helpdesk
 
 import (
 	"errors"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -28,11 +27,7 @@ func (a *Application) DeadlineCalendar(authentication *sessionauth.Runtime) (*De
 	if !authentication.CookiesApplyTo(DeadlineCalendarPath) || !authentication.AllowsNext(DeadlineCalendarPath) {
 		return nil, errors.New("helpdesk: deadline calendar requires matching cookie paths and an allowed login destination")
 	}
-	files, err := fs.Sub(ticketEditorFiles, "editor_templates")
-	if err != nil {
-		return nil, err
-	}
-	engine, err := templates.New(files, templates.Config{})
+	engine, err := newPageTemplates(templates.Limits{})
 	if err != nil {
 		return nil, err
 	}

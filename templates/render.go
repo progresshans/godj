@@ -74,7 +74,7 @@ type renderState struct {
 	capabilities Capabilities
 	output       boundedOutput
 	loopItems    int
-	joinBytes    int
+	intermediate valueBudget
 }
 
 func (state *renderState) renderTemplate(
@@ -120,6 +120,9 @@ func (state *renderState) renderNodes(
 			return renderError(owner, item.line, item.column, "context_canceled", err)
 		}
 		switch item.kind {
+		case nodeLoad:
+			// The parser bound every filter at its use site.
+			continue
 		case nodeText:
 			if err := state.output.append(item.text); err != nil {
 				return renderError(owner, item.line, item.column, "output_exceeded", nil)
@@ -169,7 +172,7 @@ func (state *renderState) renderNodes(
 			if !ok {
 				parent = Value{kind: ValueObject}
 			}
-			loop := Value{kind: ValueObject, object: map[string]Value{
+			loop := Value{kind: ValueObject, loopFrame: true, object: map[string]Value{
 				"parentloop": parent,
 				"length":     Integer(int64(len(items))),
 			}}
@@ -372,6 +375,12 @@ func (expr *expression) applyFilters(ctx context.Context, state *renderState, va
 	for i := range expr.filters {
 		current := &expr.filters[i]
 		switch current.kind {
+		case filterApplication:
+			result, err := state.applyFilter(ctx, current, values, *value)
+			if err != nil {
+				return err
+			}
+			*value = result
 		case filterDefault, filterDefaultIfNone, filterJoin:
 			var argument Value
 			if !current.arg.resolve(values, &argument) {
@@ -420,6 +429,9 @@ func (expr *expression) applyFilters(ctx context.Context, state *renderState, va
 }
 
 func expressionError(owner string, item *node, cause error) error {
+	if problem, ok := cause.(*filterError); ok {
+		return renderError(owner, item.line, item.column, problem.code, problem)
+	}
 	switch cause {
 	case errOutputLimit:
 		return renderError(owner, item.line, item.column, "output_exceeded", nil)

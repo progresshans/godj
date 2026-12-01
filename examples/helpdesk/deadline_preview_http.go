@@ -2,7 +2,6 @@ package helpdesk
 
 import (
 	"errors"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -27,11 +26,7 @@ func (a *Application) DeadlinePreview(authentication *sessionauth.Runtime) (*Dea
 	if !authentication.CookiesApplyTo(DeadlinePreviewPath) || !authentication.AllowsNext(DeadlinePreviewPath) {
 		return nil, errors.New("helpdesk: deadline preview requires matching cookie paths and an allowed login destination")
 	}
-	files, err := fs.Sub(ticketEditorFiles, "editor_templates")
-	if err != nil {
-		return nil, err
-	}
-	engine, err := templates.New(files, templates.Config{})
+	engine, err := newPageTemplates(templates.Limits{})
 	if err != nil {
 		return nil, err
 	}

@@ -23,7 +23,7 @@ func (state *renderState) join(ctx context.Context, sequence, separator Value) (
 	if len(sequence.list) > remaining || len(sequence.object) > remaining {
 		return Value{}, errLoopLimit
 	}
-	output := boundedOutput{limit: state.engine.limits.MaxOutputBytes - state.joinBytes}
+	output := boundedOutput{limit: state.intermediate.bytes}
 	escapedOnly := true
 	count := 0
 	appendItem := func(value Value) error {
@@ -71,7 +71,7 @@ func (state *renderState) join(ctx context.Context, sequence, separator Value) (
 		}
 	}
 	state.loopItems += count
-	state.joinBytes += len(output.bytes)
+	state.intermediate.bytes -= len(output.bytes)
 	return Value{kind: ValueSafeHTML, text: string(output.bytes), escapedText: escapedOnly}, nil
 }
 

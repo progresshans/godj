@@ -31,6 +31,10 @@ func New(source fs.FS, config Config) (*Engine, error) {
 	if err != nil {
 		return nil, &Error{Phase: "load", Code: "invalid_limits", Cause: err}
 	}
+	registry, err := prepareLibraries(config.Libraries, limits.MaxLibraryEntries)
+	if err != nil {
+		return nil, &Error{Phase: "load", Code: "invalid_libraries", Cause: err}
+	}
 	root := config.Root
 	if root == "" {
 		root = "."
@@ -74,7 +78,7 @@ func New(source fs.FS, config Config) (*Engine, error) {
 		if totalBytes > limits.MaxTotalBytes {
 			return &Error{Phase: "load", Code: "total_source_exceeded", Template: name}
 		}
-		template, nodes, err := parseTemplate(name, string(data), limits)
+		template, nodes, err := parseTemplate(name, string(data), limits, registry)
 		if err != nil {
 			return err
 		}
@@ -222,6 +226,7 @@ func (e *Engine) Render(ctx context.Context, name string, values Context, capabi
 		engine:       e,
 		capabilities: capabilities,
 		output:       boundedOutput{limit: e.limits.MaxOutputBytes},
+		intermediate: valueBudget{bytes: e.limits.MaxOutputBytes, items: e.limits.MaxLoopItems},
 	}
 	if err := state.renderTemplate(ctx, name, values, 1); err != nil {
 		return nil, err
@@ -240,7 +245,7 @@ func validateContext(ctx context.Context, values Context, maxDepth int) error {
 		if !validIdentifier(name) {
 			return &ValueError{Path: name, Code: "invalid_context_name"}
 		}
-		if err := validateValue(ctx, value, 1, maxDepth); err != nil {
+		if err := validateValue(ctx, value, 1, maxDepth, nil); err != nil {
 			return prependValuePath(name, err)
 		}
 	}
@@ -255,7 +260,36 @@ func prependValuePath(prefix string, err error) error {
 	return err
 }
 
-func validateValue(ctx context.Context, value Value, depth, maxDepth int) error {
+// The input context is already owned by the caller. New values made by
+// filters must additionally fit the remaining per-render budget.
+type valueBudget struct {
+	bytes int
+	items int
+}
+
+func (b *valueBudget) takeBytes(n int) bool {
+	if b == nil {
+		return true
+	}
+	if n > b.bytes {
+		return false
+	}
+	b.bytes -= n
+	return true
+}
+
+func (b *valueBudget) takeItems(n int) bool {
+	if b == nil {
+		return true
+	}
+	if n > b.items {
+		return false
+	}
+	b.items -= n
+	return true
+}
+
+func validateValue(ctx context.Context, value Value, depth, maxDepth int, budget *valueBudget) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -266,20 +300,32 @@ func validateValue(ctx context.Context, value Value, depth, maxDepth int) error 
 	case ValueNull, ValueBoolean, ValueInteger:
 		return nil
 	case ValueString, ValueSafeHTML:
+		if !budget.takeBytes(len(value.text)) {
+			return errOutputLimit
+		}
 		return validateContextText(ctx, value.text)
 	case ValueList:
+		if !budget.takeItems(len(value.list)) {
+			return errLoopLimit
+		}
 		for index, item := range value.list {
-			if err := validateValue(ctx, item, depth+1, maxDepth); err != nil {
+			if err := validateValue(ctx, item, depth+1, maxDepth, budget); err != nil {
 				return prependValuePath("."+strconv.Itoa(index), err)
 			}
 		}
 		return nil
 	case ValueObject:
+		if !budget.takeItems(len(value.object)) {
+			return errLoopLimit
+		}
 		for name, item := range value.object {
+			if !budget.takeBytes(len(name)) {
+				return errOutputLimit
+			}
 			if !validIdentifier(name) {
 				return &ValueError{Path: "." + name, Code: "invalid_key"}
 			}
-			if err := validateValue(ctx, item, depth+1, maxDepth); err != nil {
+			if err := validateValue(ctx, item, depth+1, maxDepth, budget); err != nil {
 				return prependValuePath("."+name, err)
 			}
 		}

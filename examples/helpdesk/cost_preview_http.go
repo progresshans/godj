@@ -2,7 +2,6 @@ package helpdesk
 
 import (
 	"errors"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -26,11 +25,7 @@ func (a *Application) CostPreview(authentication *sessionauth.Runtime) (*CostPre
 	if !authentication.CookiesApplyTo(CostPreviewPath) || !authentication.AllowsNext(CostPreviewPath) {
 		return nil, errors.New("helpdesk: cost preview requires matching cookie paths and an allowed login destination")
 	}
-	files, err := fs.Sub(ticketEditorFiles, "editor_templates")
-	if err != nil {
-		return nil, err
-	}
-	engine, err := templates.New(files, templates.Config{})
+	engine, err := newPageTemplates(templates.Limits{})
 	if err != nil {
 		return nil, err
 	}
