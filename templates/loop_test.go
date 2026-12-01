@@ -127,10 +127,11 @@ type cancelAfterContextChecks struct {
 	context.Context
 	cancel context.CancelFunc
 	calls  atomic.Int32
+	at     int32
 }
 
 func (c *cancelAfterContextChecks) Err() error {
-	if c.calls.Add(1) == 4 {
+	if c.calls.Add(1) == c.at {
 		c.cancel()
 	}
 	return c.Context.Err()
@@ -155,7 +156,7 @@ func TestRenderObservesCancellationDuringValueValidation(t *testing.T) {
 			if tc.already {
 				cancel()
 			}
-			probe := &cancelAfterContextChecks{Context: ctx, cancel: cancel}
+			probe := &cancelAfterContextChecks{Context: ctx, cancel: cancel, at: 4}
 			got, err := engine.Render(probe, "page", contextOf(t, map[string]templates.Value{"input": tc.value}), templates.Capabilities{})
 			var failure *templates.Error
 			if got != nil || !errors.Is(err, context.Canceled) || !errors.As(err, &failure) || failure.Code != "context_canceled" {

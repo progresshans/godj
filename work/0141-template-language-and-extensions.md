@@ -34,17 +34,21 @@ Django 6.1의 기본 엔진은 태그 28개와 필터 57개를 등록한다. 등
 
 | Django 라이브러리 | GoDj의 현재 공개 동작 | 후속 소유자와 검증 |
 |---|---|---|
-| `defaulttags`의 태그 25개 | `if`의 경로·부정, `for`의 단일 목록과 빈 분기, `url`의 인수 없는 이름 역변환, `csrf_token`의 요청별 토큰을 렌더링한다. | 나머지 21개 이름과 기존 태그의 더 넓은 문법은 T1에서 결정한다. `with`의 범위, `firstof`의 대체값, `cycle`·`ifchanged`의 렌더링별 상태부터 실제 화면에 대조한다. `now`의 시간대는 L1과, `querystring`·`csp_nonce_attr`의 요청 값은 웹 계층과 함께 다룬다. |
-| `loader_tags`의 태그 3개 | `block`, `extends`, `include`가 컴파일한 템플릿을 연결한다. 현재 상속·포함 대상은 소스에 명시한 이름이다. | T1에서 포함 인수와 `only`, 부모 블록, 로더 선택과 캐시 수명을 검증한다. 이름 공간·순환·오류 위치와 실패 뒤 정상 엔진 보존도 같은 조합에서 검사한다. |
+| `defaulttags`의 태그 25개 | `if`의 경로·부정, `for`의 단일 목록과 빈 분기, `with`의 지역 이름, `url`의 인수 없는 이름 역변환, `csrf_token`의 요청별 토큰을 렌더링한다. | 나머지 20개 이름과 기존 태그의 더 넓은 문법은 T1에서 결정한다. `firstof`의 대체값, `cycle`·`ifchanged`의 렌더링별 상태부터 실제 화면에 대조한다. `now`의 시간대는 L1과, `querystring`·`csp_nonce_attr`의 요청 값은 웹 계층과 함께 다룬다. |
+| `loader_tags`의 태그 3개 | `block`, `extends`, `include`가 컴파일한 템플릿을 연결한다. 포함 대상은 정적인 이름이며, 명명한 인수와 `only`로 값을 제한할 수 있다. | T1에서 부모 블록, 로더 선택과 캐시 수명을 검증한다. 이름 공간·순환·오류 위치와 실패 뒤 정상 엔진 보존도 같은 조합에서 검사한다. |
 | `defaultfilters`의 필터 57개 | `default`의 리터럴 대체값, `length`의 닫힌 컨테이너·문자열 길이, `lower`의 문자열 변환을 제공한다. | 나머지 54개 이름의 기본 소유자는 T1이다. `default_if_none`으로 null과 빈 값을, `join`으로 목록과 이스케이프를 대조한다. 날짜·시간·숫자·복수 표시의 locale 조합은 L1과 함께 검증한다. |
 
 `safe`·`safeseq`·`autoescape`와 Go 확장점에는 신뢰된 값의 출처와 렌더링 경계를 먼저 정한다. 추가 지원이나 명시적 호환성 차이를 결정할 때 해당 이름·공개 사용 경로·근거를 남긴다. 별도 로드하는 번역·시간대 라이브러리는 L1, 캐시는 K1, 정적 자원은 프로젝트와 배포 계층에 연결해 별도 목록으로 추적한다.
 
 ## 목록과 중첩 범위
 
+`with`와 부분 템플릿의 명명 인수는 모두 호출한 쪽의 컨텍스트에서 평가한다. `only`는 새 값 범위를 만든다. Django 6.1의 `csrf_token` 태그는 이 범위에 토큰 값을 넘긴 경우 숨은 입력을 출력한다. GoDj에서 토큰을 제공할 권한은 `Engine.Render`에 넘긴 요청별 `Capabilities.CSRF`에 있다. 신뢰된 부분 템플릿도 이 기능을 공유하며, 같은 이름의 문자열만 넘기면 태그가 `csrf_capability_missing` 오류를 반환한다. 인용한 HTML 리터럴은 이스케이프하고, null은 빈 출력으로 렌더링하며, `endwith`에 추가 인수를 쓰면 해당 위치에서 진단한다. [고정 Django 관찰](../templates/testdata/bindings-django61.json) · [GoDj 검증](../templates/bindings_test.go)
+
 첫 소비자는 여러 티켓 폼을 한 화면에서 편집하는 Helpdesk다. 현재 페이지의 폼과 빈 추가 행을 포함해 각 필드셋에 순번과 총수를 표시한다. 템플릿 엔진이 정순·역순 순회, 처음·마지막 행, 남은 개수, 부모 반복문과 빈 분기의 범위를 제공한다. 고정 Django의 실제 렌더링, Go의 공개 렌더러, SQLite·PostgreSQL을 사용하는 HTTP 폼을 대조했다. [개발자 사용법](../docs/DEVELOPER_EXPERIENCE.md#템플릿에서-목록의-위치-표시) · [로컬 검증](../docs/status/TEST_EVIDENCE.md#t1-반복문의-위치와-중첩-범위)
 
 입력 검증은 실패한 값의 경로를 반환하면서 큰 목록과 문자열 안에서 요청 취소를 처리한다. 1,000행과 출력 한도를 넘는 입력에서 실제 렌더링 비용을 각각 측정했다. [취소와 비용 검증](../docs/status/TEST_EVIDENCE.md#t1-렌더링-입력-검증의-비용과-취소)
+
+기존 Helpdesk Chromium 작업은 인증된 같은 세션으로 티켓 편집 폼에 잘못된 UUID를 제출한다. 입력 오류의 행, 필드셋의 접근 가능한 이름과 폼 ID를 다시 표시된 HTML에서 확인하고 서버 종료 후 SQLite 행과 대조한다. [브라우저 검사](../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js) · [실행과 DB 대조](../scripts/ci/helpdesk_browser.py)
 
 ## 남은 범위
 

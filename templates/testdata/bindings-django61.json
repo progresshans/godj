@@ -1,0 +1,159 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "sources": {
+    "django.template.defaulttags": "f29135015f1d2dd58accd916729d7990c2e759063fa55559fabb821b2f4ec20d",
+    "django.template.loader_tags": "03e4dc32358716f8f97c21a4960f45b3c171a6e84a4ff2cbee95ec39f0765335"
+  },
+  "inputs": {
+    "outer": "North",
+    "local": "Home",
+    "name": "A&B",
+    "words": [
+      "alpha",
+      "beta"
+    ],
+    "csrf_token": "example-form-token"
+  },
+  "partials": {
+    "pair": "{{ local }}:{{ outer }}:{{ forloop.counter }}",
+    "nested": "[{% include 'pair' %}]",
+    "base": "base[{% block body %}base{% endblock %}]",
+    "child": "{% extends 'base' %}{% block body %}{{ local }}:{{ outer }}{% endblock %}",
+    "token": "{% csrf_token %}"
+  },
+  "cases": {
+    "sibling_bindings": {
+      "source": "{% with outer=name local=outer %}{{ outer }}:{{ local }}{% endwith %}|{{ outer }}:{{ local }}",
+      "output": "A&amp;B:North|North:Home"
+    },
+    "nested_restore": {
+      "source": "{% with local=name %}{% with local=outer copy=local %}{{ local }}:{{ copy }}{% endwith %}/{{ local }}{% endwith %}/{{ local }}",
+      "output": "North:A&amp;B/A&amp;B/Home"
+    },
+    "legacy_multiple": {
+      "source": "{% with words|length as count and name as local %}{{ count }}:{{ local }}{% endwith %}",
+      "output": "2:A&amp;B"
+    },
+    "legacy_separator": {
+      "source": "{% with name as local and %}{{ local }}{% endwith %}",
+      "output": "A&amp;B"
+    },
+    "quoted_filter": {
+      "source": "{% with label=missing|default:\"two words=a|b:c\" n=-17 %}{{ label }}:{{ n }}{% endwith %}",
+      "output": "two words=a|b:c:-17"
+    },
+    "quoted_value": {
+      "source": "{% with label='two words' second=\"A=B\" long=words|length %}{{ label }}:{{ second }}:{{ long }}{% endwith %}",
+      "output": "two words:A=B:2"
+    },
+    "last_assignment": {
+      "source": "{% with local=words|lower local=name %}{{ local }}{% endwith %}",
+      "output": "A&amp;B"
+    },
+    "builtin_booleans": {
+      "source": "{% with yes=True no=False %}{{ yes }}:{{ no }}{% endwith %}",
+      "output": "True:False"
+    },
+    "shadow_boolean_name": {
+      "source": "{% with True=local %}{% with copy=True %}{{ copy }}{% endwith %}{% endwith %}",
+      "output": "Home"
+    },
+    "shadow_loop_name": {
+      "source": "{% for word in words %}{% with local=word forloop=outer %}{{ local }}:{{ forloop }}{% endwith %}/{{ forloop.counter }};{% endfor %}",
+      "output": "alpha:North/1;beta:North/2;"
+    },
+    "include_inherits": {
+      "source": "{% for word in words %}[{% include 'pair' with local=word %}]{% endfor %}",
+      "output": "[alpha:North:1][beta:North:2]"
+    },
+    "include_isolated": {
+      "source": "{% for word in words %}[{% include 'pair' with local=word only %}]{% endfor %}",
+      "output": "[alpha::][beta::]"
+    },
+    "only_before_with": {
+      "source": "{% include 'pair' only with local=outer %}",
+      "output": "North::"
+    },
+    "only_without_arguments": {
+      "source": "{% include 'pair' only %}",
+      "output": "::"
+    },
+    "include_simultaneous": {
+      "source": "{% include 'pair' with local=outer outer=local %}|{{ local }}:{{ outer }}",
+      "output": "North:Home:|Home:North"
+    },
+    "inherited_isolation": {
+      "source": "{% include 'child' with local=name only %}|{{ outer }}",
+      "output": "base[A&amp;B:]|North"
+    },
+    "nested_include": {
+      "source": "{% include 'nested' with local=name only %}|{{ local }}",
+      "output": "[A&amp;B::]|Home"
+    },
+    "loop_alias": {
+      "source": "{% for item in words %}{% with outer=forloop.counter %}{% include 'pair' with local=item %}{% endwith %};{% endfor %}",
+      "output": "alpha:1:1;beta:2:2;"
+    },
+    "missing_value": {
+      "source": "{% with absent=unknown %}{{ absent|length }}:{{ absent }}{% endwith %}",
+      "output": "0:"
+    },
+    "missing_assignment": {
+      "source": "{% with %}x{% endwith %}",
+      "error": "TemplateSyntaxError"
+    },
+    "bad_legacy_separator": {
+      "source": "{% with name as x or outer as y %}x{% endwith %}",
+      "error": "TemplateSyntaxError"
+    },
+    "empty_include_with": {
+      "source": "{% include 'pair' with only %}",
+      "error": "TemplateSyntaxError"
+    },
+    "unknown_include_option": {
+      "source": "{% include 'pair' extra %}",
+      "error": "TemplateSyntaxError"
+    },
+    "repeated_include_only": {
+      "source": "{% include 'pair' only only %}",
+      "error": "TemplateSyntaxError"
+    },
+    "repeated_include_with": {
+      "source": "{% include 'pair' with a=name with b=outer %}",
+      "error": "TemplateSyntaxError"
+    },
+    "include_legacy_syntax": {
+      "source": "{% include 'pair' with name as local %}",
+      "error": "TemplateSyntaxError"
+    }
+  },
+  "differences": {
+    "html_literal": {
+      "source": "{% with content='<b>example</b>' %}{{ content }}{% endwith %}",
+      "output": "<b>example</b>"
+    },
+    "explicit_null": {
+      "source": "{% with content=None %}{{ content }}{% endwith %}",
+      "output": "None"
+    },
+    "endwith_arguments": {
+      "source": "{% with x=name %}{{ x }}{% endwith extra %}",
+      "output": "A&amp;B"
+    }
+  },
+  "csrf": {
+    "inherited_csrf": {
+      "source": "{% include 'token' %}",
+      "output": "<input type=\"hidden\" name=\"csrfmiddlewaretoken\" value=\"example-form-token\">"
+    },
+    "isolated_csrf": {
+      "source": "{% include 'token' only %}",
+      "output": ""
+    },
+    "forwarded_csrf": {
+      "source": "{% include 'token' with csrf_token=csrf_token only %}",
+      "output": "<input type=\"hidden\" name=\"csrfmiddlewaretoken\" value=\"example-form-token\">"
+    }
+  }
+}

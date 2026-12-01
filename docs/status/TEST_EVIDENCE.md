@@ -3,6 +3,20 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 지역 변수와 부분 템플릿의 입력
+
+CPython 3.14.10·Django 6.1에서 형제·중첩 변수 바인딩, 목록 안의 이름 가리기, 포함 인수, 상속, 오류, CSRF를 실제로 렌더링했다. 32개 비교 중 28개는 공개 출력 또는 구문 오류가 일치한다. GoDj의 문자열 리터럴 이스케이프, null의 빈 출력, 종료 태그의 추가 인수 거절, `only`에서도 요청에 부여한 CSRF 기능 사용은 별도로 관찰했다. 이전 `c1d13d8e`에 같은 검사 32개를 실행하면 6개가 통과하고 26개가 실패했다. 고정 관찰 SHA-256은 `1d4e771001cd0b2e70022e2d072ac1d46a34e14886fdbe54247ddc8b465a1956`다. [Django 입력과 실제 결과](../../templates/testdata/bindings-django61.json) · [공개 Go 렌더링 비교](../../templates/bindings_test.go)
+
+같은 소스를 Apple Silicon의 CPython 3.12.13·3.13.15·3.14.10에서 실행했다. 고정 uv 0.13.6과 잠금 파일의 네 wheel 해시를 사용해 별도 환경을 만들었다. 세 템플릿 관찰 검사를 정순과 역순으로 각각 실행했고, Python 패치 기록을 제외한 32개 결과의 정규화 SHA-256은 세 환경 모두 `e4c4a0f79d66a1cade98465edf3cac84cb3b5ab0bc7dcd6411447f179f0257e4`였다. [참조 의존성 잠금](../../conformance/reference/drf/uv.lock)
+
+Apple Silicon·Go 1.26.5에서 `fd968404`의 일반·race·CGO=0 모드가 필수 검사 52개를 각각 실행했다. SQLite와 PostgreSQL 17.10에서 혼합 저장, 잘못된 행, 폼 전체 관리 오류 6개를 대조했다. 실제 Chromium 155.0.8059.12에서는 잘못된 UUID의 오류가 편집한 행에 한 개 표시됐고, 수정 후 HTTP 303과 새 티켓 ID 2를 다시 연 SQLite에서 확인했다. 양 DB 이벤트 SHA-256은 `58303c0fa3f468fa59a8268cfac1402e22c4f45ac3e6bcffca0e814f2b864896`다. [실제 HTML·DB 검사](../../examples/helpdesk/ticket_editor_test.go)
+
+`c1cdc84e`의 기존 Helpdesk 브라우저 작업도 같은 Mac에서 전체 실행했다. 저장된 첫 페이지 20행과 빈 폼 2개의 접근 가능한 그룹을 오류 재표시 전후에 읽었고, 새 DB 연결로 원본 티켓 30개를 확인했다. 전용 브라우저 단계는 로컬 명령 로그의 생성부터 마지막 쓰기까지 0.94초였다. 이 작업은 기존 브라우저·로그인·앱 프로세스를 재사용한다. 결과 파일 53개의 해시를 대조하고 행·오류·입력 등 9가지 결과 변조를 각각 거절했다. 브라우저 실행 원본 SHA-256은 `bef2f080539b4019e4b48bf87fbf324158e850135f93fbed68e881f9ca5498bd`다. [브라우저 시나리오](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js) · [생산 작업과 DB 대조](../../scripts/ci/helpdesk_browser.py)
+
+편집 폼 증거를 문자열로 보존하는 `1a8827e1`에서는 별도 SQLite의 다음 티켓 키를 2⁵³으로 설정했다. 실제 Chromium 폼을 11번 제출해 22개 티켓을 만들었다. 서버 종료 후 다시 읽은 총 23행과 대조해, 첫 페이지에서 인접한 ID `9007199254740992`와 `9007199254740993`이 서로 다른 십진 문자열로 남는 것을 확인했다. 기존 숫자 변환은 두 번째 ID를 첫 번째 값으로 반올림했다. 이 소스의 전체 Helpdesk 브라우저 검사도 통과했다. 경계 데이터 실행 원본의 SHA-256은 `07ad43f8962529052061a8c90aed56684a129b36aaded664e36b3e70ea2c4a82`다. [브라우저의 ID 추출](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js) · [정확한 키와 잘못된 증거 검사](../../scripts/ci/test_helpdesk_browser.py)
+
+동일한 1,000행 벤치마크를 단일 CPU와 취소 가능한 컨텍스트로 기준·후보 각 8회 측정했다. 중앙값은 159.202µs와 158.475µs였고 둘 다 15,104바이트·18회를 할당했다. 이 브랜치의 Hosted 실행과 main 통합 검증은 남아 있다. [벤치마크 소스](../../templates/benchmark_test.go)
+
 ## A2 Identity 그룹 조건부 편집의 main 통합
 
 Identity 그룹의 조건부 편집 작업을 [PR #35](https://github.com/progresshans/godj/pull/35)에 통합했다.

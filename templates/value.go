@@ -150,16 +150,17 @@ func (e *ValueError) Error() string {
 // Context is an immutable top-level name resolver.
 type Context struct {
 	values map[string]Value
-	scope  *loopScope
+	scope  *renderScope
 }
 
-// Render-local scopes share the immutable root map. Each nested loop binds
-// only its element and loop metadata; leaving the loop restores its parent.
-type loopScope struct {
-	parent *loopScope
+// A loop or a single alias uses the direct slot. Larger binding groups share
+// a separate name map. No render changes the caller's root values.
+type renderScope struct {
+	parent *renderScope
 	name   string
 	value  Value
 	loop   Value
+	names  map[string]Value
 }
 
 func NewContext(values map[string]Value) (Context, error) {
@@ -185,8 +186,13 @@ func (c Context) lookup(name string) (Value, bool) {
 		if name == scope.name {
 			return scope.value, true
 		}
-		if name == "forloop" {
+		if name == "forloop" && scope.loop.kind == ValueObject {
 			return scope.loop, true
+		}
+		if scope.names != nil {
+			if value, ok := scope.names[name]; ok {
+				return value, true
+			}
 		}
 	}
 	value, ok := c.values[name]

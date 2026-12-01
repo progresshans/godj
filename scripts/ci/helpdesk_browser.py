@@ -461,6 +461,19 @@ def verify_selected_account(value):
         raise ValueError('browser did not retain the selected staff account, explicit grants and native session')
 
 
+def verify_ticket_editor(result, committed):
+    rows = committed['committed_tickets']
+    initial, total = result.get('initial'), result.get('total')
+    if (type(initial) is not int or type(total) is not int or not 0 < initial < len(rows)
+            or total != initial + 2 or not isinstance(result.get('row_ids'), list)
+            or result['row_ids'] != [str(row['id']) for row in rows[:initial]]
+            or result.get('groups') != [f'Ticket {n} of {total}' for n in range(1, total + 1)]
+            or result.get('error_row_id') != str(rows[0]['id'])
+            or result.get('error_field') != 'external_reference' or result.get('error_code') != 'invalid'
+            or type(result.get('post_status')) is not int or result['post_status'] != 200 or result.get('input_retained') is not True):
+        raise ValueError('ticket editor errors or group names differ from the reopened database')
+
+
 def verify_committed(value):
     verify_selected_account(value)
     rows, links = value.get('committed_tickets'), value.get('committed_links')
@@ -689,6 +702,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                'source_checkout': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                'source_tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip(),
                'probe_sha256': hashlib.sha256((FIXTURE / 'summary_probe.js').read_bytes()).hexdigest(),
+               'editor_errors_probe_sha256': hashlib.sha256((FIXTURE / 'ticket_editor_errors_probe.js').read_bytes()).hexdigest(),
                'report_status_probe_sha256': hashlib.sha256((FIXTURE / 'report_status_probe.js').read_bytes()).hexdigest(),
                'label_usage_probe_sha256': hashlib.sha256((FIXTURE / 'label_usage_probe.js').read_bytes()).hexdigest(),
                'typescript_probe_sha256': hashlib.sha256((FIXTURE / 'typescript_probe.js').read_bytes()).hexdigest(),
@@ -829,6 +843,8 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
             service_screenshot = output / 'service-preview-desktop.png'
             if not service_screenshot.read_bytes().startswith(b'\x89PNG\r\n\x1a\n') or service_screenshot.stat().st_size < 1000:
                 raise ValueError('browser did not produce the service preview screenshot')
+            receipt['ticket_editor_errors'] = result_document(browser('ticket-editor-errors', 'run-code', '--filename',
+                                                                     str(FIXTURE / 'ticket_editor_errors_probe.js')))
 
         except Exception as error:
             failure = error
@@ -850,6 +866,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
             try:
                 committed = json.loads((output / 'fixture.stdout').read_text().splitlines()[-1])
                 verify_committed(committed)
+                verify_ticket_editor(receipt['ticket_editor_errors'], committed)
                 verify_explorer_read(receipt['explorer_read'], (client_assets / 'openapi.json').read_bytes(), committed, reference)
                 receipt['native_read_only_verified'] = True
                 if (output / 'fixture.stderr').stat().st_size != 0 or list(fixture_tmp.iterdir()):

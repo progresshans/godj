@@ -164,7 +164,7 @@ func (state *renderState) renderNodes(
 				"length":     Integer(int64(len(items))),
 			}}
 			nested := values
-			nested.scope = &loopScope{parent: values.scope, name: item.name, loop: loop}
+			nested.scope = &renderScope{parent: values.scope, name: item.name, loop: loop}
 			for index := range items {
 				if err := ctx.Err(); err != nil {
 					return renderError(owner, item.line, item.column, "context_canceled", err)
@@ -185,8 +185,17 @@ func (state *renderState) renderNodes(
 					return err
 				}
 			}
-		case nodeInclude:
-			if err := state.renderTemplate(ctx, item.name, values, depth+1); err != nil {
+		case nodeWith, nodeInclude:
+			nested, err := item.boundContext(ctx, owner, values)
+			if err != nil {
+				return err
+			}
+			if item.kind == nodeWith {
+				err = state.renderNodes(ctx, owner, item.children, nested, overrides, depth)
+			} else {
+				err = state.renderTemplate(ctx, item.name, nested, depth+1)
+			}
+			if err != nil {
 				return err
 			}
 		case nodeExtends:
@@ -274,11 +283,18 @@ func (state *renderState) renderValue(owner string, item *node, value Value) err
 }
 
 func evaluate(expression expression, context Context) (Value, error) {
-	value, ok := context.lookup(expression.path[0])
-	if !ok {
-		value = Null()
+	var value Value
+	if expression.literal != nil {
+		value = *expression.literal
 	}
-	for _, segment := range expression.path[1:] {
+	path := expression.path
+	if len(path) > 0 {
+		if resolved, ok := context.lookup(path[0]); ok {
+			value = resolved
+		}
+		path = path[1:]
+	}
+	for _, segment := range path {
 		switch value.kind {
 		case ValueObject:
 			resolved, ok := value.object[segment]
