@@ -542,6 +542,9 @@ func splitFilter(source string) (string, string, bool, error) {
 
 func splitUnquoted(source string, separator rune) ([]string, error) {
 	// A zero separator splits tag arguments on unquoted whitespace.
+	if separator == 0 && !strings.ContainsAny(source, `"'`) {
+		return strings.Fields(source), nil
+	}
 	parts := make([]string, 0, 2)
 	start := 0
 	quote := rune(0)
