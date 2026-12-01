@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 firstof의 선택과 Helpdesk 폼 오류
+
+`2da99c8a`에서 실제 오류 부분 템플릿의 선택식을 공개 엔진에 전달하면 `unknown_tag`가 발생했다. 구현 `d4294377`에서 고정 Django 6.1과 CPython 3.12.13·3.13.15·3.14.10으로 26개 사례를 관찰했다. 순서를 뒤집어도 출력과 오류가 같았고 Python 버전 필드를 제외한 의미 결과의 SHA-256은 `d65d8f52f4cbe11ac364a78cd987ec25e6b57b6b424b22089d3de915491b2a76`이었다. GoDj는 인용한 HTML을 일반 텍스트로 이스케이프하고, 목록의 암시적 문자열화와 점이 있는 대입 이름을 거절한다. Django가 세 경우에 실제로 출력한 값도 기준 파일에 보존했다. [Python 관측기](../../conformance/runners/django/template_firstof_reference.py) · [원본 결과](../../templates/testdata/firstof-django61.json)
+
+Go 1.26.5, macOS ARM64 일반 모드에서 템플릿 검사 384개가 통과했다. 필수 41개는 일반·race·CGO=0에서 각각 실행됐다. 선택 이후 필터를 호출하지 않는지, 도달한 필터 인수를 찾을 수 없을 때의 오류, 대입·이스케이프·범위·취소와 출력 한도를 확인했다. 템플릿과 Helpdesk에서 `go vet`도 통과했다. [Go 공개 렌더러 검증](../../templates/firstof_test.go) · [모드별 필수 검사](../../scripts/ci/portable-core-required.txt)
+
+인증된 Helpdesk HTTP를 SQLite와 전용 PostgreSQL 17.5에 연결했다. 두 DB 각각에서 잘못된 UUID·긴 제목·폼 전체 오류가 올바른 위치와 문구로 표시됐다. Chromium 155.0.8059.12에서 첫 행의 잘못된 UUID에는 `Check this value.`, 빈 제목에는 `Enter a value.`가 나타났다. 두 응답 모두 200이었고 제출값과 22개 그룹의 순서를 확인했다. 프로세스 종료 뒤 SQLite 티켓 30개를 다시 읽어 원래 행·감사 기록과 대조했다. 이 소스의 Hosted PR·main 실행이 남아 있다. [두 DB의 실제 폼](../../examples/helpdesk/ticket_editor_test.go) · [Chromium 제출](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js)
+
 ## T1 Go 필터 등록과 앱별 사용의 main 통합
 
 Go 필터 등록과 앱별 엔진 사용 검증 작업을 [PR #40](https://github.com/progresshans/godj/pull/40)에 통합했다.
