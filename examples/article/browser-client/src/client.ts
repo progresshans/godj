@@ -704,7 +704,7 @@ type Shape =
   | { kind: "array"; item: Shape; minItems?: number; maxItems?: number }
   | { kind: "int64" | "double"; minimum?: string; maximum?: string }
   | { kind: "string"; enum?: string[]; pattern?: string; minLength?: number; maxLength?: number; "x-godj-max-bytes"?: number; noNul?: boolean;
-      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean }
+      decimal?: { digits: number; minExponent: number; maxExponent: number }; duration?: boolean; format?: "date" | "date-time" | "clock" }
   | { kind: "boolean" | "null" };
 
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
@@ -742,8 +742,40 @@ function wireError(path: string, expected: string): never {
   throw new TypeError(`Invalid API value at ${path}: expected ${expected}`);
 }
 
-function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, path: string) {
+const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function validDate(value: string) {
+  if (value.length !== 10 || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) return false;
+  const year = Number(value.slice(0, 4)), month = Number(value.slice(5, 7)), day = Number(value.slice(8));
+  if (year === 0 || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 400 === 0 || (year % 4 === 0 && year % 100 !== 0);
+  return day <= (month === 2 && leap ? 29 : monthLengths[month - 1]!);
+}
+
+function validDateTime(value: string, response: boolean) {
+  const day = value.slice(0, 10);
+  if (!validDate(day)) return false;
+  const clock = value.slice(10);
+  const match = /^([Tt])([01][0-9]|2[0-3]):([0-5][0-9]):[0-5][0-9](?:\.([0-9]+))?([Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$/.exec(clock);
+  if (!match || match[0] !== clock) return false;
+  const zone = match[5]!;
+  if (response) return match[1] === "T" && match[4]?.length === 6 && zone === "Z";
+  if (zone.length === 1) return true;
+  // The server accepts local offsets only when the equivalent UTC year is still in range.
+  const offset = (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4))) * (zone[0] === "-" ? -1 : 1);
+  const utcMinute = Number(match[2]) * 60 + Number(match[3]) - offset;
+  return (day !== "0001-01-01" || utcMinute >= 0) && (day !== "9999-12-31" || utcMinute < 24 * 60);
+}
+
+function checkString(value: string, schema: Extract<Shape, { kind: "string" }>, path: string, response = false) {
   if (/[\uD800-\uDFFF]/u.test(value)) return wireError(path, "Unicode scalar values");
+  if (schema.format === "date" && !validDate(value)) return wireError(path, "a Gregorian date");
+  if (schema.format === "date-time" && !validDateTime(value, response)) {
+    return wireError(path, response ? "a UTC instant with six fractional digits" : "a DateTime with an explicit offset in range");
+  }
+  if (response && schema.format === "clock" && !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.(?!000000)[0-9]{6})?$/.test(value)) {
+    return wireError(path, "a normalized microsecond clock");
+  }
   if (schema.enum && !schema.enum.includes(value)) return wireError(path, "a declared string value");
   if (schema.pattern && !new RegExp(schema.pattern, "u").test(value)) return wireError(path, "the declared string pattern");
   if (schema.minLength !== undefined || schema.maxLength !== undefined) {
@@ -796,7 +828,7 @@ function decodeValue(node: JSONNode, schema: Shape, models: ClientContract["mode
     case "string": {
       if (node.type !== "string") return wireError(path, "string");
       const value: string = node.value;
-      return checkString(value, schema, path);
+      return checkString(value, schema, path, true);
     }
     case "int64": {
       if (node.type !== "number" || node.length > 20) return wireError(path, "an int64 token");

@@ -5,12 +5,21 @@ async (page) => {
     try {
         const response = await app.goto(origin.origin + "/_browser_client/", {waitUntil:"load"});
         if (response.status() !== 200) throw new Error("external client application did not load");
-        return await app.evaluate(() => {
+        const schedulePaths = new Set(["/api/tickets/deadline-calendar/", "/api/tickets/deadline-preview/", "/api/tickets/service-preview/"]);
+        const requests = [];
+        app.on("response", reply => {
+            const url = new URL(reply.url());
+            if (url.origin === origin.origin && schedulePaths.has(url.pathname)) {
+                requests.push([reply.request().method(), url.pathname + url.search, reply.status()]);
+            }
+        });
+        const result = await app.evaluate(() => {
             const flow = document.documentElement.dataset.clientFlow;
             if (flow === "read") return globalThis.GoDjHelpdeskConsumer.verifyReads();
             if (flow === "write") return globalThis.GoDjHelpdeskConsumer.verifyWrites();
             throw new Error("unknown Helpdesk client fixture");
         });
+        return Object.hasOwn(result, "schedules") ? { ...result, schedule_requests: requests } : result;
     } finally {
         await app.close();
     }

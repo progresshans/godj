@@ -5,9 +5,11 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from urllib.parse import urlencode
 
 from helpdesk_browser import SERVICE_PREVIEW_CHECKS, verify_service_preview, expected_service_values, DEADLINE_CALENDAR_CHECKS, verify_deadline_calendar, DEADLINE_PREVIEW_CHECKS, verify_deadline_preview, COST_PREVIEW_CHECKS, verify_cost_preview, LABEL_USAGE_CHECKS, verify_label_usage, REPORT_STATUS_CHECKS, SUMMARY_CHECKS, result_document, verify_committed, verify_report_status, verify_summary
 from helpdesk_browser import BROWSER_PERMISSIONS, verify_selected_account
+from helpdesk_browser import SCHEDULE_CALLS, SCHEDULE_VALUES
 from helpdesk_browser import FIXTURE, ROOT, TYPESCRIPT_CHECKS, TYPESCRIPT_OPERATIONS, TYPESCRIPT_WIRE_CHECKS, TYPESCRIPT_WRITE_CHECKS, verify_client_writes, verify_typescript
 
 
@@ -45,16 +47,24 @@ class BrowserEvidenceTest(unittest.TestCase):
                 package[key] = hashlib.sha256(path.read_bytes()).hexdigest()
             package['module_sha256'] = hashlib.sha256(b'dist/client.js').hexdigest()
             package['declarations_sha256'] = hashlib.sha256(b'dist/client.d.ts').hexdigest()
-            result = verify_typescript({'cases': cases}, package, assets)
+            requests = [['GET', '/api/tickets/' + path + '/?' + urlencode(query), status] for path, query, status in SCHEDULE_CALLS]
+            observation = {'cases': cases, 'schedules': SCHEDULE_VALUES, 'schedule_requests': requests}
+            result = verify_typescript(observation, package, assets)
             self.assertEqual(result['cases'], cases)
             for bad in (cases[:-1], [cases[0]] * len(cases), [*cases[:-1], {}]):
                 with self.subTest(cases=bad), self.assertRaises(ValueError):
-                    verify_typescript({'cases': bad}, package, assets)
+                    verify_typescript(observation | {'cases': bad}, package, assets)
             for change in ({'wire_checks': wire[:-1]}, {'wire_checks': [wire[0]] * len(wire)},
                            {'operations': package['operations'][:1]}, {'source_sha256': ''}, {'wire_sha256': ''},
                            {'bundle_sha256': ''}, {'module_sha256': ''}, {'declarations_sha256': ''}):
                 with self.subTest(change=change), self.assertRaises(ValueError):
-                    verify_typescript({'cases': cases}, package | change, assets)
+                    verify_typescript(observation, package | change, assets)
+            for change in ({'schedules': SCHEDULE_VALUES | {'filtered': None}}, {'schedule_requests': requests[:-1]},
+                           {'schedule_requests': [requests[0], *requests]},
+                           {'schedule_requests': [['GET', requests[0][1].replace('%2B', '+'), 200], *requests[1:]]},
+                           {'schedule_requests': [*requests[:-1], ['GET', requests[-1][1], 200]]}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    verify_typescript(observation | change, package, assets)
 
     def test_browser_writes_require_exact_persisted_rows_and_actor_audit(self):
         account = selected_account()

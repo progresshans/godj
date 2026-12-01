@@ -1,5 +1,37 @@
 import { request } from "@godj-example/helpdesk-client";
 
+async function readSchedules() {
+  const asOf = "2024-02-29T09:00:00.000001999+09:00";
+  const shift = "00:00:00.000001";
+  const leap = "2024-02-29";
+  const preview = await request("helpdesk:deadline-preview", { query: { as_of: asOf, shift } });
+  const bounded = await request("helpdesk:deadline-calendar", { query: { as_of: asOf, from_date: leap, until_date: leap } });
+  const eastern = await request("helpdesk:deadline-calendar", { query: { as_of: asOf, time_zone: "US/Eastern" } });
+  const service = await request("helpdesk:service-preview", { query: { shift } });
+  const filtered = await request("helpdesk:service-preview", { query: { shift, min_start: asOf } });
+  if (preview.status !== 200 || bounded.status !== 200 || eastern.status !== 200 || service.status !== 200 || filtered.status !== 200) {
+    throw new Error("The installed client could not read the Helpdesk schedules.");
+  }
+  const calendar = "helpdesk:deadline-calendar";
+  const invalid = await request(calendar, { query: { as_of: asOf, from_date: "1900-02-29" } });
+  const missingZone = await request("helpdesk:deadline-preview", { query: { as_of: "2024-02-29T00:00:00" } });
+  const guest = await request(calendar, { query: { as_of: "invalid" } },
+    { fetch: (url, init) => fetch(url, { ...init, credentials: "omit" }) });
+  if (invalid.status !== 400 || missingZone.status !== 400 || guest.status !== 403) throw new Error("Wrong schedule admission or field response.");
+  const first = service.body.results[0]!, group = eastern.body.results[0]!;
+  return {
+    preview: { as_of: preview.body.as_of, due: preview.body.results.slice(0, 3).map(row => row.due_at),
+      adjusted: preview.body.results.slice(0, 3).map(row => row.adjusted_due_at) },
+    bounded: { dates: [bounded.body.from_date, bounded.body.until_date], periods: bounded.body.results.map(row => row.period_start) },
+    eastern: { zone: eastern.body.time_zone, periods: eastern.body.results.map(row => row.period_start),
+      total: String(group.total), first: group.first_due_at, last: group.last_due_at },
+    service: { id: String(first.id), day: first.service_on, clock: first.service_at, elapsed: first.elapsed,
+      start: first.adjusted_start, finish: first.finish_at, slack: first.deadline_slack },
+    filtered: { min: filtered.body.min_start, total: String(filtered.body.total_tickets), first: String(filtered.body.results[0]!.id) },
+    errors: [invalid.body.errors.map(item => [item.field, item.code]), missingZone.body.errors.map(item => [item.field, item.code]), guest.body.code],
+  };
+}
+
 // This application imports the installed SDK. None of its calls can reach the
 // Go model or the generator's workspace.
 export async function verifyReads() {
@@ -39,7 +71,7 @@ export async function verifyReads() {
     "typed invalid query response");
   const anonymous = await request(labels, {}, { fetch: (url, init) => fetch(url, { ...init, credentials: "omit" }) });
   check(anonymous.status === 403 && anonymous.body.code === "not_authenticated", "anonymous typed denial");
-  return { cases };
+  return { cases, schedules: await readSchedules() };
 }
 
 export async function verifyWrites() {

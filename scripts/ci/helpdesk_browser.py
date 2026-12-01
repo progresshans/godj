@@ -17,6 +17,7 @@ from browser_client_package import verify_package
 from helpdesk_explorer import verify_read as verify_explorer_read, verify_writes as verify_explorer_writes
 import tempfile
 import time
+from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / 'examples/helpdesk/testdata/browser'
@@ -32,6 +33,8 @@ TYPESCRIPT_WIRE_CHECKS = {
     'invalid query and pre-cancelled calls make no request',
     'writes use exact path segments JSON CSRF and bodyless responses',
     'invalid write input and byte budgets stop before transport',
+    'calendar dates and UTC instants retain exact Gregorian days and six digits',
+    'service clocks distinguish midnight microseconds and null',
 }
 TYPESCRIPT_WRITE_CHECKS = {
     'server refuses an invalid write token', 'server returns typed field validation',
@@ -43,6 +46,31 @@ TYPESCRIPT_WRITE_CHECKS = {
 TYPESCRIPT_OPERATIONS = {
     'helpdesk:label-usage', 'helpdesk:ticket-summary', 'helpdesk:label-list', 'helpdesk:label-detail',
     'helpdesk:label-create', 'helpdesk:label-ensure', 'helpdesk:label-patch', 'helpdesk:label-update', 'helpdesk:label-delete',
+    'helpdesk:deadline-calendar', 'helpdesk:deadline-preview', 'helpdesk:service-preview',
+}
+SCHEDULE_AS_OF = '2024-02-29T09:00:00.000001999+09:00'
+SCHEDULE_SHIFT = '00:00:00.000001'
+SCHEDULE_CALLS = (
+    ('deadline-preview', {'as_of': SCHEDULE_AS_OF, 'shift': SCHEDULE_SHIFT}, 200),
+    ('deadline-calendar', {'as_of': SCHEDULE_AS_OF, 'from_date': '2024-02-29', 'until_date': '2024-02-29'}, 200),
+    ('deadline-calendar', {'as_of': SCHEDULE_AS_OF, 'time_zone': 'US/Eastern'}, 200),
+    ('service-preview', {'shift': SCHEDULE_SHIFT}, 200),
+    ('service-preview', {'shift': SCHEDULE_SHIFT, 'min_start': SCHEDULE_AS_OF}, 200),
+    ('deadline-calendar', {'as_of': SCHEDULE_AS_OF, 'from_date': '1900-02-29'}, 400),
+    ('deadline-preview', {'as_of': '2024-02-29T00:00:00'}, 400),
+    ('deadline-calendar', {'as_of': 'invalid'}, 403),
+)
+SCHEDULE_VALUES = {
+    'preview': {'as_of': '2024-02-29T00:00:00.000001Z',
+                'due': ['2024-02-28T23:59:59.999999Z', '2024-02-29T00:00:00.000001Z', None],
+                'adjusted': ['2024-02-29T00:00:00.000000Z', '2024-02-29T00:00:00.000002Z', None]},
+    'bounded': {'dates': ['2024-02-29', '2024-02-29'], 'periods': ['2024-02-29']},
+    'eastern': {'zone': 'US/Eastern', 'periods': ['2024-02-28', None], 'total': '2',
+                'first': '2024-02-28T23:59:59.999999Z', 'last': '2024-02-29T00:00:00.000001Z'},
+    'service': {'id': '2', 'day': '2024-02-28', 'clock': '23:59:59.999999', 'elapsed': '00:00:00.000001',
+                'start': '2024-02-29T00:00:00.000000Z', 'finish': '2024-02-29T00:00:00.000001Z', 'slack': '-1 23:59:59.999998'},
+    'filtered': {'min': '2024-02-29T00:00:00.000001Z', 'total': '26', 'first': '3'},
+    'errors': [[['from_date', 'invalid']], [['as_of', 'invalid']], 'not_authenticated'],
 }
 BROWSER_PERMISSIONS = (
     'godj.admin.access', 'helpdesk.view_category',
@@ -486,7 +514,17 @@ def verify_typescript(result, package, assets):
     require_client_cases(package.get('wire_checks'), TYPESCRIPT_WIRE_CHECKS)
     require_client_cases(package.get('operations'), TYPESCRIPT_OPERATIONS)
     verify_package(package, ROOT / 'examples/helpdesk', assets, assets / 'openapi.json')
-    return {'cases': cases, 'package': package}
+    requests = result.get('schedule_requests')
+    if result.get('schedules') != SCHEDULE_VALUES or not isinstance(requests, list) or len(requests) != len(SCHEDULE_CALLS):
+        raise ValueError('installed TypeScript client returned incomplete or different schedule results')
+    for request, (route, query, status) in zip(requests, SCHEDULE_CALLS, strict=True):
+        if not isinstance(request, list) or len(request) != 3 or request[0] != 'GET' or not isinstance(request[1], str) or request[2] != status:
+            raise ValueError('unexpected Helpdesk schedule request or HTTP status')
+        url = urlsplit(request[1])
+        if (url.scheme or url.netloc or url.fragment or url.path != '/api/tickets/' + route + '/' or
+                sorted(parse_qsl(url.query, keep_blank_values=True, strict_parsing=True)) != sorted(query.items())):
+            raise ValueError('the browser requested different schedule parameters')
+    return {'cases': cases, 'package': package, 'schedules': result['schedules'], 'schedule_requests': requests}
 
 
 def verify_client_writes(result, native):

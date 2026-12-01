@@ -98,8 +98,25 @@ function shape(source, path, useModel) {
       return plan;
     }
     case "string": {
-      if (source.format !== undefined) throw new Error(`Unsupported string format at ${path}`);
       const plan = { kind: "string", ...lengthBounds(source, ["minLength", "maxLength", "x-godj-max-bytes"], path) };
+      if (source.format !== undefined) {
+        const instant = source["x-godj-datetime"];
+        if (source.format !== "date" && !(source.format === "date-time" &&
+            instant?.timezone === "UTC" && instant.precision === "microsecond" && instant.subMicrosecond === "truncate" &&
+            instant.minimum === "0001-01-01T00:00:00.000000Z" && instant.maximum === "9999-12-31T23:59:59.999999Z")) {
+          throw new Error(`Unsupported string format at ${path}`);
+        }
+        plan.format = source.format;
+      }
+      const clock = source["x-godj-time"];
+      if (clock !== undefined) {
+        const modelInput = clock?.inputOffset === "discard-preserving-clock" && clock.subMicrosecond === "truncate";
+        const canonicalInput = clock?.inputOffset === "reject" && clock.subMicrosecond === "reject";
+        if (source.format !== undefined || clock?.timezone !== "none" || clock.precision !== "microsecond" || !(modelInput || canonicalInput)) {
+          throw new Error(`Unsupported clock profile at ${path}`);
+        }
+        plan.format = "clock";
+      }
       if (source.enum !== undefined) {
         if (!Array.isArray(source.enum) || source.enum.some(v => typeof v !== "string")) throw new Error(`Invalid string enum at ${path}`);
         plan.enum = source.enum;

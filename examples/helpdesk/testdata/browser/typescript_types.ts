@@ -2,6 +2,18 @@ import { request } from "@godj-example/helpdesk-client";
 
 // Compile-only examples for the independent application's API contract.
 export async function typeChecks() {
+  // @ts-expect-error The calendar needs an explicit reference instant.
+  await request("helpdesk:deadline-calendar", { query: { from_date: "2024-02-29" } });
+  // @ts-expect-error JavaScript Date would discard submillisecond precision.
+  await request("helpdesk:deadline-preview", { query: { as_of: new Date() } });
+  const calendar = await request("helpdesk:deadline-calendar", { query: { as_of: "2024-02-29T00:00:00.000001Z" } });
+  if (calendar.status === 200) {
+    const day: string | null = calendar.body.results[0]!.period_start;
+    const instant: string | null = calendar.body.results[0]!.first_due_at;
+    // @ts-expect-error A calendar group can represent unset deadlines.
+    const requiredDate: string = calendar.body.results[0]!.period_start;
+    return [day, instant, requiredDate];
+  }
   // @ts-expect-error An int64 query value must retain all its digits.
   await request("helpdesk:label-usage", { query: { p: 1 } });
   // @ts-expect-error The query enum comes from the operation's schema.
