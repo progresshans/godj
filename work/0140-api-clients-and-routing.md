@@ -10,16 +10,18 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 ## A2 수용 범위
 
-| 요구 | 실제 소비자에서 확인할 값 |
-|---|---|
-| A2-01 선택적 출력 | HTTP·OpenAPI·생성 클라이언트가 생략·null·빈 값·0·거짓·int64 경계를 구분한다. 동시 요청과 취소 시 부분 응답 게시 여부를 확인한다. [typed 출력](../api/output/README.md) |
-| A2-02 모델 viewset과 router | Article과 관계형 Helpdesk가 같은 공개 경로로 CRUD·업무 endpoint를 등록한다. 경로 충돌, 메서드, 모델 권한·객체 범위, 필터·페이지를 실제 요청으로 확인한다. [등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) |
-| A2-03 Go 클라이언트 | 고정 ogen으로 생성한 SDK를 외부 모듈이 버전 의존성으로 설치한다. 두 인증 방식, 본문·오류·헤더·큰 정수·생략·null을 실제 앱에서 확인한다. [Go 설치와 HTTP 계약](../api/openapi/consumertest/README.md) |
-| A2-04 브라우저 TypeScript | 게시한 문서를 CLI에 입력해 외부 앱을 빌드한다. 설치형 패키지, 같은 origin의 세션·CSRF, 상태별 응답과 정수 헤더, 생략·null·숫자 원문을 Chromium과 DB에서 확인한다. [브라우저 생성기](../api/openapi/typescript/README.md) |
-| A2-05 요청 제한 | 같은 자원으로 가는 단건·일괄 요청, 동시 요청과 계정 격리를 확인한다. 생성 클라이언트에서 429와 재시도 헤더를 읽는다. [요청 제한 근거](../docs/status/TEST_EVIDENCE.md#a2의-article-생성-요청-제한) |
-| A2-06 경로 버전 | 기존·v1·v2의 경로 생성과 응답·페이지, 두 서버 인스턴스에서의 권한·계정 한도·저장된 행을 비교한다. [버전 검증](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전) |
-| A2-07 Browsable API와 문서 UI | 브라우저가 게시된 버전의 문서를 읽고 실제 읽기·쓰기 요청을 보낸다. 객체 권한과 CSRF의 성공·거절을 일반 API와 대조한다. [문서 화면의 검증](../docs/status/TEST_EVIDENCE.md#helpdesk-문서-화면과-객체-범위) |
-| A2-08 언어·배포 대상 확정 | Go와 브라우저 TypeScript를 포함해 지원할 언어·소비자·배포 형식을 확정하고, 선택한 각각의 지원 범위를 독립 설치와 실제 호출로 검증한다. 추가 언어 결정은 열려 있다. [Q-016](../docs/OPEN_QUESTIONS.md) |
+| 요구 | 실제 소비자에서 확인할 값 | 구현과 실행 원본 |
+|---|---|---|
+| A2-01 선택적 출력 | HTTP·OpenAPI·생성 클라이언트가 생략·null·빈 값·0·거짓·int64 경계를 구분한다. 동시 요청과 취소 시 부분 응답 게시 여부를 확인한다. [typed 출력](../api/output/README.md) | [출력 선언](../api/output/output.go) · [레이블 페이지](../examples/helpdesk/label_usage.go) · [취소·동시 요청](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540588800) · [DB 실행](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540519638) |
+| A2-02 모델 viewset과 router | Article과 관계형 Helpdesk가 같은 공개 경로로 CRUD·업무 endpoint를 등록한다. 경로 충돌, 메서드, 모델 권한·객체 범위, 필터·페이지를 실제 요청으로 확인한다. [등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) | [공개 라우터](../api/viewset/router.go) · [Article](../examples/article/apiapp/openapi.go) · [Helpdesk](../examples/helpdesk/api.go) · [등록·경로 충돌](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540882489) · [필터·메서드](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540519638) |
+| A2-03 Go 클라이언트 | 고정 ogen으로 생성한 SDK를 외부 모듈이 버전 의존성으로 설치한다. 두 인증 방식, 본문·오류·헤더·큰 정수·생략·null을 실제 앱에서 확인한다. [Go 설치와 HTTP 계약](../api/openapi/consumertest/README.md) | [Go 모듈 설치](../api/openapi/consumertest/README.md) · [외부 Go 앱](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15541890962) |
+| A2-04 브라우저 TypeScript | 게시한 문서를 CLI에 입력해 외부 앱을 빌드한다. 설치형 패키지, 같은 origin의 세션·CSRF, 상태별 응답과 정수 헤더, 생략·null·숫자 원문을 Chromium과 DB에서 확인한다. [브라우저 생성기](../api/openapi/typescript/README.md) | [npm 생성기](../api/openapi/typescript/README.md) · [브라우저 티켓 쓰기](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540147973) · [Article 클라이언트](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15541052460) |
+| A2-05 요청 제한 | 같은 자원으로 가는 단건·일괄 요청, 동시 요청과 계정 격리를 확인한다. 생성 클라이언트에서 429와 재시도 헤더를 읽는다. [요청 제한 근거](../docs/status/TEST_EVIDENCE.md#a2의-article-생성-요청-제한) | [계정별 제한](../api/throttle.go) · [동시 요청](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540519638) · [생성 클라이언트의 429](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15541890962) |
+| A2-06 경로 버전 | 기존·v1·v2의 경로 생성과 응답·페이지, 두 서버 인스턴스에서의 권한·계정 한도·저장된 행을 비교한다. [버전 검증](../docs/status/TEST_EVIDENCE.md#a2의-article-경로-버전) | [Article API 버전](../examples/article/apiapp/versions.go) · [버전별 DB 동작](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540519638) · [v2 클라이언트](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15541890962) |
+| A2-07 Browsable API와 문서 UI | 브라우저가 게시된 버전의 문서를 읽고 실제 읽기·쓰기 요청을 보낸다. 객체 권한과 CSRF의 성공·거절을 일반 API와 대조한다. [문서 화면의 검증](../docs/status/TEST_EVIDENCE.md#helpdesk-문서-화면과-객체-범위) | [문서 화면](../api/openapi/browse/browse.go) · [사이트 등록](../examples/article/internal/siteapp/siteapp.go) · [Article 브라우저](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15541052460) · [Helpdesk 브라우저](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15540147973) |
+| A2-08 언어·배포 대상 확정 | Go와 브라우저 TypeScript를 포함해 지원할 언어·소비자·배포 형식을 확정하고, 선택한 각각의 지원 범위를 독립 설치와 실제 호출로 검증한다. 추가 언어 결정은 열려 있다. [Q-016](../docs/OPEN_QUESTIONS.md) | [언어와 소비자 결정](../docs/OPEN_QUESTIONS.md) · [Go 버전 모듈](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15541890962) · [npm 설치](https://github.com/progresshans/godj/actions/runs/46746036375/artifacts/15541052460) |
+
+위 표의 실행 원본은 병합 커밋 `36cc7ce3`의 full CI에서 확인했다. 브라우저는 Helpdesk·Article의 세션 요청을 사용하며, Go 서비스는 세션과 Bearer를 사용한다. 추가 언어·배포 대상은 Q-016에서 결정할 항목이다. [전체 실행](https://github.com/progresshans/godj/actions/runs/46746036375) · [Q-016](../docs/OPEN_QUESTIONS.md)
 
 선택적 응답은 main `5ff58325`에서 SQLite·PostgreSQL의 인증된 페이지, 세 모드의 생성 Go 클라이언트와 Chromium의 필드 생략 검사를 통과했다. [PR 및 main 원본](../docs/status/TEST_EVIDENCE.md#a2-선택적-응답의-main-통합)
 
@@ -28,7 +30,7 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 | 대상 | 생성·설치 방법 | 인증과 실제 사용 경로 |
 |---|---|---|
 | Go 서비스 | ogen v1.24.0으로 일곱 문서의 SDK를 생성한다. 별도 앱이 모듈 ZIP을 버전 의존성으로 설치하고 필요한 패키지를 import한다. | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [설치 방법](../api/openapi/consumertest/README.md#다른-go-애플리케이션에서-sdk-사용) · [체크섬과 실행 결과](../docs/status/TEST_EVIDENCE.md#a2의-버전-의존성으로-설치한-go-sdk) |
-| 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 21개 연산과 Article v2 여덟 연산을 제공한다. 정수 자릿수, 생략·null, 쓰기, 본문 없는 HEAD와 OPTIONS의 메서드 목록, 일정의 날짜와 마이크로초를 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
+| 브라우저 TypeScript | openapi-typescript 7.13.0과 런타임에서 ES 모듈·타입 선언을 생성하고 npm tarball을 외부 앱에 설치 | 같은 origin의 세션 쿠키와 CSRF로 Helpdesk 21개, Article v2 8개, [Identity 그룹 3개](../examples/article/browser-client/identity-operations.json)의 연산을 제공한다. 정수 자릿수, 생략·null, 쓰기, 본문 없는 HEAD와 OPTIONS의 메서드 목록, 일정의 날짜와 마이크로초를 Chromium에서 비교한다. [Helpdesk 패키지](../examples/helpdesk/browser-client/README.md) · [Article 패키지](../examples/article/browser-client/README.md) |
 
 외부 프로젝트가 생성기 tarball을 개발 의존성으로 설치해 두 SDK를 재생성했다. `54162dfd`에서 개발 의존성을 제거하고 남은 JSON 런타임으로 두 모듈을 로드했다. [설치·배포 검증](../docs/status/TEST_EVIDENCE.md#a2-생성기를-외부-프로젝트에-설치)
 
@@ -87,3 +89,5 @@ Article이 게시한 Identity 문서로 그룹의 `If-Revision`을 보내고 성
 Identity 문서 화면에서 그룹 조회 권한으로 버전 헤더를 읽고, 변경 권한으로 수정과 오래된 편집의 412를 확인했다. SQLite·PostgreSQL에서 화면과 독립 SDK의 저장 행을 다시 대조했다. [권한과 실제 헤더·DB 검증](../docs/status/TEST_EVIDENCE.md#identity-문서-화면에서-그룹-버전으로-편집)
 
 Article npm 패키지는 그룹용 ES 모듈과 타입 선언을 `@godj-example/article-client/identity`로 제공한다. 두 Node 버전에서 설치하고 Chromium에서 그룹 편집을 검증했다. [설치 경로와 실행 근거](../docs/status/TEST_EVIDENCE.md#article-패키지에서-identity-그룹-클라이언트-설치)
+
+main `36cc7ce3`에서 브라우저 SDK의 Ticket 모델 읽기·쓰기 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-ticket-모델-main-통합)
