@@ -104,13 +104,18 @@ def execute(tools, output, fixture):
             versions = probe(VERSION_PROBE, {"phase": "prepare"})
             (output / "openapi-v1.json").write_bytes(versions.pop("v1_document").encode("utf-8"))
             (assets / "openapi.json").write_bytes(versions.pop("document").encode("utf-8"))
+            identity = output / "openapi-identity.json"
+            identity.write_bytes(versions.pop("identity_document").encode("utf-8"))
             typescript = Path(os.environ.get("GODJ_BROWSER_TYPESCRIPT_TOOLS", ROOT / "api/openapi/typescript"))
             package = json.loads(subprocess.check_output(
-                ["node", typescript / "verify-client.mjs", ROOT, assets, "article"], cwd=ROOT, text=True, timeout=150))
+                ["node", typescript / "verify-client.mjs", ROOT, assets, "article", identity], cwd=ROOT, text=True, timeout=150))
             require(package["schema_sha256"] == digest(assets / "openapi.json"), "package did not use the live v2 schema")
-            for generated, artifact in (("openapi.json", "openapi-v2.json"), ("client.tgz", "client.tgz"), ("consumer.js", "consumer.js")):
+            for generated, artifact in (("openapi.json", "openapi-v2.json"), ("client.tgz", "client.tgz"),
+                                        ("consumer.js", "consumer.js"), ("identity.ts", "identity.ts")):
                 shutil.copyfile(assets / generated, output / artifact)
-            result["versions"] = versions | probe(VERSION_PROBE, {"phase": "consume", "v1_id": versions["v1_id"]})
+            consumed = probe(VERSION_PROBE, {"phase": "consume", "v1_id": versions["v1_id"]})
+            (output / "group-requests.json").write_text(json.dumps(consumed.pop("group_requests"), indent=2) + "\n")
+            result["versions"] = versions | consumed
             result["package"] = package
             browser("snapshot")
             browser("screenshot", "--filename=" + str(output / "desktop.png"))
@@ -131,7 +136,8 @@ def execute(tools, output, fixture):
         require((output / screenshot).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "missing screenshot")
     receipt = {"source_checkout": git("HEAD"), "source_tree": git("HEAD^{tree}"), "cli_version": cli_version, "core_version": core_version,
                "probe_sha256": digest(PROBE), "version_probe_sha256": digest(VERSION_PROBE), "browser_closed": True, "mobile_form": True,
-               "files": {p: digest(output / p) for p in ("openapi.json", "openapi-v1.json", "openapi-v2.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png")}, **result}
+               "files": {p: digest(output / p) for p in ("openapi.json", "openapi-v1.json", "openapi-v2.json", "openapi-identity.json",
+                                                          "identity.ts", "group-requests.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png")}, **result}
     (output / "browser.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
@@ -163,18 +169,47 @@ def verify_method_discovery(versions, article_id, document):
             "SDK method discovery differs from the DRF session reference")
 
 
+def verify_group_revision(versions, group, package, output):
+    expected_operations = read(VERSION_PROBE.with_name("identity_operations.json"))
+    schema = read(output / "openapi-identity.json")
+    root = "/api/identity/groups/"
+    detail = root + "{id}/"
+    operations = [schema["paths"][path][method] for path, method in ((root, "get"), (detail, "get"), (detail, "patch"))]
+    header = [p for p in operations[-1]["parameters"] if p["in"] == "header"]
+    require([o["operationId"] for o in operations] == expected_operations and len(header) == 1 and
+            header[0]["name"] == "If-Revision" and header[0]["required"] is True and
+            header[0]["schema"].get("maximum") == (1 << 63) - 2 and
+            operations[-1]["responses"]["200"]["headers"]["Revision"]["schema"]["maximum"] == (1 << 63) - 1,
+            "the browser did not use the published revision contract")
+    require(package.get("identity_client") == {"operations": expected_operations, "schema_sha256": digest(output / "openapi-identity.json"),
+            "source_sha256": digest(output / "identity.ts"), "consumer_sha256": digest(VERSION_PROBE.with_name("identity_consumer.ts"))},
+            "different generated identity client or external browser app")
+    require(isinstance(group, dict) and type(group.get("id")) is int and group["id"] > 0 and
+            type(group.get("original")) is int and group["original"] == (1 << 53) + 1 and
+            type(group.get("saved")) is int and group["saved"] == group["original"] + 1 and group.get("name") == "Browser revision saved",
+            "the reopened group did not preserve the confirmed edit")
+    pk, original, saved = (str(group[k]) for k in ("id", "original", "saved"))
+    path = root + pk + "/"
+    require(versions.get("group") == {"id": pk, "original": original, "saved": saved, "name": group["name"], "conflict": "revision_conflict"} and
+            read(output / "group-requests.json") == [["GET", root, 200, None, None], ["GET", path, 200, None, original],
+                ["GET", path, 200, None, original], ["PATCH", path, 200, original, saved], ["PATCH", path, 412, original, None],
+                ["GET", path, 200, None, saved]], "group requests, revision headers or committed state differ")
+
+
 def verify(output):
     row, receipt = read(output / "native.json"), read(output / "browser.json")
     require((receipt["source_checkout"], receipt["source_tree"]) == (git("HEAD"), git("HEAD^{tree}")), "browser executed a different tree")
     require(receipt["probe_sha256"] == digest(PROBE) and receipt["version_probe_sha256"] == digest(VERSION_PROBE) and
             receipt["browser_closed"] is True and receipt["mobile_form"] is True,
             "browser run is incomplete")
-    require(set(receipt["files"]) == {"openapi.json", "openapi-v1.json", "openapi-v2.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
+    require(set(receipt["files"]) == {"openapi.json", "openapi-v1.json", "openapi-v2.json", "openapi-identity.json", "identity.ts", "group-requests.json",
+                                     "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
             all(digest(output / p) == wanted for p, wanted in receipt["files"].items()), "browser files differ")
     require((output / "openapi.json").read_bytes() == SCHEMA.read_bytes(), "served schema differs from the SDK input")
     require((output / "openapi-v2.json").read_bytes() == SCHEMA.with_name("articlev2session.json").read_bytes() and
             read(output / "openapi-v1.json")["info"]["version"] == "v1", "wrong version document")
     package, versions = receipt["package"], receipt["versions"]
+    verify_group_revision(versions, row.get("group"), package, output)
     verify_package(package, SDK.parent, output, output / "openapi-v2.json")
     require(package["operations"] == read(SDK / "operations.json") and package["wire_checks"] ==
             ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields",

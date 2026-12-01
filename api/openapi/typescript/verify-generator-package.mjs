@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { command, installTarball, offline } from "./packaging.mjs";
 
-const [helpdesk, article, output] = process.argv.slice(2);
+const [helpdesk, article, output, identity] = process.argv.slice(2);
 if (!helpdesk || !article || !output) throw new Error("Expected the live Helpdesk and Article v2 OpenAPI files and an output directory");
 const tool = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(tool, "../../..");
@@ -86,8 +86,18 @@ try {
     receipt.clients[example] = { schema_sha256: await hash(spec), operations_sha256: await hash(selection), operations: operations.length,
       source_sha256: generated, invalid_selection_exit: invalid.status };
   }
+  const sources = ["src/helpdesk/client.ts", "src/article/client.ts"];
+  if (identity) {
+    const target = join(project, "src/identity/client.ts");
+    const selection = join(repository, "examples/article/testdata/browser/identity_operations.json");
+    command(cli, [resolve(identity), target, "--operations", selection], project);
+    const source = await hash(target);
+    if (source !== await hash(join(dirname(identity), "identity.ts"))) throw new Error("Installed CLI differs from the identity client used in Chromium");
+    receipt.identity_client = { source_sha256: source, schema_sha256: await hash(identity), operations: JSON.parse(await readFile(selection, "utf8")) };
+    sources.push("src/identity/client.ts");
+  }
   command(join(project, "node_modules", ".bin", "tsc"), ["--strict", "--verbatimModuleSyntax", "--target", "ES2022", "--module", "NodeNext",
-    "--lib", "ES2022,DOM,DOM.Iterable", "--outDir", "dist", "src/helpdesk/client.ts", "src/article/client.ts"], project);
+    "--lib", "ES2022,DOM,DOM.Iterable", "--outDir", "dist", ...sources], project);
   command("npm", ["prune", ...offline, "--omit=dev"], project);
   const stillInstalled = await lstat(installed).catch(error => {
     if (error.code !== "ENOENT") throw error;
@@ -100,11 +110,11 @@ try {
   }
   receipt.loaded_clients = JSON.parse(command(process.execPath, ["--input-type=module", "-e", `
     const loaded = [];
-    for (const name of ["helpdesk", "article"]) {
+    for (const name of process.argv.slice(1)) {
       if (typeof (await import("./dist/" + name + "/client.js")).request !== "function") throw new Error("Missing deployed client: " + name);
       loaded.push(name);
     }
-    console.log(JSON.stringify(loaded));`], project));
+    console.log(JSON.stringify(loaded));`, "helpdesk", "article", ...(identity ? ["identity"] : [])], project));
   receipt.production_dependencies = dependencies;
   stage = await mkdtemp(join(dirname(destination), ".generator-evidence-"));
   await copyFile(tarball, join(stage, "generator.tgz"));

@@ -710,15 +710,19 @@ type Shape =
   | { kind: "boolean" | "null" };
 
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
-type OperationInput = { path?: object; query?: object; body?: unknown; csrfToken?: string };
+type IntegerHeader = { shape: Extract<Shape, { kind: "int64" | "double" }>; required: boolean;
+  grammar?: "canonical-decimal" | "unsigned-digits"; maximumBytes?: number };
+type OperationInput = { path?: object; query?: object; headers?: object; body?: unknown; csrfToken?: string };
 type Route = {
   method: "get" | "head" | "options" | "post" | "patch" | "put" | "delete";
   pathParameters: Record<string, Shape>;
+  headerParameters?: Record<string, IntegerHeader>;
   csrfHeader?: string;
   request?: { required: boolean; shape: Shape };
   path: string;
   query: Record<string, QueryField>;
-  responses: Record<string, { media: string; body: Shape; maxContainers?: number } | { media: null }>;
+  responses: Record<string, ({ media: string; body: Shape; maxContainers?: number } | { media: null }) &
+    { integerHeaders?: Record<string, IntegerHeader> }>;
 };
 type ClientContract = { operations: Record<string, Route>; models: Record<string, Shape> };
 export type ClientOptions = {
@@ -728,10 +732,11 @@ export type ClientOptions = {
   maxResponseBytes?: number;
   maxRequestBytes?: number;
 };
-export type ClientResponse<R> = {
+export type ClientResponse<R, H = {}> = {
   [S in keyof R & number]: {
     status: S;
     headers: Headers;
+    integerHeaders: Readonly<S extends keyof H ? H[S] : {}>;
     body: R[S] extends { content: infer C } ? C[keyof C] : undefined;
   }
 }[keyof R & number];
@@ -1100,15 +1105,59 @@ function requestURL(route: Route, input: OperationInput, base: string | URL | un
   return url;
 }
 
+function setIntegerHeaders(headers: Headers, fields: Route["headerParameters"], supplied: unknown) {
+  if (!fields && supplied === undefined) return;
+  const values = supplied === undefined ? {} : record(supplied, "headers");
+  for (const name of Object.keys(values)) {
+    if (!fields || !Object.hasOwn(fields, name)) wireError("headers." + name, "a declared header parameter");
+  }
+  for (const [name, field] of Object.entries(fields ?? {})) {
+    const path = "headers." + name;
+    if (!Object.hasOwn(values, name)) {
+      if (field.required) wireError(path, "a required header");
+      continue;
+    }
+    const value = values[name];
+    if (typeof value !== "bigint") return wireError(path, "an int64 as bigint");
+    const text = String(checkInt64(value, field.shape, path));
+    if (field.maximumBytes !== undefined && text.length > field.maximumBytes) wireError(path, "the declared header byte limit");
+    headers.set(name, text);
+  }
+}
+
+const noIntegerHeaders: Readonly<Record<string, bigint>> = Object.freeze(Object.create(null));
+
+function readIntegerHeaders(headers: Headers, fields: Route["headerParameters"]) {
+  if (!fields) return noIntegerHeaders;
+  const values: Record<string, bigint> = Object.create(null);
+  for (const [name, field] of Object.entries(fields)) {
+    const text = headers.get(name), path = "headers." + name;
+    if (text === null) {
+      if (field.required) wireError(path, "a required response header");
+      continue;
+    }
+    if (field.maximumBytes !== undefined && text.length > field.maximumBytes) wireError(path, "the declared header byte limit");
+    // Bound the magnitude before converting it, even for a zero-padded field.
+    const match = /^([+-]?)0*([0-9]{1,19})$(?![\s\S])/.exec(text);
+    if (!match) return wireError(path, "one decimal int64 field");
+    const value = checkInt64(BigInt(match[1]! + match[2]!), field.shape, path);
+    if ((field.grammar === "canonical-decimal" && String(value) !== text) ||
+        (field.grammar === "unsigned-digits" && match[1])) wireError(path, "the declared integer grammar");
+    values[name] = value;
+  }
+  return Object.freeze(values);
+}
+
 async function sendRequest(contract: ClientContract, operation: string, input: OperationInput, options: ClientOptions) {
   if (!Object.hasOwn(contract.operations, operation)) throw new TypeError("Unknown API operation");
-  if (Object.keys(record(input, "input")).some(key => !["path", "query", "body", "csrfToken"].includes(key))) {
+  if (Object.keys(record(input, "input")).some(key => !["path", "query", "headers", "body", "csrfToken"].includes(key))) {
     return wireError("input", "declared arguments");
   }
   options.signal?.throwIfAborted();
   const route = contract.operations[operation]!;
   const url = requestURL(route, input, options.baseURL);
   const headers = new Headers({ Accept: "application/json" });
+  setIntegerHeaders(headers, route.headerParameters, input.headers);
   if (route.csrfHeader) {
     if (!Object.hasOwn(input, "csrfToken") || typeof input.csrfToken !== "string" || !input.csrfToken.trim()) {
       return wireError("csrfToken", "the token from an authenticated safe response");
@@ -1131,11 +1180,18 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
   const response = await send(url, { method: route.method.toUpperCase(), headers, body,
     credentials: "same-origin", redirect: "error", signal: options.signal ?? null });
   const declared = route.responses[response.status];
+  let integerHeaders;
+  try {
+    integerHeaders = readIntegerHeaders(response.headers, declared?.integerHeaders);
+  } catch (error) {
+    await response.body?.cancel().catch(() => {});
+    throw error;
+  }
   if (declared?.media === null) {
     // A bodyless response may expose an empty stream. HEAD may also carry
     // Content-Length and Content-Type for the corresponding GET.
     await readText(response, 0);
-    return { status: response.status, headers: response.headers, body: undefined };
+    return { status: response.status, headers: response.headers, integerHeaders, body: undefined };
   }
   if (!declared || !declared.media || response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== declared.media) {
     await response.body?.cancel();
@@ -1148,16 +1204,16 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
     ? parseTree(text, errors, { disallowComments: true, allowTrailingComma: false })
     : { type: "string" as const, value: text, offset: 0, length: text.length };
   if (!node || errors.length) return wireError("response", "JSON");
-  return { status: response.status, headers: response.headers, body: decodeValue(node, declared.body, contract.models, text, "response") };
+  return { status: response.status, headers: response.headers, integerHeaders, body: decodeValue(node, declared.body, contract.models, text, "response") };
 }
 
-const routes: ClientContract = JSON.parse("{\"operations\":{\"godj_conformance:version-v2__article-list\":{\"path\":\"/api/v2/articles/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"ArticlePage\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-list-head\":{\"path\":\"/api/v2/articles/\",\"method\":\"head\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":null},\"400\":{\"media\":null},\"403\":{\"media\":null},\"404\":{\"media\":null},\"406\":{\"media\":null},\"500\":{\"media\":null}}},\"godj_conformance:version-v2__article-list-options\":{\"path\":\"/api/v2/articles/\",\"method\":\"options\",\"pathParameters\":{},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"object\",\"fields\":{\"methods\":{\"kind\":\"array\",\"item\":{\"kind\":\"string\",\"enum\":[\"GET\",\"HEAD\",\"OPTIONS\",\"POST\"]},\"minItems\":4,\"maxItems\":4}},\"required\":[\"methods\"]}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-create\":{\"path\":\"/api/v2/articles/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-bulk-create\":{\"path\":\"/api/v2/articles/bulk/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"},\"minItems\":1,\"maxItems\":40}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":1,\"maxItems\":40}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail-head\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"head\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":null},\"403\":{\"media\":null},\"404\":{\"media\":null},\"406\":{\"media\":null},\"500\":{\"media\":null}}},\"godj_conformance:version-v2__article-detail-options\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"options\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"object\",\"fields\":{\"methods\":{\"kind\":\"array\",\"item\":{\"kind\":\"string\",\"enum\":[\"DELETE\",\"GET\",\"HEAD\",\"OPTIONS\",\"PATCH\",\"PUT\"]},\"minItems\":6,\"maxItems\":6}},\"required\":[\"methods\"]}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}}},\"models\":{\"Article\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"title\":{\"kind\":\"string\",\"maxLength\":200},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":200}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":50}}},\"required\":[\"id\",\"title\",\"published\",\"summary\",\"slug\"]},\"ArticlePage\":{\"kind\":\"object\",\"fields\":{\"count\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"next\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"previous\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":0,\"maxItems\":2},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"2\",\"maximum\":\"2\"}},\"required\":[\"count\",\"next\",\"previous\",\"results\",\"page\",\"page_size\"]},\"GoDjAPIError\":{\"kind\":\"object\",\"fields\":{\"code\":{\"kind\":\"string\"},\"errors\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"field\":{\"kind\":\"string\"},\"code\":{\"kind\":\"string\"},\"params\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"key\":{\"kind\":\"string\"},\"value\":{\"kind\":\"string\"}},\"required\":[\"key\",\"value\"]}}},\"required\":[\"field\",\"code\",\"params\"]}}},\"required\":[\"code\",\"errors\"]},\"ArticleCreate\":{\"kind\":\"object\",\"fields\":{\"title\":{\"kind\":\"string\"},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}}},\"required\":[\"title\"]}}}");
+const routes: ClientContract = JSON.parse("{\"operations\":{\"godj_conformance:version-v2__article-list\":{\"path\":\"/api/v2/articles/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"ArticlePage\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-list-head\":{\"path\":\"/api/v2/articles/\",\"method\":\"head\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":null},\"400\":{\"media\":null},\"403\":{\"media\":null},\"404\":{\"media\":null},\"406\":{\"media\":null},\"500\":{\"media\":null}}},\"godj_conformance:version-v2__article-list-options\":{\"path\":\"/api/v2/articles/\",\"method\":\"options\",\"pathParameters\":{},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"object\",\"fields\":{\"methods\":{\"kind\":\"array\",\"item\":{\"kind\":\"string\",\"enum\":[\"GET\",\"HEAD\",\"OPTIONS\",\"POST\"]},\"minItems\":4,\"maxItems\":4}},\"required\":[\"methods\"]}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-create\":{\"path\":\"/api/v2/articles/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"},\"integerHeaders\":{\"Retry-After\":{\"shape\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372037\"},\"required\":true}}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-bulk-create\":{\"path\":\"/api/v2/articles/bulk/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"},\"minItems\":1,\"maxItems\":40}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":1,\"maxItems\":40}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"},\"integerHeaders\":{\"Retry-After\":{\"shape\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372037\"},\"required\":true}}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail-head\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"head\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":null},\"403\":{\"media\":null},\"404\":{\"media\":null},\"406\":{\"media\":null},\"500\":{\"media\":null}}},\"godj_conformance:version-v2__article-detail-options\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"options\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"object\",\"fields\":{\"methods\":{\"kind\":\"array\",\"item\":{\"kind\":\"string\",\"enum\":[\"DELETE\",\"GET\",\"HEAD\",\"OPTIONS\",\"PATCH\",\"PUT\"]},\"minItems\":6,\"maxItems\":6}},\"required\":[\"methods\"]}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}}},\"models\":{\"Article\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"title\":{\"kind\":\"string\",\"maxLength\":200},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":200}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":50}}},\"required\":[\"id\",\"title\",\"published\",\"summary\",\"slug\"]},\"ArticlePage\":{\"kind\":\"object\",\"fields\":{\"count\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"next\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"previous\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":0,\"maxItems\":2},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"2\",\"maximum\":\"2\"}},\"required\":[\"count\",\"next\",\"previous\",\"results\",\"page\",\"page_size\"]},\"GoDjAPIError\":{\"kind\":\"object\",\"fields\":{\"code\":{\"kind\":\"string\"},\"errors\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"field\":{\"kind\":\"string\"},\"code\":{\"kind\":\"string\"},\"params\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"key\":{\"kind\":\"string\"},\"value\":{\"kind\":\"string\"}},\"required\":[\"key\",\"value\"]}}},\"required\":[\"field\",\"code\",\"params\"]}}},\"required\":[\"code\",\"errors\"]},\"ArticleCreate\":{\"kind\":\"object\",\"fields\":{\"title\":{\"kind\":\"string\"},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}}},\"required\":[\"title\"]}}}");
 
 export function request(operation: "godj_conformance:version-v2__article-list", input?: { query?: NonNullable<operations["godj_conformance:version-v2__article-list"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-list"]["responses"]>>;
 export function request(operation: "godj_conformance:version-v2__article-list-head", input?: { query?: NonNullable<operations["godj_conformance:version-v2__article-list-head"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-list-head"]["responses"]>>;
 export function request(operation: "godj_conformance:version-v2__article-list-options", input?: Record<string, never>, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-list-options"]["responses"]>>;
-export function request(operation: "godj_conformance:version-v2__article-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-create"]["responses"]>>;
-export function request(operation: "godj_conformance:version-v2__article-bulk-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-bulk-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-bulk-create"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-create"]["responses"], { 429: Pick<operations["godj_conformance:version-v2__article-create"]["responses"][429]["headers"], "Retry-After"> }>>;
+export function request(operation: "godj_conformance:version-v2__article-bulk-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-bulk-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-bulk-create"]["responses"], { 429: Pick<operations["godj_conformance:version-v2__article-bulk-create"]["responses"][429]["headers"], "Retry-After"> }>>;
 export function request(operation: "godj_conformance:version-v2__article-detail", input: { path: NonNullable<operations["godj_conformance:version-v2__article-detail"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-detail"]["responses"]>>;
 export function request(operation: "godj_conformance:version-v2__article-detail-head", input: { path: NonNullable<operations["godj_conformance:version-v2__article-detail-head"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-detail-head"]["responses"]>>;
 export function request(operation: "godj_conformance:version-v2__article-detail-options", input: { path: NonNullable<operations["godj_conformance:version-v2__article-detail-options"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-detail-options"]["responses"]>>;

@@ -480,7 +480,8 @@ jobs:
           python3 -B scripts/ci/article_browser.py verify --output "$GODJ_BROWSER_EVIDENCE"
           node api/openapi/typescript/verify-generator-package.mjs \
             "$RUNNER_TEMP/helpdesk-summary/output/playwright/typescript/openapi.json" \
-            "$GODJ_BROWSER_EVIDENCE/openapi-v2.json" "$GODJ_BROWSER_EVIDENCE/generator"
+            "$GODJ_BROWSER_EVIDENCE/openapi-v2.json" "$GODJ_BROWSER_EVIDENCE/generator" \
+            "$GODJ_BROWSER_EVIDENCE/openapi-identity.json"
 
       - name: Publish Article API explorer evidence
         if: always() && matrix.mode == 'normal' && matrix.shard == 'integration' && steps.article-browser.outcome != 'skipped'

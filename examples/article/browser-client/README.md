@@ -27,3 +27,5 @@ const head = await request("godj_conformance:version-v2__article-detail-head", {
 const options = await request("godj_conformance:version-v2__article-detail-options", { path });
 if (options.status === 200) console.log(head.status, options.body.methods, options.headers.get("Allow"));
 ```
+
+일괄 생성이 429를 반환하면 `result.integerHeaders["Retry-After"]`에서 대기 시간을 `bigint` 초 단위로 읽을 수 있다. 같은 Article 사이트는 로그인한 사용자에게 `/api/identity/openapi.json`도 제공한다. 외부 브라우저 앱은 이 문서로 그룹 조회·수정 클라이언트를 생성해 조회 시 받은 `integerHeaders.Revision`을 다음 요청의 `If-Revision`으로 보낸다. 이미 수정된 그룹에는 412가 돌아오므로 최신 상태를 읽고 편집 내용을 결정할 수 있다. [그룹 편집 소비자](../testdata/browser/identity_consumer.ts)

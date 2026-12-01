@@ -21,6 +21,7 @@ const denied = await request("godj_conformance:version-v2__article-bulk-create",
   });
 assert.equal(denied.status, 429);
 assert.equal(denied.headers.get("Retry-After"), "60");
+assert.equal(denied.integerHeaders["Retry-After"], 60n);
 assert.equal(denied.body.code, "throttled");
 await assert.rejects(() => request("godj_conformance:version-v2__article-list", {}, {
   baseURL, fetch: async () => new Response('{"count":0,"next":null,"previous":null,"results":[]}', {headers: {"Content-Type": "application/json"}}),

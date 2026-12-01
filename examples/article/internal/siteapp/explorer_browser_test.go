@@ -21,6 +21,7 @@ import (
 	"github.com/progresshans/godj/examples/article/articleapp"
 	"github.com/progresshans/godj/examples/article/internal/accounts"
 	"github.com/progresshans/godj/examples/article/internal/accounttest"
+	identitymodels "github.com/progresshans/godj/identity/models"
 	"github.com/progresshans/godj/query"
 )
 
@@ -86,6 +87,12 @@ func TestArticleExplorerInChromium(t *testing.T) {
 		t.Fatal(err)
 	}
 	provisionExplorerReader(t, backend, editor, reader)
+	const largeRevision int64 = 1<<53 + 1
+	group, err := identitymodels.GroupObjects.Create(t.Context(), backend,
+		identitymodels.NewGroupCreate("Browser revision draft").WithRevision(largeRevision))
+	if err != nil {
+		t.Fatal(err)
+	}
 	quota, err := api.NewAccountThrottle(api.AccountThrottleConfig{
 		Requests: 6, Period: time.Minute, MaxEntries: 24, Clock: func() time.Time { return time.Unix(100, 0) },
 	})
@@ -122,10 +129,10 @@ func TestArticleExplorerInChromium(t *testing.T) {
 
 	// Read the database again through an independent connection after the HTTP
 	// requests. A rendered success result alone cannot prove a committed write.
-	checkExplorerRows(t, t.Context(), openSiteAppCSRFBackend(t, t.Context(), dsn), output)
+	checkExplorerRows(t, t.Context(), openSiteAppCSRFBackend(t, t.Context(), dsn), output, group)
 }
 
-func checkExplorerRows(t *testing.T, ctx context.Context, backend *sqlite.Backend, output string) {
+func checkExplorerRows(t *testing.T, ctx context.Context, backend *sqlite.Backend, output string, original identitymodels.Group) {
 	t.Helper()
 	repository, err := articleapp.NewRepository(backend)
 	if err != nil {
@@ -147,7 +154,13 @@ func checkExplorerRows(t *testing.T, ctx context.Context, backend *sqlite.Backen
 	if len(rows) != 3 {
 		t.Fatal("durable titles are duplicated")
 	}
-	receipt, err := json.Marshal(map[string]any{"rows": rows, "total": page.Total})
+	group, found, err := identitymodels.GroupObjects.Using(backend).Filter(identitymodels.GroupFields.ID.Exact(original.ID)).
+		OrderBy(identitymodels.GroupFields.ID.Asc()).First(ctx)
+	if err != nil || !found || group.Name != "Browser revision saved" || group.Revision != original.Revision+1 {
+		t.Fatal("reopened group does not contain exactly one revision of the browser edit", err)
+	}
+	receipt, err := json.Marshal(map[string]any{"rows": rows, "total": page.Total,
+		"group": map[string]any{"id": group.ID, "name": group.Name, "original": original.Revision, "saved": group.Revision}})
 	if err != nil {
 		t.Fatal(err)
 	}
