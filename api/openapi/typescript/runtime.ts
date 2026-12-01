@@ -102,7 +102,8 @@ function documentFromNode(root: JSONNode, source: string): JSONDocument {
     }
     if (bytes > maxDocumentBytes) throw new RangeError("Canonical JSON document exceeds 1 MiB");
   }
-  measure(root, 0);
+  // The public serializer counts the root value as the first level.
+  measure(root, 1);
   const value = Object.freeze({ text: raw }) as JSONDocument;
   documentSources.set(value, raw);
   return value;
@@ -111,7 +112,7 @@ function documentFromNode(root: JSONNode, source: string): JSONDocument {
 export function jsonDocument(text: string): JSONDocument {
   if (typeof text !== "string") throw new TypeError("Expected JSON source text");
   if (text.length > maxDocumentBytes || utf8.encode(text).length > maxDocumentBytes) throw new RangeError("JSON document exceeds 1 MiB");
-  boundContainers(text, 65);
+  boundContainers(text, 64);
   const errors: ParseError[] = [];
   const node = parseTree(text, errors, { disallowComments: true, allowTrailingComma: false });
   if (!node || errors.length) throw new TypeError("Expected one JSON value");

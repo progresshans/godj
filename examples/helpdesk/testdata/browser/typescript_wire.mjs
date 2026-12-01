@@ -151,10 +151,12 @@ const document = jsonDocument(exact);
 assert.equal(document.text, exact);
 assert.equal(Object.isFrozen(document), true);
 for (const bad of ['{"x":1,"\\u0078":2}', '{"x":"\\u0000"}', '"\\ud800"', '{"\\udc00":1}', '1 2', '/*a*/0', '[1,]',
-  '['.repeat(65) + '0' + ']'.repeat(65), '[' + '0,'.repeat(16_384) + '0]', '9'.repeat(4097), '"' + '<'.repeat(180_000) + '"']) {
+  '['.repeat(64) + '0' + ']'.repeat(64), '['.repeat(65) + ']'.repeat(65),
+  '[' + '0,'.repeat(16_384) + '0]', '9'.repeat(4097), '"' + '<'.repeat(180_000) + '"']) {
   assert.throws(() => jsonDocument(bad));
 }
-assert.equal(jsonDocument('['.repeat(64) + '0' + ']'.repeat(64)).text.length, 129);
+assert.equal(jsonDocument('['.repeat(63) + '0' + ']'.repeat(63)).text.length, 127);
+assert.equal(jsonDocument('['.repeat(64) + ']'.repeat(64)).text.length, 128);
 assert.equal(jsonDocument('9'.repeat(4096)).text.length, 4096);
 checks.push("JSON field retains numeric tokens and validates Unicode duplicate names and model budgets");
 

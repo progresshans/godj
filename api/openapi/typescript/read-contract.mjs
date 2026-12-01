@@ -321,7 +321,7 @@ function boundDocumentResponses(operations, models) {
     let result;
     if (shape.kind === "ref") result = containers(models.get(shape.name));
     else if (shape.kind === "nullable") result = containers(shape.item);
-    else if (shape.kind === "json") result = { depth: 65, document: true };
+    else if (shape.kind === "json") result = { depth: 64, document: true };
     else if (shape.kind === "object" || shape.kind === "array") {
       const children = shape.kind === "array" ? [shape.item] : Object.values(shape.fields);
       result = children.reduce((bound, child) => {
