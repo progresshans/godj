@@ -22,7 +22,7 @@ npm install --save-exact jsonc-parser@3.3.1
 
 ## GoDj 저장소에서 예제 재생성
 
-저장소 루트에서 다음 명령으로 Helpdesk가 사용하는 아홉 연산을 다시 생성한다. JSON 목록 대신 operation ID를 명령행에 직접 나열할 수도 있다.
+저장소 루트에서 다음 명령으로 Helpdesk가 사용하는 열두 연산을 다시 생성한다. operation ID를 명령행에 직접 나열해도 된다.
 
 ```sh
 npm ci --prefix api/openapi/typescript
@@ -37,6 +37,8 @@ node api/openapi/typescript/generate.mjs \
 `HEAD` 응답은 문서에 선언된 상태별로 헤더와 `undefined` 본문을 돌려준다. `Content-Length`에는 대응하는 GET 표현의 크기가 올 수 있다. `OPTIONS`에서는 선언된 표현을 읽고, 본문이 없는 `OPTIONS`와 204·205도 `undefined`로 반환한다. [HTTP HEAD와 표현 헤더](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.2) · [설치형 Article 예제](https://github.com/progresshans/godj/tree/main/examples/article/browser-client)
 
 타입은 openapi-typescript 7.13.0과 TypeScript 5.9.3으로 생성한다. 경로·query·JSON의 `int64`는 `bigint`다. 요청 정수는 원래 자릿수로 인코딩하고 응답 정수는 jsonc-parser 3.3.1의 토큰 위치에서 읽는다. `double`은 유한한 `number`, Decimal과 Duration은 문자열이다. 객체의 선택적 필드는 생략할 수 있고 nullable 필드는 명시적 `null`을 받는다. 두 표현은 PATCH에서도 구분된다. [타입 생성기](https://openapi-ts.dev/node) · [JSON 토큰과 위치](https://github.com/microsoft/node-jsonc-parser)
+
+`date`는 연도 1부터 9999까지의 그레고리력 날짜 문자열이다. GoDj의 `x-godj-datetime` 정책을 선언한 `date-time`도 문자열로 전달한다. 입력에는 오프셋을 포함할 수 있으며 서버가 마이크로초 아래 자릿수를 버린다. 응답에서는 UTC의 여섯 자리 소수초를 보존한다. 달력 날짜는 시간대 변환 없이 읽을 수 있다. [OpenAPI 날짜·시각 형식](https://spec.openapis.org/registry/format/date-time.html) · [GoDj의 시각 계약](https://github.com/progresshans/godj/blob/main/internal/temporal/datetime.go)
 
 현재 범위는 사이트 루트 기준 경로, 문자열·int64 경로 변수, scalar query, JSON 쓰기, 공개 또는 쿠키 인증, 상태별 JSON·plain text·빈 응답이다. 닫힌 객체·배열·nullable 값과 같은 문서의 schema 참조를 지원한다. 지원하지 않는 인증 방식이나 참조는 생성 단계에서 오류를 내며, 마지막으로 생성한 파일을 보존한다. 요청·응답 각각의 기본 한도는 1 MiB다. `maxRequestBytes`·`maxResponseBytes`로 각각 8 MiB까지 지정할 수 있다.
 

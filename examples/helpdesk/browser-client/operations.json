@@ -7,5 +7,8 @@
   "helpdesk:label-ensure",
   "helpdesk:label-patch",
   "helpdesk:label-update",
-  "helpdesk:label-delete"
+  "helpdesk:label-delete",
+  "helpdesk:deadline-calendar",
+  "helpdesk:deadline-preview",
+  "helpdesk:service-preview"
 ]

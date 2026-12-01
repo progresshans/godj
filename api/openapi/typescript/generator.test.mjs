@@ -27,6 +27,56 @@ test("reads integer limits from the document before JavaScript rounds them", () 
   assert.throws(() => parseDocument('{"model":1,}'), /Invalid/);
 });
 
+test("keeps Gregorian dates and offset DateTime input distinct from canonical UTC responses", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "godj-calendar-client-"));
+  try {
+    const policy = { timezone: "UTC", precision: "microsecond", subMicrosecond: "truncate",
+      minimum: "0001-01-01T00:00:00.000000Z", maximum: "9999-12-31T23:59:59.999999Z" };
+    const instant = { type: "string", format: "date-time", "x-godj-datetime": policy };
+    const shape = { type: "object", additionalProperties: false, required: ["day", "at"],
+      properties: { day: { type: "string", format: "date" }, at: instant } };
+    const content = { "application/json": { schema: shape } };
+    const op = { operationId: "moment:save", requestBody: { required: true, content },
+      responses: { 200: { description: "Saved", content } } };
+    const spec = { openapi: "3.1.1", info: { title: "Calendar", version: "1" }, paths: { "/moments/": { post: op } } };
+    const input = join(dir, "schema.json"), output = join(dir, "client.ts"), module = join(dir, "client.mjs");
+    await writeFile(input, JSON.stringify(spec));
+    await generate(input, output, [op.operationId]);
+    const good = await readFile(output);
+    await build({ entryPoints: [output], outfile: module, format: "esm", platform: "browser", target: "es2022", bundle: true,
+      nodePaths: [fileURLToPath(new URL("./node_modules", import.meta.url))], logLevel: "silent" });
+    const { request } = await import(pathToFileURL(module).href);
+    const sent = [];
+    const stored = { day: "2000-02-29", at: "0001-01-01T00:00:00.000001Z" };
+    const transport = { baseURL: "https://example.invalid", fetch: async (_url, init) => {
+      sent.push(JSON.parse(init.body));
+      return Response.json(stored);
+    } };
+    for (const at of ["0001-01-01t00:30:00.000001999+00:30", "9999-12-31T23:00:00-00:59", "2000-02-29t00:00:00z"]) {
+      const body = { day: stored.day, at };
+      assert.deepEqual((await request(op.operationId, { body }, transport)).body, stored);
+      assert.deepEqual(sent.at(-1), body);
+    }
+    for (const body of [
+      { ...stored, day: "1900-02-29" }, { ...stored, day: "0000-01-01" }, { ...stored, day: "2024-04-31" },
+      { ...stored, at: "0001-01-01T00:00:00+00:01" }, { ...stored, at: "9999-12-31T23:59:00-00:01" },
+      { ...stored, at: "2024-02-29T24:00:00Z" }, { ...stored, at: "2024-02-29T23:59:60Z" },
+      { ...stored, at: "2024-02-29T01:02:03" }, { ...stored, at: "2024-02-29T01:02:03+24:00" },
+    ]) await assert.rejects(() => request(op.operationId, { body }, transport), TypeError);
+    assert.equal(sent.length, 3);
+    const last = { day: "9999-12-31", at: policy.maximum };
+    assert.deepEqual((await request(op.operationId, { body: last }, { ...transport, fetch: async () => Response.json(last) })).body, last);
+    for (const change of [{ precision: "millisecond" }, { timezone: "local" }, { subMicrosecond: "round" }, { maximum: "unbounded" }]) {
+      instant["x-godj-datetime"] = { ...policy, ...change };
+      await writeFile(input, JSON.stringify(spec));
+      await assert.rejects(() => generate(input, output, [op.operationId]), /Unsupported string format/);
+      assert.deepEqual(await readFile(output), good);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("compiles HEAD headers and empty or represented OPTIONS responses", async () => {
   const responses = { 200: { description: "Resource metadata" }, 404: { description: "No resource" } };
   const head = { operationId: "meter:head", responses };
