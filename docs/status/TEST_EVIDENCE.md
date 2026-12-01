@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 순서가 있는 템플릿 소스와 Article Admin
+
+기준 `c19c7177`에서 프로젝트 소스만 여는 공개 엔진은 기본 화면을 찾지 못했고, 기본 소스만 연 엔진은 기본 제목을 출력했다. 구현 `d287d14e`에서 고정 Django 6.1의 파일 선택 12개 사례를 CPython 3.12.13·3.13.15·3.14.10으로 정순·역순 관찰했다. Python 버전 필드를 제외한 의미 결과의 SHA-256은 `cdd981cce8f251a1ac33bec4826d60d3a74fbfbd4cc86322c1889aa29b8f971e`였다. Django가 같은 이름의 부모를 다음 소스에서 찾는 사례도 원본에 남겼다. GoDj의 이 단계는 한 이름에서 선택한 파일로 참조를 고정하고 같은 이름의 자기 상속에 위치가 있는 순환 오류를 반환한다. [관측 입력과 결과](../../templates/testdata/sources-django61.json) · [참조 위치와 소스의 Go 검증](../../templates/sources_test.go)
+
+macOS ARM64와 Go 1.26.5에서 템플릿 검사 416개가 통과했다. 소스 선택 필수 검사 32개는 일반·race·CGO=0에서 각각 모두 실행했다. 빈 파일, 읽기 실패, 가려진 파일의 미개방, 여러 소스의 예산, 포함된 파일의 오류 위치, 기존·새 엔진의 동시 렌더링을 확인했다. 두 제품 증거 수집기에서 프로젝트 HTML 경로의 포함 범위를 검사했고 템플릿·Admin·Article 조립에 `go vet`를 실행했다. [시스템 증거 범위](../../conformance/systemstate/attestation/source.go) · [운영 명령 증거 범위](../../conformance/projectoperatorproduct/attestation/source.go)
+
+SQLite와 전용 PostgreSQL 17.5에 붙인 Admin HTTP 테스트에서 프로젝트 제목과 기본 로그인 폼·허용된 모델 링크·로그아웃 CSRF가 함께 표시됐다. 기본 Admin의 기존 제목과 Article 앱이 게시한 로그인·첫 화면도 확인했다. 실제 Chromium 155.0.8059.12에서 읽기·편집 계정 모두 `Article administration login`을 읽고 로그인해 API 문서의 권한별 동작을 통과했다. 서로 다른 API 버전의 쓰기를 마친 뒤 SQLite에서 Article 세 행을 다시 읽었다. Chromium과 재조회는 16.825초가 걸렸다. 이 소스의 Hosted 실행은 남아 있다. [두 DB의 공개 Admin 검사](../../examples/article/admin_site_integration_test.go) · [프로젝트 화면](../../examples/article/internal/siteapp/siteapp.go) · [브라우저 검사](../../examples/article/testdata/browser/explorer_probe.js)
+
 ## T1 등록 태그와 집계 페이지 이동의 main 통합
 
 Go 확장 태그와 집계 페이지 이동 작업을 [PR #41](https://github.com/progresshans/godj/pull/41)에 통합했다.
