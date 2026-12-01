@@ -68,3 +68,5 @@ main `677fae53`에서 외부 앱의 생성기와 Go SDK 설치 실행 원본을 
 ## 브라우저의 메서드 확인
 
 설치한 Article SDK로 목록·단건의 HEAD와 OPTIONS를 호출해 검색 오류, 없는 페이지·행, 로그인 여부에 따른 상태와 허용 메서드를 비교한다. 목록 HEAD에서 받은 CSRF 토큰은 같은 세션의 쓰기에 사용했다. [브라우저·DRF 관측과 남은 생성 범위](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-head와-options)
+
+main `e6e85d32`에서 독립 네이티브 소스 검증 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#긴-체크아웃의-네이티브-소스-검증-main-통합)
