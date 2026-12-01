@@ -261,26 +261,26 @@ func (state *renderState) renderNodes(
 }
 
 func (state *renderState) renderValue(owner string, item *node, value Value) error {
-	if value.kind == ValueNull {
+	switch value.kind {
+	case ValueNull:
+		return nil
+	case ValueString:
+		if err := state.output.appendEscaped(value.text); err != nil {
+			return renderError(owner, item.line, item.column, "output_exceeded", nil)
+		}
 		return nil
 	}
 	text, ok := value.scalarText()
 	if !ok {
 		return renderError(owner, item.line, item.column, "unrenderable_value", nil)
 	}
-	var err error
-	if value.kind == ValueString {
-		err = state.output.appendEscaped(text)
-	} else {
-		err = state.output.append(text)
-	}
-	if err != nil {
+	if err := state.output.append(text); err != nil {
 		return renderError(owner, item.line, item.column, "output_exceeded", nil)
 	}
 	return nil
 }
 
-func (v Value) scalarText() (string, bool) {
+func (v *Value) scalarText() (string, bool) {
 	switch v.kind {
 	case ValueString, ValueSafeHTML:
 		return v.text, true
@@ -388,13 +388,11 @@ func (expr *expression) evaluate(ctx context.Context, state *renderState, values
 			case ValueNull:
 				value = String("")
 			case ValueString, ValueSafeHTML:
-				lower := strings.ToLower(value.text)
 				// Lowercase preserves our five escaped text entities. A change
 				// to application-supplied markup still returns ordinary text.
-				if value.escapedText {
-					value.text = lower
-				} else {
-					value = String(lower)
+				value.text = strings.ToLower(value.text)
+				if !value.escapedText {
+					value.kind = ValueString
 				}
 			default:
 				return Value{}, fmt.Errorf("lower requires a string")
