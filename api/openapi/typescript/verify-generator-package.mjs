@@ -89,7 +89,7 @@ try {
   const sources = ["src/helpdesk/client.ts", "src/article/client.ts"];
   if (identity) {
     const target = join(project, "src/identity/client.ts");
-    const selection = join(repository, "examples/article/testdata/browser/identity_operations.json");
+    const selection = join(repository, "examples/article/browser-client/identity-operations.json");
     command(cli, [resolve(identity), target, "--operations", selection], project);
     const source = await hash(target);
     if (source !== await hash(join(dirname(identity), "identity.ts"))) throw new Error("Installed CLI differs from the identity client used in Chromium");

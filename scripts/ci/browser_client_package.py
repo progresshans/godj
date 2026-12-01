@@ -11,7 +11,11 @@ def verify_package(package, example, assets, schema):
         'consumer_sha256': example / 'testdata/browser' / 'typescript_consumer.ts', 'types_sha256': example / 'testdata/browser' / 'typescript_types.ts',
         'wire_sha256': example / 'testdata/browser' / 'typescript_wire.mjs',
     }
-    files = ['README.md', 'dist/client.d.ts', 'dist/client.js', 'package.json']
+    compiled = [('dist/client.js', 'module_sha256'), ('dist/client.d.ts', 'declarations_sha256')]
+    if example.name == 'article':
+        compiled.extend([('dist/identity.js', 'identity_module_sha256'),
+                         ('dist/identity.d.ts', 'identity_declarations_sha256')])
+    files = sorted(['README.md', 'package.json', *(name for name, _ in compiled)])
     if (package.get('name') != '@godj-example/' + example.name + '-client' or package.get('version') != '0.0.0'
             or package.get('files') != files
             or any(package.get(key) != hashlib.sha256(path.read_bytes()).hexdigest() for key, path in artifacts.items())):
@@ -24,7 +28,7 @@ def verify_package(package, example, assets, schema):
             with archive.extractfile('package/' + name) as stream:
                 if stream.read() != (example / 'browser-client' / name).read_bytes():
                     raise ValueError('browser SDK package metadata differs from its source')
-        for name, key in [('dist/client.js', 'module_sha256'), ('dist/client.d.ts', 'declarations_sha256')]:
+        for name, key in compiled:
             with archive.extractfile('package/' + name) as stream:
                 if hashlib.sha256(stream.read()).hexdigest() != package.get(key):
                     raise ValueError('installed SDK differs from the module in the tarball')

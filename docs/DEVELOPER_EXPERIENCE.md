@@ -469,6 +469,8 @@ Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 �
 
 **API document**에서 v1, v2 또는 기존 경로를 선택할 수 있다. 독립 브라우저 앱은 Article v2 패키지로 페이지를 읽고 Article을 생성한다. 목록·상세의 `HEAD`로 상태와 헤더를 읽고, `OPTIONS`로 그 경로의 메서드를 조회할 수 있다. 같은 계정의 단건·일괄 생성은 문서 화면과 설치형 클라이언트에서 한도를 공유한다. 429의 `Retry-After`는 다음 요청까지 기다릴 초를 나타낸다. [설치와 예제 코드](../examples/article/browser-client/README.md)
 
+같은 npm 패키지의 `@godj-example/article-client/identity`를 import하면 로그인한 세션에서 그룹을 조회하고, 읽어 둔 `bigint` 버전으로 조건부 수정을 보낼 수 있다. [설치한 SDK에서 그룹 수정](../examples/article/browser-client/README.md#그룹-조회와-수정)
+
 계정 도메인이 설치된 Article 사이트의 `/docs/identity/`는 `/api/identity/openapi.json`과 같은 관리 권한으로 열린다. 그룹 조회 권한으로 단건 GET을 보내면 **Response**에 `Revision`이 표시된다. 변경 권한이 있는 계정으로 PATCH를 선택하고 그 값을 `If-Revision`에 입력한다. 200 응답에서 다음 버전을 확인한다. 412를 받으면 단건을 다시 읽고 현재 이름·버전을 확인한 뒤 편집한다. 문서에 선언된 응답 헤더는 실제 상태별로 표시하고 숫자 자릿수는 원문을 유지한다. [Identity 문서 화면의 사용·검증](status/TEST_EVIDENCE.md#identity-문서-화면에서-그룹-버전으로-편집)
 
 Helpdesk에서는 `DocumentationRoutes(helpdesk.ViewLabel, webAuth.Authorized)`를 등록한다. 운영자가 문서 화면에서 호출한 목록과 상세는 배정된 Category를 따른다. 다른 Category의 레이블을 대상으로 한 조회·수정에는 404가 표시된다. [Helpdesk 설정과 사용법](../examples/helpdesk/README.md#json-api)

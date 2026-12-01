@@ -32,16 +32,35 @@ try {
   for (const file of ["package.json", "package-lock.json", "tsconfig.json", "README.md"]) {
     await copyFile(join(sdkExample, file), join(sdk, file));
   }
-  const generated = join(sdk, "src/client.ts");
-  await generate(spec, generated, operations);
-  if (!(await readFile(generated)).equals(await readFile(join(sdkExample, "src/client.ts")))) {
-    throw new Error("The generated SDK differs from the live application's OpenAPI document");
+  async function generateChecked(document, file, selection) {
+    const generated = join(sdk, file);
+    await generate(document, generated, selection);
+    if (!(await readFile(generated)).equals(await readFile(join(sdkExample, file)))) {
+      throw new Error(file + " differs from the live application's OpenAPI document");
+    }
+    return generated;
+  }
+  const generated = await generateChecked(spec, "src/client.ts", operations);
+  const modules = ["client"];
+  let identityClient;
+  if (example === "article") {
+    modules.push("identity");
+    if (identityDocument) {
+      const selection = JSON.parse(await readFile(join(sdkExample, "identity-operations.json"), "utf8"));
+      const source = await generateChecked(identityDocument, "src/identity.ts", selection);
+      identityClient = { operations: selection, source_sha256: await hash(source), schema_sha256: await hash(identityDocument),
+        consumer_sha256: await hash(join(browserTests, "identity_consumer.ts")) };
+    } else {
+      await copyFile(join(sdkExample, "src/identity.ts"), join(sdk, "src/identity.ts"));
+    }
   }
   command("npm", ["ci", ...offline], sdk);
   command("npm", ["run", "build"], sdk);
   const [packed] = JSON.parse(command("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", workspace], sdk));
   const files = packed.files.map(f => f.path).sort();
-  if (packed.name !== pkg || packed.version !== "0.0.0" || files.join(",") !== "README.md,dist/client.d.ts,dist/client.js,package.json") {
+  const outputs = modules.flatMap(name => ["dist/" + name + ".js", "dist/" + name + ".d.ts"]);
+  const expectedFiles = ["README.md", "package.json", ...outputs].sort();
+  if (packed.name !== pkg || packed.version !== "0.0.0" || files.join(",") !== expectedFiles.join(",")) {
     throw new Error("Unexpected contents of the SDK package");
   }
 
@@ -49,22 +68,17 @@ try {
   await installTarball(external, "external-" + example + "-browser", tarball, join(sdk, "package-lock.json"));
   const installed = join(external, "node_modules", pkg);
   if (!(await lstat(installed)).isDirectory()) throw new Error("Expected an unpacked SDK");
-  for (const file of ["dist/client.js", "dist/client.d.ts"]) {
+  for (const file of outputs) {
     if (await hash(join(installed, file)) !== await hash(join(sdk, file))) throw new Error("Installed SDK differs from its build");
   }
   for (const file of ["typescript_consumer.ts", "typescript_types.ts", "typescript_wire.mjs"]) {
     await copyFile(join(browserTests, file), join(external, file));
   }
-  let entryPoint = "typescript_consumer.ts", identityClient;
-  if (identityDocument) {
-    const selection = JSON.parse(await readFile(join(browserTests, "identity_operations.json"), "utf8"));
-    const generatedIdentity = join(external, "identity.ts");
-    await generate(identityDocument, generatedIdentity, selection);
+  let entryPoint = "typescript_consumer.ts";
+  if (identityClient) {
     await copyFile(join(browserTests, "identity_consumer.ts"), join(external, "identity_consumer.ts"));
     entryPoint = "browser.ts";
     await writeFile(join(external, entryPoint), 'export * from "./typescript_consumer.js";\nexport { editGroup } from "./identity_consumer.js";\n');
-    identityClient = { operations: selection, source_sha256: await hash(generatedIdentity), schema_sha256: await hash(identityDocument),
-      consumer_sha256: await hash(join(external, "identity_consumer.ts")) };
   }
   command(process.execPath, [join(tools, "node_modules/typescript/bin/tsc"), "--noEmit", "--strict", "--exactOptionalPropertyTypes",
     "--noUncheckedIndexedAccess", "--module", "NodeNext", "--target", "ES2022", "--lib", "ES2022,DOM,DOM.Iterable",
@@ -74,7 +88,9 @@ try {
   const result = await build({ absWorkingDir: external, entryPoints: [entryPoint], outfile: bundle, bundle: true,
     metafile: true, platform: "browser", format: "iife", globalName: bundles[example], target: "es2022", logLevel: "silent" });
   if (!Object.hasOwn(result.metafile.inputs, "node_modules/" + pkg + "/dist/client.js")) throw new Error("Bundle did not use the installed SDK");
-  if (identityClient && !Object.hasOwn(result.metafile.inputs, "identity.ts")) throw new Error("Bundle did not use the generated identity client");
+  if (identityClient && !Object.hasOwn(result.metafile.inputs, "node_modules/" + pkg + "/dist/identity.js")) {
+    throw new Error("Bundle did not use the installed Identity SDK");
+  }
   const receipt = { name: packed.name, version: packed.version, files, operations, wire_checks: wireChecks,
     operations_sha256: await hash(join(sdkExample, "operations.json")),
     schema_sha256: await hash(spec), source_sha256: await hash(generated), package_sha256: await hash(tarball),
@@ -82,7 +98,11 @@ try {
     consumer_sha256: await hash(join(external, "typescript_consumer.ts")), types_sha256: await hash(join(external, "typescript_types.ts")),
     wire_sha256: await hash(join(external, "typescript_wire.mjs")),
     bundle_sha256: await hash(bundle), identity_client: identityClient };
-  if (identityClient) await copyFile(join(external, "identity.ts"), join(fixture, "identity.ts"));
+  if (example === "article") {
+    receipt.identity_module_sha256 = await hash(join(installed, "dist/identity.js"));
+    receipt.identity_declarations_sha256 = await hash(join(installed, "dist/identity.d.ts"));
+  }
+  if (identityClient) await rename(join(sdk, "src/identity.ts"), join(fixture, "identity.ts"));
   await rename(bundle, join(fixture, "consumer.js"));
   await rename(tarball, join(fixture, "client.tgz"));
   console.log(JSON.stringify(receipt));

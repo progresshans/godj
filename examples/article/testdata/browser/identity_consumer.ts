@@ -1,4 +1,4 @@
-import { request } from "./identity.js";
+import { request } from "@godj-example/article-client/identity";
 
 export async function editGroup() {
   const list = await request("godj_conformance:groups-list");

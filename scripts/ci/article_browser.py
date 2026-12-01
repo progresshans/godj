@@ -177,7 +177,7 @@ def verify_method_discovery(versions, article_id, document):
 
 
 def verify_group_revision(versions, group, package, output):
-    expected_operations = read(VERSION_PROBE.with_name("identity_operations.json"))
+    expected_operations = read(SDK / "identity-operations.json")
     schema = read(output / "openapi-identity.json")
     root = "/api/identity/groups/"
     detail = root + "{id}/"
@@ -188,7 +188,8 @@ def verify_group_revision(versions, group, package, output):
             header[0]["schema"].get("maximum") == (1 << 63) - 2 and
             operations[-1]["responses"]["200"]["headers"]["Revision"]["schema"]["maximum"] == (1 << 63) - 1,
             "the browser did not use the published revision contract")
-    require(package.get("identity_client") == {"operations": expected_operations, "schema_sha256": digest(output / "openapi-identity.json"),
+    require(digest(output / "identity.ts") == digest(SDK / "src/identity.ts") and
+            package.get("identity_client") == {"operations": expected_operations, "schema_sha256": digest(output / "openapi-identity.json"),
             "source_sha256": digest(output / "identity.ts"), "consumer_sha256": digest(VERSION_PROBE.with_name("identity_consumer.ts"))},
             "different generated identity client or external browser app")
     require(isinstance(group, dict) and type(group.get("id")) is int and group["id"] > 0 and
