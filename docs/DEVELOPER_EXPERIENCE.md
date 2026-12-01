@@ -541,7 +541,7 @@ Helpdesk 집계 핸들러는 현재 쿼리 결과로 이전·다음 페이지의
 {% if next %}<a href="{{ next }}">Next page</a>{% endif %}
 ```
 
-엔진을 생성할 때 `templates.Library.Tags`에 `SimpleTag`의 이름, 순서가 있는 `TagParameter` 목록과 함수를 등록한다. 함수는 `args.Member("page")`처럼 명명한 값만 읽는다. 선택 인수의 기본값은 함수가 제공하며, 생략된 인수는 멤버가 없다. `as`로 저장하면 나중에 읽을 때 텍스트를 HTML 이스케이프한다. 요청별 URL 역변환과 CSRF는 기존 요청 권한을 사용한다. [실제 등록과 링크 생성](../examples/helpdesk/template_filters.go) · [공개 타입](../templates/tag.go)
+엔진을 생성할 때 `templates.Library.Tags`에 `SimpleTag`의 이름, 순서가 있는 `TagParameter` 목록과 함수를 등록한다. 함수는 첫 인수로 렌더링의 `context.Context`를 받아 취소를 확인하고, 선언한 템플릿 인수는 `args.Member("page")`처럼 이름으로 읽는다. 선택 인수의 기본값은 함수가 제공하며, 생략된 인수는 멤버가 없다. `as`로 저장하면 나중에 읽을 때 텍스트를 HTML 이스케이프한다. 요청별 URL 역변환과 CSRF는 기존 요청 권한을 사용한다. [실제 등록과 링크 생성](../examples/helpdesk/template_filters.go) · [공개 타입](../templates/tag.go)
 
 ### Helpdesk 화면의 템플릿 수명
 
