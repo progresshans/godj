@@ -13,6 +13,9 @@ const (
 )
 
 var exactSourcePaths = map[string]struct{}{
+	"api/openapi/browse/explorer.css":                                                {},
+	"api/openapi/browse/explorer.js":                                                 {},
+	"api/openapi/browse/page.html":                                                   {},
 	"sessions/database/migrations/godj_sessions_0001_initial.godj.json":              {},
 	"account/audit/migrations/godj_account_audit_0001_initial.godj.json":             {},
 	"account/domain/migrations/godj_account_domain_0001_initial.godj.json":           {},
