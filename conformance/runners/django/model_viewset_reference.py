@@ -45,6 +45,51 @@ def filter_observations(client, collection, article, viewset):
             "cases": cases}
 
 
+def session_method_observations():
+    # The Article worker installs the real session middleware, model permissions
+    # and database in this otherwise fresh interpreter.
+    from . import article_api_worker as worker
+    from .article_api_fixture.api import ArticleViewSet, CSRF_HEADER
+    from .article_api_fixture.models import Article
+    from .article_api_scenarios import _client_for, _user
+    from django.test import Client
+    from django.urls import reverse
+    from rest_framework.metadata import SimpleMetadata
+    from rest_framework.views import APIView
+
+    article = Article.objects.create(title="Method discovery")
+    account = _user("method-editor", "view_article", "add_article", "change_article", "delete_article")
+    editor, guest = _client_for(account, csrf=True), Client(enforce_csrf_checks=True)
+    collection = reverse("article-list")
+    existing = reverse("article-detail", args=[article.pk])
+    absent = reverse("article-detail", args=[(1 << 63) - 1])
+    cases = []
+    for name, method, path, client in (
+        ("collection", "HEAD", collection, editor), ("existing", "HEAD", existing, editor),
+        ("long_search", "HEAD", collection + "?search=" + "x" * 65, editor),
+        ("bad_page", "HEAD", collection + "?page=bad", editor), ("absent", "HEAD", absent, editor),
+        ("guest", "HEAD", collection, guest), ("collection_metadata", "OPTIONS", collection, editor),
+        ("absent_metadata", "OPTIONS", absent, editor), ("guest_metadata", "OPTIONS", collection, guest),
+    ):
+        response = client.generic(method, path, HTTP_ACCEPT="application/json")
+        row = {"case": name, "method": method, "status": response.status_code}
+        if method == "HEAD":
+            row["empty"] = response.content == b""
+        elif response.status_code == 200:
+            row["allow"] = sorted(item.strip() for item in response.headers["Allow"].split(","))
+        else:
+            row["code"] = response.data["detail"].code
+        if name == "collection":
+            row["session_csrf"] = bool(response.headers.get(CSRF_HEADER))
+        cases.append(row)
+    if list(Article.objects.values_list("pk", "title")) != [(article.pk, "Method discovery")]:
+        raise AssertionError("safe method discovery changed the stored Article")
+    sources = {"article": ArticleViewSet, "views": APIView, "metadata": SimpleMetadata}
+    return {"python": platform.python_version(), "django": worker.django.get_version(), "drf": worker.DRF_VERSION,
+            "source_sha256": {name: hashlib.sha256(Path(inspect.getfile(cls)).read_bytes()).hexdigest()
+                              for name, cls in sources.items()}, "cases": cases}
+
+
 def observe(filters=False):
     import django
     from django.conf import settings
@@ -152,5 +197,9 @@ def observe(filters=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--filters", action="store_true")
-    print(json.dumps(observe(parser.parse_args().filters), indent=2, sort_keys=True))
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--filters", action="store_true")
+    group.add_argument("--session-methods", action="store_true")
+    arguments = parser.parse_args()
+    observation = session_method_observations() if arguments.session_methods else observe(arguments.filters)
+    print(json.dumps(observation, indent=2, sort_keys=True))

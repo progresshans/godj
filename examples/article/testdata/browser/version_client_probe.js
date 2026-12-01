@@ -43,7 +43,20 @@ async (page, action) => {
   check(action.phase === "consume", "Unknown probe phase.");
   const assets = await respond("/__article_client/consumer.js", () => page.goto(origin + "/__article_client/index.html"));
   check(assets.status() === 200, "Independent package bundle was not served.");
-  const sdk = await page.evaluate(id => window.GoDjArticleConsumer.exercise(id), action.v1_id);
+  const methodRequests = [];
+  function recordMethod(response) {
+    const url = new URL(response.url()), method = response.request().method();
+    if (url.origin === origin && url.pathname.startsWith("/api/v2/articles/") && ["HEAD", "OPTIONS"].includes(method)) {
+      methodRequests.push([method, url.pathname + url.search, response.status()]);
+    }
+  }
+  page.on("response", recordMethod);
+  let sdk;
+  try {
+    sdk = await page.evaluate(id => window.GoDjArticleConsumer.exercise(id), action.v1_id);
+  } finally {
+    page.off("response", recordMethod);
+  }
   const raw = await respond("/api/v1/openapi.json", () => page.goto(origin + "/docs/api/"));
   check(raw.status() === 200, "Default document not loaded after package use.");
   await select("v2");
@@ -53,5 +66,5 @@ async (page, action) => {
   await select("v1");
   const earlier = await submit("v1", true, "Earlier version after quota", 429);
   check(earlier.body.code === "throttled" && earlier.headers["retry-after"] === "60", "The earlier version admitted an extra write.");
-  return {sdk, v2_status: 429, v1_status: 429, retry_after: earlier.headers["retry-after"]};
+  return {sdk, method_requests: methodRequests, v2_status: 429, v1_status: 429, retry_after: earlier.headers["retry-after"]};
 }

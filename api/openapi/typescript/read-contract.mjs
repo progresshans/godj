@@ -131,7 +131,7 @@ function shape(source, path, useModel) {
   }
 }
 
-const methods = new Set(["get", "post", "put", "patch", "delete"]);
+const methods = new Set(["get", "head", "options", "post", "put", "patch", "delete"]);
 
 function pathVariables(path) {
   if (!path.startsWith("/") || path.startsWith("//")) throw new Error(`Invalid API path: ${path}`);
@@ -200,7 +200,7 @@ function csrfHeader(document, op, method) {
         /^x-(forwarded-|real-ip$)/i.test(scheme.name)) throw new Error(`Unsupported authentication header for ${op.operationId}`);
     header = scheme.name;
   }
-  if (Object.hasOwn(group, "csrfCookie") !== Boolean(header) || (header && method === "get")) {
+  if (Object.hasOwn(group, "csrfCookie") !== Boolean(header) || (header && ["get", "head", "options"].includes(method))) {
     throw new Error(`Invalid CSRF cookie and header at ${op.operationId}`);
   }
   return header;
@@ -210,18 +210,18 @@ function requestBody(op, method, useModel) {
   if (!op.requestBody) return;
   const body = op.requestBody;
   const media = Object.keys(body.content ?? {});
-  if (method === "get" || media.length !== 1 || media[0] !== "application/json") {
+  if (method === "get" || method === "head" || media.length !== 1 || media[0] !== "application/json") {
     throw new Error(`Unsupported request body for ${op.operationId}`);
   }
   return { required: body.required === true, shape: shape(body.content[media[0]].schema, op.operationId + " request", useModel) };
 }
 
-function responses(op, useModel) {
+function responses(op, method, useModel) {
   const result = new Map();
   for (const [status, response] of Object.entries(op.responses ?? {})) {
     if (!/^[1-5][0-9]{2}$/.test(status)) throw new Error(`Unsupported status at ${op.operationId}`);
     const media = Object.keys(response.content ?? {});
-    if (status === "204" || status === "205") {
+    if (method === "head" || status === "204" || status === "205" || (method === "options" && media.length === 0)) {
       if (media.length) throw new Error(`Unexpected body at ${op.operationId} ${status}`);
       result.set(status, { media: null });
       continue;
@@ -262,7 +262,7 @@ export function readContract(document, names) {
         throw new Error(`Expected root-relative same-origin routes at ${op.operationId}`);
       }
       operations.set(op.operationId, { path, method, ...parameters(path, route, op, useModel),
-        csrfHeader: csrfHeader(document, op, method), request: requestBody(op, method, useModel), responses: responses(op, useModel) });
+        csrfHeader: csrfHeader(document, op, method), request: requestBody(op, method, useModel), responses: responses(op, method, useModel) });
     }
   }
   for (const name of names) if (!operations.has(name)) throw new Error(`Unknown operation: ${name}`);

@@ -32,7 +32,9 @@ node api/openapi/typescript/generate.mjs \
   --operations examples/helpdesk/browser-client/operations.json
 ```
 
-브라우저는 같은 origin의 쿠키로 GET·POST·PUT·PATCH·DELETE를 호출한다. 세션 쓰기에는 인증된 조회 응답에서 읽은 마스킹된 `csrfToken`을 요청마다 전달한다. 클라이언트가 문서에 선언된 헤더에 토큰을 넣고 브라우저가 HttpOnly 쿠키를 보낸다. 본문이 없는 204·205 응답의 `body`는 `undefined`다. 저장소의 `examples/helpdesk/browser-client`와 `examples/article/browser-client`에 설치 가능한 예제가 있다. [GoDj 저장소](https://github.com/progresshans/godj)
+브라우저는 같은 origin의 쿠키로 GET·HEAD·OPTIONS·POST·PUT·PATCH·DELETE를 호출한다. 세션 쓰기에는 인증된 조회 응답에서 읽은 마스킹된 `csrfToken`을 요청마다 전달한다. 클라이언트가 문서에 선언된 헤더에 토큰을 넣고 브라우저가 HttpOnly 쿠키를 보낸다. [GoDj 저장소](https://github.com/progresshans/godj)
+
+`HEAD` 응답은 문서에 선언된 상태별로 헤더와 `undefined` 본문을 돌려준다. `Content-Length`에는 대응하는 GET 표현의 크기가 올 수 있다. `OPTIONS`에서는 선언된 표현을 읽고, 본문이 없는 `OPTIONS`와 204·205도 `undefined`로 반환한다. [HTTP HEAD와 표현 헤더](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.2) · [설치형 Article 예제](https://github.com/progresshans/godj/tree/main/examples/article/browser-client)
 
 타입은 openapi-typescript 7.13.0과 TypeScript 5.9.3으로 생성한다. 경로·query·JSON의 `int64`는 `bigint`다. 요청 정수는 원래 자릿수로 인코딩하고 응답 정수는 jsonc-parser 3.3.1의 토큰 위치에서 읽는다. `double`은 유한한 `number`, Decimal과 Duration은 문자열이다. 객체의 선택적 필드는 생략할 수 있고 nullable 필드는 명시적 `null`을 받는다. 두 표현은 PATCH에서도 구분된다. [타입 생성기](https://openapi-ts.dev/node) · [JSON 토큰과 위치](https://github.com/microsoft/node-jsonc-parser)
 

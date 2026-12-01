@@ -20,6 +20,7 @@ PROBE = ROOT / "examples/article/testdata/browser/explorer_probe.js"
 VERSION_PROBE = PROBE.with_name("version_client_probe.js")
 SCHEMA = ROOT / "api/openapi/consumertest/testdata/client/specs/articlesession.json"
 SDK = ROOT / "examples/article/browser-client"
+METHOD_REFERENCE = ROOT / "api/viewset/testdata/article-methods-drf318.json"
 PACKAGE = "github.com/progresshans/godj/examples/article/internal/siteapp"
 TEST = "TestArticleExplorerInChromium"
 
@@ -134,6 +135,34 @@ def execute(tools, output, fixture):
     (output / "browser.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
 
+def verify_method_discovery(versions, article_id, document):
+    collection = "/api/v2/articles/"
+    detail = collection + str(article_id) + "/"
+    missing = collection + "9223372036854775807/"
+    observation = versions["sdk"]["discovery"]
+    for path, key in ((collection, "list_allow"), (collection + "{id}/", "detail_allow")):
+        methods = sorted(name.upper() for name, operation in document["paths"][path].items()
+                         if isinstance(operation, dict) and "operationId" in operation)
+        require("HEAD" in methods and "OPTIONS" in methods and observation[key] == ", ".join(methods),
+                "OPTIONS Allow differs from the served routes")
+    paths = {"collection": collection, "existing": detail, "long_search": collection + "?search=" + "x" * 65,
+             "bad_page": collection + "?page=bad", "absent": missing, "guest": collection,
+             "collection_metadata": collection, "absent_metadata": missing, "guest_metadata": collection}
+    cases = read(METHOD_REFERENCE)["cases"]
+    require([case["case"] for case in cases] == list(paths), "incomplete session method reference")
+    expected = [[case["method"], paths[case["case"]], case["status"]] for case in cases]
+    require(versions["method_requests"] == expected, "browser request or status differs from the DRF reference")
+    heads = [case for case in cases if case["method"] == "HEAD"]
+    reference = {case["case"]: case for case in cases}
+    require(observation["heads"] == [case["status"] for case in heads] and
+            observation["empty_heads"] is True and all(case["empty"] for case in heads) and
+            observation["session_csrf"] is True and reference["collection"]["session_csrf"] is True and
+            observation["anonymous_options"] == reference["guest_metadata"]["code"] and
+            observation["list_allow"].split(", ") == reference["collection_metadata"]["allow"] and
+            observation["detail_allow"].split(", ") == reference["absent_metadata"]["allow"],
+            "SDK method discovery differs from the DRF session reference")
+
+
 def verify(output):
     row, receipt = read(output / "native.json"), read(output / "browser.json")
     require((receipt["source_checkout"], receipt["source_tree"]) == (git("HEAD"), git("HEAD^{tree}")), "browser executed a different tree")
@@ -148,7 +177,9 @@ def verify(output):
     package, versions = receipt["package"], receipt["versions"]
     verify_package(package, SDK.parent, output, output / "openapi-v2.json")
     require(package["operations"] == read(SDK / "operations.json") and package["wire_checks"] ==
-            ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields"], "installed browser package differs")
+            ["exact Article ID", "typed 429 and retry header", "v2 page requires its version fields",
+             "HEAD retains representation headers and empty status bodies", "HEAD rejects bytes undeclared status and unexpected input",
+             "OPTIONS validates its declared method representation"], "installed browser package differs")
     reference = read(ROOT / "api/openapi/browse/testdata/session-forms-drf318.json")
     require(receipt["guest"] == [reference["anonymous_status"]] * 2 and receipt["roles"] == reference["roles"] and
             receipt["missing_csrf"] == {"status": 403, "code": "csrf_rejected"}, "browser and DRF form or admission outcomes differ")
@@ -159,6 +190,7 @@ def verify(output):
             row["rows"][edited["title"]] == edited["id"], "wrong persisted Article")
     sdk = versions["sdk"]
     v1, v2 = row["rows"]["Version one from explorer"], row["rows"]["Version two from installed client"]
+    verify_method_discovery(versions, v1, read(output / "openapi-v2.json"))
     require(row["total"] == len(row["rows"]) == len(set(row["rows"].values())) == 3 and
             versions["versions"] == ["v1", "v2", "Unversioned"] and versions["v1_id"] == sdk["v1_id"] == str(v1) and
             sdk["v2_id"] == str(v2) and versions["location"] == f"/api/v1/articles/{v1}/" and sdk["location"] == f"/api/v2/articles/{v2}/" and
