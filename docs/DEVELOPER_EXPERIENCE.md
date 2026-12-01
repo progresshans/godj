@@ -455,6 +455,25 @@ Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 �
 
 앱에서 `api.NewPathVersions("/api/", "v1", "v2")`로 허용할 버전을 선언한다. `Select("")`는 기본값인 v1을 고른다. 선택한 값을 `viewset.Config.Version`에 전달하면 같은 모델 등록으로 버전별 경로를 만들 수 있다. `PathVersion.Reverse`는 해당 버전의 경로 이름을 사용한다. Article의 `PublishedRoutes()`는 기존 경로와 두 버전을 함께 등록한다. 여러 사이트 인스턴스에서 한도를 공유하려면 각 구성의 `WithArticleCreationThrottle`에 같은 정책을 전달한다. [경로 선택과 역방향 생성](../api/versioning.go) · [사이트 설정 예제](../examples/article/internal/siteapp/version_api_test.go)
 
+## 템플릿에서 목록의 위치 표시
+
+Helpdesk의 티켓 편집 폼은 현재 페이지에 표시한 폼의 순번과 총수를 반복문에서 읽는다.
+
+```html
+{% for row in rows %}
+  <fieldset><legend>Ticket {{ forloop.counter }} of {{ forloop.length }}</legend></fieldset>
+{% empty %}No tickets.{% endfor %}
+```
+
+리스트를 역순으로 표시하려면 `{% for row in rows reversed %}`를 사용한다. `counter`와 `counter0`는 표시 순서에서 증가하고
+`revcounter`와 `revcounter0`는 감소한다. `first`와 `last`도 표시 순서를 따른다. 중첩 반복문이나 그 안에서 포함한 템플릿은
+`forloop.parentloop.counter`로 바깥 행의 위치를 읽을 수 있다. 빈 목록의 `empty` 블록은 들어오기 전의 컨텍스트를 사용한다.
+[Helpdesk 폼](../examples/helpdesk/editor_templates/tickets.html) · [Django 반복문 기준](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#for)
+
+마지막 `reversed`는 역순 지정자로 해석한다. 기존 소스에서 `{% for row in reversed %}`처럼 목록 이름으로 사용했다면 그 값을
+`rows` 등의 이름으로 전달한다. `Engine.Render`는 입력 목록과 큰 문자열을 검증하는 동안에도 요청 취소를 확인한다.
+잘못된 값은 `templates.ValueError.Path`에서 `rows.11.labels.1` 같은 경로를 확인할 수 있다.
+
 ## OpenAPI와 client
 
 ### 브라우저에서 API 문서와 자원 사용

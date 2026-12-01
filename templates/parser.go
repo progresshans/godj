@@ -45,6 +45,7 @@ type node struct {
 	column     int
 	text       string
 	name       string
+	reversed   bool
 	expression expression
 	children   []*node
 	alternate  []*node
@@ -266,6 +267,10 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		return item, nil
 	case "for":
 		parts := strings.Fields(rest)
+		reversed := len(parts) > 0 && parts[len(parts)-1] == "reversed"
+		if reversed {
+			parts = parts[:len(parts)-1]
+		}
 		if len(parts) != 3 || parts[1] != "in" || !validIdentifier(parts[0]) {
 			return nil, parseError(p.name, current.line, current.column, "invalid_for", nil)
 		}
@@ -274,7 +279,7 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 			return nil, parseError(p.name, current.line, current.column, "invalid_for", err)
 		}
 		item := positioned(nodeFor)
-		item.name, item.expression = parts[0], expression
+		item.name, item.expression, item.reversed = parts[0], expression, reversed
 		if err := p.addNode(item); err != nil {
 			return nil, err
 		}

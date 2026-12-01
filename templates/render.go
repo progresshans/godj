@@ -155,18 +155,32 @@ func (state *renderState) renderNodes(
 			state.loopItems += len(items)
 			// This frame is private to one synchronous loop invocation. Includes
 			// borrow it while rendering; nested loops allocate their own frame.
-			loop := Value{kind: ValueObject, object: make(map[string]Value, 4)}
+			parent, ok := values.lookup("forloop")
+			if !ok {
+				parent = Value{kind: ValueObject}
+			}
+			loop := Value{kind: ValueObject, object: map[string]Value{
+				"parentloop": parent,
+				"length":     Integer(int64(len(items))),
+			}}
 			nested := values
 			nested.scope = &loopScope{parent: values.scope, name: item.name, loop: loop}
-			for index, value := range items {
+			for index := range items {
 				if err := ctx.Err(); err != nil {
 					return renderError(owner, item.line, item.column, "context_canceled", err)
 				}
+				remaining := len(items) - index - 1
+				offset := index
+				if item.reversed {
+					offset = remaining
+				}
 				loop.object["counter"] = Integer(int64(index + 1))
 				loop.object["counter0"] = Integer(int64(index))
+				loop.object["revcounter"] = Integer(int64(remaining + 1))
+				loop.object["revcounter0"] = Integer(int64(remaining))
 				loop.object["first"] = Bool(index == 0)
-				loop.object["last"] = Bool(index == len(items)-1)
-				nested.scope.value = value
+				loop.object["last"] = Bool(remaining == 0)
+				nested.scope.value = items[offset]
 				if err := state.renderNodes(ctx, owner, item.children, nested, overrides, depth); err != nil {
 					return err
 				}

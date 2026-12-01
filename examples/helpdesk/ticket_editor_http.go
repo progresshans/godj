@@ -220,7 +220,7 @@ func (editor *TicketEditor) render(request *web.Request, page ticketEditorPage) 
 			return web.Response{}, err
 		}
 		value, err := templates.Object(map[string]templates.Value{
-			"prefix": templates.String(row.Prefix()), "number": templates.Integer(int64(row.Index() + 1)), "identity": templates.String(identity),
+			"prefix": templates.String(row.Prefix()), "identity": templates.String(identity),
 			"parent":  templates.Integer(parent),
 			"subject": templates.String(ticketEditorFieldText(row.Form(), "subject")), "reference": templates.String(ticketEditorFieldText(row.Form(), "external_reference")),
 			"closed": templates.Bool(ticketEditorChecked(row.Form(), "closed")), "deleted": templates.Bool(row.DeletionRequested()), "options": templates.List(options...), "errors": diagnostics,
