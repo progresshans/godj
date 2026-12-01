@@ -89,8 +89,8 @@ generated mutation으로 변환합니다. 현재 lower-layer ABI를 바꾸지 �
    `ArticlePatch`에 명시적으로 연결하고 Manager Create/Update를 호출합니다. Reflection, dynamic field assignment와 generic autosave는
    추가하지 않습니다.
 9. WEB-022 Django attribute/dictionary precedence probe와 WEB-027 callable observation은 GoDj closed Value 결과와 실제로
-   다릅니다. Oracle을 완화하지 않고 `DEV-0003`의 exact result/metric 차이만 reviewed `deviation`으로 고정합니다. Exported
-   WEB-027의 정적 검사는 요청 값·컨텍스트·렌더링 인수와 결과에서 함수, `any`, 빈 인터페이스와 reflection을 거절합니다. 엔진 생성 시 선언하는 필터의 경로와 정확한 타입은 아래 등록 필터 결정에서 검사합니다.
+   다릅니다. Oracle을 완화하지 않고 `DEV-0003`의 exact result/metric 차이만 reviewed `deviation`으로 고정합니다.
+   WEB-027의 정적 검사는 요청 값·컨텍스트·렌더링 인수와 결과에서 함수, `any`, 빈 인터페이스와 reflection을 거절합니다. 엔진 생성 시 선언하는 필터와 단순 태그의 콜백 타입을 검사합니다.
 
 ## 결과
 
@@ -102,7 +102,7 @@ generated mutation으로 변환합니다. 현재 lower-layer ABI를 바꾸지 �
 
 ## 의도적으로 결정하지 않은 것
 
-- Custom tag/filter registry, arbitrary Go functions, async render와 streaming
+- 사용자 정의 블록 태그, 임의 Go 함수 호출, 비동기 렌더링과 스트리밍
 - Template cache invalidation/watch/reload, filesystem override precedence와 i18n
 - Multipart/file upload, 임의 custom widget, FormSet, localization와 generic ModelForm autosave
 - Generated Form types, Serializer public API와 API validation error format
@@ -110,4 +110,4 @@ generated mutation으로 변환합니다. 현재 lower-layer ABI를 바꾸지 �
 
 ## 등록 필터의 신뢰 경계
 
-GDJ-0141에서 애플리케이션이 엔진 생성 시 선언한 Go 필터를 허용한다. 템플릿 파일에서 이름을 불러온 위치에 콜백을 고정하므로 다른 엔진·템플릿·렌더링 요청의 등록 상태에 의존하지 않는다. 콜백 경계로 나가는 반복문 값은 그 시점의 위치를 보존한다. 반환값은 닫힌 값 모델과 렌더링 예산으로 검증하고 HTML의 신뢰 여부는 반환 타입의 명시적 선택을 따른다. 사용자 정의 태그와 로더의 수명은 T1의 후속 범위다. [현행 계약](../../work/0141-template-language-and-extensions.md#애플리케이션이-등록하는-필터) · [실제 소비자](../DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용)
+GDJ-0141에서 애플리케이션이 엔진 생성 시 선언한 Go 필터를 허용한다. 템플릿 파일에서 이름을 불러온 위치에 콜백을 고정하므로 다른 엔진·템플릿·렌더링 요청의 등록 상태에 의존하지 않는다. 콜백 경계로 나가는 반복문 값은 그 시점의 위치를 보존한다. 반환값은 닫힌 값 모델과 렌더링 예산으로 검증하고 HTML의 신뢰 여부는 반환 타입의 명시적 선택을 따른다. 단순 태그도 같은 결과 검증과 오류 정책을 사용한다. 인수의 선언을 엔진 생성 시 복사하고, 호출에서 지정한 값만 불변 객체로 전달한다. 요청 값의 점 조회에는 이 선언이나 콜백을 실을 수 없다. 사용자 정의 블록 태그와 로더 선택은 T1의 후속 범위다. [현행 계약](../../work/0141-template-language-and-extensions.md#애플리케이션이-등록하는-필터) · [실제 소비자](../DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용)

@@ -166,6 +166,24 @@ type renderScope struct {
 	names  map[string]Value
 }
 
+func (c Context) assignmentScope(needed bool) Context {
+	if needed {
+		c.scope = &renderScope{parent: c.scope}
+	}
+	return c
+}
+
+func (s *renderScope) assign(name string, value Value) {
+	if s.name == "" || s.name == name {
+		s.name, s.value = name, value
+		return
+	}
+	if s.names == nil {
+		s.names = make(map[string]Value)
+	}
+	s.names[name] = value
+}
+
 func NewContext(values map[string]Value) (Context, error) {
 	clone := make(map[string]Value, len(values))
 	for name, value := range values {
@@ -189,13 +207,13 @@ func (c Context) lookup(name string) (Value, bool) {
 		if name == scope.name {
 			return scope.value, true
 		}
-		if name == "forloop" && scope.loop.kind == ValueObject {
-			return scope.loop, true
-		}
 		if scope.names != nil {
 			if value, ok := scope.names[name]; ok {
 				return value, true
 			}
+		}
+		if name == "forloop" && scope.loop.kind == ValueObject {
+			return scope.loop, true
 		}
 	}
 	value, ok := c.values[name]

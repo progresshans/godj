@@ -390,6 +390,14 @@ func verifyHelpdeskTicketSummary(t *testing.T, ctx context.Context, runtime *sys
 		if wide.Code != http.StatusOK || !strings.Contains(wide.Body.String(), "<td>2000000000000</td><td>2</td><td>00:00:00.000002</td>") {
 			t.Fatal("summary HTML lost exact metrics", wide.Code, wide.Body.String())
 		}
+		t.Run("registered_pagination_tag", func(t *testing.T) {
+			firstLink := `href="/tickets/summary/?p=1&amp;min_open=0&amp;min_open_basis_points=0"`
+			secondLink := `href="/tickets/summary/?p=2&amp;min_open=0&amp;min_open_basis_points=0"`
+			if !strings.Contains(wide.Body.String(), secondLink) || strings.Contains(wide.Body.String(), "Previous page</a>") ||
+				!strings.Contains(page.Body.String(), firstLink) || strings.Contains(page.Body.String(), "Next page</a>") {
+				t.Fatal("summary page navigation did not match the DB page bounds")
+			}
+		})
 		t.Run("registered_filter_results", func(t *testing.T) {
 			for _, group := range first.Results {
 				label := `<th scope="row">` + html.EscapeString(group.Label) + "</th>"

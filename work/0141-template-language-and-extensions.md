@@ -34,7 +34,7 @@ Django 6.1의 기본 엔진은 태그 28개와 필터 57개를 등록한다. 등
 
 | Django 라이브러리 | GoDj의 현재 공개 동작 | 후속 소유자와 검증 |
 |---|---|---|
-| `defaulttags`의 태그 25개 | `if`의 경로·부정, `for`의 단일 목록과 빈 분기, `with`의 지역 이름, `url`의 인수 없는 이름 역변환, `csrf_token`의 요청별 토큰을 렌더링한다. `load`는 등록한 라이브러리의 필터를 각 파일에 연결한다. | 나머지 19개 이름과 기존 태그의 더 넓은 문법은 T1에서 결정한다. `firstof`의 대체값, `cycle`·`ifchanged`의 렌더링별 상태부터 실제 화면에 대조한다. `now`의 시간대는 L1과, `querystring`·`csp_nonce_attr`의 요청 값은 웹 계층과 함께 다룬다. |
+| `defaulttags`의 태그 25개 | `if`의 경로·부정, `for`의 단일 목록과 빈 분기, `with`의 지역 이름, `url`의 인수 없는 이름 역변환, `csrf_token`의 요청별 토큰을 렌더링한다. `load`는 등록한 라이브러리의 태그와 필터를 각 파일에 연결한다. | 나머지 19개 이름과 기존 태그의 더 넓은 문법은 T1에서 결정한다. `firstof`의 대체값, `cycle`·`ifchanged`의 렌더링별 상태부터 실제 화면에 대조한다. `now`의 시간대는 L1과, `querystring`·`csp_nonce_attr`의 요청 값은 웹 계층과 함께 다룬다. |
 | `loader_tags`의 태그 3개 | `block`, `extends`, `include`가 컴파일한 템플릿을 연결한다. 포함 대상은 정적인 이름이며, 명명한 인수와 `only`로 값을 제한할 수 있다. | T1에서 부모 블록, 로더 선택과 캐시 수명을 검증한다. 이름 공간·순환·오류 위치와 실패 뒤 정상 엔진 보존도 같은 조합에서 검사한다. |
 | `defaultfilters`의 필터 57개 | `default`와 `default_if_none`은 리터럴과 변수 대체값을 받는다. `length`는 컨테이너·문자열 길이를, `lower`는 소문자 변환을, `join`은 목록·문자열·객체 키의 결합을 제공한다. | 나머지 52개 이름과 기존 필터의 추가 문법은 T1에서 다룬다. 날짜·시간·숫자·복수 표시의 locale 조합은 L1과 함께 검증한다. |
 
@@ -70,17 +70,23 @@ Admin은 변경된 필드 이름을 목록으로 전달한다. `join`은 목록 
 
 공개 콜백이 받는 입력·인수와 반환값은 닫힌 `templates.Value`다. 순회 중인 카운터를 보관해도 그 시점의 자식·부모 위치를 읽는다. 일반 텍스트와 신뢰한 HTML의 구분은 값이 소유한다. 인용한 템플릿 인수는 일반 텍스트다. 콜백 오류·panic·유효하지 않은 결과는 부분 HTML을 폐기하고 템플릿과 위치를 알려 준다. 반환된 오류의 원인은 `errors.Is`와 `errors.As`로 확인할 수 있고 공개 메시지는 콜백의 오류 본문을 숨긴다. [확장 API](../templates/library.go) · [범위·실패·동시 요청 검사](../templates/library_test.go)
 
-`MaxLibraryEntries`는 등록한 라이브러리와 필터 이름 수의 합을 제한한다. 각 파일이 불러오는 필터는 기존 파싱 예산을 사용한다. 렌더링 한 번에 필터가 반환하는 문자열과 객체 키의 총 바이트는 `join`의 중간 HTML과 함께 `MaxOutputBytes` 안에 있어야 한다. 반환한 컨테이너의 원소 수 합은 `MaxLoopItems`, 깊이는 `MaxContextDepth`를 따른다. 결과를 순회하는 반복문도 기존의 렌더링별 순회 한도를 적용한다. 콜백 내부의 외부 작업과 할당은 등록한 애플리케이션이 소유한다. [Helpdesk의 사용 예](../docs/DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용) · [Python·Go·DB·브라우저 검증](../docs/status/TEST_EVIDENCE.md#t1-등록-필터와-helpdesk-집계-표시)
+`MaxLibraryEntries`는 등록한 라이브러리·필터·태그와 태그의 선언 인수 수를 합산해 제한한다. 각 파일이 불러오는 필터는 기존 파싱 예산을 사용한다. 렌더링 한 번에 필터가 반환하는 문자열과 객체 키의 총 바이트는 `join`의 중간 HTML과 함께 `MaxOutputBytes` 안에 있어야 한다. 반환한 컨테이너의 원소 수 합은 `MaxLoopItems`, 깊이는 `MaxContextDepth`를 따른다. 결과를 순회하는 반복문도 기존의 렌더링별 순회 한도를 적용한다. 콜백 내부의 외부 작업과 할당은 등록한 애플리케이션이 소유한다. [Helpdesk의 사용 예](../docs/DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용) · [Python·Go·DB·브라우저 검증](../docs/status/TEST_EVIDENCE.md#t1-등록-필터와-helpdesk-집계-표시)
 
-WEB-027은 템플릿 값의 점 조회로 앱 함수를 호출할 수 없는 계약이다. 엔진 생성의 `Config.Libraries → Library.Filters → Filter.Apply`와 컴파일한 필터의 콜백 필드만 고정 함수 타입을 보관할 수 있다. 필터 선언을 값이나 요청 인수에 다시 넣거나 다른 함수를 옆 필드에 추가하면 정적 검사가 거절한다. [검사와 반례](../conformance/runners/godj/template_registry_contract_test.go) · [필수 실행 목록](../scripts/ci/relation-required.txt)
+WEB-027은 템플릿 값의 점 조회로 앱 함수를 호출할 수 없는 계약이다. 엔진 생성 시 `Library.Filters`의 `Filter.Apply`와 `Library.Tags`의 `SimpleTag.Apply`에서 고정 함수 타입을 등록한다. 컴파일된 엔진이 이 콜백을 보관한다. 필터 선언을 값이나 요청 인수에 다시 넣거나 다른 함수를 옆 필드에 추가하면 정적 검사가 거절한다. [검사와 반례](../conformance/runners/godj/template_registry_contract_test.go) · [필수 실행 목록](../scripts/ci/relation-required.txt)
 
 ## 내장 화면의 컴파일 결과와 소유권
 
 Helpdesk의 애플리케이션 인스턴스가 일반 화면과 편집기의 성공한 컴파일 결과를 각각 보관한다. 첫 페이지를 구성하기 전까지 파일을 읽지 않는다. 같은 프로필의 동시 첫 사용은 한 번 컴파일하고, 실패하면 다음 구성에서 다시 읽는다. 요청 값과 CSRF·URL 기능은 렌더링마다 전달한다. 다른 앱이나 프로필이 요청 상태를 공유하지 않는다. 실제 서버의 여덟 페이지 조립과 SQLite·PostgreSQL·Chromium에서 이를 확인했다. [개발자 사용 경로](../docs/DEVELOPER_EXPERIENCE.md#helpdesk-화면의-템플릿-수명) · [커밋과 실측 범위](../docs/status/TEST_EVIDENCE.md#t1-helpdesk-화면의-템플릿-수명)
 
+## 애플리케이션이 등록하는 단순 태그
+
+`Library.Tags`는 위치·키워드 전용·선택 인수를 선언한다. 일반 호출은 반환값을 출력하고, `as`는 현재 범위에 값을 저장한다. `if`는 호출자의 범위를 공유한다. 반복문의 대입은 그 반복 안에서 다음 행까지 보이고, 빈 분기·블록·부분 템플릿·`with`의 대입은 바깥으로 나오지 않는다. 같은 이름의 태그와 필터를 선택해서 불러오면 둘 다 연결된다. 콜백 인수의 객체는 명시한 값만 담고 보관된 반복문 위치도 호출 시점을 유지한다. `url`과 `csrf_token`은 요청 권한을 사용하는 예약 이름이다. [실제 페이지 링크](../docs/DEVELOPER_EXPERIENCE.md#go-태그로-페이지-링크-만들기) · [Django의 관측 입력·출력](../templates/testdata/simple-tags-django61.json)
+
+인용한 HTML 인수는 GoDj에서 일반 문자열이며 직접 출력한 null은 비어 있다. GoDj는 선언된 필수 인수 누락과 위치·키워드의 중복을 컴파일 때 거절한다. 정적 부분 템플릿도 시작 때 컴파일해서 로드되지 않은 태그를 그 파일에서 진단한다. Django 6.1의 해당 사례는 렌더링 때 실패한다. [실행 대조](../templates/tag_test.go)
+
 ## 남은 범위
 
-태그와 필터마다 지원할 문법·값·오류와 실제 소비자를 정리한다. Go에서 등록할 사용자 정의 태그의 인수·노드·출력 계약을 이어서 검증한다. 로더와 캐시의 소유권, 소스 변경과 실패, 오류 위치, 순환·취소·큰 입력·동시 렌더링을 공개 사용 경로로 검증한다. 지역화된 표현은 [L1](../docs/EXECUTION_PLAN.md#모델-성장과-사용자-표현)에서 이어간다. 현재 T1의 Hosted 검증과 이 후속 범위가 남아 있다.
+태그와 필터마다 지원할 문법·값·오류와 실제 소비자를 정리한다. 다음 단순 표현 후보는 대체값을 선택하는 `firstof`다. 사용자 정의 블록 태그의 본문과 요청 기능 전달은 별도로 정한다. 로더와 캐시의 소유권, 소스 변경과 실패, 오류 위치, 순환·취소·큰 입력·동시 렌더링을 공개 사용 경로로 검증한다. 지역화된 표현은 [L1](../docs/EXECUTION_PLAN.md#모델-성장과-사용자-표현)에서 이어간다. 현재 T1의 Hosted 검증과 이 후속 범위가 남아 있다.
 
 main `5ab844f4`에서 템플릿 반복 순서와 부모 반복문 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-반복-순번과-중첩-범위의-main-통합)
 

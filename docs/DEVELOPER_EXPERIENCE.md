@@ -531,6 +531,18 @@ Helpdesk는 집계한 우선순위와 미결 비율을 정수로 전달한다. �
 
 애플리케이션 필터는 이름, 인수 규칙, `func(context.Context, templates.Value, ...templates.Value) (templates.Value, error)`를 선언한다. 기본값은 추가 인수 0개다. `FilterOptionalArgument`와 `FilterRequiredArgument`는 리터럴이나 현재 범위의 변수를 하나 받는다. 콜백이 반환한 `String`은 이스케이프된다. 신뢰한 Go 코드가 만든 HTML에는 `TrustedHTML`을 명시한다. 같은 엔진이 여러 요청에서 콜백을 호출하므로 콜백은 동시 사용과 작업 취소를 처리해야 한다. [공개 API](../templates/library.go) · [이름 범위와 자원 한도](../work/0141-template-language-and-extensions.md#애플리케이션이-등록하는-필터)
 
+### Go 태그로 페이지 링크 만들기
+
+Helpdesk 집계 핸들러는 현재 쿼리 결과로 이전·다음 페이지의 존재 여부를 판단한다. 템플릿은 앱이 등록한 태그에 페이지 번호와 두 필터 값을 넘겨 링크를 만든다. 없는 페이지는 `Null`을 받아 링크를 생략한다.
+
+```django
+{% load ticket_summary_url from helpdesk.tickets %}
+{% ticket_summary_url next_page min_open=min_open min_open_basis_points=min_open_basis_points as next %}
+{% if next %}<a href="{{ next }}">Next page</a>{% endif %}
+```
+
+엔진을 생성할 때 `templates.Library.Tags`에 `SimpleTag`의 이름, 순서가 있는 `TagParameter` 목록과 함수를 등록한다. 함수는 `args.Member("page")`처럼 명명한 값만 읽는다. 선택 인수의 기본값은 함수가 제공하며, 생략된 인수는 멤버가 없다. `as`로 저장하면 나중에 읽을 때 텍스트를 HTML 이스케이프한다. 요청별 URL 역변환과 CSRF는 기존 요청 권한을 사용한다. [실제 등록과 링크 생성](../examples/helpdesk/template_filters.go) · [공개 타입](../templates/tag.go)
+
 ### Helpdesk 화면의 템플릿 수명
 
 같은 Helpdesk 애플리케이션에서 집계·미리보기 등 일곱 페이지는 처음 화면을 구성할 때 컴파일한 내장 템플릿을 공유한다. 티켓 편집기는 최대 응답 8 MiB와 반복 20,000회를 적용하는 별도 엔진을 쓴다. API만 구성하면 이 템플릿을 읽지 않는다.

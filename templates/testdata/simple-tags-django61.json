@@ -1,0 +1,315 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "inputs": {
+    "text": "A&B",
+    "trusted": "<i>Staff</i>",
+    "marker": "outer",
+    "nil": null,
+    "rows": [
+      "a",
+      "b"
+    ],
+    "empty": [],
+    "params": {
+      "prefix": "+"
+    },
+    "number": 7
+  },
+  "sources": {
+    "django.template.base": "291d64aa8f37cebc6a64ca97c142ca931e9e44590cfec8a906b26a1dd7cf6821",
+    "django.template.defaulttags": "f29135015f1d2dd58accd916729d7990c2e759063fa55559fabb821b2f4ec20d",
+    "django.template.library": "b56faec877ee0017a1dbd2f88154317a3a10acc6275093b181c323d72cbee96d",
+    "django.template.loader_tags": "03e4dc32358716f8f97c21a4960f45b3c171a6e84a4ff2cbee95ec39f0765335"
+  },
+  "cases": {
+    "no_arguments": {
+      "files": {
+        "page": "{% load display.tags %}{% argument_kind %}"
+      },
+      "output": "omitted"
+    },
+    "positional": {
+      "files": {
+        "page": "{% load display.tags %}{% label text '?' %}"
+      },
+      "output": "A&amp;B?"
+    },
+    "keyword_reordered": {
+      "files": {
+        "page": "{% load display.tags %}{% label prefix=params.prefix suffix='?' value=text %}"
+      },
+      "output": "+A&amp;B?"
+    },
+    "positional_and_keyword": {
+      "files": {
+        "page": "{% load display.tags %}{% label text prefix='field = ' %}"
+      },
+      "output": "field = A&amp;B!"
+    },
+    "required_keyword": {
+      "files": {
+        "page": "{% load display.tags %}{% required_keyword text suffix='!' %}"
+      },
+      "output": "A&amp;B!"
+    },
+    "quoted_equals": {
+      "files": {
+        "page": "{% load display.tags %}{% label 'a=b' ' x y' %}"
+      },
+      "output": "a=b x y"
+    },
+    "filter_argument": {
+      "files": {
+        "page": "{% load display.tags %}{% label absent|default:'a=b' suffix=text|lower %}"
+      },
+      "output": "a=ba&amp;b"
+    },
+    "unknown_variable": {
+      "files": {
+        "page": "{% load display.tags %}{% argument_kind missing %}"
+      },
+      "output": "empty"
+    },
+    "explicit_null": {
+      "files": {
+        "page": "{% load display.tags %}{% argument_kind nil %}"
+      },
+      "output": "null"
+    },
+    "missing_filter_argument": {
+      "files": {
+        "page": "{% load display.tags %}prefix{% label text|default:absent %}"
+      },
+      "phase": "render",
+      "error": "VariableDoesNotExist"
+    },
+    "ordinary_text": {
+      "files": {
+        "page": "{% load display.tags %}{% echo_value text %}"
+      },
+      "output": "A&amp;B"
+    },
+    "literal_markup": {
+      "files": {
+        "page": "{% load display.tags %}{% echo_value '<b>literal</b>' %}"
+      },
+      "output": "<b>literal</b>"
+    },
+    "trusted_input": {
+      "files": {
+        "page": "{% load display.tags %}{% echo_value trusted %}"
+      },
+      "output": "<i>Staff</i>"
+    },
+    "trusted_result": {
+      "files": {
+        "page": "{% load display.tags %}{% badge text %}"
+      },
+      "output": "<b>A&amp;B</b>"
+    },
+    "assigned_trust": {
+      "files": {
+        "page": "{% load display.tags %}{% badge text as saved %}{{ saved }}"
+      },
+      "output": "<b>A&amp;B</b>"
+    },
+    "direct_null": {
+      "files": {
+        "page": "{% load display.tags %}{% nothing %}"
+      },
+      "output": "None"
+    },
+    "assigned_null": {
+      "files": {
+        "page": "{% load display.tags %}{% nothing as result %}{% if result %}yes{% else %}no{% endif %}"
+      },
+      "output": "no"
+    },
+    "assigned_list": {
+      "files": {
+        "page": "{% load display.tags %}{% entries as things %}{% for item in things %}{{ item }};{% endfor %}"
+      },
+      "output": "one;two;"
+    },
+    "direct_integer": {
+      "files": {
+        "page": "{% load display.tags %}{% echo_value number %}"
+      },
+      "output": "7"
+    },
+    "assigned_value": {
+      "files": {
+        "page": "{% load display.tags %}{% echo_value text as marker %}{{ marker }}"
+      },
+      "output": "A&amp;B"
+    },
+    "scope_if": {
+      "files": {
+        "page": "{% load display.tags %}{% if rows %}{% echo_value text as marker %}{% endif %}{{ marker }}"
+      },
+      "output": "A&amp;B"
+    },
+    "scope_if_untaken": {
+      "files": {
+        "page": "{% load display.tags %}{% if nil %}{% echo_value text as marker %}{% endif %}{{ marker }}"
+      },
+      "output": "outer"
+    },
+    "scope_with": {
+      "files": {
+        "page": "{% load display.tags %}{% with marker='inside' %}{% echo_value text as marker %}{{ marker }}{% endwith %}:{{ marker }}"
+      },
+      "output": "A&amp;B:outer"
+    },
+    "scope_loop": {
+      "files": {
+        "page": "{% load display.tags %}{% for x in rows %}{{ marker }}:{% echo_value x as marker %}{{ marker }};{% endfor %}{{ marker }}"
+      },
+      "output": "outer:a;a:b;outer"
+    },
+    "scope_loop_item": {
+      "files": {
+        "page": "{% load display.tags %}{% for x in rows %}{% label x as x %}{{ x }};{% endfor %}{{ x }}"
+      },
+      "output": "a!;b!;"
+    },
+    "scope_empty": {
+      "files": {
+        "page": "{% load display.tags %}{% for x in empty %}bad{% empty %}{% echo_value text as marker %}{{ marker }}{% endfor %}:{{ marker }}"
+      },
+      "output": "A&amp;B:outer"
+    },
+    "select_both_names": {
+      "files": {
+        "page": "{% load shared from display.tags %}{% shared text %}:{{ text|shared }}"
+      },
+      "output": "tag A&amp;B:filter A&amp;B"
+    },
+    "lexical_override": {
+      "files": {
+        "page": "{% load display.tags %}{% shared 'a' %}{% load alternatives %}{% shared 'b' %}:{{ text|shared }}"
+      },
+      "output": "tag aother b:filter A&amp;B"
+    },
+    "required_missing": {
+      "files": {
+        "page": "{% load display.tags %}{% label suffix='?' %}"
+      },
+      "phase": "render",
+      "error": "TypeError"
+    },
+    "keyword_only_positional": {
+      "files": {
+        "page": "{% load display.tags %}{% required_keyword text '!' %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "missing_keyword_only": {
+      "files": {
+        "page": "{% load display.tags %}{% required_keyword text %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "positional_after_keyword": {
+      "files": {
+        "page": "{% load display.tags %}{% label suffix='?' text %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "duplicate_keyword": {
+      "files": {
+        "page": "{% load display.tags %}{% label text suffix='?' suffix='.' %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "duplicate_position": {
+      "files": {
+        "page": "{% load display.tags %}{% label text value='other' %}"
+      },
+      "phase": "render",
+      "error": "TypeError"
+    },
+    "unknown_keyword": {
+      "files": {
+        "page": "{% load display.tags %}{% label text unknown=number %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "too_many": {
+      "files": {
+        "page": "{% load display.tags %}{% label text 'a' 'b' %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "unloaded": {
+      "files": {
+        "page": "{% load shared from display.tags %}{% label text %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "failure": {
+      "files": {
+        "page": "{% load display.tags %}before{% failure %}after"
+      },
+      "phase": "render",
+      "error": "ValueError"
+    },
+    "assigned_failure": {
+      "files": {
+        "page": "{% load display.tags %}before{% failure as value %}after"
+      },
+      "phase": "render",
+      "error": "ValueError"
+    },
+    "before_load": {
+      "files": {
+        "page": "{% label text %}{% load display.tags %}"
+      },
+      "phase": "parse",
+      "error": "TemplateSyntaxError"
+    },
+    "own_include": {
+      "files": {
+        "page": "{% load display.tags %}{% echo_value text as marker %}{% include 'part' %}:{{ marker }}",
+        "part": "{% load display.tags %}{% echo_value 'part' as marker %}{{ marker }}"
+      },
+      "output": "part:A&amp;B"
+    },
+    "include_only": {
+      "files": {
+        "page": "{% include 'part' with marker=text only %}:{{ marker }}",
+        "part": "{% load display.tags %}{{ marker }}{% label marker as marker %}:{{ marker }}"
+      },
+      "output": "A&amp;B:A&amp;B!:outer"
+    },
+    "unloaded_include": {
+      "files": {
+        "page": "{% load display.tags %}{% include 'part' %}",
+        "part": "{% label text %}"
+      },
+      "phase": "render",
+      "error": "TemplateSyntaxError"
+    },
+    "block_scope": {
+      "files": {
+        "page": "{% load display.tags %}{% block body %}{% label text as marker %}{{ marker }}{% endblock %}:{{ marker }}"
+      },
+      "output": "A&amp;B!:outer"
+    },
+    "inherited_block": {
+      "files": {
+        "page": "{% extends 'base' %}{% load display.tags %}{% block body %}{% label marker as marker %}{{ marker }}{% endblock %}",
+        "base": "{% load display.tags %}{% echo_value 'base' as marker %}{% block body %}none{% endblock %}:{{ marker }}"
+      },
+      "output": "base!:base"
+    }
+  }
+}

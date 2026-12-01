@@ -80,19 +80,16 @@ func (summary *TicketSummary) get(request *web.Request, actor auth.Principal) (w
 		}
 		rows = append(rows, value)
 	}
-	previous, next := "", ""
-	link := func(number int) string {
-		return TicketSummaryPath + "?p=" + strconv.Itoa(number) + "&min_open=" + strconv.FormatInt(input.minimumOpen, 10) + "&min_open_basis_points=" + strconv.FormatInt(input.minimumOpenBasisPoints, 10)
-	}
+	var previous, next templates.Value
 	if input.page > 1 {
-		previous = link(input.page - 1)
+		previous = templates.Integer(int64(input.page - 1))
 	}
 	if input.page < ticketSummaryMaximumPage && int64(input.page*ticketSummaryPageSize) < page.groups.Total {
-		next = link(input.page + 1)
+		next = templates.Integer(int64(input.page + 1))
 	}
 	values, err := templates.NewContext(map[string]templates.Value{
 		"category": templates.String(ticketEditorDisplay(page.category.Name)), "rows": templates.List(rows...), "total_groups": templates.Integer(page.groups.Total),
-		"page": templates.Integer(int64(input.page)), "min_open": templates.Integer(input.minimumOpen), "previous": templates.String(previous), "next": templates.String(next),
+		"page": templates.Integer(int64(input.page)), "min_open": templates.Integer(input.minimumOpen), "previous_page": previous, "next_page": next,
 		"min_open_basis_points": templates.Integer(input.minimumOpenBasisPoints),
 	})
 	if err != nil {

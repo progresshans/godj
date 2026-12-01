@@ -17,7 +17,7 @@ type Limits struct {
 	MaxLoopItems      int
 	MaxContextDepth   int
 	MaxOutputBytes    int
-	MaxLibraryEntries int // Total registered library and filter names.
+	MaxLibraryEntries int // Total libraries, filters, simple tags and tag parameters.
 }
 
 func DefaultLimits() Limits {
