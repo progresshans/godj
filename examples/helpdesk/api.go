@@ -13,6 +13,7 @@ import (
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/openapi"
 	"github.com/progresshans/godj/api/output"
+	"github.com/progresshans/godj/api/viewset"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/db"
 	"github.com/progresshans/godj/serializers"
@@ -187,10 +188,6 @@ func (a *Application) API(config APIConfig) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
-	labelOperations, labelSchemas, err := a.labelOperations(protect)
-	if err != nil {
-		return nil, err
-	}
 	linkOperations, linkSchemas, err := a.ticketLabelOperations(protect)
 	if err != nil {
 		return nil, err
@@ -205,7 +202,6 @@ func (a *Application) API(config APIConfig) (*API, error) {
 		return nil, err
 	}
 	operations := append([]openapi.Operation{list, detail, update, patch}, reportOperations...)
-	operations = append(operations, labelOperations...)
 	operations = append(operations, linkOperations...)
 	operations = append(operations, remove)
 	bulk, err := a.bulkTicketEndpoint(authentication, config.AppendAudit, ticketBody)
@@ -246,33 +242,26 @@ func (a *Application) API(config APIConfig) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
-	labelUsage, err := a.labelUsageEndpoint(authentication)
+	labelInput := endpoint.JSONBody("LabelCreate", a.labelInput, serializers.ModeFull, "One JSON object; unknown/duplicate members, null name and trailing data are rejected.")
+	labels, err := viewset.Model(models.LabelObjects, viewset.Config{Namespace: "helpdesk", Prefix: "/api/labels/"},
+		a.labelListAction(), a.labelCreateAction(labelInput), a.labelDetailAction(),
+		a.labelUsageAction(), a.labelEnsureAction(labelInput, config.AppendAudit),
+		a.labelUpdateAction(serializers.ModeFull), a.labelUpdateAction(serializers.ModePartial), a.labelDeleteAction(),
+	)
 	if err != nil {
 		return nil, err
 	}
-	labelEnsure, err := a.labelEnsureEndpoint(authentication, config.AppendAudit)
+	router, err := viewset.New(authentication, labels)
 	if err != nil {
 		return nil, err
 	}
-	labelUpdate, err := a.labelUpdateEndpoint(authentication, serializers.ModeFull)
-	if err != nil {
-		return nil, err
-	}
-	labelPatch, err := a.labelUpdateEndpoint(authentication, serializers.ModePartial)
-	if err != nil {
-		return nil, err
-	}
-	labelDelete, err := a.labelDeleteEndpoint(authentication)
-	if err != nil {
-		return nil, err
-	}
-	typedOperations, typedSchemas, err := endpoint.Collect([]endpoint.Endpoint{create, bulk, summary, reportStatus, labelUsage, costPreview, deadlinePreview, deadlineCalendar, servicePreview, labelEnsure, labelUpdate, labelPatch, labelDelete}, a.responses.ticket.Declaration(), a.responses.detail.Declaration())
+	endpoints := append([]endpoint.Endpoint{create, bulk, summary, reportStatus, costPreview, deadlinePreview, deadlineCalendar, servicePreview}, router.Endpoints()...)
+	typedOperations, typedSchemas, err := endpoint.Collect(endpoints, a.responses.ticket.Declaration(), a.responses.detail.Declaration())
 	if err != nil {
 		return nil, err
 	}
 	operations = append(operations, typedOperations...)
-	schemas := append(reportSchemas, labelSchemas...)
-	schemas = append(schemas, linkSchemas...)
+	schemas := append(reportSchemas, linkSchemas...)
 	schemas = append(schemas, bulkUpdateSchema, prioritySchema)
 	schemas = append(schemas, typedSchemas...)
 	return &API{

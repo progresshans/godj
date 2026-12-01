@@ -394,6 +394,9 @@ func (s *GoDjAPIError) SetErrors(val []GoDjAPIErrorErrorsItem) {
 	s.Errors = val
 }
 
+func (*GoDjAPIError) godjConformanceArticleDetailRes() {}
+func (*GoDjAPIError) godjConformanceArticleListRes()   {}
+
 type GoDjAPIErrorErrorsItem struct {
 	Field  string                             `json:"field"`
 	Code   string                             `json:"code"`
@@ -480,8 +483,6 @@ func (s *GoDjAPIErrorHeaders) SetXGodjCsrftoken(val OptString) {
 func (s *GoDjAPIErrorHeaders) SetResponse(val GoDjAPIError) {
 	s.Response = val
 }
-
-func (*GoDjAPIErrorHeaders) godjConformanceArticleDetailRes() {}
 
 type GodjConformanceArticleBulkCreateBadRequest GoDjAPIError
 
@@ -597,12 +598,24 @@ type GodjConformanceArticleDeleteNotFound GoDjAPIError
 
 func (*GodjConformanceArticleDeleteNotFound) godjConformanceArticleDeleteRes() {}
 
-type GodjConformanceArticleDetailForbidden GoDjAPIError
+type GodjConformanceArticleDetailForbidden GoDjAPIErrorHeaders
 
 func (*GodjConformanceArticleDetailForbidden) godjConformanceArticleDetailRes() {}
 
 // GodjConformanceArticleDetailHeadForbidden is response for GodjConformanceArticleDetailHead operation.
-type GodjConformanceArticleDetailHeadForbidden struct{}
+type GodjConformanceArticleDetailHeadForbidden struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceArticleDetailHeadForbidden) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceArticleDetailHeadForbidden) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
 
 func (*GodjConformanceArticleDetailHeadForbidden) godjConformanceArticleDetailHeadRes() {}
 
@@ -666,9 +679,9 @@ func (s GodjConformanceArticleDetailInternalServerError) Read(p []byte) (n int, 
 
 func (*GodjConformanceArticleDetailInternalServerError) godjConformanceArticleDetailRes() {}
 
-type GodjConformanceArticleDetailNotAcceptable GoDjAPIError
+type GodjConformanceArticleDetailNotFound GoDjAPIErrorHeaders
 
-func (*GodjConformanceArticleDetailNotAcceptable) godjConformanceArticleDetailRes() {}
+func (*GodjConformanceArticleDetailNotFound) godjConformanceArticleDetailRes() {}
 
 // GodjConformanceArticleDetailOKHeaders wraps Article with response headers.
 type GodjConformanceArticleDetailOKHeaders struct {
@@ -849,7 +862,7 @@ type GodjConformanceArticleListBadRequest GoDjAPIErrorHeaders
 
 func (*GodjConformanceArticleListBadRequest) godjConformanceArticleListRes() {}
 
-type GodjConformanceArticleListForbidden GoDjAPIError
+type GodjConformanceArticleListForbidden GoDjAPIErrorHeaders
 
 func (*GodjConformanceArticleListForbidden) godjConformanceArticleListRes() {}
 
@@ -871,7 +884,19 @@ func (s *GodjConformanceArticleListHeadBadRequest) SetXGodjCsrftoken(val OptStri
 func (*GodjConformanceArticleListHeadBadRequest) godjConformanceArticleListHeadRes() {}
 
 // GodjConformanceArticleListHeadForbidden is response for GodjConformanceArticleListHead operation.
-type GodjConformanceArticleListHeadForbidden struct{}
+type GodjConformanceArticleListHeadForbidden struct {
+	XGodjCsrftoken OptString
+}
+
+// GetXGodjCsrftoken returns the value of XGodjCsrftoken.
+func (s *GodjConformanceArticleListHeadForbidden) GetXGodjCsrftoken() OptString {
+	return s.XGodjCsrftoken
+}
+
+// SetXGodjCsrftoken sets the value of XGodjCsrftoken.
+func (s *GodjConformanceArticleListHeadForbidden) SetXGodjCsrftoken(val OptString) {
+	s.XGodjCsrftoken = val
+}
 
 func (*GodjConformanceArticleListHeadForbidden) godjConformanceArticleListHeadRes() {}
 
@@ -1016,10 +1041,6 @@ func (s GodjConformanceArticleListInternalServerError) Read(p []byte) (n int, er
 }
 
 func (*GodjConformanceArticleListInternalServerError) godjConformanceArticleListRes() {}
-
-type GodjConformanceArticleListNotAcceptable GoDjAPIError
-
-func (*GodjConformanceArticleListNotAcceptable) godjConformanceArticleListRes() {}
 
 type GodjConformanceArticleListNotFound GoDjAPIErrorHeaders
 

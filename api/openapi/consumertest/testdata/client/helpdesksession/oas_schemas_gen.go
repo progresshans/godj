@@ -4944,8 +4944,6 @@ func (s *GoDjAPIError) SetErrors(val []GoDjAPIErrorErrorsItem) {
 	s.Errors = val
 }
 
-func (*GoDjAPIError) helpdeskLabelDetailRes()         {}
-func (*GoDjAPIError) helpdeskLabelListRes()           {}
 func (*GoDjAPIError) helpdeskServiceReportDetailRes() {}
 func (*GoDjAPIError) helpdeskServiceReportListRes()   {}
 func (*GoDjAPIError) helpdeskTicketDetailRes()        {}
@@ -5041,8 +5039,6 @@ func (s *GoDjAPIErrorHeaders) SetResponse(val GoDjAPIError) {
 	s.Response = val
 }
 
-func (*GoDjAPIErrorHeaders) helpdeskLabelDetailRes()         {}
-func (*GoDjAPIErrorHeaders) helpdeskLabelListRes()           {}
 func (*GoDjAPIErrorHeaders) helpdeskServiceReportDetailRes() {}
 func (*GoDjAPIErrorHeaders) helpdeskServiceReportListRes()   {}
 func (*GoDjAPIErrorHeaders) helpdeskTicketDetailRes()        {}
@@ -9479,6 +9475,10 @@ type HelpdeskLabelDeleteNotFound GoDjAPIError
 
 func (*HelpdeskLabelDeleteNotFound) helpdeskLabelDeleteRes() {}
 
+type HelpdeskLabelDetailForbidden GoDjAPIErrorHeaders
+
+func (*HelpdeskLabelDetailForbidden) helpdeskLabelDetailRes() {}
+
 type HelpdeskLabelDetailInternalServerError struct {
 	Data io.Reader
 }
@@ -9494,6 +9494,10 @@ func (s HelpdeskLabelDetailInternalServerError) Read(p []byte) (n int, err error
 }
 
 func (*HelpdeskLabelDetailInternalServerError) helpdeskLabelDetailRes() {}
+
+type HelpdeskLabelDetailNotFound GoDjAPIErrorHeaders
+
+func (*HelpdeskLabelDetailNotFound) helpdeskLabelDetailRes() {}
 
 type HelpdeskLabelEnsureBadRequest GoDjAPIError
 
@@ -9538,6 +9542,14 @@ func (*HelpdeskLabelEnsureRequestEntityTooLarge) helpdeskLabelEnsureRes() {}
 type HelpdeskLabelEnsureUnsupportedMediaType GoDjAPIError
 
 func (*HelpdeskLabelEnsureUnsupportedMediaType) helpdeskLabelEnsureRes() {}
+
+type HelpdeskLabelListBadRequest GoDjAPIErrorHeaders
+
+func (*HelpdeskLabelListBadRequest) helpdeskLabelListRes() {}
+
+type HelpdeskLabelListForbidden GoDjAPIErrorHeaders
+
+func (*HelpdeskLabelListForbidden) helpdeskLabelListRes() {}
 
 type HelpdeskLabelListInternalServerError struct {
 	Data io.Reader

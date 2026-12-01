@@ -8,13 +8,14 @@ import (
 	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/api/endpoint"
 	"github.com/progresshans/godj/api/output"
+	"github.com/progresshans/godj/api/viewset"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/examples/article/articleapp"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 )
 
-func (a *Application) deleteEndpoint(authentication api.Authentication) (endpoint.Endpoint, error) {
+func (a *Application) deleteAction() viewset.Binding {
 	empty := output.NoContent()
 	id := endpoint.Resolve(endpoint.PathInt64("id"), func(_ *web.Request, _ auth.Principal, id int64) (int64, error) {
 		if id <= 0 {
@@ -22,8 +23,8 @@ func (a *Application) deleteEndpoint(authentication api.Authentication) (endpoin
 		}
 		return id, nil
 	})
-	return endpoint.New(authentication, endpoint.Config[int64, struct{}]{
-		Route: web.Route{Name: Namespace + ":article-delete", Method: http.MethodDelete, Path: DetailPath}, Summary: "Delete an Article",
+	return viewset.Bind(viewset.Destroy, endpoint.Config[int64, struct{}]{
+		Summary:   "Delete an Article",
 		Admission: endpoint.All(articleapp.ArticleDeletePermission), Input: id, Output: empty,
 		Success: []endpoint.Status{{Code: 204, Description: "The Article was deleted. The response has no body or Content-Type."}},
 		Errors: []endpoint.Status{

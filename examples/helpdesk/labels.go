@@ -18,23 +18,22 @@ import (
 	"github.com/progresshans/godj/serializers"
 )
 
-func (a *Application) initLabels() error {
+func (a *Application) initLabels() (serializers.ModelEncoder[models.Label], error) {
 	descriptor := models.LabelDescriptor{}
 	metadata := descriptor.Metadata()
 	inputSpec, err := serializers.FromModel(metadata, serializers.ModelField{Name: "name"})
 	if err != nil {
-		return err
+		return serializers.ModelEncoder[models.Label]{}, err
 	}
 	a.labelInput, err = prepareLabelAPIInput(a.resources.label, inputSpec)
 	if err != nil {
-		return err
+		return serializers.ModelEncoder[models.Label]{}, err
 	}
-	a.labelOutput, err = serializers.FromModel(metadata, serializers.ModelField{Name: "id"}, serializers.ModelField{Name: "name"}, serializers.ModelField{Name: "category", ReadOnly: true})
+	response, err := serializers.FromModel(metadata, serializers.ModelField{Name: "id"}, serializers.ModelField{Name: "name"}, serializers.ModelField{Name: "category", ReadOnly: true})
 	if err != nil {
-		return err
+		return serializers.ModelEncoder[models.Label]{}, err
 	}
-	a.labelEncoder, err = serializers.NewModelEncoder(a.labelOutput, metadata, descriptor.WriteFieldValue)
-	return err
+	return serializers.NewModelEncoder(response, metadata, descriptor.WriteFieldValue)
 }
 
 func (a *Application) registerLabels(builder *admin.Builder) error {
@@ -75,8 +74,8 @@ func (a *Application) registerLabels(builder *admin.Builder) error {
 			if err != nil {
 				return admin.MutationResult{}, err
 			}
-			value, err := a.createLabel(ctx, actor, input)
-			return admin.MutationResult{ID: value.ID}, err
+			result, err := a.createLabel(ctx, actor, input)
+			return admin.MutationResult{ID: result.value.ID}, err
 		},
 		Update: func(ctx context.Context, actor auth.Principal, mutation admin.Mutation, bound formmodel.BoundForm, _ admin.InlineSubmission) (admin.MutationResult, []string, error) {
 			input, err := formmodel.PrepareInput(models.LabelObjects, bound)
@@ -112,8 +111,8 @@ func (a *Application) label(ctx context.Context, backend db.Queryer, id int64) (
 	return a.resources.label.Get(ctx, backend, id)
 }
 
-func (a *Application) createLabel(ctx context.Context, actor auth.Principal, input orm.ModelInput[models.Label]) (models.Label, error) {
-	return writeApplication(ctx, a, actor, requireAccess(AddLabel), func(work context.Context, session db.Session, actor auth.Principal) (models.Label, error) {
+func (a *Application) createLabel(ctx context.Context, actor auth.Principal, input orm.ModelInput[models.Label]) (savedLabel, error) {
+	return writeApplication(ctx, a, actor, requireAccess(AddLabel), func(work context.Context, session db.Session, actor auth.Principal) (savedLabel, error) {
 		mutation, err := a.resources.label.CreateInSession(work, session, input, crud.SaveOptions[models.Label]{
 			ServerValues: map[string]query.Value{"category": query.Integer(a.categoryID)},
 			Before: func(ctx context.Context, session db.Session, _, _ *models.Label) error {
@@ -128,61 +127,54 @@ func (a *Application) createLabel(ctx context.Context, actor auth.Principal, inp
 			},
 		})
 		if err != nil {
-			return models.Label{}, resourceError(err)
+			return savedLabel{}, resourceError(err)
 		}
-		return a.publishableLabel(work, session, mutation.Value.ID)
+		created, err := a.reloadLabel(work, session, mutation.Value.ID)
+		if err != nil {
+			return savedLabel{}, err
+		}
+		return a.prepareSavedLabel(work, http.StatusCreated, created, nil)
 	})
 }
 
-type updatedLabel struct {
+type savedLabel struct {
 	value    models.Label
 	changed  []string
 	response output.Prepared[models.Label]
 }
 
-func (a *Application) updateLabel(ctx context.Context, actor auth.Principal, id int64, input orm.ModelInput[models.Label]) (updatedLabel, error) {
-	return writeApplication(ctx, a, actor, requireAccess(ChangeLabel), func(work context.Context, session db.Session, actor auth.Principal) (updatedLabel, error) {
+func (a *Application) prepareSavedLabel(ctx context.Context, status int, value models.Label, changed []string) (savedLabel, error) {
+	response, err := a.responses.label.Prepare(ctx, status, value)
+	if err != nil {
+		return savedLabel{}, err
+	}
+	return savedLabel{value: value, changed: changed, response: response}, nil
+}
+
+func (a *Application) updateLabel(ctx context.Context, actor auth.Principal, id int64, input orm.ModelInput[models.Label]) (savedLabel, error) {
+	return writeApplication(ctx, a, actor, requireAccess(ChangeLabel), func(work context.Context, session db.Session, actor auth.Principal) (savedLabel, error) {
 		mutation, err := a.resources.label.UpdateInSession(work, session, id, input, crud.SaveOptions[models.Label]{})
 		if err != nil {
-			return updatedLabel{}, resourceError(err)
+			return savedLabel{}, resourceError(err)
 		}
 		updated, changed := mutation.Value, mutation.ChangedFields
 		if len(changed) != 0 {
-			var found bool
-			updated, found, err = a.label(work, session, updated.ID)
+			updated, err = a.reloadLabel(work, session, updated.ID)
 			if err != nil {
-				return updatedLabel{}, err
-			}
-			if !found {
-				return updatedLabel{}, admin.ErrObjectNotFound
+				return savedLabel{}, err
 			}
 		}
-		response, err := a.responses.label.Prepare(work, http.StatusOK, updated)
-		if err != nil {
-			return updatedLabel{}, err
-		}
-		return updatedLabel{value: updated, changed: changed, response: response}, nil
+		return a.prepareSavedLabel(work, http.StatusOK, updated, changed)
 	})
 }
 
-func (a *Application) publishableLabel(ctx context.Context, backend db.Queryer, id int64) (models.Label, error) {
+func (a *Application) reloadLabel(ctx context.Context, backend db.Queryer, id int64) (models.Label, error) {
 	value, found, err := a.label(ctx, backend, id)
 	if err != nil {
 		return models.Label{}, err
 	}
 	if !found {
 		return models.Label{}, admin.ErrObjectNotFound
-	}
-	encoded, err := a.labelEncoder.Encode(value)
-	if err != nil {
-		return models.Label{}, err
-	}
-	list, err := serializers.NewList(encoded)
-	if err != nil {
-		return models.Label{}, err
-	}
-	if _, err := serializers.Encode(list, serializers.Limits{}); err != nil {
-		return models.Label{}, err
 	}
 	return value, nil
 }

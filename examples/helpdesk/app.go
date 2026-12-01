@@ -81,8 +81,6 @@ type Application struct {
 	reportOutput    serializers.Spec
 	reportEncoder   serializers.ModelEncoder[models.ServiceReport]
 	labelInput      input.Body[orm.ModelInput[models.Label]]
-	labelOutput     serializers.Spec
-	labelEncoder    serializers.ModelEncoder[models.Label]
 	linkInput       serializers.Spec
 	linkOutput      serializers.Spec
 	linkEncoder     serializers.ModelEncoder[models.TicketLabel]
@@ -124,7 +122,8 @@ func New(backend Backend, categoryID int64) (*Application, error) {
 	if err = a.initReports(); err != nil {
 		return nil, err
 	}
-	if err = a.initLabels(); err != nil {
+	labelEncoder, err := a.initLabels()
+	if err != nil {
 		return nil, err
 	}
 	if err = a.initTicketLabels(); err != nil {
@@ -154,7 +153,7 @@ func New(backend Backend, categoryID int64) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.responses, err = prepareAPIOutputs(a.encoder, a.labelEncoder)
+	a.responses, err = prepareAPIOutputs(a.encoder, labelEncoder)
 	if err != nil {
 		return nil, err
 	}

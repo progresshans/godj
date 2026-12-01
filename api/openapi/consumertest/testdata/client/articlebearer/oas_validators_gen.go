@@ -157,7 +157,7 @@ func (s *ArticlePage) Validate() error {
 	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
-			Min:           -9223372036854775808,
+			Min:           0,
 			MaxSet:        true,
 			Max:           9223372036854775807,
 			MinExclusive:  false,
@@ -178,6 +178,14 @@ func (s *ArticlePage) Validate() error {
 	if err := func() error {
 		if s.Results == nil {
 			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: true,
+			MaxLength:    2,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Results)); err != nil {
+			return errors.Wrap(err, "array")
 		}
 		var failures []validate.FieldError
 		for i, elem := range s.Results {
@@ -522,6 +530,14 @@ func (s *GodjConformanceArticleDetailOptionsOK) Validate() error {
 		if s.Methods == nil {
 			return errors.New("nil is invalid value")
 		}
+		if err := (validate.Array{
+			MinLength:    6,
+			MinLengthSet: true,
+			MaxLength:    6,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Methods)); err != nil {
+			return errors.Wrap(err, "array")
+		}
 		var failures []validate.FieldError
 		for i, elem := range s.Methods {
 			if err := func() error {
@@ -689,6 +705,14 @@ func (s *GodjConformanceArticleListOptionsOK) Validate() error {
 	if err := func() error {
 		if s.Methods == nil {
 			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    4,
+			MinLengthSet: true,
+			MaxLength:    4,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Methods)); err != nil {
+			return errors.Wrap(err, "array")
 		}
 		var failures []validate.FieldError
 		for i, elem := range s.Methods {

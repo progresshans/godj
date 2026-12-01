@@ -320,7 +320,7 @@ func verifyHelpdeskLabels(t *testing.T, ctx context.Context, runtime *systemstat
 		}
 		return value
 	}
-	conflict := func(code int, data []byte, expected string) {
+	nonFieldError := func(code int, data []byte, expected string) {
 		t.Helper()
 		var response struct {
 			Code   string
@@ -381,7 +381,7 @@ func verifyHelpdeskLabels(t *testing.T, ctx context.Context, runtime *systemstat
 		}
 		writes := backend.writes
 		response = client.request(method, target, labelInput(first.Name), true)
-		conflict(response.Code, response.Body.Bytes(), "unique_together")
+		nonFieldError(response.Code, response.Body.Bytes(), "unique_together")
 		if backend.writes != writes || read(second.ID).Name != second.Name {
 			t.Fatal("confirmed duplicate reached a write")
 		}
@@ -424,7 +424,8 @@ func verifyHelpdeskLabels(t *testing.T, ctx context.Context, runtime *systemstat
 	for _, raw := range []string{"limit=0", "limit=101", "limit=-1", "limit=1&limit=2", "offset=-1", "offset=2147483648", "offset=", "limit=1.0", "limit=%2B1", "category=1", "search=%00", "search=%ff", "search=%zz", "search=" + strings.Repeat("a", 65), "search=" + url.QueryEscape(strings.Repeat("한", 22)), strings.Repeat("x", 2049)} {
 		before := backend.queries
 		response = client.request("GET", "/api/labels/?"+raw, "", false)
-		if response.Code != 400 || backend.queries != before {
+		nonFieldError(response.Code, response.Body.Bytes(), "invalid")
+		if backend.queries != before {
 			t.Fatal("invalid list query reached data", raw, response.Code)
 		}
 	}
@@ -462,7 +463,7 @@ func verifyHelpdeskLabels(t *testing.T, ctx context.Context, runtime *systemstat
 				}
 				response = client.request(method, target, labelInput(name), true)
 				if mode == "native" {
-					conflict(response.Code, response.Body.Bytes(), "unique")
+					nonFieldError(response.Code, response.Body.Bytes(), "unique")
 				} else if response.Code != 500 {
 					t.Fatal("execution failure became a diagnostic", mode, response.Code, response.Body)
 				}

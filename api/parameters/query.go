@@ -18,6 +18,7 @@ import (
 type Parameter[T any] struct {
 	metadata openapi.Parameter
 	parse    func(string, bool) (func(*T), string)
+	invalid  *validation.Violation
 	err      error
 }
 
@@ -43,9 +44,11 @@ func Field[T, V any](name string, input Input[V], assign func(*T, V), descriptio
 // Query is an immutable prepared declaration. Copies may be shared concurrently
 // subject to the setter contract. Each successful Parse owns its resulting DTO.
 type Query[T any] struct {
-	parameters []Parameter[T]
-	names      map[string]bool
-	maxBytes   int
+	parameters     []Parameter[T]
+	names          map[string]bool
+	maxBytes       int
+	nonFieldErrors bool
+	namedFilters   bool
 }
 
 // New snapshots up to 128 parameters and requires an explicit raw-query budget
@@ -78,6 +81,13 @@ func New[T any](maximumBytes int, parameters ...Parameter[T]) (Query[T], error) 
 
 func (q Query[T]) MaxBytes() int { return q.maxBytes }
 
+// WithNonFieldErrors reports any client input violation as __all__/invalid.
+// It preserves parsing, value assignment and the published query parameters.
+func (q Query[T]) WithNonFieldErrors() Query[T] {
+	q.nonFieldErrors = true
+	return q
+}
+
 // Parameters returns a detached slice; the schemas inside it are immutable.
 func (q Query[T]) Parameters() []openapi.Parameter {
 	parameters := make([]openapi.Parameter, len(q.parameters))
@@ -87,11 +97,10 @@ func (q Query[T]) Parameters() []openapi.Parameter {
 	return parameters
 }
 
-// Parse uses net/url query decoding, including '+' spaces, ignored empty '&'
-// segments and rejection of unescaped semicolons. Unknown/duplicate names and
-// malformed URL encoding are whole-input errors. Scalar errors follow declaration
-// order and return the first violation, without values in diagnostics. Missing
-// required values use "required"; all other invalid input uses "invalid".
+// Parse applies the prepared query syntax and checks scalar values in
+// declaration order. New uses net/url query decoding and whole-input errors
+// for malformed, unknown and duplicate parameters. NewFilterQuery preserves
+// named diagnostics. Neither includes submitted values in scalar errors.
 // On failure it returns a zero DTO and never calls a setter. A non-nil Go error
 // means a zero/unprepared Query; ordinary client input returns validation.Errors.
 func (q Query[T]) Parse(raw string) (T, validation.Errors, error) {
@@ -99,31 +108,43 @@ func (q Query[T]) Parse(raw string) (T, validation.Errors, error) {
 	if q.maxBytes < 1 || q.names == nil {
 		return zero, validation.Errors{}, configError("query is zero or unprepared", nil)
 	}
-	invalid := func(field validation.Field, code string) (T, validation.Errors, error) {
-		return zero, validation.NewErrors(validation.New(field, validation.Code(code))), nil
+	reject := func(items ...validation.Violation) (T, validation.Errors, error) {
+		if q.nonFieldErrors {
+			return zero, validation.NewErrors(validation.New(validation.NonField, "invalid")), nil
+		}
+		return zero, validation.NewErrors(items...), nil
 	}
 	if len(raw) > q.maxBytes {
-		return invalid(validation.NonField, "invalid")
+		return reject(validation.New(validation.NonField, "invalid"))
 	}
-	values, err := url.ParseQuery(raw)
+	decode := url.ParseQuery
+	if q.namedFilters {
+		decode = decodeFilterValues
+	}
+	values, err := decode(raw)
 	if err != nil {
-		return invalid(validation.NonField, "invalid")
+		return reject(validation.New(validation.NonField, "invalid"))
 	}
-	for name, entries := range values {
-		if !q.names[name] || len(entries) != 1 {
-			return invalid(validation.NonField, "invalid")
-		}
+	if diagnostics := q.checkNames(values); len(diagnostics) > 0 {
+		return reject(diagnostics...)
 	}
 	assignments := make([]func(*T), len(q.parameters))
 	for index, parameter := range q.parameters {
 		entries, present := values[parameter.metadata.Name]
+		field := validation.Field(parameter.metadata.Name)
+		if len(entries) > 1 {
+			return reject(validation.New(field, "duplicate"))
+		}
 		value := ""
 		if present {
 			value = entries[0]
 		}
 		assign, code := parameter.parse(value, present)
 		if code != "" {
-			return invalid(validation.Field(parameter.metadata.Name), code)
+			if code == "invalid" && parameter.invalid != nil {
+				return reject(*parameter.invalid)
+			}
+			return reject(validation.New(field, validation.Code(code)))
 		}
 		assignments[index] = assign
 	}

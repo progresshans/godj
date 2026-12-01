@@ -32,7 +32,7 @@ func checkHelpdeskLabels(ctx context.Context, client, readOnly *hs.Client, trans
 		return fail("generated Label detail and CSRF rotation")
 	}
 	foreign, err := client.HelpdeskLabelDetail(ctx, hs.HelpdeskLabelDetailParams{ID: outside})
-	if value, ok := foreign.(*hs.GoDjAPIErrorHeaders); err != nil || !ok || transport.lastStatus() != 404 || value.Response.Code != "not_found" || !value.XGodjCsrftoken.Set || !state.ready(value.XGodjCsrftoken.Value) {
+	if value, ok := foreign.(*hs.HelpdeskLabelDetailNotFound); err != nil || !ok || transport.lastStatus() != 404 || value.Response.Code != "not_found" || !value.XGodjCsrftoken.Set || !state.ready(value.XGodjCsrftoken.Value) {
 		return fail("generated Label detail scope")
 	}
 	page, err := readOnly.HelpdeskLabelList(ctx, hs.HelpdeskLabelListParams{Limit: hs.NewOptInt64(1), Offset: hs.NewOptInt64(1), Search: hs.NewOptString("Client")})
@@ -44,7 +44,7 @@ func checkHelpdeskLabels(ctx context.Context, client, readOnly *hs.Client, trans
 		return fail("generated query byte boundary and omission defaults")
 	}
 	page, err = readOnly.HelpdeskLabelList(ctx, hs.HelpdeskLabelListParams{Search: hs.NewOptString(strings.Repeat("한", 22))})
-	if value, ok := page.(*hs.GoDjAPIErrorHeaders); err != nil || !ok || readOnlyTransport.lastStatus() != 400 || value.Response.Code != "validation_error" || len(value.Response.Errors) != 1 || value.Response.Errors[0].Field != "__all__" || value.Response.Errors[0].Code != "invalid" || !value.XGodjCsrftoken.Set || !readOnlyState.ready(value.XGodjCsrftoken.Value) {
+	if value, ok := page.(*hs.HelpdeskLabelListBadRequest); err != nil || !ok || readOnlyTransport.lastStatus() != 400 || value.Response.Code != "validation_error" || len(value.Response.Errors) != 1 || value.Response.Errors[0].Field != "__all__" || value.Response.Errors[0].Code != "invalid" || !value.XGodjCsrftoken.Set || !readOnlyState.ready(value.XGodjCsrftoken.Value) {
 		return fail("generated query must enforce UTF-8 bytes independently of code points")
 	}
 	page, err = readOnly.HelpdeskLabelList(ctx, hs.HelpdeskLabelListParams{Search: hs.NewOptString(""), Offset: hs.NewOptInt64(0)})

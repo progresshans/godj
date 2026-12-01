@@ -23,6 +23,82 @@ type queryDTO struct {
 	Token   string
 }
 
+func TestNonFieldQueryErrorsPreserveTheParserAndItsOtherConsumers(t *testing.T) {
+	query, err := parameters.New(32, parameters.Field("limit", parameters.Required(parameters.DigitsInt64(1, 100)),
+		func(out *int64, n int64) { *out = n }, "List limit."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	summary := query.WithNonFieldErrors()
+	for _, raw := range []string{"", "limit=101", "limit=1&limit=2"} {
+		value, diagnostics, err := summary.Parse(raw)
+		item, ok := diagnostics.At(0)
+		if err != nil || value != 0 || diagnostics.Len() != 1 || !ok || item.Field() != validation.NonField || item.Code() != "invalid" {
+			t.Fatalf("summarized %q returned %v, %v, %v", raw, value, diagnostics, err)
+		}
+	}
+	_, detailed, err := query.Parse("")
+	item, ok := detailed.At(0)
+	if err != nil || !ok || item.Field() != "limit" || item.Code() != "required" {
+		t.Fatalf("original query diagnostics changed: %v, %v", detailed, err)
+	}
+	value, diagnostics, err := summary.Parse("limit=001")
+	if value != 1 || !diagnostics.Empty() || err != nil || !reflect.DeepEqual(summary.Parameters(), query.Parameters()) {
+		t.Fatal("summarizing errors changed the accepted value or its schema", value, diagnostics, err)
+	}
+}
+
+func TestNamedFiltersKeepDiagnosticOrderAndAssignOnlyOnSuccess(t *testing.T) {
+	var assignments int
+	search := parameters.Field("search", parameters.Required(parameters.String(4, true)), func(q *queryDTO, value string) {
+		assignments++
+		q.Search = &value
+	}, "Search.").WithInvalidCode("max_length", validation.NewParam("max_length", "4"))
+	mode := parameters.Field("mode", parameters.Optional(parameters.StringChoices("id", "-id")), func(_ *queryDTO, _ *string) {
+		assignments++
+	}, "Ordering.").WithInvalidCode("invalid_choice")
+	filters, err := parameters.NewFilterQuery(64, search, mode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		raw  string
+		want []string
+	}{
+		{"search=x&z=1&a=2&z=3", []string{"a/unknown", "z/unknown"}},
+		{"search=x&search=y&mode=none", []string{"search/duplicate"}},
+		{"search=large&mode=id&mode=-id", []string{"search/max_length"}},
+		{"search=x&mode=none", []string{"mode/invalid_choice"}},
+		{"", []string{"search/required"}},
+		{"search=%00", []string{"__all__/invalid"}},
+		{"search=%ff", []string{"__all__/invalid"}},
+		{"search=x&%zz=y", []string{"__all__/invalid"}},
+		{"search=x&", []string{"/unknown"}},
+	} {
+		got, diagnostics, err := filters.Parse(test.raw)
+		var found []string
+		for _, item := range diagnostics.All() {
+			found = append(found, string(item.Field())+"/"+string(item.Code()))
+			if item.Code() == "max_length" && !reflect.DeepEqual(item.Params(), []validation.Param{validation.NewParam("max_length", "4")}) {
+				t.Fatalf("lost maximum length: %v", item)
+			}
+		}
+		if err != nil || !reflect.DeepEqual(found, test.want) || got.Search != nil || assignments != 0 {
+			t.Fatalf("%q diagnostics %v, assignments %d, err %v", test.raw, found, assignments, err)
+		}
+	}
+	got, failures, err := filters.Parse("search=a%3Bb+&mode=-id")
+	if err != nil || !failures.Empty() || got.Search == nil || *got.Search != "a;b " || assignments != 2 {
+		t.Fatal("valid named search", got, failures, err, assignments)
+	}
+	if got, failures, err := filters.Parse("search=a;b"); err != nil || !failures.Empty() || got.Search == nil || *got.Search != "a;b" {
+		t.Fatal("semicolon in filter value", got, failures, err)
+	}
+	if _, err := parameters.NewFilterQuery(32, search.WithInvalidCode("")); err == nil {
+		t.Fatal("accepted an empty diagnostic code")
+	}
+}
+
 func TestPresenceAndAtomicAssignment(t *testing.T) {
 	var assignments atomic.Int64
 	query, err := parameters.New(256,
