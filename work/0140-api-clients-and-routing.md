@@ -76,3 +76,5 @@ Helpdesk의 세 일정 조회는 설치한 SDK에 날짜·UTC 마이크로초를
 main `52112cca`에서 브라우저 SDK의 HTTP 메서드 조회 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-메서드-조회-main-통합)
 
 Ticket SDK는 티켓 단건·일괄 쓰기와 우선순위 명령을 제공한다. JSON 원문은 `jsonDocument`로 전달하며 모델이 계산한 해시를 응답에서 읽는다. SQLite의 실제 브라우저 요청 15건과 PostgreSQL에서 저장 시 확장된 숫자·해시를 대조했다. [생성 범위와 실제 HTTP·DB 근거](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-ticket-모델-필드)
+
+main `3f58d4bc`에서 브라우저 SDK의 Helpdesk 일정 조회 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-일정-조회-main-통합)
