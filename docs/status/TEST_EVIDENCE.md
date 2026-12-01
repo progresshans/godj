@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Identity 문서 화면에서 그룹 버전으로 편집
+
+Apple Silicon에서 제품 커밋 `63dd1048`, 트리 `2e62cc1bf9fd`를 Chromium 155.0.8059.12으로 검증했다. 페이지와 검사만 추가한 `7edcc836`에서 그룹 조회의 실제 HTTP `Revision`은 `9007199254740993`이었지만 응답 화면에는 값이 없었다. 수정한 화면은 실제 HTTP 상태에 선언된 헤더의 원문을 표시한다. 인증 프로필에 등록된 헤더와 쿠키 값은 표시 대상에서 제외한다. [응답 표시](../../api/openapi/browse/explorer.js) · [Identity 화면과 문서의 등록](../../examples/article/internal/siteapp/siteapp.go)
+
+그룹 편집자가 문서 화면에서 목록과 단건을 읽은 뒤 화면의 버전을 `If-Revision`에 입력했다. 첫 PATCH는 200과 `9007199254740994`, 앞선 버전을 다시 제출한 PATCH는 412와 `revision_conflict`를 반환했다. 편집자와 그룹 조회 전용 계정이 다시 읽은 이름·버전이 일치했다. 그룹 조회 전용 계정은 Identity 화면과 원본 문서를 열 수 있었고 수정 양식은 숨겨졌다. 이 계정의 Article 문서 화면은 403이었다. 비로그인과 Article 조회 전용 계정은 Identity 화면과 원본 문서 모두에서 403을 받았다. 계정 도메인을 설치하기 전에는 두 Identity 경로에서 404를 확인했다. [Chromium 요청과 화면 대조](../../examples/article/testdata/browser/identity_explorer_probe.js) · [공개 전용 기동 검사](../../examples/article/internal/siteapp/siteapp_test.go)
+
+SQLite를 다시 연결해 확인한 화면용 그룹과 기존 SDK용 그룹은 각각 한 번만 변경됐다. 같은 제품과 브라우저를 PostgreSQL 17.5에 연결했다. 두 테스트 파일의 로컬 DB 어댑터를 교체했고, 독립 psql 연결에서 두 그룹의 이름과 최종 버전을 다시 읽었다. 두 DB에서 문서 화면의 요청 6건과 SDK의 요청 6건이 일치했다. 화면의 요청·헤더 원본 SHA-256은 `048f5801221a869834cee7d8fbf70120dad3c4889f46dc1b45583aa5a99b1c2e`이었다. Article 브라우저의 로컬 SQLite 실행은 18.436초, 같은 화면 자산을 쓰는 Helpdesk 실행은 34.628초였다. PostgreSQL 준비·브라우저·SQL 대조·종료는 18.381초였다. [재연결 검사](../../examples/article/internal/siteapp/explorer_browser_test.go) · [CI 원본 검증](../../scripts/ci/article_browser.py)
+
+별도의 로컬 도서 목록 예제에서 같은 공개 `browse.Routes`를 사용했다. 서비스가 두 응답에 헤더를 함께 보내도 200에는 선언한 커서 `000017`, 204에는 재고 값 `007`이 표시됐다. 기본 헤더와 문서에 대소문자만 다르게 선언한 이름은 한 번만 표시됐다. 실제 원본에서 역할·상태·자원·자릿수·요청 수·저장값을 바꾼 21개 사례를 수집기 검증과 독립 판독기가 모두 거절했다. 해당 제출의 Hosted 검증은 남아 있다. Linux normal의 기존 Article Chromium 작업이 화면·SDK·SQLite 원본을 생산한다.
+
 ## A2 브라우저의 조건부 그룹 수정
 
 Apple Silicon의 커밋 `a5290a4b`에서 Article이 세션으로 제공한 Identity 문서로 그룹 목록·단건 조회·부분 수정 클라이언트를 생성했다. Chromium 155.0.8059.12에서 같은 그룹을 두 편집자가 읽고 순서대로 수정하는 요청 6건을 실행했다. 처음 읽은 버전 `9007199254740993`이 `If-Revision`으로 전송됐다. 첫 수정은 200과 `Revision: 9007199254740994`, 이전 버전의 수정은 412와 `revision_conflict`를 반환했다. HTTP가 끝난 뒤 새 SQLite 연결에서 첫 수정만 저장된 것을 확인했다. [그룹 편집 소비자](../../examples/article/testdata/browser/identity_consumer.ts) · [HTTP와 저장 행 검증](../../scripts/ci/article_browser.py)
