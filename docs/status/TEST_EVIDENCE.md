@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 브라우저 SDK의 HEAD와 OPTIONS
+
+Apple Silicon 커밋 `36ea7bd6`에서 설치한 생성기에 Article v2의 실제 문서 11개 연산을 각각 입력하고, 생성에 성공한 연산을 묶어 strict TypeScript로 컴파일했다. 이전 `41469d0e`에서는 7개가 성공했고 이 커밋에서는 11개가 성공했다. 새로 지원한 연산은 목록·단건의 HEAD와 OPTIONS다. Helpdesk는 두 버전 모두 37개 중 26개가 성공했다. 나머지 11개에서 생성기가 처음 보고한 오류는 날짜·시간 문자열 형식이나 정수 enum이었다. 실패 후 이전 출력도 보존됐다. [생성기](../../api/openapi/typescript/) · [두 앱의 입력 문서](../../api/openapi/consumertest/testdata/client/specs/)
+
+같은 소스에서 Chromium 155.0.8059.12로 설치한 Article SDK 8개 연산과 Helpdesk SDK 9개 연산을 실행했다. Article의 실제 HEAD 6건은 목록·존재하는 행 200, 긴 검색어 400, 없는 페이지·행 404, 비로그인 403을 반환했고 모든 본문이 비어 있었다. 목록 HEAD에서 받은 CSRF 토큰으로 v2 Article을 생성했다. OPTIONS는 목록·존재하지 않는 단건에서 각각 네 개·여섯 개 메서드를 반환했다. 비로그인 응답은 403이었다. 브라우저의 요청 URL·상태를 SDK 결과와 대조했고 SQLite를 다시 열어 행 3개를 확인했다. 두 앱과 외부 생성기의 설치·실행 검증은 95.823초 걸렸다. [외부 소비자](../../examples/article/testdata/browser/typescript_consumer.ts) · [브라우저와 원본 검증](../../scripts/ci/article_browser.py)
+
+Django 6.1·DRF 3.18.0의 모델 권한과 실제 세션으로 같은 메서드 9건을 관측했다. Python 3.12.13·3.13.15·3.14.10의 상태, 빈 HEAD 응답, 세션 CSRF 헤더 유무와 OPTIONS 메서드 목록이 일치했다. 같은 브랜치의 이전 `fcf2d5d8`에서는 네이티브 SQLite·PostgreSQL 17.10에서 메서드·필터 경계 6개씩과 실제 HTTP HEAD의 표현 헤더를 검증했다. 이 SDK 변경의 Hosted 검증은 남아 있다. [DRF 원본](../../api/viewset/testdata/article-methods-drf318.json) · [관측기](../../conformance/runners/django/model_viewset_reference.py)
+
 ## A2 외부 생성기와 Go SDK 설치의 main 통합
 
 외부 앱의 생성기와 Go SDK 설치 작업을 [PR #30](https://github.com/progresshans/godj/pull/30)에 통합했다.

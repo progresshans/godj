@@ -43,7 +43,7 @@ Helpdesk의 설치형 TypeScript SDK는 main `57d75ad2`의 실제 Chromium·SQLi
 
 ## 모델에 API 경로 연결
 
-Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
+Article과 Helpdesk 레이블에서 목록·생성·단건 조회·전체 및 부분 수정·삭제를 모델에 등록했다. 같은 등록에서 Article은 일괄 생성과 HEAD·OPTIONS, Helpdesk는 사용량 조회와 레이블 확보를 제공한다. SQLite와 PostgreSQL에서 Article의 필터·페이지 경계와 메서드, Helpdesk의 객체 범위와 쓰기를 검증했다. 생성한 외부 Go 클라이언트와 Chromium의 설치형 TypeScript 클라이언트도 실제 앱을 호출했다. 모델 라우터의 [main 전체 실행](https://github.com/progresshans/godj/actions/runs/46544457110)이 통과했다. [앱의 등록 방법](../docs/DEVELOPER_EXPERIENCE.md#모델의-api-경로-등록) · [실행 환경과 결과](../docs/status/TEST_EVIDENCE.md#a2의-모델-api-경로-등록)
 
 ## 계정별 요청 제한과 버전
 
@@ -64,3 +64,7 @@ main `ef6bf1af`에서 Article API 경로 버전 실행 원본을 확인했다. [
 main `92c44227`에서 Article·Helpdesk API 문서 화면 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article과-helpdesk-api-문서-화면의-main-통합)
 
 main `677fae53`에서 외부 앱의 생성기와 Go SDK 설치 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-외부-생성기와-go-sdk-설치의-main-통합)
+
+## 브라우저의 메서드 확인
+
+설치한 Article SDK로 목록·단건의 HEAD와 OPTIONS를 호출해 검색 오류, 없는 페이지·행, 로그인 여부에 따른 상태와 허용 메서드를 비교한다. 목록 HEAD에서 받은 CSRF 토큰은 같은 세션의 쓰기에 사용했다. [브라우저·DRF 관측과 남은 생성 범위](../docs/status/TEST_EVIDENCE.md#a2-브라우저-sdk의-head와-options)
