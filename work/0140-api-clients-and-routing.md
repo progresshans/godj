@@ -60,3 +60,5 @@ Helpdesk 문서 화면에서 카테고리 밖의 실제 레이블 조회·수정
 main `1ad13760`에서 Article 생성 요청 제한 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-생성-요청-제한의-main-통합)
 
 main `ef6bf1af`에서 Article API 경로 버전 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article-경로-버전의-main-통합)
+
+main `92c44227`에서 Article·Helpdesk API 문서 화면 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#a2-article과-helpdesk-api-문서-화면의-main-통합)

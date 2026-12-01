@@ -3,6 +3,36 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 Article과 Helpdesk API 문서 화면의 main 통합
+
+Article·Helpdesk API 문서 화면 작업을 [PR #29](https://github.com/progresshans/godj/pull/29)에 통합했다.
+
+커밋 `e5290db0`, 체크아웃 `ed03522d`, 트리 `0442bde2e37b`의 pr 검사 131개가 통과했다. Linux 124개와 macOS 7개였고, 실제 경과 시간은 1시간 8분 9초, 러너 점유 시간 합은 37시간 7분 45초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46594796758)
+
+관련 원본 19개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 113개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462080050) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462088138) · [Chromium](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462025766) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15465645530)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462025766)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15460919716) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462475118)
+
+Helpdesk 문서가 게시한 연산 37개를 Chromium에서 읽고 카테고리 조회·CSRF 8건과 폼 쓰기 5건을 실제 DB 행과 대조했다. Article 문서와 설치형 클라이언트의 버전·생성 한도도 검증했다. [Helpdesk](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462025766) · [Article](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15461054576)
+
+Linux 세 모드에서 두 실행 파일의 네이티브 의존성 감사와 HTML·CSS·JavaScript 각각의 변경 감지를 원본으로 확인했다. 모드마다 검사 8개가 통과했다. [normal](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15461352421) · [race](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462536555) · [CGO=0](https://github.com/progresshans/godj/actions/runs/46594796758/artifacts/15462260538)
+
+커밋 `92c44227`, 체크아웃 `92c44227`, 트리 `0442bde2e37b`의 full 검사 140개가 통과했다. Linux 124개와 macOS 16개였고, 실제 경과 시간은 1시간 25분 41초, 러너 점유 시간 합은 41시간 0분 28초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46604429078)
+
+관련 원본 19개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 113개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15465915870) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15466718527) · [Chromium](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15466225839) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15470504156)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 9개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 8개를 확인했다. 배포 파일의 SHA-256은 `07c1d7a8b2bd765f3a553e49cb54b9c694ecaeeb3d828da83c05084b9a774e4e`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15466225839)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15465657954) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15465549567)
+
+Helpdesk 문서가 게시한 연산 37개를 Chromium에서 읽고 카테고리 조회·CSRF 8건과 폼 쓰기 5건을 실제 DB 행과 대조했다. Article 문서와 설치형 클라이언트의 버전·생성 한도도 검증했다. [Helpdesk](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15466225839) · [Article](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15465328981)
+
+같은 커밋에서 실패 작업 재실행 2회차의 실제 러너 작업 2개를 확인했다. 유지된 성공 작업은 최초 생산 회차의 원본과 대조했다. 러너 점유 시간에는 앞서 실패한 실행도 포함했다. 첫 회차의 Linux 제품 CGO=0 작업은 GitHub가 setup-go 다운로드를 세 번 시도한 뒤 준비 단계에서 종료됐다. [러너 준비 로그](https://github.com/progresshans/godj/actions/runs/46604429078/job/142493565911) 재실행에서 필수 9개가 통과했다. PostgreSQL이 필요한 3개는 같은 커밋의 실제 DB 원본에서 run/pass를 확인했다. [재실행 원본](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15470313814) · [PostgreSQL 원본](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15467467870)
+
+Linux 세 모드에서 두 실행 파일의 네이티브 의존성 감사와 HTML·CSS·JavaScript 각각의 변경 감지를 원본으로 확인했다. 모드마다 검사 8개가 통과했다. [normal](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15466450936) · [race](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15466673440) · [CGO=0](https://github.com/progresshans/godj/actions/runs/46604429078/artifacts/15466461107)
+
 ## TypeScript 생성기에서 입력 파일 보존
 
 Darwin/arm64의 독립 npm 프로젝트에 설치한 CLI로 검증했다. `17ebb274`에서 출력과 연산 목록을 같은 파일로 지정하자 종료 코드 0과 함께 46바이트 JSON 목록이 24,423바이트 TypeScript 모듈로 바뀌었다. `2c6e76d1`의 CLI는 같은 경로, 입력 또는 출력 쪽 심볼릭 링크, 하드 링크 네 경우를 모두 종료 코드 1로 거절했다. 목록의 바이트와 파일 연결을 확인했다. 다른 출력 파일로 생성하면 목록을 보존하고 수정 전 정상 실행과 같은 모듈을 만들었다.
