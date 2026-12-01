@@ -1,6 +1,10 @@
 [
   "godj_conformance:version-v2__article-list",
+  "godj_conformance:version-v2__article-list-head",
+  "godj_conformance:version-v2__article-list-options",
   "godj_conformance:version-v2__article-detail",
+  "godj_conformance:version-v2__article-detail-head",
+  "godj_conformance:version-v2__article-detail-options",
   "godj_conformance:version-v2__article-create",
   "godj_conformance:version-v2__article-bulk-create"
 ]

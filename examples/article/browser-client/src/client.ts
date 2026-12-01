@@ -17,8 +17,13 @@ export interface paths {
         /** Create an Article */
         post: operations["godj_conformance:version-v2__article-create"];
         delete?: never;
-        options?: never;
-        head?: never;
+        /** Describe Article collection methods */
+        options: operations["godj_conformance:version-v2__article-list-options"];
+        /**
+         * Read Article list headers
+         * @description Runs the same query and validation as the list operation, without a response body.
+         */
+        head: operations["godj_conformance:version-v2__article-list-head"];
         patch?: never;
         trace?: never;
     };
@@ -37,8 +42,16 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
+        /**
+         * Describe Article detail methods
+         * @description No Article lookup is performed.
+         */
+        options: operations["godj_conformance:version-v2__article-detail-options"];
+        /**
+         * Read Article headers
+         * @description Performs the same lookup as retrieval, without a response body.
+         */
+        head: operations["godj_conformance:version-v2__article-detail-head"];
         patch?: never;
         trace?: never;
     };
@@ -288,6 +301,129 @@ export interface operations {
             };
         };
     };
+    "godj_conformance:version-v2__article-list-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The methods registered at this URL. */
+            200: {
+                headers: {
+                    /** @description GET, HEAD, OPTIONS, POST */
+                    Allow: string;
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        methods: ("GET" | "HEAD" | "OPTIONS" | "POST")[];
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "godj_conformance:version-v2__article-list-head": {
+        parameters: {
+            query?: {
+                /** @description Order by id ascending or descending. Omission orders by id ascending; duplicate values are rejected. */
+                ordering?: "id" | "-id";
+                /** @description Positive decimal page number. Omission or an empty value selects page 1. Two results per page. Invalid, overflowing, or out-of-range pages return 404; duplicate values return 400. */
+                page?: string;
+                /** @description Exact lowercase true or false. Omission includes both values; empty or duplicate values are rejected. */
+                published?: "true" | "false";
+                /** @description Title substring, at most 64 UTF-8 bytes. An empty value is accepted. Duplicate values are rejected. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Articles, with relative next and previous links or null. */
+            200: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body cannot be parsed or a field or query parameter is invalid. */
+            400: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Article or requested page does not exist, or its identifier is invalid. */
+            404: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "godj_conformance:version-v2__article-detail": {
         parameters: {
             query?: never;
@@ -350,6 +486,117 @@ export interface operations {
                 content: {
                     "text/plain": string;
                 };
+            };
+        };
+    };
+    "godj_conformance:version-v2__article-detail-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A canonical non-negative int64 decimal path segment. Invalid spellings are not routed. */
+                id: bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The methods registered at this URL. */
+            200: {
+                headers: {
+                    /** @description DELETE, GET, HEAD, OPTIONS, PATCH, PUT */
+                    Allow: string;
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        methods: ("DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "PUT")[];
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoDjAPIError"];
+                };
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    "godj_conformance:version-v2__article-detail-head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A canonical non-negative int64 decimal path segment. Invalid spellings are not routed. */
+                id: bigint;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Article. */
+            200: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The current account no longer permits this operation. */
+            403: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Article or requested page does not exist, or its identifier is invalid. */
+            404: {
+                headers: {
+                    /** @description Fresh masked CSRF token on authenticated safe handler responses; reuse with the HttpOnly CSRF cookie for unsafe methods. */
+                    "X-Godj-Csrftoken"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Acceptable */
+            406: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal server error. Internal causes are not exposed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -463,7 +710,7 @@ type Shape =
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
 type OperationInput = { path?: object; query?: object; body?: unknown; csrfToken?: string };
 type Route = {
-  method: "get" | "post" | "patch" | "put" | "delete";
+  method: "get" | "head" | "options" | "post" | "patch" | "put" | "delete";
   pathParameters: Record<string, Shape>;
   csrfHeader?: string;
   request?: { required: boolean; shape: Shape };
@@ -756,7 +1003,8 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
     credentials: "same-origin", redirect: "error", signal: options.signal ?? null });
   const declared = route.responses[response.status];
   if (declared?.media === null) {
-    // Chromium can expose an empty ReadableStream on a network 204.
+    // A bodyless response may expose an empty stream. HEAD may also carry
+    // Content-Length and Content-Type for the corresponding GET.
     await readText(response, 0);
     return { status: response.status, headers: response.headers, body: undefined };
   }
@@ -773,12 +1021,16 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
   return { status: response.status, headers: response.headers, body: decodeValue(node, declared.body, contract.models, text, "response") };
 }
 
-const routes: ClientContract = JSON.parse("{\"operations\":{\"godj_conformance:version-v2__article-list\":{\"path\":\"/api/v2/articles/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"ArticlePage\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-create\":{\"path\":\"/api/v2/articles/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-bulk-create\":{\"path\":\"/api/v2/articles/bulk/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"},\"minItems\":1,\"maxItems\":40}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":1,\"maxItems\":40}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}}},\"models\":{\"Article\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"title\":{\"kind\":\"string\",\"maxLength\":200},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":200}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":50}}},\"required\":[\"id\",\"title\",\"published\",\"summary\",\"slug\"]},\"ArticlePage\":{\"kind\":\"object\",\"fields\":{\"count\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"next\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"previous\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":0,\"maxItems\":2},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"2\",\"maximum\":\"2\"}},\"required\":[\"count\",\"next\",\"previous\",\"results\",\"page\",\"page_size\"]},\"GoDjAPIError\":{\"kind\":\"object\",\"fields\":{\"code\":{\"kind\":\"string\"},\"errors\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"field\":{\"kind\":\"string\"},\"code\":{\"kind\":\"string\"},\"params\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"key\":{\"kind\":\"string\"},\"value\":{\"kind\":\"string\"}},\"required\":[\"key\",\"value\"]}}},\"required\":[\"field\",\"code\",\"params\"]}}},\"required\":[\"code\",\"errors\"]},\"ArticleCreate\":{\"kind\":\"object\",\"fields\":{\"title\":{\"kind\":\"string\"},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}}},\"required\":[\"title\"]}}}");
+const routes: ClientContract = JSON.parse("{\"operations\":{\"godj_conformance:version-v2__article-list\":{\"path\":\"/api/v2/articles/\",\"method\":\"get\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"ArticlePage\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-list-head\":{\"path\":\"/api/v2/articles/\",\"method\":\"head\",\"pathParameters\":{},\"query\":{\"search\":{\"kind\":\"string\",\"required\":false},\"published\":{\"kind\":\"string\",\"required\":false},\"ordering\":{\"kind\":\"string\",\"required\":false},\"page\":{\"kind\":\"string\",\"required\":false}},\"responses\":{\"200\":{\"media\":null},\"400\":{\"media\":null},\"403\":{\"media\":null},\"404\":{\"media\":null},\"406\":{\"media\":null},\"500\":{\"media\":null}}},\"godj_conformance:version-v2__article-list-options\":{\"path\":\"/api/v2/articles/\",\"method\":\"options\",\"pathParameters\":{},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"object\",\"fields\":{\"methods\":{\"kind\":\"array\",\"item\":{\"kind\":\"string\",\"enum\":[\"GET\",\"HEAD\",\"OPTIONS\",\"POST\"]},\"minItems\":4,\"maxItems\":4}},\"required\":[\"methods\"]}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-create\":{\"path\":\"/api/v2/articles/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-bulk-create\":{\"path\":\"/api/v2/articles/bulk/\",\"method\":\"post\",\"pathParameters\":{},\"query\":{},\"csrfHeader\":\"X-Godj-Csrftoken\",\"request\":{\"required\":true,\"shape\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"ArticleCreate\"},\"minItems\":1,\"maxItems\":40}},\"responses\":{\"201\":{\"media\":\"application/json\",\"body\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":1,\"maxItems\":40}},\"400\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"413\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"415\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"429\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"get\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"Article\"}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"404\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}},\"godj_conformance:version-v2__article-detail-head\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"head\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":null},\"403\":{\"media\":null},\"404\":{\"media\":null},\"406\":{\"media\":null},\"500\":{\"media\":null}}},\"godj_conformance:version-v2__article-detail-options\":{\"path\":\"/api/v2/articles/{id}/\",\"method\":\"options\",\"pathParameters\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"}},\"query\":{},\"responses\":{\"200\":{\"media\":\"application/json\",\"body\":{\"kind\":\"object\",\"fields\":{\"methods\":{\"kind\":\"array\",\"item\":{\"kind\":\"string\",\"enum\":[\"DELETE\",\"GET\",\"HEAD\",\"OPTIONS\",\"PATCH\",\"PUT\"]},\"minItems\":6,\"maxItems\":6}},\"required\":[\"methods\"]}},\"403\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"406\":{\"media\":\"application/json\",\"body\":{\"kind\":\"ref\",\"name\":\"GoDjAPIError\"}},\"500\":{\"media\":\"text/plain\",\"body\":{\"kind\":\"string\"}}}}},\"models\":{\"Article\":{\"kind\":\"object\",\"fields\":{\"id\":{\"kind\":\"int64\",\"minimum\":\"-9223372036854775808\",\"maximum\":\"9223372036854775807\"},\"title\":{\"kind\":\"string\",\"maxLength\":200},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":200}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\",\"maxLength\":50}}},\"required\":[\"id\",\"title\",\"published\",\"summary\",\"slug\"]},\"ArticlePage\":{\"kind\":\"object\",\"fields\":{\"count\":{\"kind\":\"int64\",\"minimum\":\"0\",\"maximum\":\"9223372036854775807\"},\"next\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"previous\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"results\":{\"kind\":\"array\",\"item\":{\"kind\":\"ref\",\"name\":\"Article\"},\"minItems\":0,\"maxItems\":2},\"page\":{\"kind\":\"int64\",\"minimum\":\"1\",\"maximum\":\"9223372036854775807\"},\"page_size\":{\"kind\":\"int64\",\"minimum\":\"2\",\"maximum\":\"2\"}},\"required\":[\"count\",\"next\",\"previous\",\"results\",\"page\",\"page_size\"]},\"GoDjAPIError\":{\"kind\":\"object\",\"fields\":{\"code\":{\"kind\":\"string\"},\"errors\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"field\":{\"kind\":\"string\"},\"code\":{\"kind\":\"string\"},\"params\":{\"kind\":\"array\",\"item\":{\"kind\":\"object\",\"fields\":{\"key\":{\"kind\":\"string\"},\"value\":{\"kind\":\"string\"}},\"required\":[\"key\",\"value\"]}}},\"required\":[\"field\",\"code\",\"params\"]}}},\"required\":[\"code\",\"errors\"]},\"ArticleCreate\":{\"kind\":\"object\",\"fields\":{\"title\":{\"kind\":\"string\"},\"published\":{\"kind\":\"boolean\"},\"summary\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}},\"slug\":{\"kind\":\"nullable\",\"item\":{\"kind\":\"string\"}}},\"required\":[\"title\"]}}}");
 
 export function request(operation: "godj_conformance:version-v2__article-list", input?: { query?: NonNullable<operations["godj_conformance:version-v2__article-list"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-list"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-list-head", input?: { query?: NonNullable<operations["godj_conformance:version-v2__article-list-head"]["parameters"]["query"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-list-head"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-list-options", input?: Record<string, never>, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-list-options"]["responses"]>>;
 export function request(operation: "godj_conformance:version-v2__article-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-create"]["responses"]>>;
 export function request(operation: "godj_conformance:version-v2__article-bulk-create", input: { body: NonNullable<operations["godj_conformance:version-v2__article-bulk-create"]["requestBody"]>["content"]["application/json"]; csrfToken: string }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-bulk-create"]["responses"]>>;
 export function request(operation: "godj_conformance:version-v2__article-detail", input: { path: NonNullable<operations["godj_conformance:version-v2__article-detail"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-detail"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-detail-head", input: { path: NonNullable<operations["godj_conformance:version-v2__article-detail-head"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-detail-head"]["responses"]>>;
+export function request(operation: "godj_conformance:version-v2__article-detail-options", input: { path: NonNullable<operations["godj_conformance:version-v2__article-detail-options"]["parameters"]["path"]> }, options?: ClientOptions): Promise<ClientResponse<operations["godj_conformance:version-v2__article-detail-options"]["responses"]>>;
 export async function request(operation: string, input: OperationInput = {}, options: ClientOptions = {}) {
   return sendRequest(routes, operation, input, options);
 }

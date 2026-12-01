@@ -27,6 +27,40 @@ test("reads integer limits from the document before JavaScript rounds them", () 
   assert.throws(() => parseDocument('{"model":1,}'), /Invalid/);
 });
 
+test("compiles HEAD headers and empty or represented OPTIONS responses", async () => {
+  const responses = { 200: { description: "Resource metadata" }, 404: { description: "No resource" } };
+  const head = { operationId: "meter:head", responses };
+  const options = { operationId: "meter:options", responses: {
+    200: { description: "Available", content: { "application/json": { schema: { type: "boolean" } } } },
+    204: { description: "No content" }, 403: { description: "Denied" },
+  } };
+  const spec = { ...doc, paths: { "/meter/": { head, options } } };
+  const names = [head.operationId, options.operationId];
+  const routes = readContract(parseDocument(JSON.stringify(spec)), names).operations;
+  assert.deepEqual(routes[head.operationId].responses, { 200: { media: null }, 404: { media: null } });
+  assert.equal(routes[options.operationId].responses[200].media, "application/json");
+  assert.equal(routes[options.operationId].responses[403].media, null);
+  const dir = await mkdtemp(join(tmpdir(), "godj-method-contract-"));
+  try {
+    const input = join(dir, "openapi.json"), output = join(dir, "client.ts");
+    await writeFile(input, JSON.stringify(spec));
+    await generate(input, output, names);
+    const good = await readFile(output);
+    const jsonBody = options.responses[200].content;
+    for (const invalid of [
+      { head: { ...head, requestBody: { content: jsonBody } }, options },
+      { head: { ...head, responses: { ...responses, 404: { description: "Missing", content: jsonBody } } }, options },
+      { head, options: { ...options, responses: { 204: { description: "Empty", content: jsonBody } } } },
+    ]) {
+      await writeFile(input, JSON.stringify({ ...spec, paths: { "/meter/": invalid } }));
+      await assert.rejects(() => generate(input, output, names), /request body|Unexpected body/);
+      assert.deepEqual(await readFile(output), good);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("failed generation preserves the previous module and an aliased input", async () => {
   const dir = await mkdtemp(join(tmpdir(), "godj-ts-source-"));
   try {

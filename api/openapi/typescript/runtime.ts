@@ -13,7 +13,7 @@ type Shape =
 type QueryField = { kind: "int64" | "string" | "boolean"; required: boolean };
 type OperationInput = { path?: object; query?: object; body?: unknown; csrfToken?: string };
 type Route = {
-  method: "get" | "post" | "patch" | "put" | "delete";
+  method: "get" | "head" | "options" | "post" | "patch" | "put" | "delete";
   pathParameters: Record<string, Shape>;
   csrfHeader?: string;
   request?: { required: boolean; shape: Shape };
@@ -306,7 +306,8 @@ async function sendRequest(contract: ClientContract, operation: string, input: O
     credentials: "same-origin", redirect: "error", signal: options.signal ?? null });
   const declared = route.responses[response.status];
   if (declared?.media === null) {
-    // Chromium can expose an empty ReadableStream on a network 204.
+    // A bodyless response may expose an empty stream. HEAD may also carry
+    // Content-Length and Content-Type for the corresponding GET.
     await readText(response, 0);
     return { status: response.status, headers: response.headers, body: undefined };
   }
