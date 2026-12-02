@@ -3,6 +3,34 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 반복 순번과 중첩 범위의 main 통합
+
+템플릿 반복 순서와 부모 반복문 작업을 [PR #36](https://github.com/progresshans/godj/pull/36)에 통합했다.
+
+커밋 `5b147efc`, 체크아웃 `f050eb26`, 트리 `c4ac4a640b5d`의 pr에서 131개 검사가 통과했다. Linux 124개, macOS 7개였다. 실제 경과 시간은 1시간 8분 55초, 러너 점유 시간 합은 38시간 0분 20초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46783029878)
+
+관련 원본 26개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 22개와 DB 검사 4개가 모드마다 통과했다. 두 데이터베이스의 Helpdesk 폼에서 행의 순서와 잘못된 입력을 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46783029878/artifacts/15558586531) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46783029878/artifacts/15559268777)
+
+Linux와 Apple Silicon에서 고정 Django 관측 2개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46783029878/artifacts/15559038244) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46783029878/artifacts/15558194765)
+
+커밋 `5ab844f4`, 체크아웃 `5ab844f4`, 트리 `c4ac4a640b5d`의 full에서 140개 검사가 통과했다. Linux 124개, macOS 16개였다. 실제 경과 시간은 1시간 29분 48초, 러너 점유 시간 합은 40시간 39분 3초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46792480873)
+
+관련 원본 27개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 22개와 DB 검사 4개가 모드마다 통과했다. 두 데이터베이스의 Helpdesk 폼에서 행의 순서와 잘못된 입력을 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46792480873/artifacts/15563865114) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46792480873/artifacts/15564492964)
+
+Linux와 Apple Silicon에서 고정 Django 관측 2개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46792480873/artifacts/15563241646) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46792480873/artifacts/15562333241)
+
+첫 회차의 Article 브라우저 검사에서는 Chromium이 Identity 응답 본문을 읽지 못했다. 같은 병합 커밋으로 실패한 작업을 다시 실행해 문서 화면과 생성 클라이언트의 실제 요청 각 6건, 읽기 전용 계정과 저장된 버전을 새 원본에서 확인했다. [첫 회차 실패](https://github.com/progresshans/godj/actions/runs/46792480873/job/143158235756) · [재실행 브라우저 원본](https://github.com/progresshans/godj/actions/runs/46792480873/artifacts/15567302368)
+
+워크플로 2회차에서 최종 결과를 확인했다. 러너 시간에는 이전 실행도 포함했다.
+
+### 별도 Go 앱에 설치한 macOS 검증
+
+제출 커밋 `5b147efc`을 비공개 로컬 Go 모듈 프록시에서 `v0.0.0-20261202005539-5b147efce4c6`로 설치했다. 체크섬은 `h1:Xy7dIadC6ntVGqusxIzImhZyZa3HkSAZcO17W/eX3dc=`이다. Apple Silicon·Go 1.26.5의 외부 앱에서 빌드 입력을 옮긴 뒤 바이너리를 실행했다. 같은 템플릿 엔진의 HTTP 요청을 8개씩 세 차례 겹쳐 중첩 순번과 이스케이프가 있는 24개 응답을 Django 6.1과 대조했다. race 검사를 켠 서버에서 부분 템플릿 처리 중 요청을 취소한 뒤 빈 출력과 취소 원인을 확인하고 같은 엔진으로 새 요청을 처리했다. [설치한 템플릿 소스](https://github.com/progresshans/godj/tree/5b147efce4c68af48531df47151bc48015f941e2/templates)
+
+### 브라우저에서 읽은 응답의 수명
+
+#36 병합 커밋의 첫 Chromium 실행은 Identity 응답 본문을 읽는 단계에서 중단됐다. 이전 화면과 다음 화면이 같은 URL을 읽는 조건을 만들자 기존 관측기는 12회 모두 만료된 응답을 읽었다. 역할마다 새 탭을 열고 응답이 도착할 때 본문 읽기를 시작한 수정 소스 `62ddf508`는 같은 12회에서 새 문서를 확인했다. 실제 Article 앱도 Apple Silicon Chromium 155.0.8059.12에서 두 번 실행해 각각 문서 화면의 요청 6건, 독립 클라이언트 요청 6건, 읽기 권한과 저장된 버전을 대조했다. 첫 원격 로그는 실패한 역할이나 요청 URL까지 식별하지 않는다. [첫 원격 실패](https://github.com/progresshans/godj/actions/runs/46792480873/job/143158235756)
+
 ## T1 반복문 필터 인수의 따옴표와 공백
 
 기존 소스 `3a11c33b`에서 공백이 든 필터 인수를 `for`에 전달하면 여섯 경우 모두 `invalid_for`가 발생했다. Django 6.1은 같은 목록을 순회했다. 필터 인수를 수정한 중간 커밋 `08bb0b40`에서는 태그 이름과 첫 인수 사이에 줄 바꿈 방지 공백(U+00A0)을 두면 `unknown_tag`가 발생했다. `a3fd2576`에서 반복문은 다른 태그와 같은 인수 파서를 사용하고 태그 이름과 인수 경계가 같은 유니코드 공백을 인식한다. [반복문 기준 관찰](../../conformance/runners/django/template_loop_reference.py) · [바인딩 기준 관찰](../../conformance/runners/django/template_binding_reference.py)
@@ -14,6 +42,8 @@ Apple Silicon에서 Python 3.12.13·3.13.15·3.14.10의 실제 Django 결과를 
 문자열 리터럴에서는 고정 Django 6.1에 경로, 두 종류의 따옴표, 겹친 역슬래시, 필터 구분 문자와 유니코드를 포함한 8개 입력을 추가했다. 기존 Go 파서에서 5개가 달랐고, 수정한 제품 소스 `a371e3f5`에서 8개가 모두 일치했다. Apple Silicon에서 템플릿 패키지 133개 검사를 실행했고, 부분 템플릿 파일 이름의 역슬래시 거부도 확인했다. Python 3.12.13·3.13.15·3.14.10의 지역 변수·부분 템플릿 관측 35개는 Python 버전 필드를 제외하면 같았다. [렌더링 원본](../../templates/testdata/bindings-django61.json) · [관측기](../../conformance/runners/django/template_binding_reference.py) · [Django 문자열 규칙](https://github.com/django/django/blob/6.1/django/utils/text.py#L445-L465)
 
 ## T1 지역 변수와 부분 템플릿의 입력
+
+Apple Silicon의 외부 Go 모듈에 로컬 소스 `489ec34b`을 설치했다. Go 모듈 체크섬은 `h1:wHF6n0Hgj5NKpTHHJCyoNpFjKVq7e+evmZ5MHuiPrRk=`이다. 같은 엔진을 공유하는 실제 HTTP 요청 24개의 HTML과 105개 행을 Django 6.1 원본과 비교했다. 지역 변수와 독립된 부분 템플릿에서 각 행의 값, 일반 경로 문자열, 바깥 변수의 복구를 확인했다. 렌더링 중 취소한 한 요청은 출력 없이 종료했고 다음 요청은 정상 응답했다. 별도 파서 비교에서는 변수·필터·지역 값·길이에 쓰인 문자열 416개의 본문을 GoDj의 HTML 이스케이프 규칙에 맞춰 대조했다. [같은 템플릿 소스](https://github.com/progresshans/godj/tree/6c264fc0fa76175ee5e963b896720564801f3a08/templates)
 
 CPython 3.14.10·Django 6.1에서 형제·중첩 변수 바인딩, 목록 안의 이름 가리기, 포함 인수, 상속, 오류, CSRF를 실제로 렌더링했다. 32개 비교 중 28개는 공개 출력 또는 구문 오류가 일치한다. GoDj의 문자열 리터럴 이스케이프, null의 빈 출력, 종료 태그의 추가 인수 거절, `only`에서도 요청에 부여한 CSRF 기능 사용은 별도로 관찰했다. 이전 `c1d13d8e`에 같은 검사 32개를 실행하면 6개가 통과하고 26개가 실패했다. 고정 관찰 SHA-256은 `1d4e771001cd0b2e70022e2d072ac1d46a34e14886fdbe54247ddc8b465a1956`다. [Django 입력과 실제 결과](../../templates/testdata/bindings-django61.json) · [공개 Go 렌더링 비교](../../templates/bindings_test.go)
 
