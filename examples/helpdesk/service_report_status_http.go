@@ -2,7 +2,6 @@ package helpdesk
 
 import (
 	"errors"
-	"io/fs"
 	"net/http"
 	"strconv"
 
@@ -25,11 +24,7 @@ func (a *Application) ServiceReportStatus(authentication *sessionauth.Runtime) (
 	if !authentication.CookiesApplyTo(ServiceReportStatusPath) || !authentication.AllowsNext(ServiceReportStatusPath) {
 		return nil, errors.New("helpdesk: report status requires matching cookie paths and an allowed login destination")
 	}
-	files, err := fs.Sub(ticketEditorFiles, "editor_templates")
-	if err != nil {
-		return nil, err
-	}
-	engine, err := templates.New(files, templates.Config{})
+	engine, err := a.pages.standard.load()
 	if err != nil {
 		return nil, err
 	}

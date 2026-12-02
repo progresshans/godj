@@ -101,6 +101,7 @@ SUMMARY_CHECKS = (
     'absent cost effort and elapsed use their fallback',
     'zero effort and elapsed keep their values beside a missing cost',
     'summary API distinguishes the missing cost from both present zero metrics',
+    'registered display filters retain the API choices and basis points',
     'remaining seven groups',
     'current choice label',
     'legacy minimum int64 is displayed exactly',

@@ -8,6 +8,11 @@ async (page) => {
     await page.getByRole("link", {name:"Ticket summary", exact:true}).click();
     check(await page.getByRole("heading", {name:"Ticket summary",exact:true}).count() === 1, "summary navigation");
     check(await page.locator("tbody tr").count() === 20, "twenty groups on first page");
+    const firstGroup = page.locator("tbody tr").first();
+    const visiblePriority = await firstGroup.getByRole("rowheader").innerText();
+    const visibleRaise = await firstGroup.getByRole("cell").first().innerText();
+    const rateValue = await firstGroup.locator("data").getAttribute("value");
+    const rateLabel = await firstGroup.locator("data").innerText();
     check((await page.locator("tbody tr").first().innerText()).replace(/\s+/g," ").trim() === "Not set Normal 3 2 1 66.66% 0.3 2 00:00:00.000003", "null priority retains exact metrics and excludes missing values");
     for (const name of ["After raise", "Closed tickets", "Open rate", "Total expected cost", "Average effort", "Total elapsed"]) {
         check(await page.getByRole("columnheader", {name, exact:true}).count() === 1, "numeric summary column: " + name);
@@ -43,6 +48,10 @@ async (page) => {
     check(new URL(page.url()).searchParams.get("min_open_basis_points")==="6667" && await page.locator("tbody tr").count()===4, "page link preserves derived rate filter");
     const ratioResponse=await page.request.get(origin+"/api/tickets/summary/?min_open_basis_points=6666");
     const ratioPage=await ratioResponse.json();
+    const sourceGroup = ratioPage.results[0];
+    check(visiblePriority === sourceGroup.priority_label && visibleRaise === sourceGroup.raise_to_label &&
+          rateValue === String(sourceGroup.open_basis_points) && rateLabel === "66.66%",
+          "registered display filters retain the API choices and basis points");
     const zeroGroup = ratioPage.results.find(row => row.priority === 30);
     check(zeroGroup?.expected_cost_total === null && zeroGroup.effort_average === 0 && zeroGroup.elapsed_total === "00:00:00", "summary API distinguishes the missing cost from both present zero metrics");
     check(ratioResponse.status()===200 && ratioPage.total_groups===25 && ratioPage.min_open_basis_points===6666 && ratioPage.results[0].priority===null && ratioPage.results[0].closed===1 && ratioPage.results[0].open_basis_points===6666, "API derived ratio retains integer truncation boundary");

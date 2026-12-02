@@ -38,6 +38,7 @@ const (
 	nodeBlock
 	nodeURL
 	nodeCSRF
+	nodeLoad
 )
 
 type node struct {
@@ -74,11 +75,13 @@ const (
 	filterJoin
 	filterLength
 	filterLower
+	filterApplication
 )
 
 type filter struct {
-	kind filterKind
-	arg  operand
+	kind  filterKind
+	arg   operand
+	apply FilterFunc
 }
 
 type compiledTemplate struct {
@@ -171,15 +174,17 @@ type parser struct {
 	tokens    []token
 	index     int
 	limits    Limits
+	libraries libraries
+	filters   map[string]Filter
 	nodeCount int
 }
 
-func parseTemplate(name, source string, limits Limits) (*compiledTemplate, int, error) {
+func parseTemplate(name, source string, limits Limits, registry libraries) (*compiledTemplate, int, error) {
 	tokens, err := tokenize(name, source)
 	if err != nil {
 		return nil, 0, err
 	}
-	parser := &parser{name: name, tokens: tokens, limits: limits}
+	parser := &parser{name: name, tokens: tokens, limits: limits, libraries: registry}
 	nodes, stop, _, err := parser.parseNodes(nil, 1)
 	if err != nil {
 		return nil, 0, err
@@ -216,7 +221,7 @@ func (p *parser) parseNodes(stops map[string]struct{}, depth int) ([]*node, stri
 				nodes = append(nodes, item)
 			}
 		case tokenVariable:
-			expression, err := parseExpression(current.text, false)
+			expression, err := p.parseExpression(current.text, false)
 			if err != nil {
 				return nil, "", "", parseError(p.name, current.line, current.column, "invalid_expression", err)
 			}
@@ -252,7 +257,7 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 	}
 	switch command {
 	case "if":
-		expression, err := parseExpression(rest, true)
+		expression, err := p.parseExpression(rest, true)
 		if err != nil {
 			return nil, parseError(p.name, current.line, current.column, "invalid_if", err)
 		}
@@ -292,7 +297,7 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		if len(parts) != 3 || parts[1] != "in" || !validIdentifier(parts[0]) {
 			return nil, parseError(p.name, current.line, current.column, "invalid_for", nil)
 		}
-		expression, err := parseExpression(parts[2], false)
+		expression, err := p.parseExpression(parts[2], false)
 		if err != nil {
 			return nil, parseError(p.name, current.line, current.column, "invalid_for", err)
 		}
@@ -342,7 +347,7 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		item := positioned(nodeWith)
 		words, err := splitUnquoted(rest, 0)
 		if err == nil {
-			item.bindings, err = parseBindings(words, true)
+			item.bindings, err = p.parseBindings(words, true)
 		}
 		if err != nil {
 			return nil, parseError(p.name, current.line, current.column, "invalid_with", err)
@@ -362,7 +367,7 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		return item, nil
 	case "include":
 		item := positioned(nodeInclude)
-		if err := parseInclude(item, rest); err != nil {
+		if err := p.parseInclude(item, rest); err != nil {
 			return nil, parseError(p.name, current.line, current.column, "invalid_include", err)
 		}
 		if err := p.addNode(item); err != nil {
@@ -393,23 +398,35 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 			return nil, err
 		}
 		return item, nil
+	case "load":
+		item := positioned(nodeLoad)
+		if err := p.addNode(item); err != nil {
+			return nil, err
+		}
+		if err := p.load(item, rest); err != nil {
+			return nil, err
+		}
+		return item, nil
 	default:
 		return nil, parseError(p.name, current.line, current.column, "unknown_tag", nil)
 	}
 }
 
 func (p *parser) addNode(item *node) error {
-	p.nodeCount += 1 + len(item.bindings)
-	if p.nodeCount > p.limits.MaxParseNodes {
+	return p.chargeNodes(item, 1+len(item.bindings))
+}
+
+func (p *parser) chargeNodes(item *node, n int) error {
+	if n > p.limits.MaxParseNodes-p.nodeCount {
 		return parseError(p.name, item.line, item.column, "parse_nodes_exceeded", nil)
 	}
+	p.nodeCount += n
 	return nil
 }
 
 func inspectTemplate(compiled *compiledTemplate) error {
 	semanticIndex := 0
-	extendsIndex := -1
-	for index, item := range compiled.nodes {
+	for _, item := range compiled.nodes {
 		if item.kind == nodeText && strings.TrimSpace(item.text) == "" {
 			continue
 		}
@@ -417,19 +434,17 @@ func inspectTemplate(compiled *compiledTemplate) error {
 			if compiled.extends != "" {
 				return parseError(compiled.name, item.line, item.column, "duplicate_extends", nil)
 			}
+			if semanticIndex != 0 {
+				return parseError(compiled.name, item.line, item.column, "extends_not_first", nil)
+			}
 			compiled.extends = item.name
-			extendsIndex = semanticIndex
 			compiled.refs = append(compiled.refs, item.name)
 		}
 		semanticIndex++
-		_ = index
 	}
 	if compiled.extends != "" {
-		if extendsIndex != 0 {
-			return parseError(compiled.name, 0, 0, "extends_not_first", nil)
-		}
 		for _, item := range compiled.nodes {
-			if item.kind == nodeText && strings.TrimSpace(item.text) == "" || item.kind == nodeExtends || item.kind == nodeBlock {
+			if item.kind == nodeText && strings.TrimSpace(item.text) == "" || item.kind == nodeExtends || item.kind == nodeBlock || item.kind == nodeLoad {
 				continue
 			}
 			return parseError(compiled.name, item.line, item.column, "content_outside_extending_block", nil)
@@ -462,7 +477,7 @@ func inspectNodes(compiled *compiledTemplate, nodes []*node) error {
 	return nil
 }
 
-func parseExpression(source string, allowNot bool) (expression, error) {
+func (p *parser) parseExpression(source string, allowNot bool) (expression, error) {
 	source = strings.TrimSpace(source)
 	result := expression{}
 	if allowNot && strings.HasPrefix(source, "not ") {
@@ -481,6 +496,14 @@ func parseExpression(source string, allowNot bool) (expression, error) {
 		name, argument, hasArgument, err := splitFilter(strings.TrimSpace(raw))
 		if err != nil {
 			return expression{}, err
+		}
+		if f, ok := p.filters[name]; ok {
+			step, err := f.compile(argument, hasArgument)
+			if err != nil {
+				return expression{}, err
+			}
+			result.filters = append(result.filters, step)
+			continue
 		}
 		switch name {
 		case "default", "default_if_none", "join":

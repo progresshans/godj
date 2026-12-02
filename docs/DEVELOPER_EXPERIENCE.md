@@ -517,6 +517,26 @@ Article Admin의 이력 템플릿은 `{{ entry.changed|join:", " }}`으로 감�
 
 목록의 문자열과 구분자는 HTML로 이스케이프한다. 애플리케이션이 `templates.TrustedHTML`로 넘긴 조각은 그대로 렌더링한다. 구분자에 쓴 템플릿 리터럴에도 일반 문자열 규칙을 적용한다. 여러 단계에서 값을 합쳐도 렌더링 한 번에 순회할 원소 수와 중간 HTML의 총 바이트 수는 각각 `MaxLoopItems`와 `MaxOutputBytes` 안에 있어야 한다. [입력별 동작과 고정 기준의 차이](../work/0141-template-language-and-extensions.md#목록의-결합과-html)
 
+### Go 필터를 템플릿에서 사용
+
+Helpdesk는 집계한 우선순위와 미결 비율을 정수로 전달한다. 페이지를 만들 때 `templates.Config.Libraries`에 `helpdesk.tickets`를 등록한다. 집계 화면은 이 라이브러리에서 필요한 두 필터를 불러온다.
+
+```html
+{% load ticket_priority open_percent from helpdesk.tickets %}
+{{ row.priority|ticket_priority }}
+<data value="{{ row.open_basis_points }}">{{ row.open_basis_points|open_percent }}</data>
+```
+
+미결 비율이 6,666베이시스포인트이면 HTML의 기계 판독값과 JSON API는 정수 `6666`을 제공하고, 화면에는 `66.66%`가 표시된다. 우선순위 필터는 모델의 선택지 레이블과 과거에 저장한 int64 값을 처리한다. [필터 등록과 구현](../examples/helpdesk/template_filters.go) · [집계 템플릿](../examples/helpdesk/editor_templates/summary.html)
+
+애플리케이션 필터는 이름, 인수 규칙, `func(context.Context, templates.Value, ...templates.Value) (templates.Value, error)`를 선언한다. 기본값은 추가 인수 0개다. `FilterOptionalArgument`와 `FilterRequiredArgument`는 리터럴이나 현재 범위의 변수를 하나 받는다. 콜백이 반환한 `String`은 이스케이프된다. 신뢰한 Go 코드가 만든 HTML에는 `TrustedHTML`을 명시한다. 같은 엔진이 여러 요청에서 콜백을 호출하므로 콜백은 동시 사용과 작업 취소를 처리해야 한다. [공개 API](../templates/library.go) · [이름 범위와 자원 한도](../work/0141-template-language-and-extensions.md#애플리케이션이-등록하는-필터)
+
+### Helpdesk 화면의 템플릿 수명
+
+같은 Helpdesk 애플리케이션에서 집계·미리보기 등 일곱 페이지는 처음 화면을 구성할 때 컴파일한 내장 템플릿을 공유한다. 티켓 편집기는 최대 응답 8 MiB와 반복 20,000회를 적용하는 별도 엔진을 쓴다. API만 구성하면 이 템플릿을 읽지 않는다.
+
+각 요청은 렌더링에 필요한 값과 CSRF·URL 기능을 전달한다. 엔진이 보관하는 것은 컴파일한 템플릿이다. 새 애플리케이션은 자체 엔진을 만들며, 컴파일 오류가 발생하면 다음 화면 구성에서 다시 시도할 수 있다. [Helpdesk의 엔진 소유권](../examples/helpdesk/template_filters.go) · [동시 구성과 제한 검증](../examples/helpdesk/template_lifetime_test.go)
+
 ## OpenAPI와 client
 
 ### 브라우저에서 API 문서와 자원 사용

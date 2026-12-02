@@ -2,9 +2,7 @@ package helpdesk
 
 import (
 	"context"
-	"embed"
 	"errors"
-	"io/fs"
 	"net/http"
 	"strconv"
 
@@ -36,9 +34,6 @@ const (
 	ticketEditorMaxLabels = 256
 )
 
-//go:embed editor_templates/*.html
-var ticketEditorFiles embed.FS
-
 type TicketEditorConfig struct {
 	Auth *sessionauth.Runtime
 	// AppendAudit must append through the supplied transaction, never open or
@@ -68,11 +63,7 @@ func (a *Application) TicketEditor(config TicketEditorConfig) (*TicketEditor, er
 	if err != nil {
 		return nil, err
 	}
-	files, err := fs.Sub(ticketEditorFiles, "editor_templates")
-	if err != nil {
-		return nil, err
-	}
-	engine, err := templates.New(files, templates.Config{Limits: templates.Limits{MaxLoopItems: 20_000, MaxOutputBytes: TicketEditorMaxResponseBytes}})
+	engine, err := a.pages.editor.load()
 	if err != nil {
 		return nil, err
 	}

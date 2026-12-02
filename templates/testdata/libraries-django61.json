@@ -1,0 +1,250 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "inputs": {
+    "text": "A&B",
+    "punctuation": "?",
+    "words": [
+      "One",
+      "Two"
+    ],
+    "trusted": "<b>Staff</b>",
+    "nil": null
+  },
+  "sources": {
+    "django.template.base": "291d64aa8f37cebc6a64ca97c142ca931e9e44590cfec8a906b26a1dd7cf6821",
+    "django.template.defaulttags": "f29135015f1d2dd58accd916729d7990c2e759063fa55559fabb821b2f4ec20d",
+    "django.template.library": "b56faec877ee0017a1dbd2f88154317a3a10acc6275093b181c323d72cbee96d",
+    "django.template.loader_tags": "03e4dc32358716f8f97c21a4960f45b3c171a6e84a4ff2cbee95ec39f0765335"
+  },
+  "cases": {
+    "whole": {
+      "files": {
+        "page": "{% load sample.display %}{{ text|suffix }}"
+      },
+      "output": "A&amp;B!"
+    },
+    "selective": {
+      "files": {
+        "page": "{% load pair suffix from sample.display %}{{ text|pair:punctuation|suffix:'+' }}"
+      },
+      "output": "A&amp;B/?+"
+    },
+    "optional_present": {
+      "files": {
+        "page": "{% load suffix from sample.display %}{{ text|suffix:punctuation }}"
+      },
+      "output": "A&amp;B?"
+    },
+    "optional_missing_and_null": {
+      "files": {
+        "page": "{% load sample.display %}{{ text|argument_kind }}:{{ text|argument_kind:nil }}"
+      },
+      "output": "omitted:none"
+    },
+    "bound_missing_argument": {
+      "files": {
+        "page": "{% load sample.display %}{% with missing=absent %}{{ text|argument_kind:missing }}{% endwith %}"
+      },
+      "output": "empty"
+    },
+    "explicit_null": {
+      "files": {
+        "page": "{% load kind from sample.display %}{{ nil|kind }}"
+      },
+      "output": "none"
+    },
+    "missing_output": {
+      "files": {
+        "page": "{% load kind from sample.display %}{{ absent|kind }}"
+      },
+      "output": "empty"
+    },
+    "missing_condition": {
+      "files": {
+        "page": "{% load kind from sample.display %}{% if absent|kind %}yes{% else %}no{% endif %}"
+      },
+      "output": "yes"
+    },
+    "closed_list": {
+      "files": {
+        "page": "{% load echo kind from sample.display %}{{ words|kind }}:{% for item in words|echo %}{{ item }}{% endfor %}"
+      },
+      "output": "list:OneTwo"
+    },
+    "lexical_override": {
+      "files": {
+        "page": "{{ text|lower }}:{% load sample.display %}{{ text|lower }}:{% load lower from standard %}{{ text|lower }}"
+      },
+      "output": "a&amp;b:local:a&amp;b"
+    },
+    "whole_last": {
+      "files": {
+        "page": "{% load standard sample.display %}{{ text|lower }}"
+      },
+      "output": "local"
+    },
+    "duplicate_load": {
+      "files": {
+        "page": "{% load sample.display sample.display %}{{ text|lower }}"
+      },
+      "output": "local"
+    },
+    "load_in_false_branch": {
+      "files": {
+        "page": "{% if nil %}{% load suffix from sample.display %}{% endif %}{{ text|suffix }}"
+      },
+      "output": "A&amp;B!"
+    },
+    "empty_load": {
+      "files": {
+        "page": "{% load %}ok"
+      },
+      "output": "ok"
+    },
+    "only_selected": {
+      "files": {
+        "page": "{% load echo from sample.display %}{{ text|suffix }}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "used_before_load": {
+      "files": {
+        "page": "{{ text|suffix }}{% load sample.display %}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "unknown_library": {
+      "files": {
+        "page": "{% load missing.library %}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "unknown_member": {
+      "files": {
+        "page": "{% load suffix unknown from sample.display %}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "quoted_library": {
+      "files": {
+        "page": "{% load 'sample.display' %}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "required_missing": {
+      "files": {
+        "page": "{% load sample.display %}{{ text|pair }}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "zero_extra": {
+      "files": {
+        "page": "{% load sample.display %}{{ text|echo:punctuation }}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "extra_argument": {
+      "files": {
+        "page": "{% load sample.display %}{{ text|pair:'a':'b' }}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "missing_argument": {
+      "files": {
+        "page": "{% load sample.display %}before{{ text|pair:unknown }}"
+      },
+      "error": "VariableDoesNotExist"
+    },
+    "missing_if_argument": {
+      "files": {
+        "page": "{% load sample.display %}{% if not text|pair:unknown %}yes{% else %}no{% endif %}"
+      },
+      "output": "no"
+    },
+    "binding": {
+      "files": {
+        "page": "{% load sample.display %}{% with label=text|pair:punctuation %}{{ label }}{% endwith %}"
+      },
+      "output": "A&amp;B/?"
+    },
+    "trusted_input": {
+      "files": {
+        "page": "{% load sample.display %}{{ trusted|echo }}"
+      },
+      "output": "<b>Staff</b>"
+    },
+    "ordinary_output": {
+      "files": {
+        "page": "{% load sample.display %}{{ trusted|plain }}"
+      },
+      "output": "text &lt;b&gt;Staff&lt;/b&gt;"
+    },
+    "explicit_safe_output": {
+      "files": {
+        "page": "{% load sample.display %}{{ text|badge }}"
+      },
+      "output": "<em>A&amp;B</em>"
+    },
+    "literal_argument": {
+      "files": {
+        "page": "{% load sample.display %}{{ text|argument:'<b>' }}"
+      },
+      "output": "<b>"
+    },
+    "callback_failure": {
+      "files": {
+        "page": "{% load sample.display %}prefix{{ text|failure }}"
+      },
+      "error": "ValueError"
+    },
+    "callback_in_condition": {
+      "files": {
+        "page": "{% load sample.display %}{% if text|failure %}yes{% else %}no{% endif %}"
+      },
+      "error": "ValueError"
+    },
+    "include_own": {
+      "files": {
+        "page": "{% include 'part' %}:{{ text|lower }}",
+        "part": "{% load sample.display %}{{ text|lower }}"
+      },
+      "output": "local:a&amp;b"
+    },
+    "include_isolated": {
+      "files": {
+        "page": "{% load sample.display %}{% include 'part' %}",
+        "part": "{{ text|suffix }}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "include_bound": {
+      "files": {
+        "page": "{% load sample.display %}{% include 'part' with x=text|suffix only %}",
+        "part": "{{ x }}"
+      },
+      "output": "A&amp;B!"
+    },
+    "child_own": {
+      "files": {
+        "base": "{{ text|lower }}:{% block b %}base{% endblock %}",
+        "page": "{% extends 'base' %}{% load sample.display %}{% block b %}{{ text|lower }}{% endblock %}"
+      },
+      "output": "a&amp;b:local"
+    },
+    "parent_isolated": {
+      "files": {
+        "base": "{% load sample.display %}{% block b %}base{% endblock %}",
+        "page": "{% extends 'base' %}{% block b %}{{ text|suffix }}{% endblock %}"
+      },
+      "error": "TemplateSyntaxError"
+    },
+    "extends_first": {
+      "files": {
+        "base": "{% block b %}base{% endblock %}",
+        "page": "{% load sample.display %}{% extends 'base' %}{% block b %}ok{% endblock %}"
+      },
+      "error": "TemplateSyntaxError"
+    }
+  }
+}

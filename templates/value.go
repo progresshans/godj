@@ -30,6 +30,7 @@ type Value struct {
 	kind        ValueKind
 	missing     bool // An unresolved output or binding renders empty, distinct from explicit null.
 	escapedText bool // The entire HTML value was built by escaping plain text in the renderer.
+	loopFrame   bool // The per-render counter map is borrowed until the next loop iteration.
 	text        string
 	boolean     bool
 	integer     int64
