@@ -6,4 +6,4 @@ main `2cdd1f46`에서 결측값과 Helpdesk 집계의 대체 문구 작업의 �
 
 ## 재개 지점
 
-이 PR과 병합 커밋에서 해당 환경의 실제 원본을 대조한다. 다음 단위는 앱에서 Go로 작성한 템플릿 필터를 이름으로 등록하는 기능이다. [T1 범위](../../work/0141-template-language-and-extensions.md)
+Article Admin 이력 관측기를 수정한 제출에서 PR 검사를 다시 확인한다. 병합 후에는 main의 전체 실행 원본을 대조한다. 다음 단위는 앱에서 Go로 작성한 템플릿 필터를 이름으로 등록하는 기능이다. [ADM-009 재현과 로컬 검증](TEST_EVIDENCE.md#t1-admin-변경-이력과-감사-기록의-대조) · [T1 범위](../../work/0141-template-language-and-extensions.md)

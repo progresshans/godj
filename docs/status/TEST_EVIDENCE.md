@@ -3,6 +3,12 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 Admin 변경 이력과 감사 기록의 대조
+
+PR #39의 첫 제출 `77442177`에서 Linux 검사 10개가 같은 ADM-009 오류를 보고했다. Article Admin은 변경 필드를 `[published, summary]`로 표시했고 감사 기록에는 `published`와 `summary`가 순서대로 저장됐다. 관측기가 공백에서만 분리해 첫 필드 이름에 쉼표를 포함했다. Apple Silicon에서도 실제 Admin 요청과 `godjcheck` 비교에서 같은 차이를 재현했다. [프로젝트 검사 로그](https://github.com/progresshans/godj/actions/runs/46905753331/job/143547457007) · [CLI 계약 검사 로그](https://github.com/progresshans/godj/actions/runs/46905753331/job/143547457327)
+
+관측기 수정 `cda22456`에서 Go 1.26.5로 Article Admin과 CLI 비교 검사 20개가 통과했다. 관측기는 화면의 빈 목록·단일 필드·여러 필드를 읽고 저장된 감사 이벤트와 대조한다. 잘못된 구분자, 필드 순서 변경, 중간의 빈 항목은 원래 필드 목록과 다른 결과로 남는다. [관측기와 회귀 검사](../../conformance/runners/godj/gdj0043_article_admin_scenarios_test.go)
+
 ## T1 결측값과 집계 화면의 main 통합
 
 결측값과 Helpdesk 집계의 대체 문구 작업을 [PR #38](https://github.com/progresshans/godj/pull/38)에 통합했다.
