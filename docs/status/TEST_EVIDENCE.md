@@ -3,6 +3,26 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 결측값과 집계 화면의 main 통합
+
+결측값과 Helpdesk 집계의 대체 문구 작업을 [PR #38](https://github.com/progresshans/godj/pull/38)에 통합했다.
+
+커밋 `bd5f1fe2`, 체크아웃 `477c846f`, 트리 `c46d246780ee`의 pr에서 131개 검사가 통과했다. Linux 124개, macOS 7개였다. 실제 경과 시간은 1시간 18분 28초, 러너 점유 시간 합은 38시간 0분 14초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46822600048)
+
+관련 원본 26개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 40개와 DB 검사 6개가 모드마다 통과했다. 두 데이터베이스의 집계에서 빈 값과 숫자 0을 구분했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15577281472) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15579350436)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15576207986) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15577053781)
+
+Chromium의 집계 화면·API 검사 33개가 통과했다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15577081464)
+
+커밋 `2cdd1f46`, 체크아웃 `2cdd1f46`, 트리 `c46d246780ee`의 full에서 140개 검사가 통과했다. Linux 124개, macOS 16개였다. 실제 경과 시간은 1시간 14분 27초, 러너 점유 시간 합은 40시간 43분 31초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46833297314)
+
+관련 원본 27개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 40개와 DB 검사 6개가 모드마다 통과했다. 두 데이터베이스의 집계에서 빈 값과 숫자 0을 구분했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15581467004) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15583760284)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15581609956) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15582397601)
+
+Chromium의 집계 화면·API 검사 33개가 통과했다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15582255098)
+
 ## T1 유니코드 소문자와 템플릿 출력
 
 Apple Silicon에서 외부 Go 모듈이 공개 엔진으로 문자열과 목록 결합 결과를 각각 렌더링했다. Django 6.1과 Python 3.14.10의 출력 22개 중 준비 소스 `b6164628`에서 12개가 달랐고, 제품 커밋 `eb677b82`에서 22개가 일치했다. `İ`의 확장, 단어 끝·중간의 시그마와 그 주변의 결합 기호 80개, HTML 엔티티, 빈 문자열을 비교했다. 신뢰된 HTML을 소문자로 바꿀 때 적용하는 GoDj의 이스케이프 규칙과 확장 후 출력 바이트 한도도 공개 엔진으로 확인했다. [기준 관측기](../../conformance/runners/django/template_join_reference.py) · [렌더러 회귀](../../templates/join_test.go)

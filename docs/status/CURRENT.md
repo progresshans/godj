@@ -1,9 +1,9 @@
 # 현재 상태
 
-main `239b5a9d`에서 지역 변수와 부분 템플릿의 입력 작업의 전체 검증을 마쳤다. [PR과 main의 원본](TEST_EVIDENCE.md#t1-지역-변수와-부분-템플릿의-main-통합)
+main `2cdd1f46`에서 결측값과 Helpdesk 집계의 대체 문구 작업의 전체 검증을 마쳤다. [PR과 main의 원본](TEST_EVIDENCE.md#t1-결측값과-집계-화면의-main-통합)
 
-이 PR에서 다루는 작업은 템플릿 필터의 결측값과 명시적 null이다. 변수와 리터럴을 필터의 대체값으로 쓸 수 있다. 공개 렌더러와 집계 화면에서 빠진 값·null·빈 값·숫자 0의 결과를 대조한다. [사용 경로](../DEVELOPER_EXPERIENCE.md#집계-값이-없을-때-표시할-문구) · [로컬 검증](TEST_EVIDENCE.md#t1-템플릿-대체값과-helpdesk-집계)
+이 PR에서 다루는 작업은 템플릿 값과 구분자의 결합이다. 공개 렌더러에서 목록을 결합한 뒤 유니코드 소문자 변환, HTML 이스케이프, 오류 위치, 취소와 출력 한도를 확인한다. Article Admin은 이 필터로 SQLite·PostgreSQL에 기록한 변경 필드를 저장 순서대로 표시한다. [사용 경로](../DEVELOPER_EXPERIENCE.md#변경-이력의-필드-목록-표시) · [로컬 검증](TEST_EVIDENCE.md#t1-admin-변경-이력의-필드-목록)
 
 ## 재개 지점
 
-이 PR과 병합 커밋에서 해당 환경의 실제 원본을 대조한다. 다음 단위는 Admin 변경 이력의 필드 목록이다. [T1 범위](../../work/0141-template-language-and-extensions.md)
+이 PR과 병합 커밋에서 해당 환경의 실제 원본을 대조한다. 다음 단위는 앱에서 Go로 작성한 템플릿 필터를 이름으로 등록하는 기능이다. [T1 범위](../../work/0141-template-language-and-extensions.md)

@@ -71,3 +71,5 @@ Admin은 변경된 필드 이름을 목록으로 전달한다. `join`은 목록 
 main `5ab844f4`에서 템플릿 반복 순서와 부모 반복문 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-반복-순번과-중첩-범위의-main-통합)
 
 main `239b5a9d`에서 지역 변수와 부분 템플릿의 입력 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-지역-변수와-부분-템플릿의-main-통합)
+
+main `2cdd1f46`에서 결측값과 Helpdesk 집계의 대체 문구 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-결측값과-집계-화면의-main-통합)
