@@ -491,6 +491,8 @@ Helpdesk는 티켓 행의 필드 이름에 같은 접두사를 쓰고, 폼 전�
 
 `with`의 오른쪽 식은 모두 블록에 들어가기 전의 값으로 계산한다. 따라서 `{% with title=row.subject previous=title %}`에서 `previous`는 바깥의 `title`을 읽는다. 블록이 끝나면 기존 이름을 다시 쓸 수 있다. `{% with row.subject as title %}` 형식도 사용할 수 있다.
 
+문자열 리터럴에서 `\\`는 역슬래시 하나를, 여는 따옴표와 같은 따옴표 앞의 역슬래시는 따옴표 하나를 나타낸다. `{% with path="C:\new\templates" %}{{ path }}{% endwith %}`는 `C:\new\templates`를 표시한다. 실제 줄바꿈이나 탭은 컨텍스트의 문자열 값으로 전달할 수 있다.
+
 `include`는 시작할 때 확인한 파일 이름을 받는다. `with`로 넘긴 이름은 해당 파일 안에서 바깥 이름을 가린다. `only`를 쓰면 전달한 값으로 새 컨텍스트를 구성하므로, 바깥 반복문의 위치가 필요할 때도 이름을 붙여 넘긴다. URL 역변환과 CSRF 토큰은 `Engine.Render`에 명시한 요청별 기능을 사용한다. 문자열과 템플릿의 인용 리터럴은 HTML로 출력할 때 이스케이프되며, 앱이 만든 `TrustedHTML`만 그 신뢰 속성을 유지한다. [Helpdesk의 오류 표시](../examples/helpdesk/editor_templates/ticket_errors.html) · [Django의 변수 범위](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#with) · [부분 템플릿 인수](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#include)
 
 ## OpenAPI와 client

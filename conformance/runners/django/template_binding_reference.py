@@ -6,7 +6,8 @@ from pathlib import Path
 import platform
 
 import django
-from django.template import Context, Engine, TemplateSyntaxError, defaulttags, loader_tags
+from django.template import Context, Engine, TemplateSyntaxError, base, defaulttags, loader_tags
+from django.utils import text
 
 from .scenarios import configure_django
 
@@ -81,7 +82,7 @@ def observe():
     return {
         "django": django.get_version(), "python": platform.python_version(),
         "sources": {m.__name__: hashlib.sha256(Path(inspect.getfile(m)).read_bytes()).hexdigest()
-                    for m in (defaulttags, loader_tags)},
+                    for m in (defaulttags, loader_tags, base, text)},
         "inputs": inputs, "partials": partials,
         "cases": {name: {"source": source, **render(source)} for name, source in samples.items()},
         "differences": {name: {"source": source, **render(source)} for name, source in differences.items()},

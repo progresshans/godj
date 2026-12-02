@@ -11,6 +11,8 @@ Apple Silicon에서 Python 3.12.13·3.13.15·3.14.10의 실제 Django 결과를 
 
 일반 ASCII 반복문 32개를 담은 템플릿에서 `templates.New`를 여섯 차례 번갈아 측정했다. 중앙값은 기존 42.68µs·297회 할당, 모든 인수를 따옴표 파서로 읽은 첫 구현 45.10µs·329회, 인용 부호가 없는 인수에 표준 공백 분할을 사용한 최종 구현 43.00µs·297회였다. 최종 할당량은 기존과 같은 36,992바이트였다. [인수 파서](../../templates/parser.go)
 
+문자열 리터럴에서는 고정 Django 6.1에 경로, 두 종류의 따옴표, 겹친 역슬래시, 필터 구분 문자와 유니코드를 포함한 8개 입력을 추가했다. 기존 Go 파서에서 5개가 달랐고, 수정한 제품 소스 `a371e3f5`에서 8개가 모두 일치했다. Apple Silicon에서 템플릿 패키지 133개 검사를 실행했고, 부분 템플릿 파일 이름의 역슬래시 거부도 확인했다. Python 3.12.13·3.13.15·3.14.10의 지역 변수·부분 템플릿 관측 35개는 Python 버전 필드를 제외하면 같았다. [렌더링 원본](../../templates/testdata/bindings-django61.json) · [관측기](../../conformance/runners/django/template_binding_reference.py) · [Django 문자열 규칙](https://github.com/django/django/blob/6.1/django/utils/text.py#L445-L465)
+
 ## T1 지역 변수와 부분 템플릿의 입력
 
 CPython 3.14.10·Django 6.1에서 형제·중첩 변수 바인딩, 목록 안의 이름 가리기, 포함 인수, 상속, 오류, CSRF를 실제로 렌더링했다. 32개 비교 중 28개는 공개 출력 또는 구문 오류가 일치한다. GoDj의 문자열 리터럴 이스케이프, null의 빈 출력, 종료 태그의 추가 인수 거절, `only`에서도 요청에 부여한 CSRF 기능 사용은 별도로 관찰했다. 이전 `c1d13d8e`에 같은 검사 32개를 실행하면 6개가 통과하고 26개가 실패했다. 고정 관찰 SHA-256은 `1d4e771001cd0b2e70022e2d072ac1d46a34e14886fdbe54247ddc8b465a1956`다. [Django 입력과 실제 결과](../../templates/testdata/bindings-django61.json) · [공개 Go 렌더링 비교](../../templates/bindings_test.go)

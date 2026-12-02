@@ -3,7 +3,9 @@
   "python": "3.14.10",
   "sources": {
     "django.template.defaulttags": "f29135015f1d2dd58accd916729d7990c2e759063fa55559fabb821b2f4ec20d",
-    "django.template.loader_tags": "03e4dc32358716f8f97c21a4960f45b3c171a6e84a4ff2cbee95ec39f0765335"
+    "django.template.loader_tags": "03e4dc32358716f8f97c21a4960f45b3c171a6e84a4ff2cbee95ec39f0765335",
+    "django.template.base": "291d64aa8f37cebc6a64ca97c142ca931e9e44590cfec8a906b26a1dd7cf6821",
+    "django.utils.text": "72cb2344fb0d8ee0c0f425071def8f6c04e8bfbb165feb07973ea2329f79fb4d"
   },
   "inputs": {
     "outer": "North",
