@@ -225,6 +225,13 @@ func runArticleAdminSiteUserFlow(t *testing.T, fixture articleAdminSiteFixture) 
 		`data-sequence="3" data-action="delete" data-actor="staff-1"`,
 	)
 	history.requireOrdered(t, `data-sequence="1"`, `data-sequence="2"`, `data-sequence="3"`)
+	historyEntries := fixture.audit.All()
+	if len(historyEntries) != 3 || len(historyEntries[1].ChangedFields) != 3 {
+		t.Fatalf("unexpected fields for the saved Article change: %#v", historyEntries)
+	}
+	history.requireMarkers(t, "add by staff-1: "+multibyteTitle+" []</li>",
+		"change by staff-1: "+asciiTitle+" ["+strings.Join(historyEntries[1].ChangedFields, ", ")+"]</li>",
+		"delete by staff-1: "+asciiTitle+" []</li>")
 
 	// Publishing changes only the selected surviving row and records only that
 	// selected object. The unselected false row stays false.

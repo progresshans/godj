@@ -965,12 +965,16 @@ func articleAdminRenderedHistory(body string) ([]articleAdminRenderedHistoryEntr
 		if open < len(prefix) || close != len(text)-1 || close < open {
 			return nil, fmt.Errorf("Article Admin history changed-field surface is malformed")
 		}
+		var changedFields []string
+		if fields := text[open+1 : close]; fields != "" {
+			changedFields = strings.Split(fields, ", ")
+		}
 		entries = append(entries, articleAdminRenderedHistoryEntry{
 			sequence:      sequence,
 			action:        action,
 			actor:         actor,
 			objectID:      objectID,
-			changedFields: strings.Fields(text[open+1 : close]),
+			changedFields: changedFields,
 		})
 	}
 	if len(entries) == 0 {

@@ -2,10 +2,13 @@ package templates
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/progresshans/godj/internal/unicode16"
 )
 
 type boundedOutput struct {
@@ -13,9 +16,15 @@ type boundedOutput struct {
 	limit int
 }
 
+var (
+	errOutputLimit    = errors.New("output limit exceeded")
+	errLoopLimit      = errors.New("loop item limit exceeded")
+	errFilterArgument = errors.New("undefined filter argument")
+)
+
 func (output *boundedOutput) append(value string) error {
 	if len(value) > output.limit-len(output.bytes) {
-		return fmt.Errorf("output limit exceeded")
+		return errOutputLimit
 	}
 	output.bytes = append(output.bytes, value...)
 	return nil
@@ -25,7 +34,7 @@ func (output *boundedOutput) append(value string) error {
 // an intermediate string. An output failure never publishes the partial buffer.
 func (output *boundedOutput) appendEscaped(value string) error {
 	if len(value) > output.limit-len(output.bytes) {
-		return fmt.Errorf("output limit exceeded")
+		return errOutputLimit
 	}
 	for {
 		index := strings.IndexAny(value, "&'<>\"")
@@ -65,6 +74,7 @@ type renderState struct {
 	capabilities Capabilities
 	output       boundedOutput
 	loopItems    int
+	joinBytes    int
 }
 
 func (state *renderState) renderTemplate(
@@ -115,17 +125,17 @@ func (state *renderState) renderNodes(
 				return renderError(owner, item.line, item.column, "output_exceeded", nil)
 			}
 		case nodeVariable:
-			value, err := item.expression.evaluate(values, outputExpression)
+			value, err := item.expression.evaluate(ctx, state, values, outputExpression)
 			if err != nil {
-				return renderError(owner, item.line, item.column, "evaluation_failed", err)
+				return expressionError(owner, item, err)
 			}
 			if err := state.renderValue(owner, item, value); err != nil {
 				return err
 			}
 		case nodeIf:
-			value, err := item.expression.evaluate(values, conditionExpression)
+			value, err := item.expression.evaluate(ctx, state, values, conditionExpression)
 			if err != nil {
-				return renderError(owner, item.line, item.column, "evaluation_failed", err)
+				return expressionError(owner, item, err)
 			}
 			branch := item.alternate
 			if value.truth() {
@@ -135,9 +145,9 @@ func (state *renderState) renderNodes(
 				return err
 			}
 		case nodeFor:
-			value, err := item.expression.evaluate(values, sequenceExpression)
+			value, err := item.expression.evaluate(ctx, state, values, sequenceExpression)
 			if err != nil {
-				return renderError(owner, item.line, item.column, "evaluation_failed", err)
+				return expressionError(owner, item, err)
 			}
 			if value.kind == ValueNull || value.kind == ValueList && len(value.list) == 0 {
 				if err := state.renderNodes(ctx, owner, item.alternate, values, overrides, depth); err != nil {
@@ -186,7 +196,7 @@ func (state *renderState) renderNodes(
 				}
 			}
 		case nodeWith, nodeInclude:
-			nested, err := item.boundContext(ctx, owner, values)
+			nested, err := item.boundContext(ctx, state, owner, values)
 			if err != nil {
 				return err
 			}
@@ -254,7 +264,6 @@ func (state *renderState) renderNodes(
 }
 
 func (state *renderState) renderValue(owner string, item *node, value Value) error {
-	var rendered string
 	switch value.kind {
 	case ValueNull:
 		return nil
@@ -263,23 +272,36 @@ func (state *renderState) renderValue(owner string, item *node, value Value) err
 			return renderError(owner, item.line, item.column, "output_exceeded", nil)
 		}
 		return nil
-	case ValueSafeHTML:
-		rendered = value.text
-	case ValueBoolean:
-		if value.boolean {
-			rendered = "True"
-		} else {
-			rendered = "False"
-		}
-	case ValueInteger:
-		rendered = strconv.FormatInt(value.integer, 10)
-	default:
+	}
+	text, ok := value.scalarText()
+	if !ok {
 		return renderError(owner, item.line, item.column, "unrenderable_value", nil)
 	}
-	if err := state.output.append(rendered); err != nil {
+	if err := state.output.append(text); err != nil {
 		return renderError(owner, item.line, item.column, "output_exceeded", nil)
 	}
 	return nil
+}
+
+func (v *Value) scalarText() (string, bool) {
+	switch v.kind {
+	case ValueString, ValueSafeHTML:
+		return v.text, true
+	case ValueBoolean:
+		if v.boolean {
+			return "True", true
+		}
+		return "False", true
+	case ValueInteger:
+		return strconv.FormatInt(v.integer, 10), true
+	case ValueNull:
+		if v.missing {
+			return "", true
+		}
+		return "None", true
+	default:
+		return "", false
+	}
 }
 
 func (op *operand) resolve(values Context, result *Value) bool {
@@ -323,58 +345,91 @@ const (
 	sequenceExpression
 )
 
-func (expr *expression) evaluate(values Context, use expressionUse) (Value, error) {
+func (expr *expression) evaluate(ctx context.Context, state *renderState, values Context, use expressionUse) (Value, error) {
 	var value Value
 	if !expr.operand.resolve(values, &value) {
 		// A missing variable prints the empty placeholder. If and for resolve
 		// their missing input to null before applying filters.
 		value = Value{missing: use == outputExpression}
 	}
-	for i := range expr.filters {
-		current := &expr.filters[i]
-		switch current.kind {
-		case filterDefault, filterDefaultIfNone:
-			var fallback Value
-			if !current.arg.resolve(values, &fallback) {
-				// A missing filter argument invalidates the entire condition,
-				// including a negation. Outputs and sequences report the error.
-				if use == conditionExpression {
-					return Bool(false), nil
-				}
-				return Value{}, fmt.Errorf("undefined filter argument")
+	if len(expr.filters) > 0 {
+		if err := expr.applyFilters(ctx, state, values, &value); err != nil {
+			// A missing filter argument invalidates the entire condition,
+			// including a negation. Outputs and sequences report the error.
+			if use == conditionExpression && err == errFilterArgument {
+				return Bool(false), nil
 			}
-			if current.kind == filterDefault && !value.truth() ||
-				current.kind == filterDefaultIfNone && value.kind == ValueNull && !value.missing {
-				value = fallback
-			}
-		case filterLength:
-			switch value.kind {
-			case ValueString, ValueSafeHTML:
-				value = Integer(int64(utf8.RuneCountInString(value.text)))
-			case ValueList:
-				value = Integer(int64(len(value.list)))
-			case ValueObject:
-				value = Integer(int64(len(value.object)))
-			default:
-				value = Integer(0)
-			}
-		case filterLower:
-			switch value.kind {
-			case ValueNull:
-				value = String("")
-			case ValueString, ValueSafeHTML:
-				value = String(strings.ToLower(value.text))
-			default:
-				return Value{}, fmt.Errorf("lower requires a string")
-			}
-		default:
-			return Value{}, fmt.Errorf("unknown filter")
+			return Value{}, err
 		}
 	}
 	if expr.negate {
 		return Bool(!value.truth()), nil
 	}
 	return value, nil
+}
+
+func (expr *expression) applyFilters(ctx context.Context, state *renderState, values Context, value *Value) error {
+	for i := range expr.filters {
+		current := &expr.filters[i]
+		switch current.kind {
+		case filterDefault, filterDefaultIfNone, filterJoin:
+			var argument Value
+			if !current.arg.resolve(values, &argument) {
+				return errFilterArgument
+			}
+			if current.kind == filterJoin {
+				joined, err := state.join(ctx, *value, argument)
+				if err != nil {
+					return err
+				}
+				*value = joined
+			} else if current.kind == filterDefault && !value.truth() ||
+				current.kind == filterDefaultIfNone && value.kind == ValueNull && !value.missing {
+				*value = argument
+			}
+		case filterLength:
+			switch value.kind {
+			case ValueString, ValueSafeHTML:
+				*value = Integer(int64(utf8.RuneCountInString(value.text)))
+			case ValueList:
+				*value = Integer(int64(len(value.list)))
+			case ValueObject:
+				*value = Integer(int64(len(value.object)))
+			default:
+				*value = Integer(0)
+			}
+		case filterLower:
+			switch value.kind {
+			case ValueNull:
+				*value = String("")
+			case ValueString, ValueSafeHTML:
+				// Lowercase preserves our five escaped text entities. A change
+				// to application-supplied markup still returns ordinary text.
+				value.text = unicode16.Lower(value.text)
+				if !value.escapedText {
+					value.kind = ValueString
+				}
+			default:
+				return fmt.Errorf("lower requires a string")
+			}
+		default:
+			return fmt.Errorf("unknown filter")
+		}
+	}
+	return nil
+}
+
+func expressionError(owner string, item *node, cause error) error {
+	switch cause {
+	case errOutputLimit:
+		return renderError(owner, item.line, item.column, "output_exceeded", nil)
+	case errLoopLimit:
+		return renderError(owner, item.line, item.column, "loop_items_exceeded", nil)
+	case context.Canceled, context.DeadlineExceeded:
+		return renderError(owner, item.line, item.column, "context_canceled", cause)
+	default:
+		return renderError(owner, item.line, item.column, "evaluation_failed", cause)
+	}
 }
 
 func renderError(name string, line, column int, code string, cause error) error {

@@ -71,6 +71,7 @@ type filterKind uint8
 const (
 	filterDefault filterKind = iota + 1
 	filterDefaultIfNone
+	filterJoin
 	filterLength
 	filterLower
 )
@@ -482,7 +483,7 @@ func parseExpression(source string, allowNot bool) (expression, error) {
 			return expression{}, err
 		}
 		switch name {
-		case "default", "default_if_none":
+		case "default", "default_if_none", "join":
 			if !hasArgument {
 				return expression{}, fmt.Errorf("%s requires an argument", name)
 			}
@@ -491,7 +492,10 @@ func parseExpression(source string, allowNot bool) (expression, error) {
 				return expression{}, err
 			}
 			kind := filterDefaultIfNone
-			if name == "default" {
+			switch name {
+			case "join":
+				kind = filterJoin
+			case "default":
 				kind = filterDefault
 				// The original default filter also accepts lowercase literals.
 				switch argument {

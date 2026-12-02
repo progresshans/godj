@@ -3,6 +3,50 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 Admin 변경 이력과 감사 기록의 대조
+
+PR #39의 첫 제출 `77442177`에서 Linux 검사 10개가 같은 ADM-009 오류를 보고했다. Article Admin은 변경 필드를 `[published, summary]`로 표시했고 감사 기록에는 `published`와 `summary`가 순서대로 저장됐다. 관측기가 공백에서만 분리해 첫 필드 이름에 쉼표를 포함했다. Apple Silicon에서도 실제 Admin 요청과 `godjcheck` 비교에서 같은 차이를 재현했다. [프로젝트 검사 로그](https://github.com/progresshans/godj/actions/runs/46905753331/job/143547457007) · [CLI 계약 검사 로그](https://github.com/progresshans/godj/actions/runs/46905753331/job/143547457327)
+
+관측기 수정 `cda22456`에서 Go 1.26.5로 Article Admin과 CLI 비교 검사 20개가 통과했다. 관측기는 화면의 빈 목록·단일 필드·여러 필드를 읽고 저장된 감사 이벤트와 대조한다. 잘못된 구분자, 필드 순서 변경, 중간의 빈 항목은 원래 필드 목록과 다른 결과로 남는다. [관측기와 회귀 검사](../../conformance/runners/godj/gdj0043_article_admin_scenarios_test.go)
+
+## T1 결측값과 집계 화면의 main 통합
+
+결측값과 Helpdesk 집계의 대체 문구 작업을 [PR #38](https://github.com/progresshans/godj/pull/38)에 통합했다.
+
+커밋 `bd5f1fe2`, 체크아웃 `477c846f`, 트리 `c46d246780ee`의 pr에서 131개 검사가 통과했다. Linux 124개, macOS 7개였다. 실제 경과 시간은 1시간 18분 28초, 러너 점유 시간 합은 38시간 0분 14초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46822600048)
+
+관련 원본 26개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 40개와 DB 검사 6개가 모드마다 통과했다. 두 데이터베이스의 집계에서 빈 값과 숫자 0을 구분했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15577281472) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15579350436)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15576207986) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15577053781)
+
+Chromium의 집계 화면·API 검사 33개가 통과했다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46822600048/artifacts/15577081464)
+
+커밋 `2cdd1f46`, 체크아웃 `2cdd1f46`, 트리 `c46d246780ee`의 full에서 140개 검사가 통과했다. Linux 124개, macOS 16개였다. 실제 경과 시간은 1시간 14분 27초, 러너 점유 시간 합은 40시간 43분 31초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46833297314)
+
+관련 원본 27개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 40개와 DB 검사 6개가 모드마다 통과했다. 두 데이터베이스의 집계에서 빈 값과 숫자 0을 구분했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15581467004) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15583760284)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15581609956) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15582397601)
+
+Chromium의 집계 화면·API 검사 33개가 통과했다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46833297314/artifacts/15582255098)
+
+## T1 유니코드 소문자와 템플릿 출력
+
+Apple Silicon에서 외부 Go 모듈이 공개 엔진으로 문자열과 목록 결합 결과를 각각 렌더링했다. Django 6.1과 Python 3.14.10의 출력 22개 중 준비 소스 `b6164628`에서 12개가 달랐고, 제품 커밋 `eb677b82`에서 22개가 일치했다. `İ`의 확장, 단어 끝·중간의 시그마와 그 주변의 결합 기호 80개, HTML 엔티티, 빈 문자열을 비교했다. 신뢰된 HTML을 소문자로 바꿀 때 적용하는 GoDj의 이스케이프 규칙과 확장 후 출력 바이트 한도도 공개 엔진으로 확인했다. [기준 관측기](../../conformance/runners/django/template_join_reference.py) · [렌더러 회귀](../../templates/join_test.go)
+
+같은 제품 커밋에서 Django의 결합·소문자 결과 39개를 Python 3.12.13·3.13.15·3.14.10으로 대조했다. Apple Silicon 일반 모드에서 템플릿 검사 213개와 공유 유니코드 검사 3개가 통과했다. race와 CGO 비활성 모드에서는 각각 템플릿 검사 59개 및 유니코드 검사 2개가 통과했다. 공유 검사는 모든 유니코드 스칼라와 네 문맥의 변환 결과를 고정한 Python 관측 해시와 대조한다. [공유 유니코드 검사](../../internal/unicode16/text_test.go) · [필수 실행 목록](../../scripts/ci/portable-core-required.txt)
+
+Apple Silicon의 독립 렌더러로 ASCII 소문자 4 KiB에 `lower|length`를 적용했다. 기존 필터, 유니코드 함수를 바로 연결한 실험, 채택한 구현에서 호출당 할당량은 차례로 16, 20,496, 16바이트였다. 같은 로컬 측정의 소요 시간은 4.05, 41.76, 5.00마이크로초였다. [변환 구현](../../internal/unicode16/text.go)
+
+## T1 Admin 변경 이력의 필드 목록
+
+Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](../../admin/site_templates/history.html)
+
+CPython 3.12.13·3.13.15·3.14.10에서 잠금 파일의 Django 6.1을 설치해 관찰기 다섯 개를 정순·역순으로 실행했다. `join` 사례 32개의 관측은 Python 버전 필드를 제외하고 세 환경에서 같은 SHA-256 `9ef4ff5c00c69f26f15adbce3e0c435cd15c32ffabf5ab2e443a7c59b05e90ee`을 냈다. GoDj의 객체 키 순서, 따옴표 엔티티, 리터럴의 신뢰, null 출력, 컨테이너의 암시적 변환과 신뢰한 HTML의 소문자 변환은 별도 기대값 여덟 개로 대조한다. [실제 Django 입력·출력](../../templates/testdata/join-django61.json) · [공개 렌더러 대조](../../templates/join_test.go)
+
+Go 1.26.5 일반 모드에서 템플릿 테스트와 하위 테스트 203개가 통과했다. 신규 필수 항목 49개는 race와 CGO 비활성 모드에서도 각각 통과했다. 출력 한도·누적 반복 수·취소 오류에는 템플릿 위치가 있고 부분 HTML을 반환하지 않았다. 같은 엔진에서 여섯 요청이 UTF-8 경계에 걸친 텍스트를 독립적으로 결합했다. 원격에서는 기존 Linux core 작업이 49개 실행을 요구하며 PostgreSQL core 작업이 두 Article HTTP 흐름의 실제 통과를 확인한다. 이 소스의 원격 실행은 남아 있다. [템플릿 필수 실행](../../scripts/ci/portable-core-required.txt) · [DB 필수 실행](../../scripts/ci/postgres-core-required.txt)
+
+기존 1,000행 반복문은 한 CPU에서 기준과 후보를 여섯 차례 교대로 측정했다. 초기 구현의 중앙값은 기준보다 2.21% 높았다. 필터 없는 식의 평가 경로를 분리한 최종 측정은 기준 154.708µs, 후보 155.828µs였다. 양쪽 모두 호출당 15,104바이트와 할당 18회를 사용했다. [측정한 반복문](../../templates/benchmark_test.go)
+
 ## T1 지역 변수와 부분 템플릿의 main 통합
 
 지역 변수와 부분 템플릿의 입력 작업을 [PR #37](https://github.com/progresshans/godj/pull/37)에 통합했다.
