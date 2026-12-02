@@ -104,7 +104,7 @@ func (state *renderState) renderTemplate(
 			return renderError(template.name, 0, 0, "render_depth_exceeded", nil)
 		}
 	}
-	return state.renderNodes(ctx, template.name, template.nodes, values, overrides, depth)
+	return state.renderNodes(ctx, template.name, template.nodes, values.assignmentScope(template.writesScope), overrides, depth)
 }
 
 func (state *renderState) renderNodes(
@@ -121,7 +121,7 @@ func (state *renderState) renderNodes(
 		}
 		switch item.kind {
 		case nodeLoad:
-			// The parser bound every filter at its use site.
+			// Library members were bound when this template was compiled.
 			continue
 		case nodeText:
 			if err := state.output.append(item.text); err != nil {
@@ -133,6 +133,16 @@ func (state *renderState) renderNodes(
 				return expressionError(owner, item, err)
 			}
 			if err := state.renderValue(owner, item, value); err != nil {
+				return err
+			}
+		case nodeSimpleTag:
+			value, err := state.evalTag(ctx, item, values)
+			if err != nil {
+				return expressionError(owner, item, err)
+			}
+			if item.name != "" {
+				values.scope.assign(item.name, value)
+			} else if err := state.renderValue(owner, item, value); err != nil {
 				return err
 			}
 		case nodeIf:
@@ -153,7 +163,7 @@ func (state *renderState) renderNodes(
 				return expressionError(owner, item, err)
 			}
 			if value.kind == ValueNull || value.kind == ValueList && len(value.list) == 0 {
-				if err := state.renderNodes(ctx, owner, item.alternate, values, overrides, depth); err != nil {
+				if err := state.renderNodes(ctx, owner, item.alternate, values.assignmentScope(item.writesScope), overrides, depth); err != nil {
 					return err
 				}
 				continue
@@ -216,12 +226,11 @@ func (state *renderState) renderNodes(
 			// indicate an invalid compiled template and must fail closed.
 			return renderError(owner, item.line, item.column, "unexpected_extends", nil)
 		case nodeBlock:
-			override, ok := overrides[item.name]
-			if ok && override.node != item {
-				if err := state.renderNodes(ctx, override.owner, override.node.children, values, overrides, depth); err != nil {
-					return err
-				}
-			} else if err := state.renderNodes(ctx, owner, item.children, values, overrides, depth); err != nil {
+			block, blockOwner := item, owner
+			if override, ok := overrides[item.name]; ok {
+				block, blockOwner = override.node, override.owner
+			}
+			if err := state.renderNodes(ctx, blockOwner, block.children, values.assignmentScope(block.writesScope), overrides, depth); err != nil {
 				return err
 			}
 		case nodeURL:
@@ -429,7 +438,7 @@ func (expr *expression) applyFilters(ctx context.Context, state *renderState, va
 }
 
 func expressionError(owner string, item *node, cause error) error {
-	if problem, ok := cause.(*filterError); ok {
+	if problem, ok := cause.(*extensionError); ok {
 		return renderError(owner, item.line, item.column, problem.code, problem)
 	}
 	switch cause {

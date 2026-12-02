@@ -13,9 +13,10 @@ import (
 	"github.com/progresshans/godj/templates"
 )
 
-// The only callable accepted by the startup registry receives and returns
-// closed values. Changing this signature requires a new boundary review.
+// Startup callbacks operate only on closed values. Their signatures are part of
+// the construction boundary.
 var _ func(context.Context, templates.Value, ...templates.Value) (templates.Value, error) = templates.FilterFunc(nil)
+var _ func(context.Context, templates.Value) (templates.Value, error) = templates.TagFunc(nil)
 
 type templateCallableViews struct {
 	closed   map[string]templateFormASTTypeDefinition
@@ -63,8 +64,9 @@ func templateRegisteredCallbackViews(defs map[string]templateFormASTTypeDefiniti
 		fields map[string]string
 	}{
 		{"Config", map[string]string{"Libraries": "[]Library"}},
-		{"Library", map[string]string{"Filters": "[]Filter"}},
+		{"Library", map[string]string{"Filters": "[]Filter", "Tags": "[]SimpleTag"}},
 		{"Filter", map[string]string{"Apply": "FilterFunc"}},
+		{"SimpleTag", map[string]string{"Apply": "TagFunc"}},
 		{"filter", map[string]string{"apply": "FilterFunc"}},
 	} {
 		checked, err := templateRegistryStruct(defs, path.name, path.fields)
@@ -74,7 +76,7 @@ func templateRegisteredCallbackViews(defs map[string]templateFormASTTypeDefiniti
 		switch path.name {
 		case "Config":
 			views.startup["Config"] = checked
-		case "Filter", "filter":
+		case "Filter", "filter", "SimpleTag":
 			views.compiled[path.name] = checked
 		}
 	}
@@ -83,7 +85,7 @@ func templateRegisteredCallbackViews(defs map[string]templateFormASTTypeDefiniti
 
 // Public data inputs and results are always checked in full. Only New accepts
 // the audited registry, and only the opaque engine and internal compiler can
-// retain the two approved callback fields.
+// retain the approved callbacks.
 func (v templateCallableViews) boundary(fn *ast.FuncDecl, imports map[string]string) string {
 	internal := fn.Recv != nil && !ast.IsExported(fn.Name.Name)
 	constructing := fn.Recv == nil && fn.Name.Name == "New"
@@ -126,17 +128,22 @@ func TestTemplateRegistryCannotOpenValueOrRequestData(t *testing.T) {
 		table[name] = templateFormASTTypeDefinition{expression: x}
 	}
 	add(defs, "Config", "struct{Libraries []Library; Limits int}")
-	add(defs, "Library", "struct{Filters []Filter}")
+	add(defs, "Library", "struct{Filters []Filter; Tags []SimpleTag}")
 	add(defs, "Filter", "struct{Apply FilterFunc}")
 	add(defs, "filter", "struct{apply FilterFunc}")
+	add(defs, "SimpleTag", "struct{Parameters []TagParameter; Apply TagFunc}")
+	add(defs, "TagParameter", "struct{Name string}")
+	add(defs, "TagFunc", "func(context.Context, Value)(Value,error)")
 	add(defs, "FilterFunc", "func(context.Context, Value, ...Value)(Value,error)")
 	add(defs, "Value", "struct{text string}")
 	add(defs, "Engine", "struct{steps []filter}")
 	for _, tc := range []struct{ name, owner, shape string }{
 		{"extra_config_function", "Config", "struct{Libraries []Library; Other FilterFunc}"},
 		{"second_registry_path", "Config", "struct{Libraries []Library; Other []Library}"},
-		{"library_field", "Library", "struct{Filters []Filter; Other any}"},
+		{"library_field", "Library", "struct{Filters []Filter; Tags []SimpleTag; Other any}"},
 		{"second_filter_callback", "Filter", "struct{Apply, Other FilterFunc}"},
+		{"second_tag_callback", "SimpleTag", "struct{Apply TagFunc; Fallback TagFunc}"},
+		{"tag_parameter_callback", "TagParameter", "struct{Default TagFunc}"},
 		{"changed_callback_type", "Filter", "struct{Apply func() any}"},
 		{"compiled_sibling", "filter", "struct{apply FilterFunc; extra map[string]any}"},
 	} {
@@ -165,6 +172,8 @@ func TestTemplateRegistryCannotOpenValueOrRequestData(t *testing.T) {
 	}{
 		{"startup", "func New(cfg Config) (*Engine,error)", true},
 		{"compiled_engine", "func (e *Engine) Render(input Value) error", true},
+		{"tag_request_value", "func NewValue(input SimpleTag)", false},
+		{"tag_callback_result", "func (e *Engine) Callback() TagFunc", false},
 		{"dynamic_value", "func NewValue(input Filter)", false},
 		{"request_configuration", "func (e *Engine) Render(input Config) error", false},
 		{"exported_callback", "func (e *Engine) Callback() FilterFunc", false},

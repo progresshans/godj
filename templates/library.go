@@ -29,14 +29,20 @@ type Filter struct {
 	Apply FilterFunc
 }
 
-// Library makes application filters available to templates that explicitly
-// load it. New snapshots the declarations. Filter closures belong to the app.
+// Library registers application filters and simple tags for explicit template loads.
+// New snapshots the declarations. The application owns its callback closures.
 type Library struct {
 	Name    string
 	Filters []Filter
+	Tags    []SimpleTag
 }
 
-type libraries map[string]map[string]Filter
+type libraryMembers struct {
+	filters map[string]Filter
+	tags    map[string]*registeredTag
+}
+
+type libraries map[string]libraryMembers
 
 func prepareLibraries(input []Library, maxEntries int) (libraries, error) {
 	if len(input) == 0 {
@@ -60,15 +66,33 @@ func prepareLibraries(input []Library, maxEntries int) (libraries, error) {
 			return nil, errors.New("library entry limit exceeded")
 		}
 		remaining -= len(lib.Filters)
-		members := make(map[string]Filter, len(lib.Filters))
+		if len(lib.Tags) > remaining {
+			return nil, errors.New("library entry limit exceeded")
+		}
+		remaining -= len(lib.Tags)
+		members := libraryMembers{filters: make(map[string]Filter, len(lib.Filters)), tags: make(map[string]*registeredTag, len(lib.Tags))}
 		for index, f := range lib.Filters {
 			if !validIdentifier(f.Name) || f.Arity > FilterRequiredArgument || f.Apply == nil {
 				return nil, fmt.Errorf("invalid filter at %s[%d]", lib.Name, index)
 			}
-			if _, found := members[f.Name]; found {
+			if _, found := members.filters[f.Name]; found {
 				return nil, fmt.Errorf("duplicate filter %q in %q", f.Name, lib.Name)
 			}
-			members[f.Name] = f
+			members.filters[f.Name] = f
+		}
+		for index, tag := range lib.Tags {
+			if len(tag.Parameters) > remaining {
+				return nil, errors.New("library entry limit exceeded")
+			}
+			remaining -= len(tag.Parameters)
+			if _, duplicate := members.tags[tag.Name]; duplicate {
+				return nil, fmt.Errorf("duplicate tag %q in %q", tag.Name, lib.Name)
+			}
+			registered, err := prepareTag(tag)
+			if err != nil {
+				return nil, fmt.Errorf("invalid tag at %s[%d]: %w", lib.Name, index, err)
+			}
+			members.tags[tag.Name] = registered
 		}
 		result[lib.Name] = members
 	}
@@ -79,10 +103,11 @@ func (p *parser) load(item *node, source string) error {
 	words := strings.Fields(source)
 	if p.filters == nil {
 		p.filters = make(map[string]Filter)
+		p.tags = make(map[string]*registeredTag)
 	}
 	if len(words) >= 3 && words[len(words)-2] == "from" {
 		library := words[len(words)-1]
-		filters, ok := p.libraries[library]
+		members, ok := p.libraries[library]
 		if !ok {
 			return parseError(p.name, item.line, item.column, "unknown_library", fmt.Errorf("library %q is not registered", library))
 		}
@@ -91,23 +116,35 @@ func (p *parser) load(item *node, source string) error {
 			return err
 		}
 		for _, name := range names {
-			f, ok := filters[name]
-			if !ok {
-				return parseError(p.name, item.line, item.column, "unknown_library_filter", fmt.Errorf("library %q has no filter %q", library, name))
+			filter, hasFilter := members.filters[name]
+			tag, hasTag := members.tags[name]
+			if !hasFilter && !hasTag {
+				return parseError(p.name, item.line, item.column, "unknown_library_filter", fmt.Errorf("library %q has no filter or tag %q", library, name))
 			}
-			p.filters[name] = f
+			if hasFilter && hasTag {
+				if err := p.chargeNodes(item, 1); err != nil {
+					return err
+				}
+			}
+			if hasFilter {
+				p.filters[name] = filter
+			}
+			if hasTag {
+				p.tags[name] = tag
+			}
 		}
 		return nil
 	}
 	for _, name := range words {
-		filters, ok := p.libraries[name]
+		members, ok := p.libraries[name]
 		if !ok {
 			return parseError(p.name, item.line, item.column, "unknown_library", fmt.Errorf("library %q is not registered", name))
 		}
-		if err := p.chargeNodes(item, len(filters)); err != nil {
+		if err := p.chargeNodes(item, len(members.filters)+len(members.tags)); err != nil {
 			return err
 		}
-		maps.Copy(p.filters, filters)
+		maps.Copy(p.filters, members.filters)
+		maps.Copy(p.tags, members.tags)
 	}
 	return nil
 }
@@ -129,73 +166,71 @@ func (f Filter) compile(argument string, present bool) (filter, error) {
 
 // The runtime reuses an internal forloop map between iterations. Only these
 // borrowed frames need copying when an application can retain a Value.
-func (v Value) filterInput() Value {
+func (v Value) extensionInput() Value {
 	if v.missing {
 		return String("")
 	}
 	if v.loopFrame {
 		v.object = maps.Clone(v.object)
-		v.object["parentloop"] = v.object["parentloop"].filterInput()
+		v.object["parentloop"] = v.object["parentloop"].extensionInput()
 		v.loopFrame = false
 	}
 	return v
 }
 
-type filterError struct {
+type extensionError struct {
+	kind  string
 	code  string
 	cause error
 }
 
-func (e *filterError) Error() string { return "application template filter" }
-func (e *filterError) Unwrap() error { return e.cause }
+func (e *extensionError) Error() string { return "application template " + e.kind }
+func (e *extensionError) Unwrap() error { return e.cause }
 
-// User data in an application error or panic must not become public diagnostics.
-func invokeFilter(ctx context.Context, fn FilterFunc, input Value, args ...Value) (result Value, err error) {
+// A callback's private message or panic can never enter a public diagnostic.
+func invokeExtension(ctx context.Context, state *renderState, kind string, invoke func() (Value, error)) (value Value, err error) {
+	if err := ctx.Err(); err != nil {
+		return Value{}, err
+	}
 	defer func() {
 		if recover() != nil {
-			result, err = Value{}, &filterError{code: "filter_panicked"}
+			value, err = Value{}, &extensionError{kind: kind, code: kind + "_panicked"}
+		}
+		if canceled := ctx.Err(); canceled != nil {
+			value, err = Value{}, &extensionError{kind: kind, code: "context_canceled", cause: errors.Join(canceled, err)}
 		}
 	}()
-	result, err = fn(ctx, input, args...)
+	value, err = invoke()
 	if err != nil {
-		code := "filter_failed"
+		code := kind + "_failed"
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			code = "context_canceled"
 		}
-		return Value{}, &filterError{code: code, cause: err}
+		return Value{}, &extensionError{kind: kind, code: code, cause: err}
 	}
-	return result, nil
+	if err := validateValue(ctx, value, 1, state.engine.limits.MaxContextDepth, &state.intermediate); err != nil {
+		if invalid, ok := err.(*ValueError); ok {
+			return Value{}, &extensionError{kind: kind, code: "invalid_" + kind + "_result", cause: invalid}
+		}
+		return Value{}, err
+	}
+	return value, nil
 }
 
 func (state *renderState) applyFilter(ctx context.Context, step *filter, values Context, input Value) (Value, error) {
 	if err := ctx.Err(); err != nil {
 		return Value{}, err
 	}
-	var result Value
-	var err error
 	if step.arg.literal != nil || len(step.arg.path) > 0 {
 		var arg Value
 		if !step.arg.resolve(values, &arg) {
 			return Value{}, errFilterArgument
 		}
-		result, err = invokeFilter(ctx, step.apply, input.filterInput(), arg.filterInput())
-	} else {
-		result, err = invokeFilter(ctx, step.apply, input.filterInput())
+		return invokeExtension(ctx, state, "filter", func() (Value, error) {
+			return step.apply(ctx, input.extensionInput(), arg.extensionInput())
+		})
 	}
-	if canceled := ctx.Err(); canceled != nil {
-		if err != nil {
-			return Value{}, &filterError{code: "context_canceled", cause: errors.Join(canceled, err)}
-		}
-		return Value{}, canceled
-	}
-	if err != nil {
-		return Value{}, err
-	}
-	if err := validateValue(ctx, result, 1, state.engine.limits.MaxContextDepth, &state.intermediate); err != nil {
-		if invalid, ok := err.(*ValueError); ok {
-			return Value{}, &filterError{code: "invalid_filter_result", cause: invalid}
-		}
-		return Value{}, err
-	}
-	return result, nil
+	return invokeExtension(ctx, state, "filter", func() (Value, error) {
+		return step.apply(ctx, input.extensionInput())
+	})
 }

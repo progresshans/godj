@@ -41,11 +41,25 @@ async (page) => {
     check(new URL(page.url()).searchParams.get("min_open") === "2" && await page.locator("tbody tr").count() === 1, "page link preserves filter");
     await page.getByRole("link", {name:"Clear filter",exact:true}).click();
     check(new URL(page.url()).search === "" && await page.locator("tbody tr").count() === 20, "clear returns first unfiltered page");
+    await page.getByLabel("Minimum open tickets",{exact:true}).fill("1");
     await page.getByLabel("Minimum open rate (basis points)",{exact:true}).fill("6667");
     await page.getByRole("button",{name:"Apply filter",exact:true}).click();
     check(new URL(page.url()).searchParams.get("min_open_basis_points")==="6667" && (await page.getByRole("main").innerText()).includes("24 priority groups. Page 1.") && (await page.locator("tbody tr").first().getByRole("rowheader").innerText()) !== "Not set", "derived open-rate filter uses basis points");
-    await page.getByRole("link",{name:"Next page",exact:true}).click();
+    const nextFiltered = await page.getByRole("link",{name:"Next page",exact:true}).getAttribute("href");
+    const [nextResponse] = await Promise.all([
+        page.waitForResponse(response => response.request().isNavigationRequest() && response.url() === new URL(nextFiltered, origin).href),
+        page.getByRole("link",{name:"Next page",exact:true}).click(),
+    ]);
     check(new URL(page.url()).searchParams.get("min_open_basis_points")==="6667" && await page.locator("tbody tr").count()===4, "page link preserves derived rate filter");
+    const previousFiltered = await page.getByRole("link",{name:"Previous page",exact:true}).getAttribute("href");
+    const [previousResponse] = await Promise.all([
+        page.waitForResponse(response => response.request().isNavigationRequest() && response.url() === new URL(previousFiltered, origin).href),
+        page.getByRole("link",{name:"Previous page",exact:true}).click(),
+    ]);
+    check(nextFiltered === "/tickets/summary/?p=2&min_open=1&min_open_basis_points=6667" &&
+          previousFiltered === "/tickets/summary/?p=1&min_open=1&min_open_basis_points=6667" &&
+          nextResponse.status() === 200 && previousResponse.status() === 200 && await page.locator("tbody tr").count() === 20,
+          "pagination tags retain both filters in forward and backward requests");
     const ratioResponse=await page.request.get(origin+"/api/tickets/summary/?min_open_basis_points=6666");
     const ratioPage=await ratioResponse.json();
     const sourceGroup = ratioPage.results[0];

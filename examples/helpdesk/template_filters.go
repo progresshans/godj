@@ -5,6 +5,7 @@ import (
 	"embed"
 	"errors"
 	"io/fs"
+	"strconv"
 	"sync"
 
 	"github.com/progresshans/godj/templates"
@@ -48,6 +49,13 @@ func (p *pageEngine) load() (*templates.Engine, error) {
 			{Name: "open_percent", Apply: openPercentFilter},
 			{Name: "ticket_priority", Apply: ticketPriorityFilter},
 		},
+		Tags: []templates.SimpleTag{{
+			Name: "ticket_summary_url",
+			Parameters: []templates.TagParameter{
+				{Name: "page"}, {Name: "min_open", KeywordOnly: true}, {Name: "min_open_basis_points", KeywordOnly: true},
+			},
+			Apply: ticketSummaryURL,
+		}},
 	}
 	engine, err := templates.New(p.source, templates.Config{
 		Root: "editor_templates", Limits: p.limits, Libraries: []templates.Library{tickets},
@@ -76,4 +84,21 @@ func ticketPriorityFilter(_ context.Context, value templates.Value, _ ...templat
 		return templates.Value{}, errors.New("expected an integer or null priority")
 	}
 	return templates.String(ticketSummaryPriorityLabel(&priority)), nil
+}
+
+func ticketSummaryURL(_ context.Context, args templates.Value) (templates.Value, error) {
+	page, _ := args.Member("page")
+	if page.IsNull() {
+		return templates.Null(), nil
+	}
+	number, validPage := page.AsInteger()
+	openValue, _ := args.Member("min_open")
+	minOpen, validOpen := openValue.AsInteger()
+	rateValue, _ := args.Member("min_open_basis_points")
+	minRate, validRate := rateValue.AsInteger()
+	if !validPage || number < 1 || number > ticketSummaryMaximumPage || !validOpen || minOpen < 0 || !validRate || minRate < 0 || minRate > 10000 {
+		return templates.Value{}, errors.New("invalid ticket summary pagination arguments")
+	}
+	link := TicketSummaryPath + "?p=" + strconv.FormatInt(number, 10) + "&min_open=" + strconv.FormatInt(minOpen, 10) + "&min_open_basis_points=" + strconv.FormatInt(minRate, 10)
+	return templates.String(link), nil
 }

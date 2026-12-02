@@ -114,6 +114,7 @@ SUMMARY_CHECKS = (
     'clear returns first unfiltered page',
     'derived open-rate filter uses basis points',
     'page link preserves derived rate filter',
+    'pagination tags retain both filters in forward and backward requests',
     'API derived ratio retains integer truncation boundary',
     'malformed query rejected: /tickets/summary/?p=bad',
     'malformed query rejected: /api/tickets/summary/?p=1&p=2',

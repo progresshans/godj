@@ -39,20 +39,23 @@ const (
 	nodeURL
 	nodeCSRF
 	nodeLoad
+	nodeSimpleTag
 )
 
 type node struct {
-	kind       nodeKind
-	line       int
-	column     int
-	text       string
-	name       string
-	reversed   bool
-	isolated   bool
-	bindings   []binding
-	expression expression
-	children   []*node
-	alternate  []*node
+	kind        nodeKind
+	line        int
+	column      int
+	text        string
+	name        string
+	reversed    bool
+	isolated    bool
+	writesScope bool
+	tag         *registeredTag
+	bindings    []binding
+	expression  expression
+	children    []*node
+	alternate   []*node
 }
 
 type expression struct {
@@ -91,6 +94,7 @@ type compiledTemplate struct {
 	blocks  map[string]*node
 	refs    []string
 
+	writesScope      bool
 	parent           *compiledTemplate
 	inheritanceDepth int
 	overrides        map[string]blockOverride
@@ -176,6 +180,7 @@ type parser struct {
 	limits    Limits
 	libraries libraries
 	filters   map[string]Filter
+	tags      map[string]*registeredTag
 	nodeCount int
 }
 
@@ -254,6 +259,17 @@ func (p *parser) parseNodes(stops map[string]struct{}, depth int) ([]*node, stri
 func (p *parser) parseTag(command, rest string, current token, depth int) (*node, error) {
 	positioned := func(kind nodeKind) *node {
 		return &node{kind: kind, line: current.line, column: current.column}
+	}
+	if tag := p.tags[command]; tag != nil {
+		item := positioned(nodeSimpleTag)
+		item.tag = tag
+		if err := p.bindTag(item, rest); err != nil {
+			return nil, parseError(p.name, item.line, item.column, "invalid_tag_arguments", err)
+		}
+		if err := p.addNode(item); err != nil {
+			return nil, err
+		}
+		return item, nil
 	}
 	switch command {
 	case "if":
@@ -450,31 +466,45 @@ func inspectTemplate(compiled *compiledTemplate) error {
 			return parseError(compiled.name, item.line, item.column, "content_outside_extending_block", nil)
 		}
 	}
-	if err := inspectNodes(compiled, compiled.nodes); err != nil {
-		return err
-	}
-	return nil
+	var err error
+	compiled.writesScope, err = inspectNodes(compiled, compiled.nodes)
+	return err
 }
 
-func inspectNodes(compiled *compiledTemplate, nodes []*node) error {
+// A template, block or empty loop branch needs a private assignment frame
+// only when it (or an if in the same scope) can write a local variable.
+func inspectNodes(compiled *compiledTemplate, nodes []*node) (bool, error) {
+	writes := false
 	for _, item := range nodes {
 		switch item.kind {
 		case nodeBlock:
 			if _, duplicate := compiled.blocks[item.name]; duplicate {
-				return parseError(compiled.name, item.line, item.column, "duplicate_block", nil)
+				return false, parseError(compiled.name, item.line, item.column, "duplicate_block", nil)
 			}
 			compiled.blocks[item.name] = item
 		case nodeInclude:
 			compiled.refs = append(compiled.refs, item.name)
 		}
-		if err := inspectNodes(compiled, item.children); err != nil {
-			return err
+		children, err := inspectNodes(compiled, item.children)
+		if err != nil {
+			return false, err
 		}
-		if err := inspectNodes(compiled, item.alternate); err != nil {
-			return err
+		alternate, err := inspectNodes(compiled, item.alternate)
+		if err != nil {
+			return false, err
+		}
+		switch item.kind {
+		case nodeBlock:
+			item.writesScope = children
+		case nodeFor:
+			item.writesScope = alternate
+		case nodeIf:
+			writes = writes || children || alternate
+		case nodeSimpleTag:
+			writes = writes || item.name != ""
 		}
 	}
-	return nil
+	return writes, nil
 }
 
 func (p *parser) parseExpression(source string, allowNot bool) (expression, error) {
