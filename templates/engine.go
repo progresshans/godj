@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -211,8 +212,11 @@ func (e *Engine) Render(ctx context.Context, name string, values Context, capabi
 	if _, ok := e.templates[name]; !ok {
 		return nil, &Error{Phase: "render", Code: "unknown_template", Template: name}
 	}
-	if err := validateContext(values, e.limits.MaxContextDepth); err != nil {
-		return nil, &Error{Phase: "render", Code: "invalid_context", Template: name, Cause: err}
+	if err := validateContext(ctx, values, e.limits.MaxContextDepth); err != nil {
+		if _, invalid := err.(*ValueError); invalid {
+			return nil, &Error{Phase: "render", Code: "invalid_context", Template: name, Cause: err}
+		}
+		return nil, renderError(name, 0, 0, "context_canceled", err)
 	}
 	state := renderState{
 		engine:       e,
@@ -228,50 +232,85 @@ func (e *Engine) Render(ctx context.Context, name string, values Context, capabi
 	return state.output.bytes, nil
 }
 
-func validateContext(context Context, maxDepth int) error {
-	for name, value := range context.values {
+func validateContext(ctx context.Context, values Context, maxDepth int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	for name, value := range values.values {
 		if !validIdentifier(name) {
 			return &ValueError{Path: name, Code: "invalid_context_name"}
 		}
-		if err := validateValue(value, 1, maxDepth, name); err != nil {
-			return err
+		if err := validateValue(ctx, value, 1, maxDepth); err != nil {
+			return prependValuePath(name, err)
 		}
 	}
 	return nil
 }
 
-func validateValue(value Value, depth, maxDepth int, path string) error {
+// Each enclosing object or list adds its segment only to a data error.
+func prependValuePath(prefix string, err error) error {
+	if field, ok := err.(*ValueError); ok {
+		field.Path = prefix + field.Path
+	}
+	return err
+}
+
+func validateValue(ctx context.Context, value Value, depth, maxDepth int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if depth > maxDepth {
-		return &ValueError{Path: path, Code: "context_depth_exceeded"}
+		return &ValueError{Code: "context_depth_exceeded"}
 	}
 	switch value.kind {
 	case ValueNull, ValueBoolean, ValueInteger:
 		return nil
 	case ValueString, ValueSafeHTML:
-		if !validTextValue(value.text) {
-			return &ValueError{Path: path, Code: "invalid_text"}
-		}
-		return nil
+		return validateContextText(ctx, value.text)
 	case ValueList:
 		for index, item := range value.list {
-			if err := validateValue(item, depth+1, maxDepth, fmt.Sprintf("%s.%d", path, index)); err != nil {
-				return err
+			if err := validateValue(ctx, item, depth+1, maxDepth); err != nil {
+				return prependValuePath("."+strconv.Itoa(index), err)
 			}
 		}
 		return nil
 	case ValueObject:
 		for name, item := range value.object {
 			if !validIdentifier(name) {
-				return &ValueError{Path: path + "." + name, Code: "invalid_key"}
+				return &ValueError{Path: "." + name, Code: "invalid_key"}
 			}
-			if err := validateValue(item, depth+1, maxDepth, path+"."+name); err != nil {
-				return err
+			if err := validateValue(ctx, item, depth+1, maxDepth); err != nil {
+				return prependValuePath("."+name, err)
 			}
 		}
 		return nil
 	default:
-		return &ValueError{Path: path, Code: "unknown_kind"}
+		return &ValueError{Code: "unknown_kind"}
 	}
+}
+
+func validateContextText(ctx context.Context, text string) error {
+	const chunk = 64 << 10
+	if len(text) > chunk && ctx.Done() != nil {
+		for len(text) > chunk {
+			end := chunk
+			// A valid rune can straddle this boundary by up to three bytes.
+			for end > chunk-(utf8.UTFMax-1) && !utf8.RuneStart(text[end]) {
+				end--
+			}
+			if !validTextValue(text[:end]) {
+				return &ValueError{Code: "invalid_text"}
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			text = text[end:]
+		}
+	}
+	if !validTextValue(text) {
+		return &ValueError{Code: "invalid_text"}
+	}
+	return nil
 }
 
 func validTextValue(value string) bool {

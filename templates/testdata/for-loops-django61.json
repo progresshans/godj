@@ -1,0 +1,86 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "defaulttags_sha256": "f29135015f1d2dd58accd916729d7990c2e759063fa55559fabb821b2f4ec20d",
+  "values": {
+    "words": [
+      "A&B",
+      "B",
+      "C"
+    ],
+    "groups": [
+      [
+        "north",
+        "south"
+      ],
+      [],
+      [
+        "last"
+      ]
+    ],
+    "root": "outer"
+  },
+  "partial": "{{ forloop.parentloop.counter }}.{{ forloop.counter }}/{{ forloop.length }}={{ entry }};",
+  "cases": [
+    {
+      "name": "forward",
+      "source": "{% for word in words %}{{ forloop.counter0 }}/{{ forloop.counter }}/{{ forloop.revcounter }}/{{ forloop.revcounter0 }}/{{ forloop.first }}/{{ forloop.last }}/{{ forloop.length }}:{{ word }};{% endfor %}",
+      "has_root": false,
+      "output": "0/1/3/2/True/False/3:A&amp;B;1/2/2/1/False/False/3:B;2/3/1/0/False/True/3:C;"
+    },
+    {
+      "name": "reversed",
+      "source": "{% for word in words reversed %}{{ forloop.counter }}:{{ word }}:{{ forloop.revcounter }};{% endfor %}|{% for word in words %}{{ word }};{% endfor %}",
+      "has_root": false,
+      "output": "1:C:3;2:B:2;3:A&amp;B:1;|A&amp;B;B;C;"
+    },
+    {
+      "name": "nested_include_and_empty",
+      "source": "{% for group in groups reversed %}[{% for entry in group reversed %}{% include \"partial\" %}{% empty %}empty@{{ forloop.counter }}{% endfor %}]{% endfor %}",
+      "has_root": false,
+      "output": "[1.1/1=last;][empty@2][3.1/2=south;3.2/2=north;]"
+    },
+    {
+      "name": "parent_chain",
+      "source": "{% for group in groups %}{% for entry in group %}{{ forloop.parentloop.counter }}+{{ forloop.parentloop.parentloop }};{% endfor %}{% endfor %}|{{ forloop }}",
+      "has_root": true,
+      "output": "1+outer;1+outer;3+outer;|outer"
+    },
+    {
+      "name": "top_parent",
+      "source": "{% for word in words %}{{ forloop.parentloop|length }}/{{ forloop|length }};{% endfor %}|{{ forloop }}",
+      "has_root": false,
+      "output": "0/8;0/8;0/8;|"
+    },
+    {
+      "name": "shadowed_name",
+      "source": "{% for forloop in words %}{{ forloop }}[{% for entry in words %}{{ forloop.parentloop }};{% endfor %}]{% endfor %}|{{ forloop }}",
+      "has_root": true,
+      "output": "A&amp;B[A&amp;B;A&amp;B;A&amp;B;]B[B;B;B;]C[C;C;C;]|outer"
+    },
+    {
+      "name": "missing_list",
+      "source": "{% for word in missing reversed %}unused{% empty %}empty/{{ forloop }}{% endfor %}",
+      "has_root": true,
+      "output": "empty/outer"
+    },
+    {
+      "name": "reversed_variable",
+      "source": "{% for word in reversed reversed %}{{ word }};{% endfor %}",
+      "has_root": false,
+      "output": "C;B;A&amp;B;"
+    },
+    {
+      "name": "missing_sequence",
+      "source": "{% for word in reversed %}x{% endfor %}",
+      "has_root": false,
+      "error": "TemplateSyntaxError"
+    },
+    {
+      "name": "extra_modifier",
+      "source": "{% for word in words reversed extra %}x{% endfor %}",
+      "has_root": false,
+      "error": "TemplateSyntaxError"
+    }
+  ]
+}

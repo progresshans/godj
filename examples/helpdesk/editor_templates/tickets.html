@@ -6,7 +6,7 @@
 <input type="hidden" name="tickets-TOTAL_FORMS" value="{{ total }}">
 <input type="hidden" name="tickets-INITIAL_FORMS" value="{{ initial }}">
 {% for error in errors %}<p role="alert" data-error-field="{{ error.field }}" data-error-code="{{ error.code }}">{{ error.message }}</p>{% endfor %}
-{% for row in rows %}<fieldset data-row="{{ row.prefix }}"><legend>Ticket {{ row.number }}</legend>
+{% for row in rows %}<fieldset data-row="{{ row.prefix }}"><legend>Ticket {{ forloop.counter }} of {{ forloop.length }}</legend>
 <input type="hidden" name="{{ row.prefix }}-id" value="{{ row.identity }}">
 <input type="hidden" name="{{ row.prefix }}-category" value="{{ row.parent }}">
 <p><label>Subject <input name="{{ row.prefix }}-subject" value="{{ row.subject }}" maxlength="120"></label></p>

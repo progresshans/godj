@@ -3,6 +3,109 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## A2 Identity 그룹 조건부 편집의 main 통합
+
+Identity 그룹의 조건부 편집 작업을 [PR #35](https://github.com/progresshans/godj/pull/35)에 통합했다.
+
+커밋 `629e4af7`, 체크아웃 `cf5db8b8`, 트리 `b3f973ddfae9`의 pr 검사 131개가 통과했다. Linux 124개와 macOS 7개였고, 실제 경과 시간은 1시간 8분 39초, 러너 점유 시간 합은 38시간 20분 19초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46760126413)
+
+관련 원본 26개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 116개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547007984) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15550266835) · [Chromium](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546658624) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15552775963)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 21개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 13개를 확인했다. 배포 파일의 SHA-256은 `b60e5274184c99a378175bb6cc0748b8a2038731b2a70e71ce835ce40c590538`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546658624)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547897666) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546769174)
+
+Helpdesk 문서가 게시한 연산 37개를 Chromium에서 읽고 카테고리 조회·CSRF 8건과 폼 쓰기 5건을 실제 DB 행과 대조했다. Article 문서와 설치형 클라이언트의 버전·생성 한도도 검증했다. [Helpdesk](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546658624) · [Article](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547728181)
+
+Article의 설치형 SDK에서 HEAD 6건(상태 200, 200, 400, 404, 404, 403)의 빈 본문과 세션 CSRF를 확인했다. OPTIONS 3건(200, 200, 403)의 허용 메서드와 익명 접근 결과를 고정 DRF 3.18의 실제 관측과 대조했다. [Chromium](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547728181) · [Linux DRF](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546769174) · [Apple Silicon DRF](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548707101)
+
+외부 앱에 생성기 tarball을 설치해 Helpdesk와 Article v2의 SDK를 다시 만들었다. 생성기를 개발 의존성에서 정리한 뒤 두 모듈을 로드했다. 생성기 19344바이트의 SHA-256은 `2bf13c803aaa1f0a087701d8d240495a27966cb1c4264d17a11116f1af67e066`이다. [설치 원본](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547728181)
+
+설치한 Helpdesk SDK가 마감 미리보기·달력·서비스 일정에 보낸 실제 요청 8건의 날짜·시간대·마이크로초와 권한 오류를 비교했다. 서버 종료 뒤 다시 읽은 SQLite 티켓 30개에서 서비스 시작 하한을 적용한 결과는 26개였다. [일정 요청과 DB 원본](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546658624)
+
+SQLite·PostgreSQL에서 마감·달력·서비스 일정의 실행 24개를 normal·race·CGO=0 모드마다 확인했다. 달력 경계에는 뉴욕·서울·로드하우·아피아가 포함된다. Linux와 Apple Silicon의 고정 Python에서도 날짜·시계·시각 관찰 3개가 각각 시작하고 통과했다. [race DB 원본 1](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15549532915) · [race DB 원본 2](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548666753) · [Linux Python](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546769174) · [Apple Silicon Python](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548707101)
+
+설치한 Helpdesk SDK의 티켓 연산 9개를 실제 HTTP 요청 15건에서 확인했다. 생성·일괄 수정·삭제 뒤 SQLite를 다시 열어 남은 행 1개와 저장된 원본 JSON·바이너리 다이제스트를 대조했다. [티켓 요청과 재조회 원본](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546658624)
+
+세 Linux 모드마다 외부 Go SDK의 티켓 관련 검사 18개와 SQLite·PostgreSQL의 생성·일괄 쓰기 관련 실행 11개를 확인했다. Linux와 Apple Silicon에서 고정 Django의 JSON·UUID·Decimal·Duration 관측 4개도 각각 통과했다. [race DB 원본 1](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15549532915) · [race DB 원본 2](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548666753) · [외부 Go SDK](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547007984) · [Linux Python](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546769174) · [Apple Silicon Python](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548707101)
+
+Go 소비자는 별도 모듈에서 example.com/godj-openapi-client@v0.0.0을 설치해 7개 프로필로 116개 HTTP·전송 검사를 실행했다. 모듈 체크섬은 h1:CDgFYiPZbOrl/Tb6F4tvN0X4q+Hc09TtMRDggOoHcXQ=이다. [설치와 실행 원본](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547007984)
+
+Identity 문서 화면의 실제 요청 6건과 설치한 SDK의 요청 6건을 확인했다. 그룹 조회 전용 계정의 접근, 200 이후의 버전과 오래된 수정의 412를 SQLite 재조회와 대조했다. [화면과 SDK 원본](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547728181)
+
+두 독립 DB 연결에서 같은 그룹 버전으로 동시에 수정했을 때 한 요청만 저장되는지 확인했다. 서로 다른 그룹이 같은 계정을 수정하는 경우와 오래된 버전으로 수정·삭제한 경우도 Linux 두 아키텍처의 SQLite와 Linux PostgreSQL의 일반·race·CGO=0 실행에서 대조했다. [SQLite ARM64 race](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15552385563) · [PostgreSQL race](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548419648) 설치된 `@godj-example/article-client/identity` 모듈의 SHA-256은 `7b32bcf18a12bf695afafdf4d7287c8f088eaf6142654a37afe67067d689421c`이었다. [설치한 패키지와 실제 브라우저 실행](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547728181)
+
+세 Linux 모드에서 설치 또는 빌드한 외부 Go 클라이언트가 Article v2 연산 11개를 실제로 호출했다. 서버 요청 16건에서 메서드·경로·CSRF·429를 대조했고, 새 SQLite 연결에서 일괄 생성한 두 행을 읽었다. [normal](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547007984) · [race](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548693405) · [CGO=0](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15547278235)
+
+Linux 세 모드의 원본에서 각각 소유자 2개의 의존성, 임베드 파일 변경 감지 6개, 긴 경로·잘린 레코드·파일 한도를 포함한 파서 검사 9개를 확인했다. [normal](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548615675) · [race](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15546344511) · [CGO=0](https://github.com/progresshans/godj/actions/runs/46760126413/artifacts/15548391046)
+
+커밋 `973fb303`, 체크아웃 `973fb303`, 트리 `b3f973ddfae9`의 full 검사 140개가 통과했다. Linux 124개와 macOS 16개였고, 실제 경과 시간은 1시간 15분 18초, 러너 점유 시간 합은 41시간 4분 41초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46771687534)
+
+관련 원본 27개의 출처·해시를 대조했다. 세 Linux 모드에서 외부 Go 소비자 검사 각 116개와 SQLite·PostgreSQL의 레이블 페이지 검사를 확인했다. Linux와 Apple Silicon의 Python 관측, 실제 Chromium 레이블 검사 38개도 통과했다. [Go 소비자](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553746818) · [DB 이벤트](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553817713) · [Chromium](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553518643) · [최종 집계](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15558121164)
+
+Chromium 155.0.8059.12에서 설치한 TypeScript 패키지의 연산 21개, 브라우저 읽기 8개와 쓰기 10개, 전송 검사 13개를 확인했다. 배포 파일의 SHA-256은 `b60e5274184c99a378175bb6cc0748b8a2038731b2a70e71ce835ce40c590538`이다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553518643)
+
+모델 라우터·입력·응답 선언 5개와 Article·Helpdesk의 네이티브 DB 실행 38개를 각 Linux 모드에서 확인했다. Linux와 Apple Silicon의 고정 DRF에서 라우터·필터 관측 2개를 대조했다. [Go 실행](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15551184808) · [DRF 원본](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15555095130)
+
+Helpdesk 문서가 게시한 연산 37개를 Chromium에서 읽고 카테고리 조회·CSRF 8건과 폼 쓰기 5건을 실제 DB 행과 대조했다. Article 문서와 설치형 클라이언트의 버전·생성 한도도 검증했다. [Helpdesk](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553518643) · [Article](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554085065)
+
+Article의 설치형 SDK에서 HEAD 6건(상태 200, 200, 400, 404, 404, 403)의 빈 본문과 세션 CSRF를 확인했다. OPTIONS 3건(200, 200, 403)의 허용 메서드와 익명 접근 결과를 고정 DRF 3.18의 실제 관측과 대조했다. [Chromium](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554085065) · [Linux DRF](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15555095130) · [Apple Silicon DRF](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553588526)
+
+외부 앱에 생성기 tarball을 설치해 Helpdesk와 Article v2의 SDK를 다시 만들었다. 생성기를 개발 의존성에서 정리한 뒤 두 모듈을 로드했다. 생성기 19344바이트의 SHA-256은 `2bf13c803aaa1f0a087701d8d240495a27966cb1c4264d17a11116f1af67e066`이다. [설치 원본](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554085065)
+
+설치한 Helpdesk SDK가 마감 미리보기·달력·서비스 일정에 보낸 실제 요청 8건의 날짜·시간대·마이크로초와 권한 오류를 비교했다. 서버 종료 뒤 다시 읽은 SQLite 티켓 30개에서 서비스 시작 하한을 적용한 결과는 26개였다. [일정 요청과 DB 원본](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553518643)
+
+SQLite·PostgreSQL에서 마감·달력·서비스 일정의 실행 24개를 normal·race·CGO=0 모드마다 확인했다. 달력 경계에는 뉴욕·서울·로드하우·아피아가 포함된다. Linux와 Apple Silicon의 고정 Python에서도 날짜·시계·시각 관찰 3개가 각각 시작하고 통과했다. [race DB 원본 1](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554624443) · [race DB 원본 2](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15555746077) · [Linux Python](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15555095130) · [Apple Silicon Python](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553588526)
+
+설치한 Helpdesk SDK의 티켓 연산 9개를 실제 HTTP 요청 15건에서 확인했다. 생성·일괄 수정·삭제 뒤 SQLite를 다시 열어 남은 행 1개와 저장된 원본 JSON·바이너리 다이제스트를 대조했다. [티켓 요청과 재조회 원본](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553518643)
+
+세 Linux 모드마다 외부 Go SDK의 티켓 관련 검사 18개와 SQLite·PostgreSQL의 생성·일괄 쓰기 관련 실행 11개를 확인했다. Linux와 Apple Silicon에서 고정 Django의 JSON·UUID·Decimal·Duration 관측 4개도 각각 통과했다. [race DB 원본 1](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554624443) · [race DB 원본 2](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15555746077) · [외부 Go SDK](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553746818) · [Linux Python](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15555095130) · [Apple Silicon Python](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553588526)
+
+Go 소비자는 별도 모듈에서 example.com/godj-openapi-client@v0.0.0을 설치해 7개 프로필로 116개 HTTP·전송 검사를 실행했다. 모듈 체크섬은 h1:CDgFYiPZbOrl/Tb6F4tvN0X4q+Hc09TtMRDggOoHcXQ=이다. [설치와 실행 원본](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553746818)
+
+Identity 문서 화면의 실제 요청 6건과 설치한 SDK의 요청 6건을 확인했다. 그룹 조회 전용 계정의 접근, 200 이후의 버전과 오래된 수정의 412를 SQLite 재조회와 대조했다. [화면과 SDK 원본](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554085065)
+
+두 독립 DB 연결에서 같은 그룹 버전으로 동시에 수정했을 때 한 요청만 저장되는지 확인했다. 서로 다른 그룹이 같은 계정을 수정하는 경우와 오래된 버전으로 수정·삭제한 경우도 Linux 두 아키텍처의 SQLite와 Linux PostgreSQL의 일반·race·CGO=0 실행에서 대조했다. [SQLite ARM64 race](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554494264) · [PostgreSQL race](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554237913) Apple Silicon 일반 모드에서도 같은 SQLite 사례가 통과했다. [macOS SQLite](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15557041747) 설치된 `@godj-example/article-client/identity` 모듈의 SHA-256은 `7b32bcf18a12bf695afafdf4d7287c8f088eaf6142654a37afe67067d689421c`이었다. [설치한 패키지와 실제 브라우저 실행](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554085065)
+
+세 Linux 모드에서 설치 또는 빌드한 외부 Go 클라이언트가 Article v2 연산 11개를 실제로 호출했다. 서버 요청 16건에서 메서드·경로·CSRF·429를 대조했고, 새 SQLite 연결에서 일괄 생성한 두 행을 읽었다. [normal](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553746818) · [race](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15554858260) · [CGO=0](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15552656912)
+
+Linux 세 모드의 원본에서 각각 소유자 2개의 의존성, 임베드 파일 변경 감지 6개, 긴 경로·잘린 레코드·파일 한도를 포함한 파서 검사 9개를 확인했다. [normal](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553413195) · [race](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553758783) · [CGO=0](https://github.com/progresshans/godj/actions/runs/46771687534/artifacts/15553632108)
+
+## T1 기본 태그와 필터 조사
+
+CPython 3.14.10에서 Django 6.1 기본 엔진이 등록한 세 라이브러리를 읽었다. 고유 이름은 태그 28개, 필터 57개였고 소스 지문을 포함한 등록 목록의 SHA-256은 `02bfc7dac368cb97008038803736b9553202b817ff0a5d3244ae0d10eb73cad3`이다. [고정 목록](../../templates/testdata/django61-builtins.json) · [실제 레지스트리 검증](../../conformance/runners/django/tests/test_template_language_inventory.py)
+
+Go 엔진 `26b8f5f4`의 공개 생성·렌더링 API로 이름 85개를 대조했다. 이름 역변환과 CSRF에는 명시적 요청 기능을 주고, 상속과 포함은 별도 템플릿을 실제로 읽었다. 현재 문법에서 태그 7개와 필터 3개가 기대한 출력을 냈다. 태그 21개와 필터 54개는 파서의 미지원 이름 진단을 확인했다. 이 시점의 비교 출력 SHA-256은 `76714e210331fdbe7b68b1175f2d35b09d4580187e88c42745adb090dab919a6`이다. 지원할 세부 문법, 신뢰 경계와 locale의 책임은 [T1 언어 목록](../../work/0141-template-language-and-extensions.md#언어-목록과-검증-책임)에서 추적한다.
+
+## T1 렌더링 입력 검증의 비용과 취소
+
+반복문을 처음 확장한 `aea885a1`은 기존 1,000행 벤치마크보다 16.95% 느렸다. 할당 프로필에서 객체 수의 99.22%가 닫힌 입력 값의 검증 경로에 있었다. 최종 `26b8f5f4`는 오류 경로를 실패한 값에서만 구성하고, 목록과 큰 문자열을 검증하는 도중 취소를 처리한다. 처음 실험한 방식에서는 취소할 수 없는 컨텍스트도 큰 문자열을 나눠 검사해 1MiB 거절 경로가 7.10% 느려졌다. 이 컨텍스트에는 한 번에 검사하는 경로를 적용했다.
+
+Apple Silicon·Go 1.26.5에서 기준 `41469d0e`와 최종 `26b8f5f4`를 각각 독립 바이너리로 빌드했다. 한 CPU에서 워밍업 후 기준·후보·후보·기준 순서를 네 번 반복한 각 8회 중앙값이다. 취소 가능한 경우에는 두 버전 모두 같은 벤치마크에 `b.Context()`를 전달했다.
+
+| 한 번의 렌더링 | 기준 | 최종 | 시간 변화 | 할당 횟수 |
+|---|---:|---:|---:|---:|
+| 1,000행, background | 192.994µs | 151.492µs | −21.50% | 2,759 → 18 |
+| 1,000행, 취소 가능한 컨텍스트 | 191.571µs | 154.374µs | −19.42% | 2,759 → 18 |
+| 1MiB 입력, 64바이트 출력 한도로 거절, background | 24.646µs | 24.551µs | −0.39% | 2 → 2 |
+| 같은 입력 거절, 취소 가능한 컨텍스트 | 24.576µs | 26.336µs | +7.16% | 2 → 2 |
+
+1,000행의 할당 크기는 50,682에서 15,104바이트로 줄었다. 취소 가능한 1MiB 거절 경로는 중간 취소를 확인하는 데 1.760µs를 더 썼다. 두 거절 경로 모두 96바이트를 할당했다. 취소 가능한 두 비교의 원본 SHA-256은 렌더링 `ab7447c1e5c5e0ca03ed86058e0327cf2344f14a5f16073cd0865a7c9d84f755`, 거절 `e13d3d6e2a6c24492ededa2fea04cb130e2b87737260d432615042b14dd5a8e9`다. [목록 벤치마크](../../templates/benchmark_test.go) · [출력 한도 벤치마크](../../templates/output_benchmark_test.go)
+
+기존 코드에서 사전 취소, 목록 검사 중 취소, 문자열 검사 중 취소가 모두 데이터 오류로 끝나는 경우를 재현했다. 최종 트리 `193fbb7ebbff`에서 세 경우와 만료한 deadline이 취소 원인과 빈 출력을 반환했다. 유효한 UTF-8의 경계, 잘린 문자와 NUL의 정확한 오류 경로를 확인했다. 템플릿 일반·race 검사와 Django 비교, Helpdesk SQLite·PostgreSQL의 혼합 저장·오류 재표시 네 하위 검사가 통과했다. DB 이벤트의 SHA-256은 `94082b08596ac326a14c5cc822878ddb33ef48e56d3cb60260f165bbd570874c`다. 이 커밋의 Hosted 검증은 후속 통합에서 수행한다. [입력 검증](../../templates/engine.go) · [회귀 검사](../../templates/loop_test.go)
+
+추가 로컬 대조에서 64KiB·128KiB 경계 앞뒤의 정상·불완전 문자열을 일반 문자열과 신뢰된 HTML 값으로 전달했다. 두 컨텍스트에서 936개 결과가 표준 UTF-8·NUL 판정과 일치했다. 504개는 렌더링됐고, 432개는 출력 없이 `rows.0` 오류를 반환했다. 대조 지문은 `1f68e3844e9e950af56e317b833298b3d1df6367901d2db26803603763d2760d`이다.
+
+## T1 반복문의 위치와 중첩 범위
+
+CPython 3.14.10과 Django 6.1로 정순·역순·중첩·포함·빈 분기, 이름 가리기와 잘못된 문법을 실제 렌더링했다. 기존 `41469d0e`의 엔진은 열 사례 중 아홉 결과가 달랐다. `forloop|length`는 4를 반환했고, 고정 Django에서는 `length`, `parentloop`, 두 역방향 카운터를 포함해 8을 반환했다. 비교 원본의 SHA-256은 `26771008b3be8f391705284517d8f12b4b3d781b4ab348aa991d6dec50937c1c`이다. [관찰기](../../conformance/runners/django/template_loop_reference.py) · [입력과 출력](../../templates/testdata/for-loops-django61.json)
+
+Apple Silicon의 Go 1.26.5에서 커밋 `aea885a1`, 트리 `571b9b477c04`로 열 결과가 일치했다. 일반 모드에서는 `./templates` 전체가 통과했다. race 모드에서 같은 입력, 동시 렌더링과 호출 간 범위 복원, 취소·목록 한도 초과의 출력 폐기를 확인했다. [Go 회귀 검사](../../templates/loop_test.go)
+
+같은 커밋에서 Helpdesk 티켓 폼의 혼합 저장과 잘못된 행의 재표시를 SQLite 및 PostgreSQL 17.10에서 실행했다. HTML을 파싱해 필드셋의 순서·총수를 실제 렌더링한 행 수와 대조하고 기존 폼·DB 결과를 검사했다. 네 DB별 하위 검사 모두 실행됐고 이벤트 원본의 SHA-256은 `e782dcc481f3f6ff943638c768bf082c670587b06c89fdcd0a75fee364edca34`이다. 원격에서는 Linux 세 모드의 core 이벤트, 두 DB의 네 하위 검사와 고정 Python 관측을 확인할 예정이다. [실제 HTTP 폼 검사](../../examples/helpdesk/ticket_editor_test.go) · [core 필수 목록](../../scripts/ci/portable-core-required.txt)
+
+Apple Silicon의 Chromium 155.0.8059.12에서도 `cd9a041d`의 Helpdesk 편집 폼을 열었다. 저장된 티켓 1개와 빈 폼 2개의 그룹 이름은 `Ticket 1 of 3`부터 `Ticket 3 of 3`까지였다. 잘못된 UUID를 제출하자 HTTP 200으로 오류와 입력값이 다시 표시됐고 세 그룹과 DB 행이 유지됐다. UUID를 수정해 다시 제출하자 HTTP 303 뒤 그룹이 네 개로 늘었다. API와 서버 종료 후 다시 연 SQLite에서 새 티켓 ID 2와 기존 티켓을 확인했다. 로컬 관찰 원본의 SHA-256은 `0c1e80e65ae719f73e28f229a03481203953f25433b2db553e612680b3376c79`이다. [티켓 편집 폼](../../examples/helpdesk/editor_templates/tickets.html) · [SQLite를 다시 여는 브라우저 검증 앱](../../examples/helpdesk/testdata/browser/main.go)
+
 ## A2 브라우저 SDK의 Ticket 모델 main 통합
 
 브라우저 SDK의 Ticket 모델 읽기·쓰기 작업을 [PR #34](https://github.com/progresshans/godj/pull/34)에 통합했다.

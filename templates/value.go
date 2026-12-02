@@ -182,11 +182,11 @@ func (c Context) Get(name string) (Value, bool) {
 
 func (c Context) lookup(name string) (Value, bool) {
 	for scope := c.scope; scope != nil; scope = scope.parent {
-		if name == "forloop" {
-			return scope.loop, true
-		}
 		if name == scope.name {
 			return scope.value, true
+		}
+		if name == "forloop" {
+			return scope.loop, true
 		}
 	}
 	value, ok := c.values[name]

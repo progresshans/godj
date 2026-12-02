@@ -1,0 +1,51 @@
+# GDJ-0141 템플릿 언어와 확장
+
+[T1](../docs/EXECUTION_PLAN.md#모델-성장과-사용자-표현)은 F1의 모델 폼에 이어, 안전한 값으로 실제 앱 화면을 구성하는 템플릿 언어와 Go 확장 경계를 다룬다. 현재 엔진은 파일시스템에서 소스를 읽고 상속·포함 그래프를 구성한 뒤 여러 요청에서 공유한다. 한 요청의 값, 출력 한도와 취소는 렌더링 호출이 소유한다. [기존 안전 경계](../docs/adr/0043-safe-template-and-model-form-validation.md) · [공개 엔진](../templates/engine.go)
+
+## T1 수용 항목
+
+아래 이름은 Django 6.1의 기본 라이브러리에서 관측했다. 표는 기능별로 확인할 공개 동작을 정한다. 이번 반복문 변경의 구현과 실행 근거는 [목록과 중첩 범위](#목록과-중첩-범위)에 있다. 다른 문법은 구현 위치·실제 소비자·검증 커밋을 연결할 때까지 열린다.
+
+| 요구 | 대상 | 공개 경로에서 대조할 동작 |
+|---|---|---|
+| T1-01 분기·반복·지역 값 | 태그 `if`, `for`, `with`, `firstof`, `regroup` | Helpdesk 폼과 집계에서 빈 목록, 중첩된 반복, 대체값, 정렬된 연속 그룹, 별칭이 보이는 범위를 확인한다. |
+| T1-02 렌더링별 상태 | 태그 `cycle`, `resetcycle`, `ifchanged` | 같은 템플릿의 반복·중첩·포함에서 순환 위치와 이전 값을 비교한다. 같은 엔진에 동시 요청을 보내 각 요청의 첫 행을 확인한다. |
+| T1-03 상속·부분 렌더링 | 태그 `extends`, `block`, `include`, `partialdef`, `partial` | Article의 기본 화면을 덮어쓰고 부모 내용과 부분 템플릿을 렌더링한다. 이름 선택, 입력 격리, 누락·순환의 원본 위치를 확인한다. |
+| T1-04 원문·진단 출력 | 태그 `comment`, `verbatim`, `templatetag`, `spaceless`, `lorem`, `debug` | 공개 렌더러로 구분 문자와 주석, 태그 사이 공백, 예시 텍스트의 길이·형식, 디버그 출력에 노출되는 값을 확인한다. |
+| T1-05 블록 출력과 신뢰 | 태그 `autoescape`, `filter` | 중첩된 블록 안팎에서 일반 문자열과 신뢰한 HTML을 함께 렌더링하고 브라우저가 해석한 텍스트와 요소를 비교한다. |
+| T1-06 요청 기능 | 태그 `url`, `csrf_token`, `csp_nonce_attr`, `querystring` | 실제 요청의 경로 인수, 다중 쿼리 값과 제거, CSRF 토큰, 문서별 nonce를 확인한다. 요청 기능을 제공하지 않은 경우의 결과도 비교한다. T1과 C2가 연결을 맡는다. |
+| T1-07 시간과 비율 | 태그 `now`, `widthratio` | 고정 시각을 다른 시간대로 표시하고 비율·반올림·0 분모의 표시와 대입을 비교한다. 시간대·표시 규칙은 L1과 검증한다. |
+| T1-08 Go 라이브러리 | 태그 `load` 및 필터·단순 태그·블록 태그 등록 | 외부 앱이 이름을 등록하고 파일별로 선택한다. 인수, 본문과 대입, 호출 오류, 반환값의 신뢰·수명과 동시 렌더링을 확인한다. |
+| T1-09 결측값과 컬렉션 | 필터 `default`, `default_if_none`, `dictsort`, `dictsortreversed`, `first`, `join`, `last`, `length`, `make_list`, `random`, `slice` | 집계와 목록 화면에서 결측·null·빈 값·0, 정렬과 유니코드 순회를 비교한다. 무작위 선택은 빈 입력과 결과가 원래 목록에 속하는지 확인한다. |
+| T1-10 텍스트 변환 | 필터 `addslashes`, `capfirst`, `cut`, `lower`, `phone2numeric`, `slugify`, `title`, `upper`, `wordcount` | 유니코드, 빈 문자열, 따옴표가 있는 모델 값을 페이지에 표시하고 변환된 문자와 HTML 이스케이프를 대조한다. |
+| T1-11 텍스트 배치·축약 | 필터 `center`, `linenumbers`, `ljust`, `pprint`, `rjust`, `stringformat`, `truncatechars`, `truncatewords`, `wordwrap` | 여러 줄의 본문에 폭·길이·서식 인수를 적용하고 공백, 경계 길이, 잘못된 형식과 출력 한도를 대조한다. |
+| T1-12 HTML·스크립트 값 | 필터 `escape`, `escapejs`, `escapeseq`, `force_escape`, `json_script`, `safe`, `safeseq` | 값의 출처와 출력 문맥을 구분해 DOM의 텍스트·요소·JSON 값을 확인한다. 재결합과 중첩 출력에서 이스케이프가 적용되는 횟수도 비교한다. |
+| T1-13 HTML 구조와 URL | 필터 `iriencode`, `linebreaks`, `linebreaksbr`, `striptags`, `truncatechars_html`, `truncatewords_html`, `unordered_list`, `urlencode`, `urlize`, `urlizetrunc` | 줄·목록과 링크가 들어간 본문을 렌더링해 HTML 구조, 보이는 원문, 링크 대상과 URL 인코딩을 비교한다. |
+| T1-14 산술과 숫자 형식 | 필터 `add`, `divisibleby`, `filesizeformat`, `floatformat`, `get_digit` | 모델 수치와 숫자 문자열의 연산·형 변환, 부호·자리수·반올림과 잘못된 입력을 비교한다. 지역화된 숫자 형식은 L1과 검증한다. |
+| T1-15 날짜와 언어별 표시 | 필터 `date`, `pluralize`, `time`, `timesince`, `timeuntil`, `yesno` | 같은 모델 값을 둘 이상의 지원 locale·시간대에서 렌더링하고 경계 시각, 단·복수, 참·거짓·null을 비교한다. L1이 언어·시간대 자료를 제공한다. |
+| T1-16 소스·캐시 수명 | 파일시스템 소스 선택과 앱별 컴파일 결과 | 프로젝트·앱·기본 소스가 같은 이름을 제공할 때 선택한 파일을 확인한다. 동시 첫 사용, 컴파일 실패 뒤 재시도와 직전 정상 엔진의 렌더링을 확인한다. |
+| T1-17 오류·실행 한도 | 공개 엔진의 생성과 렌더링 | 이름·행·열, 큰 입력의 취소와 출력·깊이·순회 한도, 실패 시 부분 출력, 동시 호출의 값과 요청 기능을 확인한다. |
+
+독립 비교는 [Django 등록 관측](../conformance/runners/django/template_language_inventory.py)과 고정한 실제 렌더링을 사용한다. 앱은 [공개 엔진](../templates/engine.go)으로 구성하고, DB에서 읽은 값이나 브라우저의 해석이 결과를 바꾸는 항목은 해당 앱에서도 확인한다.
+
+## 언어 목록과 검증 책임
+
+Django 6.1의 기본 엔진은 태그 28개와 필터 57개를 등록한다. 등록 이름 전체와 각 라이브러리 소스의 SHA-256을 고정했다. 같은 이름의 세부 문법과 입력 타입은 별도로 대조한다. [전체 등록 목록](../templates/testdata/django61-builtins.json) · [기준 관찰기](../conformance/runners/django/template_language_inventory.py) · [Django 기본 태그와 필터](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/)
+
+| Django 라이브러리 | GoDj의 현재 공개 동작 | 후속 소유자와 검증 |
+|---|---|---|
+| `defaulttags`의 태그 25개 | `if`의 경로·부정, `for`의 단일 목록과 빈 분기, `url`의 인수 없는 이름 역변환, `csrf_token`의 요청별 토큰을 렌더링한다. | 나머지 21개 이름과 기존 태그의 더 넓은 문법은 T1에서 결정한다. `with`의 범위, `firstof`의 대체값, `cycle`·`ifchanged`의 렌더링별 상태부터 실제 화면에 대조한다. `now`의 시간대는 L1과, `querystring`·`csp_nonce_attr`의 요청 값은 웹 계층과 함께 다룬다. |
+| `loader_tags`의 태그 3개 | `block`, `extends`, `include`가 컴파일한 템플릿을 연결한다. 현재 상속·포함 대상은 소스에 명시한 이름이다. | T1에서 포함 인수와 `only`, 부모 블록, 로더 선택과 캐시 수명을 검증한다. 이름 공간·순환·오류 위치와 실패 뒤 정상 엔진 보존도 같은 조합에서 검사한다. |
+| `defaultfilters`의 필터 57개 | `default`의 리터럴 대체값, `length`의 닫힌 컨테이너·문자열 길이, `lower`의 문자열 변환을 제공한다. | 나머지 54개 이름의 기본 소유자는 T1이다. `default_if_none`으로 null과 빈 값을, `join`으로 목록과 이스케이프를 대조한다. 날짜·시간·숫자·복수 표시의 locale 조합은 L1과 함께 검증한다. |
+
+`safe`·`safeseq`·`autoescape`와 Go 확장점에는 신뢰된 값의 출처와 렌더링 경계를 먼저 정한다. 추가 지원이나 명시적 호환성 차이를 결정할 때 해당 이름·공개 사용 경로·근거를 남긴다. 별도 로드하는 번역·시간대 라이브러리는 L1, 캐시는 K1, 정적 자원은 프로젝트와 배포 계층에 연결해 별도 목록으로 추적한다.
+
+## 목록과 중첩 범위
+
+첫 소비자는 여러 티켓 폼을 한 화면에서 편집하는 Helpdesk다. 현재 페이지의 폼과 빈 추가 행을 포함해 각 필드셋에 순번과 총수를 표시한다. 템플릿 엔진이 정순·역순 순회, 처음·마지막 행, 남은 개수, 부모 반복문과 빈 분기의 범위를 제공한다. 고정 Django의 실제 렌더링, Go의 공개 렌더러, SQLite·PostgreSQL을 사용하는 HTTP 폼을 대조했다. [개발자 사용법](../docs/DEVELOPER_EXPERIENCE.md#템플릿에서-목록의-위치-표시) · [로컬 검증](../docs/status/TEST_EVIDENCE.md#t1-반복문의-위치와-중첩-범위)
+
+입력 검증은 실패한 값의 경로를 반환하면서 큰 목록과 문자열 안에서 요청 취소를 처리한다. 1,000행과 출력 한도를 넘는 입력에서 실제 렌더링 비용을 각각 측정했다. [취소와 비용 검증](../docs/status/TEST_EVIDENCE.md#t1-렌더링-입력-검증의-비용과-취소)
+
+## 남은 범위
+
+태그와 필터마다 지원할 문법·값·오류와 실제 소비자를 정리한다. Go에서 등록할 확장점은 닫힌 값 모델, 문자열의 이스케이프와 신뢰된 값의 출처를 보존해야 한다. 로더와 캐시의 소유권, 소스 변경과 실패, 오류 위치, 순환·취소·큰 입력·동시 렌더링을 공개 사용 경로로 검증한다. 지역화된 표현은 [L1](../docs/EXECUTION_PLAN.md#모델-성장과-사용자-표현)에서 이어간다. 현재 T1의 Hosted 검증과 이 후속 범위가 남아 있다.

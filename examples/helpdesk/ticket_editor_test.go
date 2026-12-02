@@ -48,6 +48,7 @@ func editorSubmission(t *testing.T, response *httptest.ResponseRecorder) (url.Va
 	}
 	values := url.Values{}
 	action := ""
+	var legends []string
 	attribute := func(node *html.Node, name string) (string, bool) {
 		for _, attr := range node.Attr {
 			if attr.Key == name {
@@ -59,6 +60,14 @@ func editorSubmission(t *testing.T, response *httptest.ResponseRecorder) (url.Va
 	var controls func(*html.Node)
 	controls = func(node *html.Node) {
 		if node.Type == html.ElementNode {
+			if node.Data == "legend" && node.Parent != nil && node.Parent.Data == "fieldset" {
+				if _, row := attribute(node.Parent, "data-row"); row {
+					if node.FirstChild == nil || node.FirstChild.Type != html.TextNode {
+						t.Fatal("ticket row omitted its legend")
+					}
+					legends = append(legends, node.FirstChild.Data)
+				}
+			}
 			name, hasName := attribute(node, "name")
 			_, disabled := attribute(node, "disabled")
 			if hasName && !disabled && node.Data == "input" {
@@ -101,6 +110,14 @@ func editorSubmission(t *testing.T, response *httptest.ResponseRecorder) (url.Va
 	find(document)
 	if action == "" || values.Get("csrfmiddlewaretoken") == "" || values.Get("tickets-TOTAL_FORMS") == "" {
 		t.Fatal("editor omitted successful form controls")
+	}
+	if values.Has("tickets-0-id") && len(legends) == 0 {
+		t.Fatal("ticket forms have no row positions")
+	}
+	for i, legend := range legends {
+		if want := fmt.Sprintf("Ticket %d of %d", i+1, len(legends)); legend != want {
+			t.Fatalf("ticket editor row position %q, want %q", legend, want)
+		}
 	}
 	return values, action
 }

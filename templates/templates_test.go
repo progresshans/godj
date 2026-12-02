@@ -368,7 +368,7 @@ func TestLoopFlagsUseCollectionLengthAndKeepNestedScope(t *testing.T) {
 	for range 16 {
 		workers.Go(func() {
 			output, err := engine.Render(context.Background(), "included", values, templates.Capabilities{})
-			if want := "0/4:2;1/4:1;|outer|root"; err != nil || string(output) != want {
+			if want := "0/8:2;1/8:1;|outer|root"; err != nil || string(output) != want {
 				t.Errorf("included loop scope = %q, %v; want %q", output, err, want)
 			}
 		})
