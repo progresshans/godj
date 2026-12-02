@@ -57,24 +57,24 @@ func (summary *TicketSummary) get(request *web.Request, actor auth.Principal) (w
 	}
 	rows := make([]templates.Value, 0, len(page.groups.Rows))
 	for _, row := range page.groups.Rows {
-		cost, effort, elapsed := "Not set", "Not set", "Not set"
+		var cost, effort, elapsed templates.Value
 		if value, valid := row.cost.Get(); valid {
-			cost = value.String()
+			cost = templates.String(value.String())
 		}
 		if value, valid := row.effort.Get(); valid {
 			if math.IsNaN(value) || math.IsInf(value, 0) {
 				return web.Response{}, errors.New("helpdesk: summary effort is not finite")
 			}
-			effort = strconv.FormatFloat(value, 'g', -1, 64)
+			effort = templates.String(strconv.FormatFloat(value, 'g', -1, 64))
 		}
 		if value, valid := row.elapsed.Get(); valid {
-			elapsed = value.String()
+			elapsed = templates.String(value.String())
 		}
 		value, err := templates.Object(map[string]templates.Value{
 			"priority": templates.String(ticketSummaryPriorityLabel(row.priority)), "total": templates.Integer(row.total), "open": templates.Integer(row.open),
 			"closed": templates.Integer(row.closed), "open_rate": templates.String(ticketSummaryOpenRateLabel(row.openBasisPoints)),
 			"raise_to": templates.String(ticketSummaryPriorityLabel(&row.raiseTo)), "would_change": templates.Bool(row.priority == nil || *row.priority != row.raiseTo),
-			"cost": templates.String(cost), "effort": templates.String(effort), "elapsed": templates.String(elapsed),
+			"cost": cost, "effort": effort, "elapsed": elapsed,
 		})
 		if err != nil {
 			return web.Response{}, err

@@ -1,0 +1,157 @@
+{
+  "django": "6.1",
+  "python": "3.14.10",
+  "sources": {
+    "django.template.base": "291d64aa8f37cebc6a64ca97c142ca931e9e44590cfec8a906b26a1dd7cf6821",
+    "django.template.defaultfilters": "040aeab122c4db17116c8259b06d53682c98449286092f339911c09ed301ebb9",
+    "django.template.defaulttags": "f29135015f1d2dd58accd916729d7990c2e759063fa55559fabb821b2f4ec20d",
+    "django.template.smartif": "3269ca7062842c1951aa87d395ceb01089b08f3179a79b0c5f0f9f65df24123d"
+  },
+  "inputs": {
+    "nil": null,
+    "blank": "",
+    "zero": 0,
+    "flag": false,
+    "text": "A&B",
+    "fallback": "Not & set",
+    "record": {
+      "optional": null,
+      "empty": "",
+      "label": "row"
+    },
+    "labels": [
+      "List & label"
+    ],
+    "empty": []
+  },
+  "cases": {
+    "explicit_null": {
+      "source": "{{ nil|default_if_none:fallback }}",
+      "output": "Not &amp; set"
+    },
+    "builtin_none": {
+      "source": "{{ None|default_if_none:fallback }}",
+      "output": "Not &amp; set"
+    },
+    "undefined": {
+      "source": "{{ absent|default_if_none:fallback }}",
+      "output": ""
+    },
+    "missing_member": {
+      "source": "{{ record.absent|default_if_none:fallback }}",
+      "output": ""
+    },
+    "null_member": {
+      "source": "{{ record.optional|default_if_none:fallback }}",
+      "output": "Not &amp; set"
+    },
+    "through_null": {
+      "source": "{{ record.optional.member|default_if_none:fallback }}",
+      "output": ""
+    },
+    "missing_index": {
+      "source": "{{ labels.2|default_if_none:fallback }}",
+      "output": ""
+    },
+    "empty_text": {
+      "source": "[{{ blank|default_if_none:fallback }}]",
+      "output": "[]"
+    },
+    "zero_and_false": {
+      "source": "{{ zero|default_if_none:fallback }}:{{ flag|default_if_none:fallback }}",
+      "output": "0:False"
+    },
+    "empty_collection": {
+      "source": "{{ empty|default_if_none:fallback|length }}:{{ empty|default:fallback }}",
+      "output": "0:Not &amp; set"
+    },
+    "present": {
+      "source": "{{ text|default_if_none:fallback }}:{{ text|default:record.label }}",
+      "output": "A&amp;B:A&amp;B"
+    },
+    "dynamic_list_argument": {
+      "source": "{{ absent|default:labels.0 }}",
+      "output": "List &amp; label"
+    },
+    "dynamic_null_argument": {
+      "source": "{{ nil|default:record.optional|default_if_none:record.label }}",
+      "output": "row"
+    },
+    "quoted_argument": {
+      "source": "{{ nil|default_if_none:\"Not set | a:b\" }}",
+      "output": "Not set | a:b"
+    },
+    "nested_default": {
+      "source": "{{ absent|default_if_none:fallback|default:record.label }}",
+      "output": "row"
+    },
+    "scoped_fallback": {
+      "source": "{% with fallback=record.label %}{{ nil|default_if_none:fallback }}{% endwith %}|{{ fallback }}",
+      "output": "row|Not &amp; set"
+    },
+    "bound_undefined": {
+      "source": "{% with alias=absent %}[{{ alias|default_if_none:fallback }}][{{ nil|default_if_none:alias }}]{% endwith %}",
+      "output": "[][]"
+    },
+    "missing_loop": {
+      "source": "{% for entry in absent|default_if_none:labels %}x{% empty %}empty{% endfor %}",
+      "output": "x"
+    },
+    "null_loop": {
+      "source": "{% for entry in nil|default_if_none:labels %}{{ entry }}{% endfor %}",
+      "output": "List &amp; label"
+    },
+    "bound_missing_loop": {
+      "source": "{% with v=absent %}{% for x in v|default_if_none:labels %}x{% empty %}empty{% endfor %}{% endwith %}",
+      "output": "empty"
+    },
+    "missing_loop_argument": {
+      "source": "before{% for x in labels|default_if_none:unknown %}x{% endfor %}",
+      "error": "VariableDoesNotExist"
+    },
+    "missing_if": {
+      "source": "{% if absent|default_if_none:fallback %}yes{% else %}no{% endif %}",
+      "output": "yes"
+    },
+    "missing_if_argument": {
+      "source": "{% if text|default_if_none:unknown %}yes{% else %}no{% endif %}",
+      "output": "no"
+    },
+    "negated_missing_if_argument": {
+      "source": "{% if not text|default_if_none:unknown %}yes{% else %}no{% endif %}",
+      "output": "no"
+    },
+    "bound_boolean_argument": {
+      "source": "{% with True=record.label %}{{ nil|default_if_none:True }}{% endwith %}",
+      "output": "row"
+    },
+    "explicit_null_argument": {
+      "source": "{{ blank|default:None|default_if_none:record.label }}",
+      "output": "row"
+    },
+    "nested_list_argument": {
+      "source": "{{ nil|default_if_none:labels.0 }}",
+      "output": "List &amp; label"
+    },
+    "undefined_argument": {
+      "source": "before{{ nil|default_if_none:unknown }}",
+      "error": "VariableDoesNotExist"
+    },
+    "unused_undefined_argument": {
+      "source": "before{{ text|default_if_none:unknown }}",
+      "error": "VariableDoesNotExist"
+    },
+    "default_undefined_argument": {
+      "source": "before{{ text|default:record.missing }}",
+      "error": "VariableDoesNotExist"
+    },
+    "missing_required_argument": {
+      "source": "{{ nil|default_if_none }}",
+      "error": "TemplateSyntaxError"
+    },
+    "too_many_arguments": {
+      "source": "{{ nil|default_if_none:'a':'b' }}",
+      "error": "TemplateSyntaxError"
+    }
+  }
+}

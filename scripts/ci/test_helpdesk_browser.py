@@ -136,15 +136,16 @@ class BrowserEvidenceTest(unittest.TestCase):
             verify_selected_account({})
 
     def test_cli_process_success_cannot_hide_a_tool_error_or_missing_result(self):
-        result = {'passed': 30, 'cases': list(SUMMARY_CHECKS)}
+        count = len(SUMMARY_CHECKS)
+        result = {'passed': count, 'cases': list(SUMMARY_CHECKS)}
         output = '### Result\n' + json.dumps(result) + '\n### Ran Playwright code\nprobe();\n'
         self.assertEqual(verify_summary(result_document(output)), result)
         for bad in ('', '### Error\ntimeout\n', output + '### Error\nlate failure\n',
                     output + output, '### Result\nnull\n', '### Result\n{}\ntruncated result'):
             with self.subTest(output=bad), self.assertRaises(ValueError):
                 result_document(bad)
-        for bad in ({}, dict(result, passed=29), dict(result, passed=30.0),
-                    dict(result, cases=result['cases'][:-1]), dict(result, cases=['same'] * 30), dict(result,cases=['foreign-'+str(i) for i in range(30)])):
+        for bad in ({}, dict(result, passed=count - 1), dict(result, passed=float(count)),
+                    dict(result, cases=result['cases'][:-1]), dict(result, cases=['same'] * count), dict(result,cases=['foreign-'+str(i) for i in range(count)])):
             with self.subTest(result=bad), self.assertRaises(ValueError):
                 verify_summary(bad)
 

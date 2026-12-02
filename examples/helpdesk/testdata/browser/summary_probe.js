@@ -14,6 +14,12 @@ async (page) => {
     }
     check((await page.locator("tbody tr").nth(1).innerText()).includes("9223372036854775807"), "legacy maximum int64 is displayed exactly");
     check((await page.locator("tbody tr").nth(1).locator("td").first().innerText()) === "Other (9223372036854775807) (unchanged)", "legacy maximum is preserved by CASE preview");
+    const metrics = async (priority) => {
+        const row = page.getByRole("row").filter({has: page.getByRole("rowheader", {name: priority, exact: true})});
+        return (await row.getByRole("cell").allTextContents()).slice(-3).join("|");
+    };
+    check(await metrics("Other (9223372036854775807)") === "Not set|Not set|Not set", "absent cost effort and elapsed use their fallback");
+    check(await metrics("Other (30)") === "Not set|0|00:00:00", "zero effort and elapsed keep their values beside a missing cost");
     await page.getByRole("link", {name:"Next page",exact:true}).click();
     check(await page.locator("tbody tr").count() === 7, "remaining seven groups");
     check((await page.locator("tbody tr").nth(3).innerText()).includes("Urgent"), "current choice label");
@@ -37,6 +43,8 @@ async (page) => {
     check(new URL(page.url()).searchParams.get("min_open_basis_points")==="6667" && await page.locator("tbody tr").count()===4, "page link preserves derived rate filter");
     const ratioResponse=await page.request.get(origin+"/api/tickets/summary/?min_open_basis_points=6666");
     const ratioPage=await ratioResponse.json();
+    const zeroGroup = ratioPage.results.find(row => row.priority === 30);
+    check(zeroGroup?.expected_cost_total === null && zeroGroup.effort_average === 0 && zeroGroup.elapsed_total === "00:00:00", "summary API distinguishes the missing cost from both present zero metrics");
     check(ratioResponse.status()===200 && ratioPage.total_groups===25 && ratioPage.min_open_basis_points===6666 && ratioPage.results[0].priority===null && ratioPage.results[0].closed===1 && ratioPage.results[0].open_basis_points===6666, "API derived ratio retains integer truncation boundary");
     for (const path of ["/tickets/summary/?p=bad","/api/tickets/summary/?p=1&p=2","/tickets/summary/?min_open_basis_points=10001","/api/tickets/summary/?min_open_basis_points=10001"]) {
         const response=await page.request.get(origin+path);

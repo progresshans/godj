@@ -115,7 +115,7 @@ func (state *renderState) renderNodes(
 				return renderError(owner, item.line, item.column, "output_exceeded", nil)
 			}
 		case nodeVariable:
-			value, err := evaluate(item.expression, values)
+			value, err := item.expression.evaluate(values, outputExpression)
 			if err != nil {
 				return renderError(owner, item.line, item.column, "evaluation_failed", err)
 			}
@@ -123,7 +123,7 @@ func (state *renderState) renderNodes(
 				return err
 			}
 		case nodeIf:
-			value, err := evaluate(item.expression, values)
+			value, err := item.expression.evaluate(values, conditionExpression)
 			if err != nil {
 				return renderError(owner, item.line, item.column, "evaluation_failed", err)
 			}
@@ -135,7 +135,7 @@ func (state *renderState) renderNodes(
 				return err
 			}
 		case nodeFor:
-			value, err := evaluate(item.expression, values)
+			value, err := item.expression.evaluate(values, sequenceExpression)
 			if err != nil {
 				return renderError(owner, item.line, item.column, "evaluation_failed", err)
 			}
@@ -282,43 +282,70 @@ func (state *renderState) renderValue(owner string, item *node, value Value) err
 	return nil
 }
 
-func evaluate(expression expression, context Context) (Value, error) {
-	var value Value
-	if expression.literal != nil {
-		value = *expression.literal
+func (op *operand) resolve(values Context, result *Value) bool {
+	if len(op.path) == 0 {
+		*result = *op.literal
+		return true
 	}
-	path := expression.path
-	if len(path) > 0 {
-		if resolved, ok := context.lookup(path[0]); ok {
-			value = resolved
+	var found bool
+	*result, found = values.lookup(op.path[0])
+	if !found {
+		if op.literal == nil {
+			return false
 		}
-		path = path[1:]
+		*result = *op.literal
 	}
-	for _, segment := range path {
-		switch value.kind {
+	for _, segment := range op.path[1:] {
+		switch result.kind {
 		case ValueObject:
-			resolved, ok := value.object[segment]
-			if !ok {
-				value = Null()
-			} else {
-				value = resolved
+			*result, found = result.object[segment]
+			if !found {
+				return false
 			}
 		case ValueList:
 			index, err := strconv.Atoi(segment)
-			if err != nil || index < 0 || index >= len(value.list) {
-				value = Null()
-			} else {
-				value = value.list[index]
+			if err != nil || index < 0 || index >= len(result.list) {
+				return false
 			}
+			*result = result.list[index]
 		default:
-			value = Null()
+			return false
 		}
 	}
-	for _, current := range expression.filters {
+	return true
+}
+
+type expressionUse uint8
+
+const (
+	outputExpression expressionUse = iota // Also used when assigning a local variable.
+	conditionExpression
+	sequenceExpression
+)
+
+func (expr *expression) evaluate(values Context, use expressionUse) (Value, error) {
+	var value Value
+	if !expr.operand.resolve(values, &value) {
+		// A missing variable prints the empty placeholder. If and for resolve
+		// their missing input to null before applying filters.
+		value = Value{missing: use == outputExpression}
+	}
+	for i := range expr.filters {
+		current := &expr.filters[i]
 		switch current.kind {
-		case filterDefault:
-			if !value.truth() {
-				value = current.arg
+		case filterDefault, filterDefaultIfNone:
+			var fallback Value
+			if !current.arg.resolve(values, &fallback) {
+				// A missing filter argument invalidates the entire condition,
+				// including a negation. Outputs and sequences report the error.
+				if use == conditionExpression {
+					return Bool(false), nil
+				}
+				return Value{}, fmt.Errorf("undefined filter argument")
+			}
+			if current.kind == filterDefault && !value.truth() ||
+				current.kind == filterDefaultIfNone && value.kind == ValueNull && !value.missing {
+				value = fallback
 			}
 		case filterLength:
 			switch value.kind {
@@ -344,7 +371,7 @@ func evaluate(expression expression, context Context) (Value, error) {
 			return Value{}, fmt.Errorf("unknown filter")
 		}
 	}
-	if expression.negate {
+	if expr.negate {
 		return Bool(!value.truth()), nil
 	}
 	return value, nil

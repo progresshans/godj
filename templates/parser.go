@@ -55,23 +55,29 @@ type node struct {
 }
 
 type expression struct {
-	path    []string
-	literal *Value
+	operand
 	filters []filter
 	negate  bool
+}
+
+// A built-in name may have both a path and a literal. A local binding wins.
+type operand struct {
+	path    []string
+	literal *Value
 }
 
 type filterKind uint8
 
 const (
 	filterDefault filterKind = iota + 1
+	filterDefaultIfNone
 	filterLength
 	filterLower
 )
 
 type filter struct {
 	kind filterKind
-	arg  Value
+	arg  operand
 }
 
 type compiledTemplate struct {
@@ -466,32 +472,9 @@ func parseExpression(source string, allowNot bool) (expression, error) {
 	if err != nil || len(parts) == 0 {
 		return expression{}, fmt.Errorf("empty expression")
 	}
-	root := strings.TrimSpace(parts[0])
-	if root == "" {
-		return expression{}, fmt.Errorf("empty path")
-	}
-	if root[0] == '\'' || root[0] == '"' || root[0] == '-' || root[0] == '+' || root[0] >= '0' && root[0] <= '9' {
-		value, err := parseLiteral(root)
-		if err != nil {
-			return expression{}, err
-		}
-		result.literal = &value
-	} else {
-		result.path = strings.Split(root, ".")
-		for index, segment := range result.path {
-			if index > 0 {
-				if numeric, err := strconv.Atoi(segment); err == nil && numeric >= 0 && segment != "" {
-					continue
-				}
-			}
-			if !validIdentifier(segment) {
-				return expression{}, fmt.Errorf("invalid path segment")
-			}
-		}
-		if result.path[0] == "True" || result.path[0] == "False" {
-			value := Bool(result.path[0] == "True")
-			result.literal = &value
-		}
+	result.operand, err = parseOperand(strings.TrimSpace(parts[0]))
+	if err != nil {
+		return expression{}, err
 	}
 	for _, raw := range parts[1:] {
 		name, argument, hasArgument, err := splitFilter(strings.TrimSpace(raw))
@@ -499,15 +482,25 @@ func parseExpression(source string, allowNot bool) (expression, error) {
 			return expression{}, err
 		}
 		switch name {
-		case "default":
+		case "default", "default_if_none":
 			if !hasArgument {
-				return expression{}, fmt.Errorf("default requires an argument")
+				return expression{}, fmt.Errorf("%s requires an argument", name)
 			}
-			value, err := parseLiteral(argument)
+			arg, err := parseOperand(argument)
 			if err != nil {
 				return expression{}, err
 			}
-			result.filters = append(result.filters, filter{kind: filterDefault, arg: value})
+			kind := filterDefaultIfNone
+			if name == "default" {
+				kind = filterDefault
+				// The original default filter also accepts lowercase literals.
+				switch argument {
+				case "true", "false", "null":
+					value, _ := parseLiteral(argument)
+					arg = operand{literal: &value}
+				}
+			}
+			result.filters = append(result.filters, filter{kind: kind, arg: arg})
 		case "length":
 			if hasArgument {
 				return expression{}, fmt.Errorf("length rejects arguments")
@@ -521,6 +514,33 @@ func parseExpression(source string, allowNot bool) (expression, error) {
 		default:
 			return expression{}, fmt.Errorf("unknown filter %q", name)
 		}
+	}
+	return result, nil
+}
+
+func parseOperand(source string) (operand, error) {
+	if source == "" {
+		return operand{}, fmt.Errorf("empty operand")
+	}
+	if c := source[0]; c == '\'' || c == '"' || c == '-' || c == '+' || c >= '0' && c <= '9' {
+		value, err := parseLiteral(source)
+		return operand{literal: &value}, err
+	}
+	result := operand{path: strings.Split(source, ".")}
+	for i, segment := range result.path {
+		if i > 0 {
+			if n, err := strconv.Atoi(segment); err == nil && n >= 0 {
+				continue
+			}
+		}
+		if !validIdentifier(segment) {
+			return operand{}, fmt.Errorf("invalid path segment")
+		}
+	}
+	switch root := result.path[0]; root {
+	case "True", "False", "None":
+		value, _ := parseLiteral(root)
+		result.literal = &value
 	}
 	return result, nil
 }
