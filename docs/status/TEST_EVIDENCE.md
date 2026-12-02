@@ -3,6 +3,26 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 Admin 변경 이력의 필드 목록 main 통합
+
+Admin 변경 이력의 필드 목록 작업을 [PR #39](https://github.com/progresshans/godj/pull/39)에 통합했다.
+
+커밋 `9f60313e`, 체크아웃 `dc23fdcc`, 트리 `d1f99ee26f64`의 pr에서 131개 검사가 통과했다. Linux 124개, macOS 7개였다. 실제 경과 시간은 1시간 17분 30초, 러너 점유 시간 합은 37시간 26분 31초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46917000725)
+
+관련 원본 32개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 62개와 DB 검사 2개가 모드마다 통과했다. 공개 렌더러에서 소문자 확장·문맥에 따른 시그마·HTML 출력과 바이트 한도, 공유 유니코드 기준을 대조했다. 두 데이터베이스의 Article Admin에서 생성·수정·삭제 후 변경 이력의 필드 이름과 순서를 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46917000725/artifacts/15625229620) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46917000725/artifacts/15629617855)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46917000725/artifacts/15625887564) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46917000725/artifacts/15625079075)
+
+Linux AMD64·ARM64의 일반·race·CGO 비활성 작업 6개에서 ADM-009가 실제 Admin 화면의 필드 목록과 감사 기록을 대조했다. 세 모드의 CLI 원본에서도 Article Admin 비교가 통과했다. [처음 실패한 비교](https://github.com/progresshans/godj/actions/runs/46905753331/job/143574238772) · [AMD64 일반 모드](https://github.com/progresshans/godj/actions/runs/46917000725/artifacts/15627377722) · [ARM64 race](https://github.com/progresshans/godj/actions/runs/46917000725/artifacts/15634220413) · [CLI 원본](https://github.com/progresshans/godj/actions/runs/46917000725/artifacts/15626197518)
+
+커밋 `f57503ab`, 체크아웃 `f57503ab`, 트리 `d1f99ee26f64`의 full에서 140개 검사가 통과했다. Linux 124개, macOS 16개였다. 실제 경과 시간은 1시간 13분 39초, 러너 점유 시간 합은 40시간 40분 2초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46930193513)
+
+관련 원본 33개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 62개와 DB 검사 2개가 모드마다 통과했다. 공개 렌더러에서 소문자 확장·문맥에 따른 시그마·HTML 출력과 바이트 한도, 공유 유니코드 기준을 대조했다. 두 데이터베이스의 Article Admin에서 생성·수정·삭제 후 변경 이력의 필드 이름과 순서를 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46930193513/artifacts/15635535077) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46930193513/artifacts/15637105419)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46930193513/artifacts/15634354372) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46930193513/artifacts/15633379352)
+
+Linux AMD64·ARM64의 일반·race·CGO 비활성 작업 6개에서 ADM-009가 실제 Admin 화면의 필드 목록과 감사 기록을 대조했다. 세 모드의 CLI 원본에서도 Article Admin 비교가 통과했다. [처음 실패한 비교](https://github.com/progresshans/godj/actions/runs/46905753331/job/143574238772) · [AMD64 일반 모드](https://github.com/progresshans/godj/actions/runs/46930193513/artifacts/15634751311) · [ARM64 race](https://github.com/progresshans/godj/actions/runs/46930193513/artifacts/15635587127) · [CLI 원본](https://github.com/progresshans/godj/actions/runs/46930193513/artifacts/15632908210)
+
 ## T1 Helpdesk 화면의 템플릿 수명
 
 Apple Silicon·Go 1.26.5에서 SQLite 기반 Helpdesk 서버를 실행했다. 기준 `e7f70e78`과 제품 `2d3f80ae`에 같은 측정 코드를 Go overlay로 적용했다. 각 실행은 새 DB에서 비로그인 집계의 302와 로그인 후 200을 확인하고 서버를 종료했다. 한 CPU에서 양쪽을 여섯 번씩 교대로 시작했다. 매번 내장 파일 9개를 컴파일한 횟수는 8회에서 2회로 줄었다. 일반 화면 일곱 개가 하나를 사용하고 편집기는 별도 제한으로 한 번 컴파일했다. [실제 화면 구성 경로](../../examples/helpdesk/testdata/browser/main.go) · [앱에서 엔진을 소유하는 코드](../../examples/helpdesk/template_filters.go)
