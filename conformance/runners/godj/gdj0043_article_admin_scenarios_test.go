@@ -136,17 +136,27 @@ func TestArticleAdminSemanticHTMLNormalizersReadRenderedSurface(t *testing.T) {
 		t.Fatalf("rendered errors = %#v, want %#v", errors, want)
 	}
 
-	history := `<body data-object-id="9"><ol><li data-sequence="1" data-action="change" data-actor="operator">` +
-		`change by operator: Label [title published ]</li></ol></body>`
+	history := `<body data-object-id="9"><ol>` +
+		`<li data-sequence="1" data-action="add" data-actor="operator">add by operator: Label []</li>` +
+		`<li data-sequence="2" data-action="change" data-actor="operator">change by operator: Label [old, title] [title, published]</li>` +
+		`<li data-sequence="3" data-action="change" data-actor="operator">change by operator: Label [summary]</li></ol></body>`
 	entries, err := articleAdminRenderedHistory(history)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantHistory := []articleAdminRenderedHistoryEntry{{
-		sequence: 1, action: "change", actor: "operator", objectID: 9, changedFields: []string{"title", "published"},
-	}}
+	wantHistory := []articleAdminRenderedHistoryEntry{
+		{sequence: 1, action: "add", actor: "operator", objectID: 9},
+		{sequence: 2, action: "change", actor: "operator", objectID: 9, changedFields: []string{"title", "published"}},
+		{sequence: 3, action: "change", actor: "operator", objectID: 9, changedFields: []string{"summary"}},
+	}
 	if !reflect.DeepEqual(entries, wantHistory) {
 		t.Fatalf("rendered history = %#v, want %#v", entries, wantHistory)
+	}
+	for _, altered := range []string{"title published", "published, title", "title, , published"} {
+		body := strings.Replace(history, "[title, published]", "["+altered+"]", 1)
+		if got, err := articleAdminRenderedHistory(body); err == nil && reflect.DeepEqual(got, wantHistory) {
+			t.Fatalf("altered field list %q reproduced the original history", altered)
+		}
 	}
 
 	noticeBody := `<p data-admin-message="published" data-affected="2">2 object(s) published.</p>`
