@@ -621,16 +621,11 @@ func parseStringLiteral(source string) (string, error) {
 				return "", fmt.Errorf("invalid escape")
 			}
 			escaped := source[index]
-			switch escaped {
-			case '\\', quote:
-				builder.WriteByte(escaped)
-			case 'n':
-				builder.WriteByte('\n')
-			case 't':
-				builder.WriteByte('\t')
-			default:
-				return "", fmt.Errorf("unsupported escape")
+			// Only the matching delimiter and another backslash consume the prefix.
+			if escaped != quote && escaped != '\\' {
+				builder.WriteByte('\\')
 			}
+			builder.WriteByte(escaped)
 			continue
 		}
 		if current == quote {

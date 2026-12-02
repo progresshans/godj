@@ -63,6 +63,7 @@ func TestBindingLimitsAndLocations(t *testing.T) {
 		{"closing_arguments", "{% with x=1 %}\n{% endwith extra %}", "invalid_endwith", templates.Limits{}, 2},
 		{"private_name", "\n{% with _value=1 %}{% endwith %}", "invalid_with", templates.Limits{}, 2},
 		{"static_target", "\n{% include target only %}", "invalid_include", templates.Limits{}, 2},
+		{"backslash_template_name", `{% include "partials\card.html" %}`, "invalid_include", templates.Limits{}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			engine, err := templates.New(fstest.MapFS{"page": &fstest.MapFile{Data: []byte(tc.source)}}, templates.Config{Limits: tc.limits})

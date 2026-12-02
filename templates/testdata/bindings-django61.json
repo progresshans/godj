@@ -51,6 +51,38 @@
       "source": "{% with label='two words' second=\"A=B\" long=words|length %}{{ label }}:{{ second }}:{{ long }}{% endwith %}",
       "output": "two words:A=B:2"
     },
+    "backslash_path": {
+      "source": "{% with location=\"C:\\new\\templates\" %}{{ location }}{% endwith %}",
+      "output": "C:\\new\\templates"
+    },
+    "backslash_include_inputs": {
+      "source": "{% include 'pair' with local=\"assets\\icons\" outer=\"기록\\1\" only %}",
+      "output": "assets\\icons:기록\\1:"
+    },
+    "backslash_default": {
+      "source": "{{ missing|default:\"north\\|west\\:end\" }}",
+      "output": "north\\|west\\:end"
+    },
+    "backslash_trailing_pair": {
+      "source": "{{ \"docs\\\\release\\\\\" }}",
+      "output": "docs\\release\\"
+    },
+    "backslash_quote_kinds": {
+      "source": "{% with same=\"A\\\"B\" other='A\\\"B' %}{{ same|length }}/{{ other|length }}{% endwith %}",
+      "output": "3/4"
+    },
+    "backslash_pairs": {
+      "source": "{% with one='a\\\\b' two='a\\\\\\\\b' %}{{ one }}/{{ two }}{% endwith %}",
+      "output": "a\\b/a\\\\b"
+    },
+    "backslash_before_quote": {
+      "source": "{{ \"left\\\\\\\"right\"|length }}",
+      "output": "11"
+    },
+    "backslash_unicode": {
+      "source": "{{ \"설정\\폴더\" }}",
+      "output": "설정\\폴더"
+    },
     "last_assignment": {
       "source": "{% with local=words|lower local=name %}{{ local }}{% endwith %}",
       "output": "A&amp;B"
