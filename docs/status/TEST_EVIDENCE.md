@@ -3,6 +3,14 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 유니코드 소문자와 템플릿 출력
+
+Apple Silicon에서 외부 Go 모듈이 공개 엔진으로 문자열과 목록 결합 결과를 각각 렌더링했다. Django 6.1과 Python 3.14.10의 출력 22개 중 준비 소스 `b6164628`에서 12개가 달랐고, 제품 커밋 `eb677b82`에서 22개가 일치했다. `İ`의 확장, 단어 끝·중간의 시그마와 그 주변의 결합 기호 80개, HTML 엔티티, 빈 문자열을 비교했다. 신뢰된 HTML을 소문자로 바꿀 때 적용하는 GoDj의 이스케이프 규칙과 확장 후 출력 바이트 한도도 공개 엔진으로 확인했다. [기준 관측기](../../conformance/runners/django/template_join_reference.py) · [렌더러 회귀](../../templates/join_test.go)
+
+같은 제품 커밋에서 Django의 결합·소문자 결과 39개를 Python 3.12.13·3.13.15·3.14.10으로 대조했다. Apple Silicon 일반 모드에서 템플릿 검사 213개와 공유 유니코드 검사 3개가 통과했다. race와 CGO 비활성 모드에서는 각각 템플릿 검사 59개 및 유니코드 검사 2개가 통과했다. 공유 검사는 모든 유니코드 스칼라와 네 문맥의 변환 결과를 고정한 Python 관측 해시와 대조한다. [공유 유니코드 검사](../../internal/unicode16/text_test.go) · [필수 실행 목록](../../scripts/ci/portable-core-required.txt)
+
+Apple Silicon의 독립 렌더러로 ASCII 소문자 4 KiB에 `lower|length`를 적용했다. 기존 필터, 유니코드 함수를 바로 연결한 실험, 채택한 구현에서 호출당 할당량은 차례로 16, 20,496, 16바이트였다. 같은 로컬 측정의 소요 시간은 4.05, 41.76, 5.00마이크로초였다. [변환 구현](../../internal/unicode16/text.go)
+
 ## T1 Admin 변경 이력의 필드 목록
 
 Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](../../admin/site_templates/history.html)
