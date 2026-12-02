@@ -32,6 +32,7 @@ const (
 	nodeVariable
 	nodeIf
 	nodeFor
+	nodeWith
 	nodeInclude
 	nodeExtends
 	nodeBlock
@@ -46,6 +47,8 @@ type node struct {
 	text       string
 	name       string
 	reversed   bool
+	isolated   bool
+	bindings   []binding
 	expression expression
 	children   []*node
 	alternate  []*node
@@ -53,6 +56,7 @@ type node struct {
 
 type expression struct {
 	path    []string
+	literal *Value
 	filters []filter
 	negate  bool
 }
@@ -184,8 +188,12 @@ func parseTemplate(name, source string, limits Limits) (*compiledTemplate, int, 
 }
 
 func (p *parser) parseNodes(stops map[string]struct{}, depth int) ([]*node, string, string, error) {
+	var opener token
+	if len(stops) != 0 {
+		opener = p.tokens[p.index-1]
+	}
 	if depth > p.limits.MaxParseDepth {
-		return nil, "", "", parseError(p.name, 0, 0, "parse_depth_exceeded", nil)
+		return nil, "", "", parseError(p.name, opener.line, opener.column, "parse_depth_exceeded", nil)
 	}
 	nodes := make([]*node, 0)
 	for p.index < len(p.tokens) {
@@ -226,7 +234,7 @@ func (p *parser) parseNodes(stops map[string]struct{}, depth int) ([]*node, stri
 		}
 	}
 	if len(stops) != 0 {
-		return nil, "", "", parseError(p.name, 0, 0, "unclosed_block", nil)
+		return nil, "", "", parseError(p.name, opener.line, opener.column, "unclosed_block", nil)
 	}
 	return nodes, "", "", nil
 }
@@ -266,7 +274,10 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		}
 		return item, nil
 	case "for":
-		parts := strings.Fields(rest)
+		parts, err := splitUnquoted(rest, 0)
+		if err != nil {
+			return nil, parseError(p.name, current.line, current.column, "invalid_for", err)
+		}
 		reversed := len(parts) > 0 && parts[len(parts)-1] == "reversed"
 		if reversed {
 			parts = parts[:len(parts)-1]
@@ -320,15 +331,44 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 		}
 		item.children = children
 		return item, nil
-	case "extends", "include", "url":
+	case "with":
+		item := positioned(nodeWith)
+		words, err := splitUnquoted(rest, 0)
+		if err == nil {
+			item.bindings, err = parseBindings(words, true)
+		}
+		if err != nil {
+			return nil, parseError(p.name, current.line, current.column, "invalid_with", err)
+		}
+		if err := p.addNode(item); err != nil {
+			return nil, err
+		}
+		children, _, trailing, err := p.parseNodes(stopSet("endwith"), depth+1)
+		if err != nil {
+			return nil, err
+		}
+		if trailing != "" {
+			end := p.tokens[p.index-1]
+			return nil, parseError(p.name, end.line, end.column, "invalid_endwith", nil)
+		}
+		item.children = children
+		return item, nil
+	case "include":
+		item := positioned(nodeInclude)
+		if err := parseInclude(item, rest); err != nil {
+			return nil, parseError(p.name, current.line, current.column, "invalid_include", err)
+		}
+		if err := p.addNode(item); err != nil {
+			return nil, err
+		}
+		return item, nil
+	case "extends", "url":
 		name, err := parseStringLiteral(rest)
 		if err != nil || !validTemplateOrRouteName(name, command != "url") {
 			return nil, parseError(p.name, current.line, current.column, "invalid_"+command, err)
 		}
-		kind := nodeInclude
-		if command == "extends" {
-			kind = nodeExtends
-		} else if command == "url" {
+		kind := nodeExtends
+		if command == "url" {
 			kind = nodeURL
 		}
 		item := positioned(kind)
@@ -352,7 +392,7 @@ func (p *parser) parseTag(command, rest string, current token, depth int) (*node
 }
 
 func (p *parser) addNode(item *node) error {
-	p.nodeCount++
+	p.nodeCount += 1 + len(item.bindings)
 	if p.nodeCount > p.limits.MaxParseNodes {
 		return parseError(p.name, item.line, item.column, "parse_nodes_exceeded", nil)
 	}
@@ -426,21 +466,33 @@ func parseExpression(source string, allowNot bool) (expression, error) {
 	if err != nil || len(parts) == 0 {
 		return expression{}, fmt.Errorf("empty expression")
 	}
-	path := strings.Split(strings.TrimSpace(parts[0]), ".")
-	if len(path) == 0 {
+	root := strings.TrimSpace(parts[0])
+	if root == "" {
 		return expression{}, fmt.Errorf("empty path")
 	}
-	for index, segment := range path {
-		if index > 0 {
-			if numeric, err := strconv.Atoi(segment); err == nil && numeric >= 0 && segment != "" {
-				continue
+	if root[0] == '\'' || root[0] == '"' || root[0] == '-' || root[0] == '+' || root[0] >= '0' && root[0] <= '9' {
+		value, err := parseLiteral(root)
+		if err != nil {
+			return expression{}, err
+		}
+		result.literal = &value
+	} else {
+		result.path = strings.Split(root, ".")
+		for index, segment := range result.path {
+			if index > 0 {
+				if numeric, err := strconv.Atoi(segment); err == nil && numeric >= 0 && segment != "" {
+					continue
+				}
+			}
+			if !validIdentifier(segment) {
+				return expression{}, fmt.Errorf("invalid path segment")
 			}
 		}
-		if !validIdentifier(segment) {
-			return expression{}, fmt.Errorf("invalid path segment")
+		if result.path[0] == "True" || result.path[0] == "False" {
+			value := Bool(result.path[0] == "True")
+			result.literal = &value
 		}
 	}
-	result.path = append([]string(nil), path...)
 	for _, raw := range parts[1:] {
 		name, argument, hasArgument, err := splitFilter(strings.TrimSpace(raw))
 		if err != nil {
@@ -489,6 +541,10 @@ func splitFilter(source string) (string, string, bool, error) {
 }
 
 func splitUnquoted(source string, separator rune) ([]string, error) {
+	// A zero separator splits tag arguments on unquoted whitespace.
+	if separator == 0 && !strings.ContainsAny(source, `"'`) {
+		return strings.Fields(source), nil
+	}
 	parts := make([]string, 0, 2)
 	start := 0
 	quote := rune(0)
@@ -510,15 +566,19 @@ func splitUnquoted(source string, separator rune) ([]string, error) {
 			}
 			continue
 		}
-		if current == separator && quote == 0 {
-			parts = append(parts, source[start:index])
+		if quote == 0 && (current == separator || separator == 0 && unicode.IsSpace(current)) {
+			if separator != 0 || start < index {
+				parts = append(parts, source[start:index])
+			}
 			start = index + utf8.RuneLen(current)
 		}
 	}
 	if quote != 0 || escaped {
 		return nil, fmt.Errorf("unclosed quote")
 	}
-	parts = append(parts, source[start:])
+	if separator != 0 || start < len(source) {
+		parts = append(parts, source[start:])
+	}
 	return parts, nil
 }
 
@@ -561,16 +621,11 @@ func parseStringLiteral(source string) (string, error) {
 				return "", fmt.Errorf("invalid escape")
 			}
 			escaped := source[index]
-			switch escaped {
-			case '\\', quote:
-				builder.WriteByte(escaped)
-			case 'n':
-				builder.WriteByte('\n')
-			case 't':
-				builder.WriteByte('\t')
-			default:
-				return "", fmt.Errorf("unsupported escape")
+			// Only the matching delimiter and another backslash consume the prefix.
+			if escaped != quote && escaped != '\\' {
+				builder.WriteByte('\\')
 			}
+			builder.WriteByte(escaped)
 			continue
 		}
 		if current == quote {
@@ -587,7 +642,7 @@ func parseStringLiteral(source string) (string, error) {
 
 func splitCommand(source string) (string, string) {
 	source = strings.TrimSpace(source)
-	index := strings.IndexAny(source, " \t\r\n")
+	index := strings.IndexFunc(source, unicode.IsSpace)
 	if index < 0 {
 		return source, ""
 	}

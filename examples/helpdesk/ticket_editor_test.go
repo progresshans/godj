@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -32,6 +33,34 @@ func TestTicketEditorRejectsUnusableConfiguration(t *testing.T) {
 	}
 	if _, err := application.TicketEditor(helpdesk.TicketEditorConfig{Auth: &sessionauth.Runtime{}, AppendAudit: func(context.Context, db.Session, admin.PreparedEvent) error { return nil }}); err == nil {
 		t.Fatal("editor accepted a runtime without cookie coverage and login destination")
+	}
+}
+
+func assertTicketAlertScope(t *testing.T, body, code, row string) {
+	t.Helper()
+	document, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for node := range document.Descendants() {
+		if node.Type != html.ElementNode || !slices.Contains(node.Attr, html.Attribute{Key: "data-error-code", Val: code}) {
+			continue
+		}
+		found = true
+		if node.Parent == nil || !slices.Contains(node.Attr, html.Attribute{Key: "role", Val: "alert"}) {
+			t.Fatalf("error %q has no accessible alert", code)
+		}
+		if row == "" {
+			if node.Parent.Data != "form" {
+				t.Fatalf("form-wide error %q appears under %q", code, node.Parent.Data)
+			}
+		} else if node.Parent.Data != "fieldset" || !slices.Contains(node.Parent.Attr, html.Attribute{Key: "data-row", Val: row}) {
+			t.Fatalf("error %q appears outside row %q", code, row)
+		}
+	}
+	if !found {
+		t.Fatalf("editor did not show %q", code)
 	}
 }
 
@@ -304,7 +333,11 @@ func verifyHelpdeskTicketEditor(t *testing.T, ctx context.Context, runtime *syst
 			if backend.atomics != 1 {
 				t.Fatal("batch transaction was missing or retried", backend.atomics)
 			}
-			if wantCode != "" && !strings.Contains(response.Body.String(), `data-error-code="`+wantCode+`"`) {
+			if mode == "invalid_row" {
+				assertTicketAlertScope(t, response.Body.String(), wantCode, "tickets-2")
+			} else if mode == "forged_initial" {
+				assertTicketAlertScope(t, response.Body.String(), wantCode, "")
+			} else if wantCode != "" && !strings.Contains(response.Body.String(), `data-error-code="`+wantCode+`"`) {
 				t.Fatal("stable whole/row diagnostic missing", wantCode, response.Body.String())
 			}
 			if response.Code == http.StatusOK && strings.Contains(response.Body.String(), "Updated <img src=x>") {

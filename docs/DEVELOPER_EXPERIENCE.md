@@ -474,6 +474,27 @@ Helpdesk의 티켓 편집 폼은 현재 페이지에 표시한 폼의 순번과 
 `rows` 등의 이름으로 전달한다. `Engine.Render`는 입력 목록과 큰 문자열을 검증하는 동안에도 요청 취소를 확인한다.
 잘못된 값은 `templates.ValueError.Path`에서 `rows.11.labels.1` 같은 경로를 확인할 수 있다.
 
+`for`의 목록 식에서 따옴표로 감싼 필터 인수는 공백, `|`, `:`와 `reversed`라는 단어를 그대로 담을 수 있다.
+닫는 따옴표 뒤에 별도로 쓴 `reversed`가 순회를 뒤집는다. 필터 적용 결과가 목록이면 각 원소를 순회하고,
+빈 목록이나 null이면 `empty` 분기를 렌더링한다. [인수와 역순의 실행 예](../templates/testdata/for-loops-django61.json)
+
+### 템플릿 변수와 부분 템플릿의 입력
+
+Helpdesk는 티켓 행의 필드 이름에 같은 접두사를 쓰고, 폼 전체 오류와 개별 행 오류를 같은 부분 템플릿으로 표시한다.
+
+```html
+{% with prefix=row.prefix %}
+  <input name="{{ prefix }}-subject" value="{{ row.subject }}">
+  {% include "ticket_errors.html" with errors=row.errors only %}
+{% endwith %}
+```
+
+`with`의 오른쪽 식은 모두 블록에 들어가기 전의 값으로 계산한다. 따라서 `{% with title=row.subject previous=title %}`에서 `previous`는 바깥의 `title`을 읽는다. 블록이 끝나면 기존 이름을 다시 쓸 수 있다. `{% with row.subject as title %}` 형식도 사용할 수 있다.
+
+문자열 리터럴에서 `\\`는 역슬래시 하나를, 여는 따옴표와 같은 따옴표 앞의 역슬래시는 따옴표 하나를 나타낸다. `{% with path="C:\new\templates" %}{{ path }}{% endwith %}`는 `C:\new\templates`를 표시한다. 실제 줄바꿈이나 탭은 컨텍스트의 문자열 값으로 전달할 수 있다.
+
+`include`는 시작할 때 확인한 파일 이름을 받는다. `with`로 넘긴 이름은 해당 파일 안에서 바깥 이름을 가린다. `only`를 쓰면 전달한 값으로 새 컨텍스트를 구성하므로, 바깥 반복문의 위치가 필요할 때도 이름을 붙여 넘긴다. URL 역변환과 CSRF 토큰은 `Engine.Render`에 명시한 요청별 기능을 사용한다. 문자열과 템플릿의 인용 리터럴은 HTML로 출력할 때 이스케이프되며, 앱이 만든 `TrustedHTML`만 그 신뢰 속성을 유지한다. [Helpdesk의 오류 표시](../examples/helpdesk/editor_templates/ticket_errors.html) · [Django의 변수 범위](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#with) · [부분 템플릿 인수](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#include)
+
 ## OpenAPI와 client
 
 ### 브라우저에서 API 문서와 자원 사용

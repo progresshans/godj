@@ -9,7 +9,7 @@ import unittest
 from urllib.parse import urlencode
 
 from helpdesk_browser import SERVICE_PREVIEW_CHECKS, verify_service_preview, expected_service_values, DEADLINE_CALENDAR_CHECKS, verify_deadline_calendar, DEADLINE_PREVIEW_CHECKS, verify_deadline_preview, COST_PREVIEW_CHECKS, verify_cost_preview, LABEL_USAGE_CHECKS, verify_label_usage, REPORT_STATUS_CHECKS, SUMMARY_CHECKS, result_document, verify_committed, verify_report_status, verify_summary
-from helpdesk_browser import BROWSER_PERMISSIONS, verify_selected_account
+from helpdesk_browser import BROWSER_PERMISSIONS, verify_selected_account, verify_ticket_editor
 from helpdesk_browser import SCHEDULE_CALLS, SCHEDULE_VALUES, ticket_requests
 from helpdesk_browser import FIXTURE, ROOT, TYPESCRIPT_CHECKS, TYPESCRIPT_OPERATIONS, TYPESCRIPT_WIRE_CHECKS, TYPESCRIPT_WRITE_CHECKS, verify_client_writes, verify_typescript
 
@@ -21,6 +21,20 @@ def selected_account():
 
 
 class BrowserEvidenceTest(unittest.TestCase):
+    def test_ticket_editor_keeps_decimal_row_identities_and_checks_the_redisplayed_form(self):
+        keys = [2**53, 2**53 + 1, 2**63 - 2, 2**63 - 1]
+        committed = {'committed_tickets': [{'id': key} for key in keys]}
+        ids = [str(key) for key in keys[:3]]
+        result = {'initial': 3, 'total': 5, 'row_ids': ids, 'error_row_id': ids[0],
+                  'groups': [f'Ticket {n} of 5' for n in range(1, 6)], 'error_field': 'external_reference',
+                  'error_code': 'invalid', 'post_status': 200, 'input_retained': True}
+        verify_ticket_editor(result, committed)
+        for change in ({'row_ids': [ids[0], ids[0], ids[2]]}, {'row_ids': keys[:3]}, {'error_row_id': keys[0]},
+                       {'initial': False}, {'total': 6}, {'groups': result['groups'][:-1]}, {'error_field': 'subject'},
+                       {'error_code': 'required'}, {'post_status': 303}, {'input_retained': False}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                verify_ticket_editor(result | change, committed)
+
     def test_typescript_evidence_binds_browser_checks_to_the_installed_files(self):
         cases = sorted(TYPESCRIPT_CHECKS)
         wire = sorted(TYPESCRIPT_WIRE_CHECKS)
