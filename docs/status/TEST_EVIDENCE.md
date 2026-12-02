@@ -3,7 +3,35 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 등록 태그와 집계 페이지 이동의 main 통합
+
+Go 확장 태그와 집계 페이지 이동 작업을 [PR #41](https://github.com/progresshans/godj/pull/41)에 통합했다.
+
+커밋 `f460cbd5`, 체크아웃 `18094c9a`, 트리 `d16c5203f978`의 pr에서 131개 검사가 통과했다. Linux 124개, macOS 7개였다. 실제 경과 시간은 1시간 14분 28초, 러너 점유 시간 합은 38시간 15분 36초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46972609998)
+
+관련 원본 32개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 67개와 DB 검사 2개가 모드마다 통과했다. SQLite와 PostgreSQL의 집계 화면에서 실제 행 수에 맞는 이전·다음 링크가 보이는지 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46972609998/artifacts/15657907101) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46972609998/artifacts/15660170243)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46972609998/artifacts/15656757516) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46972609998/artifacts/15655967270)
+
+Chromium 집계 검사 35개에서 두 필터를 유지한 다음·이전 링크, 실제 문서 요청과 응답을 확인했다. Linux 두 아키텍처의 세 모드에서 시작 시 등록하는 함수와 요청 값의 호출 경계 22개도 검사했다. [Chromium 원본](https://github.com/progresshans/godj/actions/runs/46972609998/artifacts/15655447584) · [ARM64 race 원본](https://github.com/progresshans/godj/actions/runs/46972609998/artifacts/15661070562)
+
+Apple Silicon의 독립 Go 앱에 제출 커밋 `f460cbd5`을 버전 의존성으로 설치했다. 앱에서 등록한 태그의 직접 출력과 대입을 실제 렌더링했고 관련 네이티브 검사 186개의 실행과 종료를 확인했다. 설치한 모듈의 해시는 `h1:ETn01LatgYUC5wHGBl0tnVWUQAnUubozwWF4+Klzm5s=`이다.
+
+커밋 `884d1a5c`, 체크아웃 `884d1a5c`, 트리 `d16c5203f978`의 full에서 140개 검사가 통과했다. Linux 124개, macOS 16개였다. 실제 경과 시간은 1시간 12분 1초, 러너 점유 시간 합은 40시간 28분 20초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46986102872)
+
+관련 원본 33개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 67개와 DB 검사 2개가 모드마다 통과했다. SQLite와 PostgreSQL의 집계 화면에서 실제 행 수에 맞는 이전·다음 링크가 보이는지 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46986102872/artifacts/15663617070) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46986102872/artifacts/15664461906)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46986102872/artifacts/15662823232) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46986102872/artifacts/15663948899)
+
+Chromium 집계 검사 35개에서 두 필터를 유지한 다음·이전 링크, 실제 문서 요청과 응답을 확인했다. Linux 두 아키텍처의 세 모드에서 시작 시 등록하는 함수와 요청 값의 호출 경계 22개도 검사했다. [Chromium 원본](https://github.com/progresshans/godj/actions/runs/46986102872/artifacts/15664186315) · [ARM64 race 원본](https://github.com/progresshans/godj/actions/runs/46986102872/artifacts/15664902638)
+
+별도 로컬 검증으로 Apple Silicon에서 병합 커밋 `884d1a5c`의 CLI와 프레임워크를 버전 의존성으로 설치했다. 생성한 도서 목록 앱의 SQLite·PostgreSQL 17.10에 각각 책 네 권을 저장했다. 앱이 등록한 `book_title` 태그의 직접 출력과 대입을 확인했다. 문자열 `<b>도감</b>`은 화면에 꺾쇠까지 표시됐고 대입한 값의 길이는 9였다. Chromium 155에서 빈 목록·입력 변경·재시작까지 여덟 문서의 HTML과 직접 요청한 JSON을 대조했다. 모듈 체크섬은 `h1:+4Ltp37rFqSZ9KoBT8YrcNYwvS4PX0vRyDondj8r5XU=`이다.
+
+Linux ARM64 race에서 Notes·Article 프로세스 검사 12개가 실행됐다. 부모 CLI 종료는 15.66초, 이어지는 명시적 재시작은 26.76초였다. [실행 작업](https://github.com/progresshans/godj/actions/runs/46986102872/job/143840208463) · [프로세스 원본](https://github.com/progresshans/godj/actions/runs/46986102872/artifacts/15664157617)
+
 ## T1 firstof의 선택과 Helpdesk 폼 오류
+
+독립 도서 목록 앱은 제품 후보 `a746954a`의 CLI와 프레임워크를 같은 버전 모듈(`h1:DZIo6cjhEoGUCpcmYJu5udZsSXeRp9bwImFi5OH9hdg=`)로 설치했다. `startproject`와 `startapp`으로 빈 프로젝트와 앱을 만들고 Book 모델에서 코드와 마이그레이션을 생성했다. SQLite와 PostgreSQL 17.10에 각각 책 네 권을 저장했다. `{% firstof book.title book.alternate placeholder as caption %}`으로 제목·대체 제목·요청의 기본값을 차례로 선택했다. 빈 목록, 기본값 변경, 재시작을 포함한 HTML 응답이 고정 Django 6.1과 일치했다. Chromium 155.0.8059.12는 두 DB에서 총 여덟 페이지를 열고 표준 `fetch`로 같은 앱의 JSON API를 읽었다. 대체 제목 `<b>도감</b>`은 꺾쇠까지 화면에 표시됐고, 응답의 null과 빈 문자열은 각 DB 행과 일치했다. Apple Silicon에서 같은 커밋의 필수 41개는 일반·race·CGO 비활성에서 각각 통과했다. 이 실행은 로컬에서 수행했다. [공개 렌더러 검사](../../templates/firstof_test.go) · [앱과 프로젝트를 생성하는 CLI](../../internal/projectscaffold/render.go)
 
 `2da99c8a`에서 실제 오류 부분 템플릿의 선택식을 공개 엔진에 전달하면 `unknown_tag`가 발생했다. 구현 `d4294377`에서 고정 Django 6.1과 CPython 3.12.13·3.13.15·3.14.10으로 26개 사례를 관찰했다. 순서를 뒤집어도 출력과 오류가 같았고 Python 버전 필드를 제외한 의미 결과의 SHA-256은 `d65d8f52f4cbe11ac364a78cd987ec25e6b57b6b424b22089d3de915491b2a76`이었다. GoDj는 인용한 HTML을 일반 텍스트로 이스케이프하고, 목록의 암시적 문자열화와 점이 있는 대입 이름을 거절한다. Django가 세 경우에 실제로 출력한 값도 기준 파일에 보존했다. [Python 관측기](../../conformance/runners/django/template_firstof_reference.py) · [원본 결과](../../templates/testdata/firstof-django61.json)
 
