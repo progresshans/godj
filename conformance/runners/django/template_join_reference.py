@@ -11,13 +11,17 @@ from django.utils import html, safestring
 
 
 def observe():
+    marks = "\u0301" * 80
     variables = {
         "first": "R&D", "second": "3 < 5", "badge": "<em>Staff</em>", "markup": "<b>/</b>",
         "sep": " & ", "letters": "한&😀", "word": "A<B>", "number": 7, "yes": True, "nil": None,
         "empty": [], "nested": [["A&B"], ["C"]], "record": {"z": "last", "a": "first"},
+        "dotted": "İSTANBUL", "sigma_words": "Σ ΟΣ ΟΣΑ AΣ-Β AΣ·Β",
+        "sharp_s": "STRAẞE", "unicode_markup": "<i>İ & ΟΣ</i>",
+        "sigma_final_parts": ["<Ο", "Σ" + marks], "sigma_medial_parts": ["A" + marks, "Σ", marks + "Β"],
         "quoted": ["O'Reilly", '"A"'], "capital": ["A&B", "TOP"],
     }
-    trusted = ["badge", "markup", "word"]
+    trusted = ["badge", "markup", "word", "unicode_markup"]
     lists = {"labels": ["first", "second", "badge"], "scalars": ["nil", "number", "yes"]}
     values = variables.copy()
     for name in trusted:
@@ -57,6 +61,13 @@ def observe():
         "lower_after_join": "{{ capital|join:sep|lower }}",
         "lower_after_trusted_join": "{{ labels|join:sep|lower }}",
         "lower_trusted_input": "{{ badge|lower }}",
+        "lower_dotted_i": "{{ dotted|lower }}",
+        "lower_expanded_length": "{{ dotted|lower|length }}",
+        "lower_sigma_words": "{{ sigma_words|lower }}",
+        "lower_sharp_s": "{{ sharp_s|lower }}",
+        "lower_join_final_sigma": "{{ sigma_final_parts|join:''|lower }}",
+        "lower_join_medial_sigma": "{{ sigma_medial_parts|join:''|lower }}",
+        "lower_trusted_unicode": "{{ unicode_markup|lower }}",
     }
     engine = Engine()
     cases = {}

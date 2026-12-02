@@ -96,7 +96,7 @@ func TestJoinMatchesDjangoRendering(t *testing.T) {
 				want = "[]"
 			case "object_keys":
 				want = "a,z" // GoDj objects have deterministic lexical key order.
-			case "lower_after_trusted_join", "lower_trusted_input":
+			case "lower_after_trusted_join", "lower_trusted_input", "lower_trusted_unicode":
 				// Transforming application-supplied markup discards its trust.
 				want = html.EscapeString(want)
 			}
@@ -111,13 +111,17 @@ func TestJoinRespectsRenderBudgets(t *testing.T) {
 	rows := templates.List(templates.String("abc"), templates.String("de"))
 	values := contextOf(t, map[string]templates.Value{
 		"rows": rows, "one": templates.List(templates.String("one")), "sep": templates.String(strings.Repeat("&", 1<<16)),
-		"amps": templates.List(templates.String("&&")), "obj": objectOf(t, map[string]templates.Value{"a": templates.Null(), "b": templates.Null()}),
+		"dotted": templates.String("İ"),
+		"amps":   templates.List(templates.String("&&")), "obj": objectOf(t, map[string]templates.Value{"a": templates.Null(), "b": templates.Null()}),
 	})
 	for _, tc := range []struct {
 		name, source string
 		limits       templates.Limits
 		want, code   string
 	}{
+		{"lower_expanded_exact", "{{ dotted|lower }}", templates.Limits{MaxOutputBytes: 3}, "i\u0307", ""},
+		{"lower_expanded_limit", "{{ dotted|lower }}", templates.Limits{MaxOutputBytes: 2}, "", "output_exceeded"},
+		{"lower_expanded_length", "{{ dotted|lower|length }}", templates.Limits{MaxOutputBytes: 1}, "2", ""},
 		{"exact_html", "{{ amps|join:'' }}", templates.Limits{MaxOutputBytes: 10}, "&amp;&amp;", ""},
 		{"expanded_html", "{{ amps|join:''|length }}", templates.Limits{MaxOutputBytes: 9}, "", "output_exceeded"},
 		{"unused_separator", "{{ one|join:sep }}", templates.Limits{MaxOutputBytes: 3}, "one", ""},

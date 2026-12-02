@@ -45,41 +45,65 @@ func CaseFold(value string) string {
 // Lower applies Unicode default full lowercase mapping, including contextual
 // final sigma. Locale-specific Turkish, Azeri and Lithuanian rules do not apply.
 func Lower(value string) string {
+	if isASCII(value) {
+		return strings.ToLower(value)
+	}
 	if !utf8.ValidString(value) {
 		return value
 	}
-	runes := []rune(value)
 	var output strings.Builder
-	output.Grow(len(value))
-	for i, r := range runes {
-		if r == '\u03a3' && finalSigma(runes, i) {
-			output.WriteRune('\u03c2')
-		} else if lower, found := lowercase[r]; found {
-			output.WriteString(lower)
-		} else {
-			output.WriteRune(r)
+	copied := 0
+	for offset, char := range value {
+		mapping, changed := lowercase[char]
+		if !changed {
+			continue
 		}
+		end := offset + utf8.RuneLen(char)
+		if char == 'Σ' && finalSigma(value[:offset], value[end:]) {
+			mapping = "ς"
+		}
+		if copied == 0 {
+			output.Grow(len(value))
+		}
+		output.WriteString(value[copied:offset])
+		output.WriteString(mapping)
+		copied = end
 	}
+	if copied == 0 {
+		return value
+	}
+	output.WriteString(value[copied:])
 	return output.String()
 }
 
-func finalSigma(value []rune, index int) bool {
+// The context can contain an arbitrary number of case-ignorable characters on
+// either side. Walk the original UTF-8 so a long input needs no rune copy.
+func finalSigma(before, after string) bool {
 	preceded := false
-	for i := index - 1; i >= 0; i-- {
-		if contains(caseIgnorable[:], value[i]) {
-			continue
+	for len(before) > 0 {
+		char, size := utf8.DecodeLastRuneInString(before)
+		before = before[:len(before)-size]
+		if !contains(caseIgnorable[:], char) {
+			preceded = contains(cased[:], char)
+			break
 		}
-		preceded = contains(cased[:], value[i])
-		break
 	}
 	if !preceded {
 		return false
 	}
-	for i := index + 1; i < len(value); i++ {
-		if contains(caseIgnorable[:], value[i]) {
-			continue
+	for _, char := range after {
+		if !contains(caseIgnorable[:], char) {
+			return !contains(cased[:], char)
 		}
-		return !contains(cased[:], value[i])
+	}
+	return true
+}
+
+func isASCII(value string) bool {
+	for i := range len(value) {
+		if value[i] >= utf8.RuneSelf {
+			return false
+		}
 	}
 	return true
 }
@@ -95,14 +119,7 @@ func NFKC(value string) string {
 	if !utf8.ValidString(value) {
 		return value
 	}
-	ascii := true
-	for i := range len(value) {
-		if value[i] >= utf8.RuneSelf {
-			ascii = false
-			break
-		}
-	}
-	if ascii {
+	if isASCII(value) {
 		return value
 	}
 	values := make([]scalar, 0, utf8.RuneCountInString(value))

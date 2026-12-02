@@ -31,6 +31,19 @@
       "z": "last",
       "a": "first"
     },
+    "dotted": "İSTANBUL",
+    "sigma_words": "Σ ΟΣ ΟΣΑ AΣ-Β AΣ·Β",
+    "sharp_s": "STRAẞE",
+    "unicode_markup": "<i>İ & ΟΣ</i>",
+    "sigma_final_parts": [
+      "<Ο",
+      "Σ́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́"
+    ],
+    "sigma_medial_parts": [
+      "Á́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́",
+      "Σ",
+      "́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́Β"
+    ],
     "quoted": [
       "O'Reilly",
       "\"A\""
@@ -43,7 +56,8 @@
   "trusted": [
     "badge",
     "markup",
-    "word"
+    "word",
+    "unicode_markup"
   ],
   "lists": {
     "labels": [
@@ -185,6 +199,34 @@
     "lower_trusted_input": {
       "source": "{{ badge|lower }}",
       "output": "<em>staff</em>"
+    },
+    "lower_dotted_i": {
+      "source": "{{ dotted|lower }}",
+      "output": "i̇stanbul"
+    },
+    "lower_expanded_length": {
+      "source": "{{ dotted|lower|length }}",
+      "output": "9"
+    },
+    "lower_sigma_words": {
+      "source": "{{ sigma_words|lower }}",
+      "output": "σ ος οσα aς-β aσ·β"
+    },
+    "lower_sharp_s": {
+      "source": "{{ sharp_s|lower }}",
+      "output": "straße"
+    },
+    "lower_join_final_sigma": {
+      "source": "{{ sigma_final_parts|join:''|lower }}",
+      "output": "&lt;ος́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́"
+    },
+    "lower_join_medial_sigma": {
+      "source": "{{ sigma_medial_parts|join:''|lower }}",
+      "output": "á́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́σ́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́́β"
+    },
+    "lower_trusted_unicode": {
+      "source": "{{ unicode_markup|lower }}",
+      "output": "<i>i̇ & ος</i>"
     }
   }
 }

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/progresshans/godj/internal/unicode16"
 )
 
 type boundedOutput struct {
@@ -403,7 +405,7 @@ func (expr *expression) applyFilters(ctx context.Context, state *renderState, va
 			case ValueString, ValueSafeHTML:
 				// Lowercase preserves our five escaped text entities. A change
 				// to application-supplied markup still returns ordinary text.
-				value.text = strings.ToLower(value.text)
+				value.text = unicode16.Lower(value.text)
 				if !value.escapedText {
 					value.kind = ValueString
 				}
