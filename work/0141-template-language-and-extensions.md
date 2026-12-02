@@ -95,3 +95,5 @@ main `239b5a9d`에서 지역 변수와 부분 템플릿의 입력 실행 원본�
 main `2cdd1f46`에서 결측값과 Helpdesk 집계의 대체 문구 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-결측값과-집계-화면의-main-통합)
 
 main `f57503ab`에서 Admin 변경 이력의 필드 목록 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-admin-변경-이력의-필드-목록-main-통합)
+
+main `c91537b7`에서 Go 필터 등록과 앱별 엔진 사용 검증 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-go-필터-등록과-앱별-사용의-main-통합)

@@ -3,6 +3,40 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 Go 필터 등록과 앱별 사용의 main 통합
+
+Go 필터 등록과 앱별 엔진 사용 검증 작업을 [PR #40](https://github.com/progresshans/godj/pull/40)에 통합했다.
+
+커밋 `e0338c35`, 체크아웃 `f1903f72`, 트리 `99d466fada31`의 pr에서 131개 검사가 통과했다. Linux 124개, macOS 7개였다. 실제 경과 시간은 1시간 16분 6초, 러너 점유 시간 합은 38시간 46분 13초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46937732579)
+
+관련 원본 32개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 73개와 앱 검증 12개가 모드마다 통과했다. SQLite와 PostgreSQL에서 Helpdesk 집계 첫 페이지 20개 행의 원본 우선순위·미결 비율과 HTML 표시를 대조했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15638542185) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15641288032)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15637988204) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15637862769)
+
+Linux AMD64·ARM64의 세 모드에서 등록 콜백과 요청 값의 경계를 검사하는 이름 18개가 각각 실제 실행됐다. [AMD64 원본](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15640518478) · [ARM64 race 원본](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15642701632)
+
+예제에서는 동시 첫 사용·프로필별 제한·실패 후 재시도에 대한 4개 결과와 SQLite·PostgreSQL의 8개 HTTP 동작을 각 모드에서 확인했다. 편집 화면과 다시 연 DB의 티켓도 대조했다. [원본](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15639147155)
+
+Chromium에서 집계 검사 34개를 통과했다. 등록 필터가 그린 우선순위·미결 비율을 실제 API와 대조했다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46937732579/artifacts/15639147155)
+
+macOS arm64의 독립 Go 앱에 제출 커밋 `e0338c35`을 버전 의존성으로 설치했다. 등록한 필터의 렌더링은 `A&amp;B 66.66%`였고 같은 소스의 로컬 검사 115개가 통과했다. 실행 바이너리가 기록한 모듈 체크섬은 `h1:lgqENZGXRtNl1V/FS93IIJoE/ZUtpiCl1U3wOdYmVro=`이다. [Go 필터 사용 경로](https://github.com/progresshans/godj/blob/e0338c35b984de08929a0c9170980f1859c4666a/docs/DEVELOPER_EXPERIENCE.md#go-필터를-템플릿에서-사용)
+
+커밋 `c91537b7`, 체크아웃 `c91537b7`, 트리 `99d466fada31`의 full에서 140개 검사가 통과했다. Linux 124개, macOS 16개였다. 실제 경과 시간은 1시간 36분 36초, 러너 점유 시간 합은 41시간 29분 22초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46953290062)
+
+관련 원본 33개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 73개와 앱 검증 12개가 모드마다 통과했다. SQLite와 PostgreSQL에서 Helpdesk 집계 첫 페이지 20개 행의 원본 우선순위·미결 비율과 HTML 표시를 대조했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15644309895) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15648125988)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15646503951) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15652040370)
+
+Linux AMD64·ARM64의 세 모드에서 등록 콜백과 요청 값의 경계를 검사하는 이름 18개가 각각 실제 실행됐다. [AMD64 원본](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15646814676) · [ARM64 race 원본](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15650281412)
+
+예제에서는 동시 첫 사용·프로필별 제한·실패 후 재시도에 대한 4개 결과와 SQLite·PostgreSQL의 8개 HTTP 동작을 각 모드에서 확인했다. 편집 화면과 다시 연 DB의 티켓도 대조했다. [원본](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15646061525)
+
+Chromium에서 집계 검사 34개를 통과했다. 등록 필터가 그린 우선순위·미결 비율을 실제 API와 대조했다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15646061525)
+
+첫 실행에서 Linux ARM64 race의 두 세대 동시 종료 검사가 부모 CLI 종료를 45초 기다린 뒤 실패했다. 두 번째 실행은 같은 병합 커밋에서 해당 단계를 15.91초에 통과했다. 뒤따르는 명시적 재시작과 기존 DB 행, 두 앱의 필수 검사 12개와 관측 원본을 확인했다. 첫 실패의 내부 대기 위치는 미확인이다. [최초 실패](https://github.com/progresshans/godj/actions/runs/46953290062/job/143720609466) · [재실행 원본](https://github.com/progresshans/godj/actions/runs/46953290062/artifacts/15652424361)
+
+워크플로 2회차에서 최종 결과를 확인했다. 러너 시간에는 이전 실행도 포함했다.
+
 ## T1 등록 태그와 Helpdesk 페이지 이동
 
 기준 `7fe397a9`의 공개 엔진은 Helpdesk 페이지 링크용 태그에서 `unknown_tag`를 반환했다. 제품 `6850e464`에서 별도 Go 모듈이 공개 API로 위치·키워드 인수를 선언하고 두 링크를 렌더링했다. 출력은 `A&amp;B /tickets/?p=2&amp;min_open=3 / /tickets/?p=2`였다. 같은 엔진의 템플릿을 동시에 렌더링해도 요청 값과 대입 결과가 분리됐다. [공개 선언](../../templates/tag.go) · [렌더링과 실패 사례](../../templates/tag_test.go)
