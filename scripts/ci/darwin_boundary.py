@@ -26,7 +26,7 @@ SQLITE_TEST_FILES = (
 REVIEWED_TEST_INPUTS = '738a247958ce34833c466039320d7e543cd99acd9f325d84b24af130ed5ff214'
 
 CHECK_PACKAGES = {MODULE + 'internal/projectcheck', MODULE + 'internal/projectscaffold', SERVER}
-RELOAD_PACKAGES = {MODULE + 'internal/projectgenerate', SQLITE}
+RELOAD_PACKAGES = {MODULE + 'internal/projectgenerate', MODULE + 'templates', SQLITE}
 PRODUCTION = (
     'GoFiles',
     'CgoFiles',

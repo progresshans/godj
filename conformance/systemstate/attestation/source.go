@@ -172,6 +172,7 @@ var productSourcePrefixes = []string{
 var embeddedAssetPrefixes = []string{
 	"identity/account/templates/",
 	"admin/site_templates/",
+	"examples/article/internal/siteapp/admin_templates/",
 	"examples/article/webapp/templates/",
 }
 

@@ -308,6 +308,8 @@ func TestSourceScopeOwnsSYS029ProducerConsumerAndPolicyPaths(t *testing.T) {
 		"examples/article/http_e2e_test.go":                                        false,
 		"examples/article/migrations/0001_initial.godj.json":                       true,
 		"examples/article/webapp/templates/article_list.html":                      true,
+		"examples/article/internal/siteapp/admin_templates/site_title.html":        true,
+		"examples/article/internal/siteapp/admin_templates/notes.txt":              false,
 		"conformance/projectoperatorproduct/product_unix_test.go":                  true,
 		"conformance/projectoperatorproduct/schema_snapshot_unix_test.go":          true,
 		"conformance/projectoperatorproduct/secret_scan_unix_test.go":              true,

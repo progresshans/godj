@@ -90,11 +90,12 @@ type filter struct {
 }
 
 type compiledTemplate struct {
+	source  int
 	name    string
 	nodes   []*node
 	extends string
 	blocks  map[string]*node
-	refs    []string
+	refs    []*node
 
 	writesScope      bool
 	parent           *compiledTemplate
@@ -473,7 +474,7 @@ func inspectTemplate(compiled *compiledTemplate) error {
 				return parseError(compiled.name, item.line, item.column, "extends_not_first", nil)
 			}
 			compiled.extends = item.name
-			compiled.refs = append(compiled.refs, item.name)
+			compiled.refs = append(compiled.refs, item)
 		}
 		semanticIndex++
 	}
@@ -502,7 +503,7 @@ func inspectNodes(compiled *compiledTemplate, nodes []*node) (bool, error) {
 			}
 			compiled.blocks[item.name] = item
 		case nodeInclude:
-			compiled.refs = append(compiled.refs, item.name)
+			compiled.refs = append(compiled.refs, item)
 		}
 		children, err := inspectNodes(compiled, item.children)
 		if err != nil {

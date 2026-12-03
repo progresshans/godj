@@ -316,7 +316,9 @@ github.com/progresshans/godj/codegen/consumertest|TestGeneratedUUIDConsumer
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedJSONConsumer
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedForwardScalarConsumer
 github.com/progresshans/godj/examples/article|TestArticleAdminSitePostgresUserFlow
+github.com/progresshans/godj/examples/article|TestArticleAdminSitePostgresUserFlow/project_template
 github.com/progresshans/godj/examples/article|TestArticleAdminSiteSQLiteUserFlow
+github.com/progresshans/godj/examples/article|TestArticleAdminSiteSQLiteUserFlow/project_template
 github.com/progresshans/godj/examples/article|TestArticleAPIAdminSessionPostgresUserFlow
 github.com/progresshans/godj/examples/article|TestArticleAPIBearerPostgresUserFlow
 github.com/progresshans/godj/cmd/godj|TestActualGodjMakemigrationsPostgresGeneratedMigrateNoopRestart

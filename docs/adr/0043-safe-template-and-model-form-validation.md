@@ -63,6 +63,8 @@ generated mutation으로 변환합니다. 현재 lower-layer ABI를 바꾸지 �
 
 1. `templates` package는 startup에서 `fs.FS` source를 parse하고 immutable concurrent-safe `Engine`을 게시합니다. Unknown
    grammar/filter/tag, duplicate/unclosed inheritance block, invalid name/path와 cap 초과는 structured error로 fail-closed합니다.
+   여러 소스에서 같은 이름을 찾으면 선언 순서에서 처음인 파일을 선택한다. 프로젝트 부분 템플릿을 포함하는 기본 화면도 같은 선택을 사용한다.
+   파일을 변경한 뒤 새 엔진을 구성하며, 부분 컴파일 결과를 요청에 노출하지 않는다. [사용 경로](../DEVELOPER_EXPERIENCE.md#프로젝트의-admin-템플릿-교체)
 2. Resolver 입력은 String, Boolean, Integer, List, Object, Null과 trusted-code-only SafeHTML의 closed immutable value입니다.
    Raw `any`, reflection, generated model, `template.HTML`, caller FuncMap과 arbitrary method/function invocation은 받지 않습니다.
    Object key의 underscore/private 접근도 거부합니다. Dotted Object lookup은 공개 `Value.Member`가 제공하는 closed member
