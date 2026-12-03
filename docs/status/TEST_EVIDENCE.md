@@ -3,7 +3,35 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## T1 firstof와 폼 오류의 main 통합
+
+폼 오류의 템플릿 대체값 작업을 [PR #42](https://github.com/progresshans/godj/pull/42)에 통합했다.
+
+커밋 `2f7a4f42`, 체크아웃 `b6f71b1b`, 트리 `d6ecbf15ebed`의 pr에서 131개 검사가 통과했다. Linux 124개, macOS 7개였다. 실제 경과 시간은 1시간 15분 41초, 러너 점유 시간 합은 39시간 2분 8초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/46997759135)
+
+관련 원본 32개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 41개와 DB 검사 6개가 모드마다 통과했다. SQLite와 PostgreSQL의 잘못된 UUID·긴 제목·폼 전체 오류에서 전용 문구와 기본 문구를 실제 HTML에서 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/46997759135/artifacts/15668942061) · [DB 원본](https://github.com/progresshans/godj/actions/runs/46997759135/artifacts/15669393203)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/46997759135/artifacts/15668769744) · [macOS Python](https://github.com/progresshans/godj/actions/runs/46997759135/artifacts/15668719459)
+
+Chromium에서 서로 다른 두 편집 요청을 제출해 기본 오류와 필드 전용 문구, 입력 보존과 응답 200을 확인했다. 편집이 거절된 뒤 다시 읽은 티켓은 30개였다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/46997759135/artifacts/15668916471)
+
+별도 로컬 검증으로 Apple Silicon에서 제출 커밋 `2f7a4f42`의 CLI와 프레임워크를 버전 의존성으로 설치했다. 생성한 도서 목록 앱의 SQLite·PostgreSQL 17.10에 각각 책 네 권을 저장했다. 제목이 비었거나 null일 때 `firstof`가 대체 제목과 요청의 기본 문구를 차례로 선택하는지, 대입한 텍스트의 길이가 맞는지 확인했다. Chromium 155에서 빈 목록·입력 변경·재시작까지 여덟 문서의 HTML과 직접 요청한 JSON을 대조했다. 모듈 체크섬은 `h1:t7x5SSvCPNf9Ni8XjBYhfO71kQsVIDXg0t45aHRUsqI=`이다.
+
+커밋 `0d31f224`, 체크아웃 `0d31f224`, 트리 `d6ecbf15ebed`의 full에서 140개 검사가 통과했다. Linux 124개, macOS 16개였다. 실제 경과 시간은 1시간 14분 50초, 러너 점유 시간 합은 41시간 2분 1초였다. [원격 실행](https://github.com/progresshans/godj/actions/runs/47008478436)
+
+관련 원본 33개의 출처와 해시를 대조했다. Linux 일반·race·CGO 비활성 모드에서 이 변경의 공개 템플릿 검사 41개와 DB 검사 6개가 모드마다 통과했다. SQLite와 PostgreSQL의 잘못된 UUID·긴 제목·폼 전체 오류에서 전용 문구와 기본 문구를 실제 HTML에서 확인했다. [공개 렌더러](https://github.com/progresshans/godj/actions/runs/47008478436/artifacts/15674995577) · [DB 원본](https://github.com/progresshans/godj/actions/runs/47008478436/artifacts/15674557095)
+
+Linux와 Apple Silicon에서 고정 Django 관측 1개의 실제 시작·종료와 결과를 확인했다. [Linux Python](https://github.com/progresshans/godj/actions/runs/47008478436/artifacts/15674296313) · [macOS Python](https://github.com/progresshans/godj/actions/runs/47008478436/artifacts/15674122445)
+
+Chromium에서 서로 다른 두 편집 요청을 제출해 기본 오류와 필드 전용 문구, 입력 보존과 응답 200을 확인했다. 편집이 거절된 뒤 다시 읽은 티켓은 30개였다. [브라우저 원본](https://github.com/progresshans/godj/actions/runs/47008478436/artifacts/15672764600)
+
+Apple Silicon에서 GitHub 원격 저장소의 병합 커밋 `0d31f224`을 Go 도구로 직접 조회했다. 해당 버전 `v0.0.0-20261203010425-0d31f2246fca`으로 CLI를 설치하고 새 도서 목록 앱을 생성했다. 모델·마이그레이션을 생성해 SQLite와 PostgreSQL 17.10에 책 네 권을 각각 저장한 뒤 서버를 재시작했다. Chromium 155에서 연 여덟 화면의 제목과 직접 호출한 JSON이 제출 커밋의 독립 앱 결과와 일치했다. Git 원격에서 받은 모듈 체크섬은 `h1:DHb/HgelS2Vx+8BIDI8cBxw5dS6eesJObx3M9loWB4Y=`이다.
+
 ## T1 순서가 있는 템플릿 소스와 Article Admin
+
+Apple Silicon의 로컬 검증에서 후보 커밋 `94991db0`의 CLI와 모듈을 설치해 도서 목록 앱을 생성했다. 프로젝트 폴더에 둔 제목 파일 한 개를 앱에 내장한 기본 템플릿과 조합했다. 잘못된 파일은 첫 번째 소스의 `title.html` 2행 1열에서 컴파일이 실패했고, 실행 중인 서버는 직전 화면을 계속 제공했다. 수정한 제목과 파일을 제거한 뒤의 기본 제목을 각각 명시적 재시작으로 확인했다. SQLite와 PostgreSQL 17.10에서 네 권을 보존했고, Chromium 155로 연 열 문서의 제목·행·직접 호출한 JSON 및 고정 Django 6.1의 HTML을 대조했다. [공개 로더 검사](../../templates/sources_test.go)
+
+파일 교체 검사 `9d7989f4`는 실제 프로젝트 폴더의 제목 파일을 교체하고 삭제한다. 잘못된 교체본의 소스·파일·행·열, 이전 엔진의 정상 출력과 기본 파일로의 복귀를 검증한다. 배정 커밋 `d97cdeb0`에서 Apple Silicon의 기존 네이티브 명령을 실행했다. race 독립 실행에서 필수 22개, CGO 비활성 reload에서 필수 7개가 통과했다. 일반 PR·공용 Unix·full의 작업 행렬은 변경 전후 바이트 단위로 일치했다. [파일 교체 검사](../../templates/source_files_test.go) · [플랫폼별 실행 책임](../TESTING.md#원격-ci-실행-범위)
 
 기준 `c19c7177`에서 프로젝트 소스만 여는 공개 엔진은 기본 화면을 찾지 못했고, 기본 소스만 연 엔진은 기본 제목을 출력했다. 구현 `d287d14e`에서 고정 Django 6.1의 파일 선택 12개 사례를 CPython 3.12.13·3.13.15·3.14.10으로 정순·역순 관찰했다. Python 버전 필드를 제외한 의미 결과의 SHA-256은 `cdd981cce8f251a1ac33bec4826d60d3a74fbfbd4cc86322c1889aa29b8f971e`였다. Django가 같은 이름의 부모를 다음 소스에서 찾는 사례도 원본에 남겼다. GoDj의 이 단계는 한 이름에서 선택한 파일로 참조를 고정하고 같은 이름의 자기 상속에 위치가 있는 순환 오류를 반환한다. [관측 입력과 결과](../../templates/testdata/sources-django61.json) · [참조 위치와 소스의 Go 검증](../../templates/sources_test.go)
 

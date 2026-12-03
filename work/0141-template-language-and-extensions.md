@@ -76,6 +76,8 @@ WEB-027은 템플릿 값의 점 조회로 앱 함수를 호출할 수 없는 계
 
 ## 내장 화면의 컴파일 결과와 소유권
 
+Helpdesk는 관계 모델·권한·폼·템플릿을 함께 검증하는 예제 앱이다. 아래 화면은 이 앱이 실행 파일에 포함한 템플릿을 사용한다. 새 프로젝트에는 기본 앱 `site`가 등록된다. [예제 앱의 구성](../examples/helpdesk/README.md) · [초기 앱 선언](../internal/projectscaffold/templates/modeldef/apps.go.tmpl)
+
 Helpdesk의 애플리케이션 인스턴스가 일반 화면과 편집기의 성공한 컴파일 결과를 각각 보관한다. 첫 페이지를 구성하기 전까지 파일을 읽지 않는다. 같은 프로필의 동시 첫 사용은 한 번 컴파일하고, 실패하면 다음 구성에서 다시 읽는다. 요청 값과 CSRF·URL 기능은 렌더링마다 전달한다. 다른 앱이나 프로필이 요청 상태를 공유하지 않는다. 실제 서버의 여덟 페이지 조립과 SQLite·PostgreSQL·Chromium에서 이를 확인했다. [개발자 사용 경로](../docs/DEVELOPER_EXPERIENCE.md#helpdesk-화면의-템플릿-수명) · [커밋과 실측 범위](../docs/status/TEST_EVIDENCE.md#t1-helpdesk-화면의-템플릿-수명)
 
 ## 애플리케이션이 등록하는 단순 태그
@@ -109,3 +111,5 @@ main `f57503ab`에서 Admin 변경 이력의 필드 목록 실행 원본을 확�
 main `c91537b7`에서 Go 필터 등록과 앱별 엔진 사용 검증 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-go-필터-등록과-앱별-사용의-main-통합)
 
 main `884d1a5c`에서 Go 확장 태그와 집계 페이지 이동 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-등록-태그와-집계-페이지-이동의-main-통합)
+
+main `0d31f224`에서 폼 오류의 템플릿 대체값 실행 원본을 확인했다. [PR과 main 검증](../docs/status/TEST_EVIDENCE.md#t1-firstof와-폼-오류의-main-통합)
