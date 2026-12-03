@@ -475,6 +475,8 @@ def verify_ticket_editor(result, committed):
             or result.get('groups') != [f'Ticket {n} of {total}' for n in range(1, total + 1)]
             or result.get('error_row_id') != str(rows[0]['id'])
             or result.get('error_field') != 'external_reference' or result.get('error_code') != 'invalid'
+            or result.get('fallback_message') != 'Check this value.' or result.get('specific_message') != 'Enter a value.'
+            or type(result.get('required_status')) is not int or result['required_status'] != 200
             or type(result.get('post_status')) is not int or result['post_status'] != 200 or result.get('input_retained') is not True):
         raise ValueError('ticket editor errors or group names differ from the reopened database')
 

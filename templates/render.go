@@ -132,7 +132,7 @@ func (state *renderState) renderNodes(
 			if err != nil {
 				return expressionError(owner, item, err)
 			}
-			if err := state.renderValue(owner, item, value); err != nil {
+			if err := state.output.renderValue(owner, item, value); err != nil {
 				return err
 			}
 		case nodeSimpleTag:
@@ -142,7 +142,11 @@ func (state *renderState) renderNodes(
 			}
 			if item.name != "" {
 				values.scope.assign(item.name, value)
-			} else if err := state.renderValue(owner, item, value); err != nil {
+			} else if err := state.output.renderValue(owner, item, value); err != nil {
+				return err
+			}
+		case nodeFirstOf:
+			if err := state.renderFirstOf(ctx, owner, item, values); err != nil {
 				return err
 			}
 		case nodeIf:
@@ -158,7 +162,7 @@ func (state *renderState) renderNodes(
 				return err
 			}
 		case nodeFor:
-			value, err := item.expression.evaluate(ctx, state, values, sequenceExpression)
+			value, err := item.expression.evaluate(ctx, state, values, ignoreMissingExpression)
 			if err != nil {
 				return expressionError(owner, item, err)
 			}
@@ -244,7 +248,7 @@ func (state *renderState) renderNodes(
 			if !validTextValue(resolved) {
 				return renderError(owner, item.line, item.column, "url_invalid", nil)
 			}
-			if err := state.renderValue(owner, item, String(resolved)); err != nil {
+			if err := state.output.renderValue(owner, item, String(resolved)); err != nil {
 				return err
 			}
 		case nodeCSRF:
@@ -275,12 +279,43 @@ func (state *renderState) renderNodes(
 	return nil
 }
 
-func (state *renderState) renderValue(owner string, item *node, value Value) error {
+func (state *renderState) renderFirstOf(ctx context.Context, owner string, item *node, values Context) error {
+	for i := range item.choices {
+		if err := ctx.Err(); err != nil {
+			return expressionError(owner, item, err)
+		}
+		value, err := item.choices[i].evaluate(ctx, state, values, ignoreMissingExpression)
+		if err != nil {
+			return expressionError(owner, item, err)
+		}
+		if !value.truth() {
+			continue
+		}
+		if item.name == "" {
+			return state.output.renderValue(owner, item, value)
+		}
+		// An assignment owns the rendered text, including escaped entities.
+		// Its size counts even if this name is never printed or is overwritten.
+		out := boundedOutput{limit: state.intermediate.bytes}
+		if err := out.renderValue(owner, item, value); err != nil {
+			return err
+		}
+		state.intermediate.bytes -= len(out.bytes)
+		values.scope.assign(item.name, Value{kind: ValueSafeHTML, text: string(out.bytes), escapedText: value.kind != ValueSafeHTML || value.escapedText})
+		return nil
+	}
+	if item.name != "" {
+		values.scope.assign(item.name, String(""))
+	}
+	return nil
+}
+
+func (out *boundedOutput) renderValue(owner string, item *node, value Value) error {
 	switch value.kind {
 	case ValueNull:
 		return nil
 	case ValueString:
-		if err := state.output.appendEscaped(value.text); err != nil {
+		if err := out.appendEscaped(value.text); err != nil {
 			return renderError(owner, item.line, item.column, "output_exceeded", nil)
 		}
 		return nil
@@ -289,7 +324,7 @@ func (state *renderState) renderValue(owner string, item *node, value Value) err
 	if !ok {
 		return renderError(owner, item.line, item.column, "unrenderable_value", nil)
 	}
-	if err := state.output.append(text); err != nil {
+	if err := out.append(text); err != nil {
 		return renderError(owner, item.line, item.column, "output_exceeded", nil)
 	}
 	return nil
@@ -354,14 +389,14 @@ type expressionUse uint8
 const (
 	outputExpression expressionUse = iota // Also used when assigning a local variable.
 	conditionExpression
-	sequenceExpression
+	ignoreMissingExpression // for and firstof resolve an absent input to null.
 )
 
 func (expr *expression) evaluate(ctx context.Context, state *renderState, values Context, use expressionUse) (Value, error) {
 	var value Value
 	if !expr.operand.resolve(values, &value) {
-		// A missing variable prints the empty placeholder. If and for resolve
-		// their missing input to null before applying filters.
+		// Output uses the empty placeholder. Conditions, for and firstof
+		// resolve missing input to null before applying filters.
 		value = Value{missing: use == outputExpression}
 	}
 	if len(expr.filters) > 0 {
