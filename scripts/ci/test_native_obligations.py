@@ -225,7 +225,13 @@ class NativeObligationsTests(unittest.TestCase):
                 )
             self.assertEqual(13, len(CUSTOM))
             self.assertTrue(all(row['package'] == CONSUMER for row in rows))
-        self.assertEqual(len(manifest('intel-compatibility', 'normal')), 5)
+        intel = {row['package']: row['tests'] for row in manifest('intel-compatibility', 'normal')}
+        module = 'github.com/progresshans/godj/'
+        self.assertEqual(set(intel), {module + package for package in (
+            'conformance/runserverproduct', 'db/sqlite', 'internal/projectcheck',
+            'internal/projectgenerate', 'internal/projectscaffold', 'templates',
+        )})
+        self.assertEqual(intel[module + 'templates'], ['TestProjectTemplateFilesCanBeReplaced'])
         with self.assertRaises(ValueError):
             manifest('intel-compatibility', 'race')
 
@@ -236,7 +242,8 @@ class NativeObligationsTests(unittest.TestCase):
         self.assertCountEqual(check+reload, complete)
         self.assertFalse(set(check)&set(reload))
         self.assertEqual({v.split('|')[0] for v in reload}, boundary.RELOAD_PACKAGES)
-        self.assertEqual((len(check),len(reload)), (15,6))
+        self.assertEqual((len(check),len(reload)), (15,7))
+        self.assertIn('github.com/progresshans/godj/templates|TestProjectTemplateFilesCanBeReplaced', reload)
 
     def test_intel_lifecycle_has_a_distinct_owner_from_reference_producers(self):
         from native_suites import INTEL_ROOTS, SERVER
