@@ -946,3 +946,4 @@ github.com/progresshans/godj/templates|TestSimpleTagsMatchDjangoRendering/unknow
 github.com/progresshans/godj/templates|TestSimpleTagsMatchDjangoRendering/unknown_variable
 github.com/progresshans/godj/templates|TestSimpleTagsMatchDjangoRendering/unloaded
 github.com/progresshans/godj/templates|TestSimpleTagsMatchDjangoRendering/unloaded_include
+github.com/progresshans/godj/templates|TestProjectTemplateFilesCanBeReplaced
