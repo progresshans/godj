@@ -667,6 +667,8 @@ func violationValues(errors validation.Errors) ([]templates.Value, error) {
 	for index, violation := range violations {
 		message := string(violation.Code())
 		switch violation.Code() {
+		case "unsupported_image":
+			message = "Choose a JPEG or a static PNG image."
 		case "invalid_image":
 			message = "Select an undamaged static PNG, JPEG or WebP image, or a GIF."
 		case "invalid_extension":

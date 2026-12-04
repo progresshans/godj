@@ -169,52 +169,25 @@ func TestInspectImageRejectsHeaderOnlyPixelBombsAndMalformedContainers(t *testin
 	if err = json.Unmarshal(raw, &fixture); err != nil {
 		t.Fatal(err)
 	}
-	webp, err := base64.StdEncoding.DecodeString(fixture.Payloads["webp"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, kind := range []string{"riff_size", "trailing_header", "duplicate_image", "unflagged_frame", "chunk_overflow", "odd_missing_pad"} {
-		t.Run(kind, func(t *testing.T) {
-			malformed := bytes.Clone(webp)
-			switch kind {
-			case "riff_size":
-				binary.LittleEndian.PutUint32(malformed[4:8], uint32(len(malformed)))
-			case "trailing_header":
-				malformed = append(malformed, 'X')
-				binary.LittleEndian.PutUint32(malformed[4:8], uint32(len(malformed)-8))
-			case "duplicate_image":
-				malformed = append(malformed, webp[12:]...)
-				binary.LittleEndian.PutUint32(malformed[4:8], uint32(len(malformed)-8))
-			case "unflagged_frame":
-				malformed = append(malformed, []byte{'A', 'N', 'M', 'F', 0, 0, 0, 0}...)
-				binary.LittleEndian.PutUint32(malformed[4:8], uint32(len(malformed)-8))
-			case "chunk_overflow":
-				binary.LittleEndian.PutUint32(malformed[16:20], ^uint32(0))
-			case "odd_missing_pad":
-				malformed = append(malformed, []byte{'J', 'U', 'N', 'K', 1, 0, 0, 0, 0}...)
-				binary.LittleEndian.PutUint32(malformed[4:8], uint32(len(malformed)-8))
-			}
-			file, _ := NewFile("malformed.webp", "image/webp", malformed)
-			info, err := InspectImage(t.Context(), file, ImageLimits{})
-			want := "invalid_image"
-			if info.Valid() || !errors.Is(err, &Error{Code: want}) {
-				t.Fatal("outer framing ignored", err)
-			}
-		})
-	}
-	for _, format := range []string{"png", "animated_png", "jpeg", "gif", "animated_gif", "webp", "animated_webp"} {
-		data, err := base64.StdEncoding.DecodeString(fixture.Payloads[format])
-		if err != nil {
-			t.Fatal(err)
+	for _, name := range []string{"png", "png16", "jpeg", "gif", "animated_gif", "animated_png", "webp", "animated_webp", "bmp", "tiff", "truncated_png", "truncated_jpeg"} {
+		data, err := base64.StdEncoding.DecodeString(fixture.Payloads[name])
+		if err != nil || len(data) == 0 {
+			t.Fatal(name, err)
 		}
-		file, _ := NewFile("any.bin", "untrusted", data)
-		info, err := InspectImage(t.Context(), file, ImageLimits{})
-		frames := 1
-		if format == "animated_gif" || format == "animated_png" || format == "animated_webp" {
-			frames = 2
-		}
-		if err != nil || info.Width() != 3 || info.Height() != 2 || info.Frames() != frames {
-			t.Fatal("pixel decoding/frames lost", format, err, info.Frames())
+		info, err := InspectImageReader(t.Context(), bytes.NewReader(data), ImageLimits{})
+		switch name {
+		case "png", "png16", "jpeg":
+			if err != nil || info.Width() != 3 || info.Height() != 2 || info.Frames() != 1 {
+				t.Fatal(name, info, err)
+			}
+		case "truncated_png", "truncated_jpeg":
+			if info.Valid() || !errors.Is(err, &Error{Code: "invalid_image"}) {
+				t.Fatal(name, err)
+			}
+		default:
+			if info.Valid() || !errors.Is(err, &Error{Code: "unsupported_image"}) {
+				t.Fatal(name, err)
+			}
 		}
 	}
 }
@@ -240,24 +213,6 @@ func FuzzInspectImage(f *testing.F) {
 	f.Add([]byte("\x89PNG\r\n\x1a\n"))
 	f.Add([]byte("RIFF\x04\x00\x00\x00WEBP"))
 	f.Add([]byte("\xff\xd8\xff\xd9"))
-	codecs := codecReference(f)
-	for _, observed := range codecs.Cases {
-		f.Add(codecPayload(f, codecs, observed.Name))
-	}
-	bigTIFF := bigTIFFReference(f)
-	for _, observed := range bigTIFF.Cases {
-		f.Add(bigTIFFPayload(f, bigTIFF, observed.Name))
-	}
-	shared, _ := sharedTIFFBlocks(f, 2)
-	f.Add(shared)
-	animations := apngFixture(f)
-	for _, observed := range animations.Cases {
-		f.Add(apngPayload(f, animations, observed.Name))
-	}
-	webpAnimations := webpFixture(f)
-	for _, observed := range webpAnimations.Cases {
-		f.Add(webpPayload(f, webpAnimations, observed.Name))
-	}
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if len(data) > 1<<20 {
 			return
@@ -315,7 +270,7 @@ func TestInspectImageCloseFailureInvalidatesMetadataAndKeepsBothCauses(t *testin
 			if !ctx.armed || info.Valid() || !errors.Is(err, cause) || !errors.Is(err, &Error{Code: "close_failed"}) {
 				t.Fatal("close failure lost", err)
 			}
-			if invalid && !errors.Is(err, &Error{Code: "unsupported_image"}) {
+			if invalid && !errors.Is(err, &Error{Code: "invalid_image"}) {
 				t.Fatal("decode failure lost after close", err)
 			}
 			if _, contentOnly := err.(*Error); contentOnly {

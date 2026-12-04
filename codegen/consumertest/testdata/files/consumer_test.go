@@ -564,14 +564,11 @@ func runFiles(t *testing.T, open func(context.Context) (fileBackend, error)) {
 			t.Fatal("explicit image dimensions did not survive database reopen", err)
 		}
 		for _, codec := range []string{"bmp_palette", "dib_rgb", "tiff_pages", "tiff_bigendian16", "tiff_tile", "apng_rgba", "apng_poster", "apng_palette4", "apng_adam7", "webp_lossy", "webp_lossless", "webp_compressed_alpha", "webp_mixed", "bigtiff_le_pages", "bigtiff_be_gray16", "bigtiff_be_tile", "bigtiff_le_strips"} {
-			width, height := int64(3), int64(2)
-			if codec == "bigtiff_le_strips" {
-				width, height = 19, 17
-			}
 			rows, err := models.PhotographObjects.Using(backend).Filter(models.PhotographFields.Title.Exact(label + "-codec-" + codec)).All(ctx)
-			if err != nil || len(rows) != 1 || rows[0].Photo == nil || rows[0].Width == nil || rows[0].Height == nil || *rows[0].Width != width || *rows[0].Height != height {
-				t.Fatal("codec dimensions did not survive database reopen", err)
+			if err != nil || len(rows) != 0 {
+				t.Fatal("excluded image survived DB reopen", err)
 			}
+
 		}
 	}
 	if read(received.ID).File != received.File {
