@@ -566,3 +566,17 @@ DB/schema의 생성 권한과 isolation은 caller가 준비한다. Tests의 pinn
 개발용 overlay와 문자열은 후보별 임시 디렉터리에 둔다. 개발 프로세스의 templ은 실제 호출자 위치를 확인하므로 해당 서버 빌드에서 trimpath를 끈다. 기존 GoDj의 소스 검사와 리스너·자식 수명 관리가 변경을 감지한다. 별도 watch 프로세스, 파일 이벤트 라이브러리와 브라우저 프록시는 사용하지 않는다.
 
 배포할 때는 프로젝트 루트에서 `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`를 실행하고 생성 Go 파일을 커밋한다. `go build -o site ./cmd/site`로 컴파일한 바이너리는 정적 문구를 내장한다. [생성 프로젝트의 첫 화면](../internal/projectscaffold/templates/internal/site/welcome.templ) · [외부 Article의 실제 서버 교체 검사](../conformance/runserverproduct/reload_article_unix_test.go)
+
+## 일반 모델의 Admin 등록
+
+앱은 프로젝트의 전체 관계 바인딩, DB와 Admin builder를 시작할 때 한 번 연결한다. 아래는 독립 소비자 앱이 사용하는 등록 코드다.
+
+```go
+binding, err := project.Bind()
+if err != nil { return err }
+models, err := admin.NewGeneratedModels(builder, binding, backend)
+if err != nil { return err }
+return admin.RegisterGenerated(models, "inventory", inventory.NoteDescriptor{}, "title")
+```
+
+등록한 필드 이름은 목록·폼에서 공개할 허용 목록이다. 레이블·타입·기본값·폼 검증은 모델 정보를 사용한다. PK는 표시 전용이며, 예제의 private_memo는 화면과 입력에서 제외된다. 사이트 인증에 모델별 inventory.view_note, add_note, change_note, delete_note 권한을 연결한다. 각 쓰기는 하나의 DB 트랜잭션에서 실행한다. 객체별 접근 범위, 관계 삭제, 파일 게시와 도메인 감사가 있는 모델은 기존 명시적 RegisterModel 어댑터를 사용한다. [소비자의 등록과 실제 CRUD](../codegen/consumertest/testdata/modelresource/admin_test.go)
