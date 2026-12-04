@@ -1,36 +1,42 @@
 package identityaccount
 
 import (
-	"context"
 	"net/http"
 	"net/url"
 	"strings"
 	"unicode"
 
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 )
 
-type csrfToken string
+type accountPageData struct {
+	Title, Kind, Message, Action, Submit, Next, Token string
+	LoginPath, PasswordPath, LogoutPath, ResetPath    string
+	Login, Done, SignedIn, ResetEnabled               bool
+	Fields                                            []accountField
+	Errors                                            []accountError
+}
 
-func (t csrfToken) Token(context.Context) (string, error) { return string(t), nil }
+type accountField struct {
+	Name, Label, Value, Autocomplete string
+	Password, Email, Required        bool
+	Errors                           []accountError
+}
+
+type accountError struct{ Field, Code, Message string }
 
 func (a *Application) render(request *web.Request, kind string, spec forms.Spec, data url.Values, failures validation.Errors, next string) (web.Response, error) {
 	token, err := a.auth.CSRFToken(request)
 	if err != nil {
 		return web.Response{}, err
 	}
-	fields := []templates.Value{}
+	var fields []accountField
 	for _, field := range spec.Fields() {
 		value := ""
 		if field.Widget() != forms.PasswordInput {
 			value = safeText(data.Get(field.Name()))
-		}
-		errors, err := errorValues(failures.ByField(validation.Field(field.Name())))
-		if err != nil {
-			return web.Response{}, err
 		}
 		autocomplete := "new-password"
 		if field.Name() == "username" {
@@ -40,15 +46,8 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 		} else if field.Name() == "old_password" || field.Name() == "password" {
 			autocomplete = "current-password"
 		}
-		item, err := templates.Object(map[string]templates.Value{"name": templates.String(field.Name()), "label": templates.String(field.Label()), "password": templates.Bool(field.Widget() == forms.PasswordInput), "email": templates.Bool(field.Widget() == forms.EmailInput), "required": templates.Bool(field.Required()), "value": templates.String(value), "autocomplete": templates.String(autocomplete), "errors": templates.List(errors...)})
-		if err != nil {
-			return web.Response{}, err
-		}
-		fields = append(fields, item)
-	}
-	general, err := errorValues(failures.ByField(validation.NonField))
-	if err != nil {
-		return web.Response{}, err
+		fields = append(fields, accountField{Name: field.Name(), Label: field.Label(), Value: value, Autocomplete: autocomplete,
+			Password: field.Widget() == forms.PasswordInput, Email: field.Widget() == forms.EmailInput, Required: field.Required(), Errors: errorValues(failures.ByField(validation.Field(field.Name())))})
 	}
 	title, action, submit := "Change password", a.basePath+"/password/", "Change password"
 	if kind == "login" {
@@ -75,17 +74,16 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 			return web.Response{}, err
 		}
 	}
-	values, err := templates.NewContext(map[string]templates.Value{"title": templates.String(title), "kind": templates.String(kind), "login": templates.Bool(kind == "login"), "done": templates.Bool(done), "signed_in": templates.Bool(signedIn), "message": templates.String(message), "reset_enabled": templates.Bool(a.resetMailer != nil), "reset_path": templates.String(a.basePath + "/reset/"), "login_path": templates.String(a.basePath + "/login/"), "action": templates.String(action), "submit": templates.String(submit), "next": templates.String(next), "fields": templates.List(fields...), "errors": templates.List(general...), "password_path": templates.String(a.basePath + "/password/"), "logout_path": templates.String(a.basePath + "/logout/")})
-	if err != nil {
-		return web.Response{}, err
-	}
-	body, err := a.engine.Render(request.Context(), "account.html", values, templates.Capabilities{CSRF: csrfToken(token.Value())})
+	page := accountPageData{Title: title, Kind: kind, Login: kind == "login", Done: done, SignedIn: signedIn, Message: message, ResetEnabled: a.resetMailer != nil,
+		ResetPath: a.basePath + "/reset/", LoginPath: a.basePath + "/login/", PasswordPath: a.basePath + "/password/", LogoutPath: a.basePath + "/logout/",
+		Action: action, Submit: submit, Next: next, Token: token.Value(), Fields: fields, Errors: errorValues(failures.ByField(validation.NonField))}
+	response, err := request.RenderHTML(http.StatusOK, accountPage(page).Render)
 	if err != nil {
 		return web.Response{}, err
 	}
 	header := securityHeaders()
 	header.Set("Content-Type", "text/html; charset=utf-8")
-	response, err := web.NewResponse(http.StatusOK, header, body)
+	response, err = response.WithHeaders(header)
 	if err != nil {
 		return web.Response{}, err
 	}
@@ -101,8 +99,8 @@ func safeText(value string) string {
 	}, strings.ToValidUTF8(value, "\uFFFD"))
 }
 
-func errorValues(failures validation.Errors) ([]templates.Value, error) {
-	result := []templates.Value{}
+func errorValues(failures validation.Errors) []accountError {
+	var result []accountError
 	for _, failure := range failures.All() {
 		message := "Check this value."
 		switch failure.Code() {
@@ -129,11 +127,7 @@ func errorValues(failures validation.Errors) ([]templates.Value, error) {
 		case "password_too_similar":
 			message = "This password is too similar to your account information."
 		}
-		item, err := templates.Object(map[string]templates.Value{"field": templates.String(string(failure.Field())), "code": templates.String(string(failure.Code())), "message": templates.String(message)})
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, item)
+		result = append(result, accountError{Field: string(failure.Field()), Code: string(failure.Code()), Message: message})
 	}
-	return result, nil
+	return result
 }

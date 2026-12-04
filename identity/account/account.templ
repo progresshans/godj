@@ -1,0 +1,60 @@
+package identityaccount
+
+templ accountPage(p accountPageData) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ p.Title }</title></head>
+		<body data-account-view={ p.Kind }>
+			<main>
+				<h1>{ p.Title }</h1>
+				if p.Done {
+					<p>{ p.Message }</p>
+					if p.SignedIn {
+						<p><a href={ p.PasswordPath }>Change password</a></p>
+					} else {
+						<p><a href={ p.LoginPath }>Sign in</a></p>
+					}
+				} else {
+					for _, e := range p.Errors {
+						<p role="alert" data-error-field={ e.Field } data-error-code={ e.Code }>{ e.Message }</p>
+					}
+					<form method="post" action={ p.Action }>
+						@csrfInput(p.Token)
+						if p.Login {
+							<input type="hidden" name="next" value={ p.Next }/>
+						}
+						for _, f := range p.Fields {
+							<p>
+								<label for={ "id_" + f.Name }>{ f.Label }</label>
+								if f.Password {
+									<input type="password" id={ "id_" + f.Name } name={ f.Name } autocomplete={ f.Autocomplete } required?={ f.Required }/>
+								} else if f.Email {
+									<input type="email" id={ "id_" + f.Name } name={ f.Name } value={ f.Value } autocomplete={ f.Autocomplete } required?={ f.Required }/>
+								} else {
+									<input id={ "id_" + f.Name } name={ f.Name } value={ f.Value } autocomplete={ f.Autocomplete } required?={ f.Required }/>
+								}
+								for _, e := range f.Errors {
+									<span role="alert" data-error-field={ e.Field } data-error-code={ e.Code }>{ e.Message }</span>
+								}
+							</p>
+						}
+						<button type="submit">{ p.Submit }</button>
+					</form>
+				}
+				if p.SignedIn {
+					<form method="post" action={ p.LogoutPath }>
+						@csrfInput(p.Token)
+						<button type="submit">Sign out</button>
+					</form>
+				}
+				if p.ResetEnabled {
+					<p><a href={ p.ResetPath }>Request a password reset</a></p>
+				}
+			</main>
+		</body>
+	</html>
+}
+
+templ csrfInput(token string) {
+	<input type="hidden" name="csrfmiddlewaretoken" value={ token }/>
+}

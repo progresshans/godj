@@ -63,3 +63,7 @@ Form confirmation applies required/mismatch/password-policy ordering without red
 A completion 503 `outcome_unknown` publishes no replacement session cookie and must not be automatically retried. The two-DB tests own actual rollback/unknown effects; the independent generated client additionally verifies the typed response and single-request behavior.
 
 [ADR-0076](../../docs/adr/0076-credential-snapshots-and-session-binding.md) records the pinned Django comparison and intentional atomicity differences. [Validation evidence](../../docs/status/TEST_EVIDENCE.md) separates local, generated-client and Hosted verification. Other authentication providers and the complete UserCreationForm contract remain separate lifecycle work.
+
+## 계정 화면
+
+로그인·비밀번호 변경·재설정은 [타입이 있는 계정 화면](account.templ)을 사용한다. 폼은 비밀 입력을 다시 표시하지 않으며, 렌더링을 마친 뒤에 보안 헤더와 현재 세션의 CSRF 쿠키를 전송한다. 앱 사용자는 체크인한 Go 소스로 빌드한다. 이 저장소에서 화면을 수정하면 `make templ-generate`와 `make templ-check`를 실행한다. 둘 다 go.mod에 고정한 templ 도구를 사용한다.
