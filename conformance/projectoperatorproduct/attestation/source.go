@@ -15,6 +15,7 @@ const (
 var exactSourcePaths = map[string]struct{}{
 	"api/openapi/browse/explorer.css":                                          {},
 	"api/openapi/browse/explorer.js":                                           {},
+	"examples/article/webapp/articles.templ":                                   {},
 	"admin/pages.templ":                                                        {},
 	"examples/article/internal/siteapp/heading.templ":                          {},
 	"identity/account/account.templ":                                           {},
@@ -168,7 +169,6 @@ var conformanceConsumerSourcePrefixes = []string{
 }
 
 var embeddedAssetPrefixes = []string{
-	"examples/article/webapp/templates/",
 	"admin/site_templates/",
 }
 
@@ -214,7 +214,7 @@ func sourcePathOwned(path string) bool {
 	if strings.HasPrefix(path, captureFixturePrefix) {
 		return false
 	}
-	if (strings.HasPrefix(path, "internal/projectscaffold/templates/") || strings.HasPrefix(path, "internal/projectscaffold/app_templates/")) && strings.HasSuffix(path, ".tmpl") {
+	if (strings.HasPrefix(path, "internal/projectscaffold/templates/") || strings.HasPrefix(path, "internal/projectscaffold/app_templates/")) && (strings.HasSuffix(path, ".tmpl") || strings.HasSuffix(path, ".templ") || strings.HasSuffix(path, "_templ.go")) {
 		return true
 	}
 	for _, prefix := range embeddedAssetPrefixes {

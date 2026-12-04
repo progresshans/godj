@@ -959,12 +959,21 @@ func assertRunserverGoBuildAudit(t *testing.T, logPath string, wantPackages []st
 		}
 	}
 	actualInventory := 0
+	overlayWorkspaces := map[string]bool{}
 	for _, line := range bytes.Split(bytes.TrimSpace(payload), []byte{'\n'}) {
 		var record runserverGoAuditRecord
-		if json.Unmarshal(line, &record) == nil && len(record.Arguments) > 1 && record.Arguments[0] == "list" && record.Arguments[1] == "-deps" {
+		if json.Unmarshal(line, &record) != nil {
+			t.Fatal("invalid inventory audit")
+		}
+		args := auditedRunserverArguments(record)
+		if len(args) > 1 && args[0] == "list" && args[1] == "-deps" {
+			if len(args) != len(record.Arguments) {
+				overlayWorkspaces[record.BuildWorkspace] = true
+			}
 			actualInventory++
 		}
 	}
+	wantInventory += len(overlayWorkspaces)
 	if actualInventory != wantInventory {
 		t.Fatalf("source inventory calls=%d want=%d", actualInventory, wantInventory)
 	}
@@ -976,15 +985,24 @@ func validateRunserverGoBuildAudit(payload []byte, wantPackages []string) error 
 	pending := ""
 	workspaces := map[string]bool{}
 	inventories := map[string]int{}
+	preparedOverlays := map[string]bool{}
 	buildWorkspaces := map[string]int{}
 	for index, line := range lines {
 		var record runserverGoAuditRecord
 		if err := json.Unmarshal(line, &record); err != nil || record.StartedAt.IsZero() {
 			return fmt.Errorf("invalid runserver Go command audit %d", index)
 		}
-		arguments := record.Arguments
+		arguments := auditedRunserverArguments(record)
 		if reflect.DeepEqual(arguments, []string{"list", "-deps", "-e", "-json", "-mod=readonly", "./cmd/projectrunner", "./cmd/site"}) {
 			workspace := record.BuildWorkspace
+			overlay := len(arguments) != len(record.Arguments)
+			if overlay && !preparedOverlays[workspace] && inventories[workspace] == 1 && buildWorkspaces[workspace] == 0 && pending == "" {
+				preparedOverlays[workspace] = true
+				continue
+			}
+			if overlay != preparedOverlays[workspace] {
+				return fmt.Errorf("unexpected source overlay for audit %d", index)
+			}
 			if pending != "" || workspace == "" || inventories[workspace] == 0 && buildWorkspaces[workspace] != 0 || inventories[workspace] == 1 && buildWorkspaces[workspace] != 2 || inventories[workspace] > 1 {
 				return fmt.Errorf("runserver Go audit %d: unordered source inventory", index)
 			}

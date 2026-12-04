@@ -659,3 +659,11 @@ export GODJ_ARTICLE_POSTGRES_SCHEMA="godj_article_demo"
 
 DB/schema의 생성 권한과 isolation은 caller가 준비한다. Tests의 pinned PostgreSQL 환경과 임의 production 배포는 같은 검증이 아니다.
 현재 backend 제한은 [BACKEND_MATRIX](BACKEND_MATRIX.md)에 있다.
+
+## templ 화면 개발과 배포
+
+새 프로젝트에서 `godj runserver`를 실행하고 `internal/site/welcome.templ`의 문구를 저장한 뒤 페이지를 새로고침한다. 개발 서버는 의존 패키지에서 실제로 사용한 프로젝트 소스를 감시한다. 한 컴포넌트의 리터럴만 바뀌면 기존 프로세스의 비공개 텍스트 파일을 원자적으로 교체한다. Go 표현식, 구조 또는 여러 컴포넌트를 함께 바꾸면 새 빌드와 기동에 성공한 뒤 리스너를 넘긴다. 후보가 실패하면 오류 위치를 stderr에 표시하고 기존 서버가 요청을 계속 처리한다.
+
+개발용 overlay와 문자열은 후보별 임시 디렉터리에 둔다. 개발 프로세스의 templ은 실제 호출자 위치를 확인하므로 해당 서버 빌드에서 trimpath를 끈다. 기존 GoDj의 소스 검사와 리스너·자식 수명 관리가 변경을 감지한다. 별도 watch 프로세스, 파일 이벤트 라이브러리와 브라우저 프록시는 사용하지 않는다.
+
+배포할 때는 프로젝트 루트에서 `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`를 실행하고 생성 Go 파일을 커밋한다. `go build -o site ./cmd/site`로 컴파일한 바이너리는 정적 문구를 내장한다. [생성 프로젝트의 첫 화면](../internal/projectscaffold/templates/internal/site/welcome.templ) · [외부 Article의 실제 서버 교체 검사](../conformance/runserverproduct/reload_article_unix_test.go)
