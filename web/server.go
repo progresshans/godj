@@ -26,14 +26,14 @@ type ServerOptions struct {
 // Server runs one Application on a caller-owned listener. A Server is
 // one-shot; construct another instance to serve again.
 type Server struct {
-	application *Application
+	application http.Handler
 	options     ServerOptions
 	started     atomic.Bool
 }
 
 // NewServer validates server startup options without opening a listener.
-func NewServer(application *Application, options ServerOptions) (*Server, error) {
-	if application == nil {
+func NewServer(application http.Handler, options ServerOptions) (*Server, error) {
+	if nilHTTPValue(application) {
 		return nil, invalidServerField("application", "application is nil", nil)
 	}
 	options, err := options.normalized()
@@ -86,7 +86,7 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if listenerIsNil(listener) {
+	if nilHTTPValue(listener) {
 		return invalidServerField("listener", "listener is nil", nil)
 	}
 	if !s.started.CompareAndSwap(false, true) {
@@ -122,7 +122,7 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 // admission barrier prevents a late connection goroutine from entering the
 // application after join and keeps existing calls alive through stream Close.
 type serverRequests struct {
-	application *Application
+	application http.Handler
 	mu          sync.Mutex
 	closing     bool
 	active      int
@@ -172,11 +172,11 @@ func (s *Server) drain(httpServer *http.Server) error {
 	)
 }
 
-func listenerIsNil(listener net.Listener) bool {
-	if listener == nil {
+func nilHTTPValue(input any) bool {
+	if input == nil {
 		return true
 	}
-	value := reflect.ValueOf(listener)
+	value := reflect.ValueOf(input)
 	switch value.Kind() {
 	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
 		return value.IsNil()
