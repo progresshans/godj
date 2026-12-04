@@ -57,7 +57,6 @@ type Backend interface {
 }
 
 type Application struct {
-	pages           *pageEngines
 	selected        *selectedAccounts
 	administrative  bool
 	resources       modelResources
@@ -104,7 +103,7 @@ func New(backend Backend, categoryID int64) (*Application, error) {
 		return nil, err
 	}
 	builder := admin.NewBuilder(installed)
-	a := &Application{backend: backend, categoryID: categoryID, objects: objects, pages: newPageEngines(pageTemplateFiles)}
+	a := &Application{backend: backend, categoryID: categoryID, objects: objects}
 	a.relations, err = project.BindRelations()
 	if err != nil {
 		return nil, err

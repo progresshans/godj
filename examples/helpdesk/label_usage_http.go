@@ -7,15 +7,13 @@ import (
 	"strconv"
 
 	"github.com/progresshans/godj/auth"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
 
 type LabelUsage struct {
-	app    *Application
-	auth   *sessionauth.Runtime
-	engine *templates.Engine
+	app  *Application
+	auth *sessionauth.Runtime
 }
 
 func (a *Application) LabelUsage(authentication *sessionauth.Runtime) (*LabelUsage, error) {
@@ -25,11 +23,7 @@ func (a *Application) LabelUsage(authentication *sessionauth.Runtime) (*LabelUsa
 	if !authentication.CookiesApplyTo(LabelUsagePath) || !authentication.AllowsNext(LabelUsagePath) {
 		return nil, errors.New("helpdesk: label usage requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := a.pages.standard.load()
-	if err != nil {
-		return nil, err
-	}
-	return &LabelUsage{app: a, auth: authentication, engine: engine}, nil
+	return &LabelUsage{app: a, auth: authentication}, nil
 }
 func (page *LabelUsage) Routes() []web.Route {
 	return []web.Route{{Name: "helpdesk:label-usage-page", Method: http.MethodGet, Path: LabelUsagePath, Handler: page.auth.Require(ViewLabel, page.get)}}
@@ -53,7 +47,7 @@ func (page *LabelUsage) get(request *web.Request, actor auth.Principal) (web.Res
 	if err != nil {
 		return ticketEditorOperationError(err)
 	}
-	rows := make([]templates.Value, 0, len(result.labels.Rows))
+	rows := make([]labelUsageRowView, 0, len(result.labels.Rows))
 	for _, row := range result.labels.Rows {
 		cost, adjusted, effort, elapsed, adjustedElapsed := "Not set", "Not set", "Not set", "Not set", "Not set"
 		if value, present := row.cost.Get(); present {
@@ -71,12 +65,17 @@ func (page *LabelUsage) get(request *web.Request, actor auth.Principal) (web.Res
 		if value, present := row.adjustedElapsed.Get(); present {
 			adjustedElapsed = value.String()
 		}
-		value, err := templates.Object(map[string]templates.Value{
-			"id": templates.Integer(row.id), "name": templates.String(row.name), "total": templates.Integer(row.total), "open": templates.Integer(row.open), "closed": templates.Integer(row.total - row.open),
-			"cost": templates.String(cost), "adjusted": templates.String(adjusted), "effort": templates.String(effort), "elapsed": templates.String(elapsed), "adjusted_elapsed": templates.String(adjustedElapsed),
-		})
-		if err != nil {
-			return web.Response{}, err
+		value := labelUsageRowView{
+			ID:              strconv.FormatInt(row.id, 10),
+			Name:            row.name,
+			Total:           strconv.FormatInt(row.total, 10),
+			Open:            strconv.FormatInt(row.open, 10),
+			Closed:          strconv.FormatInt(row.total-row.open, 10),
+			Cost:            cost,
+			Adjusted:        adjusted,
+			Effort:          effort,
+			Elapsed:         elapsed,
+			AdjustedElapsed: adjustedElapsed,
 		}
 		rows = append(rows, value)
 	}
@@ -90,18 +89,49 @@ func (page *LabelUsage) get(request *web.Request, actor auth.Principal) (web.Res
 	if result.hasNextPage() {
 		next = link(input.page + 1)
 	}
-	values, err := templates.NewContext(map[string]templates.Value{
-		"category": templates.String(ticketEditorDisplay(result.category.Name)), "rows": templates.List(rows...), "total": templates.Integer(result.labels.Total), "page": templates.Integer(int64(input.page)),
-		"usage_all": templates.Bool(input.usage == "all"), "usage_used": templates.Bool(input.usage == "used"), "usage_unused": templates.Bool(input.usage == "unused"), "previous": templates.String(previous), "next": templates.String(next),
-		"factor": templates.String(input.factor.String()), "delta": templates.String(input.delta.String()),
-		"elapsed_factor": templates.String(input.elapsedFactor.String()), "elapsed_divisor": templates.String(input.elapsedDivisor.String()),
-	})
-	if err != nil {
-		return web.Response{}, err
+	values := labelUsageView{
+		Category:       ticketEditorDisplay(result.category.Name),
+		Rows:           rows,
+		Total:          strconv.FormatInt(result.labels.Total, 10),
+		Page:           strconv.FormatInt(int64(input.page), 10),
+		UsageAll:       input.usage == "all",
+		UsageUsed:      input.usage == "used",
+		UsageUnused:    input.usage == "unused",
+		Previous:       previous,
+		Next:           next,
+		Factor:         input.factor.String(),
+		Delta:          input.delta.String(),
+		ElapsedFactor:  input.elapsedFactor.String(),
+		ElapsedDivisor: input.elapsedDivisor.String(),
 	}
-	body, err := page.engine.Render(request.Context(), "label_usage.html", values, templates.Capabilities{})
-	if err != nil {
-		return web.Response{}, err
-	}
-	return web.NewResponse(http.StatusOK, ticketEditorHeaders("text/html; charset=utf-8"), body)
+	return renderHelpdeskPage(request, standardPageBytes, labelUsagePageComponent(values))
+}
+
+type labelUsageRowView struct {
+	ID              string
+	Name            string
+	Total           string
+	Open            string
+	Closed          string
+	Cost            string
+	Adjusted        string
+	Effort          string
+	Elapsed         string
+	AdjustedElapsed string
+}
+
+type labelUsageView struct {
+	Category       string
+	Rows           []labelUsageRowView
+	Total          string
+	Page           string
+	UsageAll       bool
+	UsageUsed      bool
+	UsageUnused    bool
+	Previous       string
+	Next           string
+	Factor         string
+	Delta          string
+	ElapsedFactor  string
+	ElapsedDivisor string
 }

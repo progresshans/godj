@@ -6,15 +6,13 @@ import (
 	"strconv"
 
 	"github.com/progresshans/godj/auth"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
 
 type ServiceReportStatus struct {
-	app    *Application
-	auth   *sessionauth.Runtime
-	engine *templates.Engine
+	app  *Application
+	auth *sessionauth.Runtime
 }
 
 func (a *Application) ServiceReportStatus(authentication *sessionauth.Runtime) (*ServiceReportStatus, error) {
@@ -24,11 +22,7 @@ func (a *Application) ServiceReportStatus(authentication *sessionauth.Runtime) (
 	if !authentication.CookiesApplyTo(ServiceReportStatusPath) || !authentication.AllowsNext(ServiceReportStatusPath) {
 		return nil, errors.New("helpdesk: report status requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := a.pages.standard.load()
-	if err != nil {
-		return nil, err
-	}
-	return &ServiceReportStatus{app: a, auth: authentication, engine: engine}, nil
+	return &ServiceReportStatus{app: a, auth: authentication}, nil
 }
 
 func (page *ServiceReportStatus) Routes() []web.Route {
@@ -55,15 +49,16 @@ func (page *ServiceReportStatus) get(request *web.Request, actor auth.Principal)
 	if err != nil {
 		return ticketEditorOperationError(err)
 	}
-	rows := make([]templates.Value, 0, len(result.reports.Rows))
+	rows := make([]serviceReportStatusRowView, 0, len(result.reports.Rows))
 	for _, row := range result.reports.Rows {
 		matched, _ := row.matched.Get()
-		value, err := templates.Object(map[string]templates.Value{
-			"id": templates.Integer(row.id), "ticket": templates.Integer(row.ticketID), "summary": templates.String(row.summary),
-			"completed": templates.Bool(row.completed), "ticket_closed": templates.Bool(*row.ticketClosed), "matched": templates.Bool(matched),
-		})
-		if err != nil {
-			return web.Response{}, err
+		value := serviceReportStatusRowView{
+			ID:           strconv.FormatInt(row.id, 10),
+			Ticket:       strconv.FormatInt(row.ticketID, 10),
+			Summary:      row.summary,
+			Completed:    row.completed,
+			TicketClosed: *row.ticketClosed,
+			Matched:      matched,
 		}
 		rows = append(rows, value)
 	}
@@ -77,18 +72,37 @@ func (page *ServiceReportStatus) get(request *web.Request, actor auth.Principal)
 	if input.page < serviceReportStatusMaximumPage && int64(input.page*serviceReportStatusPageSize) < result.reports.Total {
 		next = link(input.page + 1)
 	}
-	values, err := templates.NewContext(map[string]templates.Value{
-		"category": templates.String(ticketEditorDisplay(result.category.Name)), "rows": templates.List(rows...),
-		"total": templates.Integer(result.reports.Total), "page": templates.Integer(int64(input.page)),
-		"comparison_all": templates.Bool(input.comparison == "all"), "comparison_same": templates.Bool(input.comparison == "same"),
-		"comparison_different": templates.Bool(input.comparison == "different"), "previous": templates.String(previous), "next": templates.String(next),
-	})
-	if err != nil {
-		return web.Response{}, err
+	values := serviceReportStatusView{
+		Category:            ticketEditorDisplay(result.category.Name),
+		Rows:                rows,
+		Total:               strconv.FormatInt(result.reports.Total, 10),
+		Page:                strconv.FormatInt(int64(input.page), 10),
+		ComparisonAll:       input.comparison == "all",
+		ComparisonSame:      input.comparison == "same",
+		ComparisonDifferent: input.comparison == "different",
+		Previous:            previous,
+		Next:                next,
 	}
-	body, err := page.engine.Render(request.Context(), "report_status.html", values, templates.Capabilities{})
-	if err != nil {
-		return web.Response{}, err
-	}
-	return web.NewResponse(http.StatusOK, ticketEditorHeaders("text/html; charset=utf-8"), body)
+	return renderHelpdeskPage(request, standardPageBytes, serviceReportStatusPageComponent(values))
+}
+
+type serviceReportStatusRowView struct {
+	ID           string
+	Ticket       string
+	Summary      string
+	Completed    bool
+	TicketClosed bool
+	Matched      bool
+}
+
+type serviceReportStatusView struct {
+	Category            string
+	Rows                []serviceReportStatusRowView
+	Total               string
+	Page                string
+	ComparisonAll       bool
+	ComparisonSame      bool
+	ComparisonDifferent bool
+	Previous            string
+	Next                string
 }

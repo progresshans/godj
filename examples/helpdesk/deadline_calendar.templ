@@ -1,0 +1,72 @@
+package helpdesk
+
+templ deadlineCalendarPageComponent(p deadlineCalendarView) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Deadline calendar</title></head>
+		<body>
+			<main>
+				<h1>Deadline calendar</h1>
+				<p><a href="/tickets/summary/">Ticket summary</a> · <a href="/tickets/deadline-preview/">Deadline preview</a> · <a href="/tickets/edit/">Ticket editor</a></p>
+				<p>See ticket deadlines by day, week, month, quarter or year in your chosen time zone. Weeks begin on Monday. Overdue means an open ticket whose deadline is before the reference time you choose. Stored tickets stay unchanged.</p>
+				<form id="calendar-reference-form" method="get" action="/tickets/deadline-calendar/">
+					<label for="calendar-reference">Reference time</label> <input id="calendar-reference" name="as_of" value={ p.AsOf } maxlength="64" required aria-describedby="calendar-reference-help"/>
+					<span id="calendar-reference-help">Include a timezone offset, for example 2026-10-16T09:00:00+09:00. The reference time and complete deadlines below are displayed in UTC; calendar dates use the selected time zone.</span>
+					<label for="calendar-time-zone">Calendar time zone</label> <input id="calendar-time-zone" name="time_zone" value={ p.TimeZone } maxlength={ p.ZoneNameMaximum } required aria-describedby="calendar-time-zone-help"/>
+					<span id="calendar-time-zone-help">Use an IANA name, for example UTC, Asia/Seoul or America/New_York.</span>
+					<label for="calendar-period">Group by</label>
+					<select id="calendar-period" name="period">
+						for _, option := range p.Periods {
+							<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+						}
+					</select>
+					if p.HasFrom {
+						<input type="hidden" name="from_date" value={ p.From }/>
+					}
+					if p.HasUntil {
+						<input type="hidden" name="until_date" value={ p.Until }/>
+					}
+					<button type="submit">Show deadline calendar</button> <a href="/tickets/deadline-calendar/">Choose another reference time</a>
+				</form>
+				if p.HasCalendar {
+					<p>Category: { p.Category }. Calendar time zone: { p.TimeZone }. Reference time (UTC): <time>{ p.AsOf }</time>.</p>
+					<form id="calendar-range" method="get" action="/tickets/deadline-calendar/">
+						<input type="hidden" name="as_of" value={ p.AsOf }/>
+						<input type="hidden" name="period" value={ p.Period }/>
+						<input type="hidden" name="time_zone" value={ p.TimeZone }/>
+						<label for="calendar-from">From period start</label> <input id="calendar-from" name="from_date" value={ p.From } placeholder="YYYY-MM-DD" maxlength="10" required/>
+						<label for="calendar-until">Until period start</label> <input id="calendar-until" name="until_date" value={ p.Until } placeholder="YYYY-MM-DD" maxlength="10" required/>
+						<button type="submit">Filter periods</button>
+						if p.HasRange {
+							<a href={ p.ClearRange }>Clear date range</a>
+						}
+					</form>
+					<p>The date range selects period start dates. All ticket deadlines in each selected period are included.</p>
+					<p>{ p.Total } deadline groups. Page { p.Page }.</p>
+					<table>
+						<caption>{ p.TimeZone } deadline periods, earliest first; unset deadlines last</caption><thead><tr><th scope="col">Period start</th><th scope="col">All tickets</th><th scope="col">Open</th><th scope="col">Overdue open</th><th scope="col">First deadline (UTC)</th><th scope="col">Last deadline (UTC)</th></tr></thead>
+						<tbody>
+							if len(p.Rows) > 0 {
+								for _, row := range p.Rows {
+									<tr data-deadline-period={ row.Key }><th scope="row">{ row.Start }</th><td>{ row.Total }</td><td>{ row.Open }</td><td>{ row.Overdue }</td><td>{ row.First }</td><td>{ row.Last }</td></tr>
+								}
+							} else {
+								<tr><td colspan="6">No deadline groups on this page.</td></tr>
+							}
+						</tbody>
+					</table>
+					<nav aria-label="Deadline calendar pages">
+						if len(p.Previous) != 0 {
+							<a href={ p.Previous }>Previous page</a>
+						}
+						if len(p.Next) != 0 {
+							<a href={ p.Next }>Next page</a>
+						}
+					</nav>
+				} else {
+					<p>Enter a reference time to load the calendar.</p>
+				}
+			</main>
+		</body>
+	</html>
+}

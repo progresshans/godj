@@ -455,113 +455,11 @@ Article API는 계정당 최근 1분 동안 단건과 일괄 생성을 합해 �
 
 앱에서 `api.NewPathVersions("/api/", "v1", "v2")`로 허용할 버전을 선언한다. `Select("")`는 기본값인 v1을 고른다. 선택한 값을 `viewset.Config.Version`에 전달하면 같은 모델 등록으로 버전별 경로를 만들 수 있다. `PathVersion.Reverse`는 해당 버전의 경로 이름을 사용한다. Article의 `PublishedRoutes()`는 기존 경로와 두 버전을 함께 등록한다. 여러 사이트 인스턴스에서 한도를 공유하려면 각 구성의 `WithArticleCreationThrottle`에 같은 정책을 전달한다. [경로 선택과 역방향 생성](../api/versioning.go) · [사이트 설정 예제](../examples/article/internal/siteapp/version_api_test.go)
 
-## 템플릿에서 목록의 위치 표시
+## 예제 앱의 화면 구성
 
-Helpdesk의 티켓 편집 폼은 현재 페이지에 표시한 폼의 순번과 총수를 반복문에서 읽는다.
+Helpdesk의 티켓 편집기는 폼셋을 바인딩한 후 행 번호, 선택 항목, 오류 메시지와 해당 요청의 CSRF 토큰을 표시용 구조체에 담는다. 오류 부분은 같은 컴포넌트를 페이지와 각 행에서 호출한다. 텍스트와 속성의 이스케이프는 templ이 처리한다. [편집기](../examples/helpdesk/ticket_editor_http.go) · [폼과 오류 컴포넌트](../examples/helpdesk/tickets.templ)
 
-```html
-{% for row in rows %}
-  <fieldset><legend>Ticket {{ forloop.counter }} of {{ forloop.length }}</legend></fieldset>
-{% empty %}No tickets.{% endfor %}
-```
-
-리스트를 역순으로 표시하려면 `{% for row in rows reversed %}`를 사용한다. `counter`와 `counter0`는 표시 순서에서 증가하고
-`revcounter`와 `revcounter0`는 감소한다. `first`와 `last`도 표시 순서를 따른다. 중첩 반복문이나 그 안에서 포함한 템플릿은
-`forloop.parentloop.counter`로 바깥 행의 위치를 읽을 수 있다. 빈 목록의 `empty` 블록은 들어오기 전의 컨텍스트를 사용한다.
-[Helpdesk 폼](../examples/helpdesk/editor_templates/tickets.html) · [Django 반복문 기준](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#for)
-
-마지막 `reversed`는 역순 지정자로 해석한다. 기존 소스에서 `{% for row in reversed %}`처럼 목록 이름으로 사용했다면 그 값을
-`rows` 등의 이름으로 전달한다. `Engine.Render`는 입력 목록과 큰 문자열을 검증하는 동안에도 요청 취소를 확인한다.
-잘못된 값은 `templates.ValueError.Path`에서 `rows.11.labels.1` 같은 경로를 확인할 수 있다.
-
-`for`의 목록 식에서 따옴표로 감싼 필터 인수는 공백, `|`, `:`와 `reversed`라는 단어를 그대로 담을 수 있다.
-닫는 따옴표 뒤에 별도로 쓴 `reversed`가 순회를 뒤집는다. 필터 적용 결과가 목록이면 각 원소를 순회하고,
-빈 목록이나 null이면 `empty` 분기를 렌더링한다. [인수와 역순의 실행 예](../templates/testdata/for-loops-django61.json)
-
-### 템플릿 변수와 부분 템플릿의 입력
-
-Helpdesk는 티켓 행의 필드 이름에 같은 접두사를 쓰고, 폼 전체 오류와 개별 행 오류를 같은 부분 템플릿으로 표시한다.
-
-```html
-{% with prefix=row.prefix %}
-  <input name="{{ prefix }}-subject" value="{{ row.subject }}">
-  {% include "ticket_errors.html" with errors=row.errors only %}
-{% endwith %}
-```
-
-`with`의 오른쪽 식은 모두 블록에 들어가기 전의 값으로 계산한다. 따라서 `{% with title=row.subject previous=title %}`에서 `previous`는 바깥의 `title`을 읽는다. 블록이 끝나면 기존 이름을 다시 쓸 수 있다. `{% with row.subject as title %}` 형식도 사용할 수 있다.
-
-문자열 리터럴에서 `\\`는 역슬래시 하나를, 여는 따옴표와 같은 따옴표 앞의 역슬래시는 따옴표 하나를 나타낸다. `{% with path="C:\new\templates" %}{{ path }}{% endwith %}`는 `C:\new\templates`를 표시한다. 실제 줄바꿈이나 탭은 컨텍스트의 문자열 값으로 전달할 수 있다.
-
-`include`는 시작할 때 확인한 파일 이름을 받는다. `with`로 넘긴 이름은 해당 파일 안에서 바깥 이름을 가린다. `only`를 쓰면 전달한 값으로 새 컨텍스트를 구성하므로, 바깥 반복문의 위치가 필요할 때도 이름을 붙여 넘긴다. URL 역변환과 CSRF 토큰은 `Engine.Render`에 명시한 요청별 기능을 사용한다. 문자열과 템플릿의 인용 리터럴은 HTML로 출력할 때 이스케이프되며, 앱이 만든 `TrustedHTML`만 그 신뢰 속성을 유지한다. [Helpdesk의 오류 표시](../examples/helpdesk/editor_templates/ticket_errors.html) · [Django의 변수 범위](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#with) · [부분 템플릿 인수](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#include)
-
-### 집계 값이 없을 때 표시할 문구
-
-Helpdesk는 비용·평균 노력·총 경과 시간의 집계 값이 SQL NULL이면 `templates.Null()`을 전달한다. 템플릿에서는 표시할 문구를 한 번 정해 세 열에 쓴다.
-
-```html
-{% with fallback="Not set" %}
-  <td>{{ row.cost|default_if_none:fallback }}</td>
-  <td>{{ row.effort|default_if_none:fallback }}</td>
-  <td>{{ row.elapsed|default_if_none:fallback }}</td>
-{% endwith %}
-```
-
-`default_if_none`은 명시적인 null에 대체값을 적용한다. 빈 문자열은 빈칸으로, 0과 거짓은 각각 `0`과 `False`로 표시한다. `default`는 빈 문자열·빈 목록·0·거짓에도 대체값을 적용한다. 두 필터 모두 인용 문자열이나 현재 범위의 이름·객체 경로·목록 인덱스를 인수로 받는다. 대체값도 원래 값의 HTML 이스케이프 속성을 따른다. [Helpdesk 집계 화면](../examples/helpdesk/editor_templates/summary.html) · [Django 6.1의 기본값 필터](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#default-if-none)
-
-### 변경 이력의 필드 목록 표시
-
-Article Admin의 이력 템플릿은 `{{ entry.changed|join:", " }}`으로 감사 기록의 필드 이름을 저장된 순서대로 표시한다. 예를 들어 제목·게시 여부·요약이 함께 바뀌면 `[title, published, summary]`로 보인다. 생성과 삭제처럼 필드 목록이 비면 `[]`로 표시한다. [Admin 이력 화면](../admin/site_templates/history.html) · [Django의 join](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#join)
-
-목록을 합친 뒤 소문자로 표시하려면 `{{ names|join:", "|lower }}`를 쓴다. 예를 들어 `["İSTANBUL", "ΟΣ"]`는 `i̇stanbul, ος`로 표시된다. 첫 글자는 `i`와 결합점 U+0307 두 코드 포인트다. `ΟΣ`의 마지막 글자는 `ς`가 되고, `ΟΣΑ`의 가운데 글자와 단독 `Σ`는 `σ`가 된다. [유니코드 변환과 이스케이프 비교](../templates/testdata/join-django61.json)
-
-목록의 문자열과 구분자는 HTML로 이스케이프한다. 애플리케이션이 `templates.TrustedHTML`로 넘긴 조각은 그대로 렌더링한다. 구분자에 쓴 템플릿 리터럴에도 일반 문자열 규칙을 적용한다. 여러 단계에서 값을 합쳐도 렌더링 한 번에 순회할 원소 수와 중간 HTML의 총 바이트 수는 각각 `MaxLoopItems`와 `MaxOutputBytes` 안에 있어야 한다. [입력별 동작과 고정 기준의 차이](../work/0141-template-language-and-extensions.md#목록의-결합과-html)
-
-### Go 필터를 템플릿에서 사용
-
-Helpdesk는 집계한 우선순위와 미결 비율을 정수로 전달한다. 페이지를 만들 때 `templates.Config.Libraries`에 `helpdesk.tickets`를 등록한다. 집계 화면은 이 라이브러리에서 필요한 두 필터를 불러온다.
-
-```html
-{% load ticket_priority open_percent from helpdesk.tickets %}
-{{ row.priority|ticket_priority }}
-<data value="{{ row.open_basis_points }}">{{ row.open_basis_points|open_percent }}</data>
-```
-
-미결 비율이 6,666베이시스포인트이면 HTML의 기계 판독값과 JSON API는 정수 `6666`을 제공하고, 화면에는 `66.66%`가 표시된다. 우선순위 필터는 모델의 선택지 레이블과 과거에 저장한 int64 값을 처리한다. [필터 등록과 구현](../examples/helpdesk/template_filters.go) · [집계 템플릿](../examples/helpdesk/editor_templates/summary.html)
-
-애플리케이션 필터는 이름, 인수 규칙, `func(context.Context, templates.Value, ...templates.Value) (templates.Value, error)`를 선언한다. 기본값은 추가 인수 0개다. `FilterOptionalArgument`와 `FilterRequiredArgument`는 리터럴이나 현재 범위의 변수를 하나 받는다. 콜백이 반환한 `String`은 이스케이프된다. 신뢰한 Go 코드가 만든 HTML에는 `TrustedHTML`을 명시한다. 같은 엔진이 여러 요청에서 콜백을 호출하므로 콜백은 동시 사용과 작업 취소를 처리해야 한다. [공개 API](../templates/library.go) · [이름 범위와 자원 한도](../work/0141-template-language-and-extensions.md#애플리케이션이-등록하는-필터)
-
-### 폼 오류의 기본 문구 고르기
-
-Helpdesk 티켓 편집기는 필드별 메시지가 있으면 그 내용을 표시한다. 선택한 필드에 전용 문구가 없으면 템플릿이 공통 메시지를 표시한다.
-
-```django
-{% firstof error.message "Check this value." %}
-```
-
-`firstof`는 왼쪽부터 평가해 처음 참인 값을 출력한다. 누락·null·빈 문자열·빈 목록·빈 객체·0·거짓을 건너뛴다. 모든 후보가 거짓이면 빈 문자열을 표시한다. `{% firstof error.message fallback as label %}`은 렌더링된 텍스트를 현재 범위에 저장한다. 예를 들어 일반 문자열 `A&B`에서 만든 `label`의 길이는 `A&amp;B`의 다섯 글자짜리 엔티티를 포함해 7이다. `{{ label }}`은 브라우저에 `A&B`로 보인다. [실제 오류 템플릿](../examples/helpdesk/editor_templates/ticket_errors.html) · [Django firstof](https://docs.djangoproject.com/en/6.1/ref/templates/builtins/#firstof)
-
-### Go 태그로 페이지 링크 만들기
-
-Helpdesk 집계 핸들러는 현재 쿼리 결과로 이전·다음 페이지의 존재 여부를 판단한다. 템플릿은 앱이 등록한 태그에 페이지 번호와 두 필터 값을 넘겨 링크를 만든다. 없는 페이지는 `Null`을 받아 링크를 생략한다.
-
-```django
-{% load ticket_summary_url from helpdesk.tickets %}
-{% ticket_summary_url next_page min_open=min_open min_open_basis_points=min_open_basis_points as next %}
-{% if next %}<a href="{{ next }}">Next page</a>{% endif %}
-```
-
-엔진을 생성할 때 `templates.Library.Tags`에 `SimpleTag`의 이름, 순서가 있는 `TagParameter` 목록과 함수를 등록한다. 함수는 첫 인수로 렌더링의 `context.Context`를 받아 취소를 확인하고, 선언한 템플릿 인수는 `args.Member("page")`처럼 이름으로 읽는다. 선택 인수의 기본값은 함수가 제공하며, 생략된 인수는 멤버가 없다. `as`로 저장하면 나중에 읽을 때 텍스트를 HTML 이스케이프한다. 요청별 URL 역변환과 CSRF는 기존 요청 권한을 사용한다. [실제 등록과 링크 생성](../examples/helpdesk/template_filters.go) · [공개 타입](../templates/tag.go)
-
-### 프로젝트의 Admin 템플릿 교체
-
-기본 제목은 GoDj administration이다. SiteConfig.Title에 일반 텍스트를 주면 로그인 문서와 홈 제목이 바뀐다. 홈 제목의 HTML만 교체할 때 SiteConfig.Heading에 func(string) templ.Component를 준다. 컴포넌트는 이미 허용된 표시 값만 받는다. [Article 컴포넌트](../examples/article/internal/siteapp/heading.templ) · [조립 코드](../examples/article/internal/siteapp/siteapp.go) · [기본 컴포넌트](../admin/pages.templ)
-
-### Helpdesk 화면의 템플릿 수명
-
-같은 Helpdesk 애플리케이션에서 집계·미리보기 등 일곱 페이지는 처음 화면을 구성할 때 컴파일한 내장 템플릿을 공유한다. 티켓 편집기는 최대 응답 8 MiB와 반복 20,000회를 적용하는 별도 엔진을 쓴다. API만 구성하면 이 템플릿을 읽지 않는다.
-
-각 요청은 렌더링에 필요한 값과 CSRF·URL 기능을 전달한다. 엔진이 보관하는 것은 컴파일한 템플릿이다. 새 애플리케이션은 자체 엔진을 만들며, 컴파일 오류가 발생하면 다음 화면 구성에서 다시 시도할 수 있다. [Helpdesk의 엔진 소유권](../examples/helpdesk/template_filters.go) · [동시 구성과 제한 검증](../examples/helpdesk/template_lifetime_test.go)
+집계 화면은 Go에서 우선순위 이름, 누락 값의 표시, 비율, 권한을 확인한 페이지의 이동 경로를 결정한다. 조회는 요청의 데이터베이스 스냅샷을 사용하고 컴포넌트에는 읽은 결과만 전달한다. 일반 화면은 1 MiB, 카테고리별 티켓 편집은 최대 8 MiB까지 허용하며 웹 앱의 응답 한도도 적용된다. [집계 화면](../examples/helpdesk/summary.templ) · [렌더링과 제한 검사](../examples/helpdesk/pages_test.go)
 
 ## OpenAPI와 client
 
