@@ -670,9 +670,9 @@ func violationValues(errors validation.Errors) ([]templates.Value, error) {
 		case "unsupported_image":
 			message = "Choose a JPEG or a static PNG image."
 		case "invalid_image":
-			message = "Select an undamaged static PNG, JPEG or WebP image, or a GIF."
+			message = "Select an undamaged JPEG or static PNG image."
 		case "invalid_extension":
-			message = "Use a .png, .jpg, .jpeg, .jpe, .gif or .webp filename."
+			message = "Use a .jpg, .jpeg, .jpe or .png filename."
 		case "image_bytes":
 			message = "The image file is too large."
 		case "image_pixels":

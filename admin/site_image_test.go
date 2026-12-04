@@ -181,10 +181,10 @@ func TestAdminImageUploadVerifiedContentAndStorage(t *testing.T) {
 						assertUploadTempEmpty(t, policy.TempDir)
 						return
 					}
-					failures := []struct{ name, content, code string }{{"photo" + variant.extension, "text pretending to be an image", "invalid_image"}, {"photo.txt", encoded.String(), "invalid_extension"}}
+					failures := []struct{ name, content, code, message string }{{"photo" + variant.extension, "text pretending to be an image", "invalid_image", "Select an undamaged JPEG or static PNG image."}, {"photo.txt", encoded.String(), "invalid_extension", "Use a .jpg, .jpeg, .jpe or .png filename."}}
 					for _, test := range failures {
 						response := siteUploadSubmit(t, client, target, values, siteUploadPart{"photo", test.name, test.content})
-						if response.Code != 200 || calls != 0 || !strings.Contains(response.Body.String(), `data-error-code="`+test.code+`"`) || !strings.Contains(response.Body.String(), `data-file-reselect="photo"`) {
+						if response.Code != 200 || calls != 0 || !strings.Contains(response.Body.String(), `data-error-code="`+test.code+`"`) || !strings.Contains(response.Body.String(), test.message) || !strings.Contains(response.Body.String(), `data-file-reselect="photo"`) {
 							t.Fatal("image input error lost", response.Code, calls, response.Body.String())
 						}
 						assertUploadTempEmpty(t, policy.TempDir)
