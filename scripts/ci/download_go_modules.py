@@ -21,9 +21,15 @@ def retryable(stderr):
     return bool(errors) and all(line.startswith("go: ") and TRANSIENT.search(line) for line in errors)
 
 
+# The standalone operator module imports pgx v5.10.0 without templ's tools.
+# Its offline tidy selects pgx's own testify version alongside the newer
+# version used when the framework is the main module.
+OFFLINE_MODULES = ["all", "github.com/stretchr/testify@v1.11.1"]
+
+
 def download():
     for attempt in range(3):
-        result = subprocess.run(["go", "mod", "download", "all"], stderr=subprocess.PIPE,
+        result = subprocess.run(["go", "mod", "download", *OFFLINE_MODULES], stderr=subprocess.PIPE,
                                 text=True, encoding="utf-8", errors="replace")
         sys.stderr.write(result.stderr)
         if result.returncode <= 0 or attempt == 2 or not retryable(result.stderr):

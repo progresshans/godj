@@ -4,9 +4,7 @@
 package identityaccount
 
 import (
-	"embed"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"path"
 	"strings"
@@ -20,7 +18,6 @@ import (
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/identity"
 	"github.com/progresshans/godj/serializers"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
@@ -32,9 +29,6 @@ const (
 	MaximumQueryBytes  = 4096
 	MaximumInputBytes  = 4096
 )
-
-//go:embed templates/*.html
-var templateFiles embed.FS
 
 type Config struct {
 	Apps          apps.Registry
@@ -63,7 +57,6 @@ type Application struct {
 	parser                            api.Parser
 	policy                            api.JSONPolicy
 	document                          openapi.Document
-	engine                            *templates.Engine
 	routes                            []web.Route
 }
 
@@ -128,15 +121,7 @@ func New(config Config) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
-	source, err := fs.Sub(templateFiles, "templates")
-	if err != nil {
-		return nil, err
-	}
-	engine, err := templates.New(source, templates.Config{})
-	if err != nil {
-		return nil, err
-	}
-	a := &Application{basePath: base, apiBasePath: apiBase, namespace: config.Namespace, auth: config.Auth, apiAuth: apiAuth, policy: policy, parser: parser, engine: engine}
+	a := &Application{basePath: base, apiBasePath: apiBase, namespace: config.Namespace, auth: config.Auth, apiAuth: apiAuth, policy: policy, parser: parser}
 	if err := a.prepareReset(config.PasswordReset); err != nil {
 		return nil, err
 	}

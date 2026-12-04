@@ -15,6 +15,7 @@ const (
 var exactSourcePaths = map[string]struct{}{
 	"api/openapi/browse/explorer.css":                                                {},
 	"api/openapi/browse/explorer.js":                                                 {},
+	"identity/account/account.templ":                                                 {},
 	"api/openapi/browse/page.html":                                                   {},
 	"sessions/database/migrations/godj_sessions_0001_initial.godj.json":              {},
 	"account/audit/migrations/godj_account_audit_0001_initial.godj.json":             {},
@@ -170,7 +171,6 @@ var productSourcePrefixes = []string{
 }
 
 var embeddedAssetPrefixes = []string{
-	"identity/account/templates/",
 	"admin/site_templates/",
 	"examples/article/internal/siteapp/admin_templates/",
 	"examples/article/webapp/templates/",
