@@ -249,6 +249,7 @@ README에서 만든 `$godj_demo_dir/godj`와 DB 환경을 같은 shell에서 사
   결과의 `operation_id`, `status`, `code`, `cleanup_failed`를 함께 보관한다. `unknown`·응답 유실·정리 실패를 재시도 허가로 사용하지 않는다.
 
 `godj.toml`은 [예제 파일](../examples/article/godj.toml)처럼 선언 runner·runserver·commands package를 지정한다.
+형식 1은 64 KiB 이내의 TOML이다. 주석에 한글을 쓸 수 있고, 같은 테이블의 키 순서와 마지막 개행은 자유롭다. 키는 대소문자를 구분한다. 필수 키는 `format_version`과 `project.package`다. 선택한 실행 패키지는 서로 다른 프로젝트 상대 경로(`./cmd/site` 등)여야 한다.
 명령은 그 프로젝트의 schema/catalog/backend/policy를 사용한다. 임의 Python settings나 generated model package를 schema 입력으로 읽지 않는다.
 
 Process 진입점은 [환경 snapshot](../settings/README.md)을 한 번 만든 뒤 같은 `Lookup`을 설정 파서에 전달할 수 있다.

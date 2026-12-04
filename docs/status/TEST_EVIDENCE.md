@@ -28929,3 +28929,7 @@ ARM64 race의 part별 발견 목록이 같은 다섯 실행에서 배치 가중�
 0baf7111의 full 140개가 1:14:54에 통과했다. Linux·Mac 점유는 32:53:52·3:52:19, 합계는 36:46:11이었다. 상한 20·긴 PostgreSQL 작업 우선 배치에서 race 계정 다섯 개와 CGO=0 core의 대기 중앙값은 40:24.5→9:05.5가 됐고 비캡처 마지막 완료는 1:15:12→1:00:17이었다. 전체에서 실제 동시 점유 최고는 40개, PostgreSQL 최고는 19개였다. ARM64 race의 최대 part 합은 2,323초→2,243초, 최대 작업 경과는 2,396초→2,317초였다. 새 실행의 part 실측값을 옛 배치에 대입한 2,348초는 모델값이다. [상한 16](https://github.com/progresshans/godj/actions/runs/46135600966) · [상한 20과 ARM 배치](https://github.com/progresshans/godj/actions/runs/46143280912)
 
 마지막 ARM64 race 작업은 계획 완료부터 37:14를 기다리고 36:02를 실행했다. full 관계 작업 52개 중 Linux의 race runtime 둘과 소비자 14개가 처음 21개로 선언돼 있다. 이 실행의 관계 동시는 최고 35개였고, 32개를 넘는 구간은 4:48, 초과한 러너 점유 합은 7:18이었다. 후속 실험은 관계 matrix 상한을 32개로 정해 초기 배정 순서의 효과를 확인한다. [마지막 ARM64 작업](https://github.com/progresshans/godj/actions/runs/46143280912/job/140973922989)
+
+## 프로젝트 설정의 TOML 검증
+
+Darwin arm64, Go 1.26.5에서 이 변경으로 빌드한 godj로 `startproject example.com/brief <임시 디렉터리>/demo --framework-source <체크아웃>`를 실행했다. 생성된 godj.toml에 한글·줄 끝 주석과 작은따옴표를 쓰고 같은 테이블의 세 키를 재배치한 뒤 마지막 개행을 제거했다. `generate --check --project <demo>/godj.toml`은 clean, 파일 13개, 스냅샷 `6de4d25185e6921b4c65735970a5013bc0f378162297df94c668d9e8a3d0e96d`를 반환했다. 형식 2는 project_descriptor_incompatible, 키 오타와 두 역할의 같은 패키지는 invalid_project_descriptor로 각각 종료 코드 2를 반환했다. 프로젝트 선택·파서 단위 검사는 `go test -count=1 -run '^Test(ArgumentsAndDescriptorAreClosed|DescriptorParserIsPanicFreeForArbitraryBytes)$' ./internal/projectcheck`로 통과했다.
