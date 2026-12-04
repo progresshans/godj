@@ -172,8 +172,8 @@ func (m Manifest) Validate() error {
 		return fmt.Errorf("profile_id is required")
 	}
 	contractCount := len(m.Contracts)
-	if contractCount < 8 || (contractCount > 12 && !manifestHasExactExtendedQueryExpressionRegistry(m.Contracts) && !manifestHasExactExtendedSystemStateRegistry(m.Contracts)) {
-		return fmt.Errorf("contracts must contain 8 to 12 ordered entries, the exact 20-entry query-expression registry, or the exact 30-entry system-state registry, got %d", contractCount)
+	if (contractCount < 8 && !manifestHasActiveForms(m.Contracts)) || (contractCount > 12 && !manifestHasExactExtendedQueryExpressionRegistry(m.Contracts) && !manifestHasExactExtendedSystemStateRegistry(m.Contracts)) {
+		return fmt.Errorf("contracts must contain 8 to 12 ordered entries, the exact 5 active form contracts, the exact 20-entry query-expression registry, or the exact 30-entry system-state registry, got %d", contractCount)
 	}
 	seen := make(map[string]struct{}, len(m.Contracts))
 	for index := range m.Contracts {
@@ -187,6 +187,25 @@ func (m Manifest) Validate() error {
 		seen[contract.ID] = struct{}{}
 	}
 	return nil
+}
+
+func manifestHasActiveForms(contracts []Contract) bool {
+	expected := [...]struct{ id, scenario string }{
+		{"FRM-001", "django.template_form.unbound_and_bound_empty"},
+		{"FRM-002", "django.template_form.valid_article_clean"},
+		{"FRM-003", "django.template_form.field_error_codes"},
+		{"FRM-004", "django.template_form.cross_field_validation"},
+		{"FRM-005", "django.template_form.model_form_write_boundary"},
+	}
+	if len(contracts) != len(expected) {
+		return false
+	}
+	for i, contract := range contracts {
+		if contract.ID != expected[i].id || contract.Scenario != expected[i].scenario {
+			return false
+		}
+	}
+	return true
 }
 
 func manifestHasExactExtendedQueryExpressionRegistry(contracts []Contract) bool {
