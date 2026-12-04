@@ -192,3 +192,9 @@ module proxy.
 A `published_...` error means the directory was already created; inspect it
 before retrying. A durability or cleanup error does not mean creation was rolled
 back. Errors requiring staging recovery leave the owned work for inspection.
+
+## Editing the home page
+
+Edit `internal/site/welcome.templ` while `godj runserver` serves the project. Reload the browser to see saved static text. Changes to Go expressions start a replacement after a successful build. The server owns child shutdown and uses private generated files during development.
+
+Before packaging, run `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate` at the project root and commit the updated .templ and _templ.go files. Build with `go build -o site ./cmd/site`. The production binary embeds its text and runs without the development CLI or Node.

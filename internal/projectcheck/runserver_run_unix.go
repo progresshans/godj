@@ -92,6 +92,7 @@ type preparedProjectRuntime struct {
 	command *projectCommand[RunServerFailure]
 	binary  string
 	source  *runserverSource
+	views   *developmentViews
 	// The independently decoded declaration that owns the checked generated
 	// bundle. Account command parents compare their runtime description with it.
 	projectSpec codegen.ProjectSpec
@@ -134,6 +135,23 @@ func prepareProjectRuntime(input RunServerInvocation, explicitDescriptor string,
 		if primary != nil {
 			return prepared, primary
 		}
+	}
+	if prepared.source != nil && len(prepared.source.components) > 0 {
+		var err error
+		prepared.views, err = prepareDevelopmentViews(input.Context, prepared.source, command.workspace.root)
+		if err != nil {
+			report.BuildDiagnostic = err.Error()
+			return prepared, runserverSourceFailure(RunServerCodeRuntimeBuildFailed)
+		}
+		command.workspace.overlay = prepared.views.overlay
+		prepared.source, primary = captureRunserverSource(input, command, report, true)
+		if primary != nil {
+			return prepared, primary
+		}
+		if !prepared.views.matches(prepared.source) {
+			return prepared, runserverSourceFailure(RunServerCodeSourceChanged)
+		}
+		prepared.views.core = prepared.source.coreDigest
 	}
 	if primary = command.buildRunner(); primary != nil {
 		return prepared, primary

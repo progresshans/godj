@@ -116,6 +116,23 @@ func assertRunserverBuildCoordinate(t *testing.T, binary string) *debug.BuildInf
 // Initial readiness has one live declaration/runtime workspace. Earlier
 // invocations may appear in the same audit, but their removed outputs cannot
 // stand in for the two executables that currently serve this project.
+// Strip only the candidate owner's own overlay from a build or package
+// inventory before applying the usual command and coordinate assertions.
+func auditedRunserverArguments(record runserverGoAuditRecord) []string {
+	args := record.Arguments
+	if len(args) > 1 && (args[0] == "list" || args[0] == "build") && record.BuildWorkspace != "" && args[1] == "-overlay="+filepath.Join(record.BuildWorkspace, "templ-overlay.json") {
+		start := 2
+		if args[0] == "build" {
+			if len(args) < 3 || args[2] != "-trimpath=false" {
+				return args
+			}
+			start = 3
+		}
+		return append([]string{args[0]}, args[start:]...)
+	}
+	return args
+}
+
 func assertRunserverLinkedBuildCoordinates(t *testing.T, environment []string) {
 	t.Helper()
 	file, err := os.Open(testenv.Map(environment)[runserverGoAuditLogEnv])
@@ -133,7 +150,7 @@ func assertRunserverLinkedBuildCoordinates(t *testing.T, environment []string) {
 		if json.Unmarshal(line, &record) != nil {
 			t.Fatal("ready runtime Go build audit is invalid")
 		}
-		arguments := record.Arguments
+		arguments := auditedRunserverArguments(record)
 		if len(arguments) != 6 || arguments[0] != "build" || arguments[3] != "-o" {
 			continue
 		}
@@ -342,7 +359,7 @@ func runserverPreparationProgress(environment []string, started, now time.Time) 
 		if err := json.Unmarshal(line, &record); err != nil || record.StartedAt.IsZero() {
 			return prefix + " go_audit=invalid"
 		}
-		arguments := record.Arguments
+		arguments := auditedRunserverArguments(record)
 		switch {
 		case reflect.DeepEqual(arguments, []string{"list", "-deps", "-e", "-json", "-mod=readonly", "./cmd/projectrunner", "./cmd/site"}) && record.BuildWorkspace != "":
 			lastPhase = "source_inventory"
