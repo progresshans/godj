@@ -251,7 +251,7 @@ func TestStoredImageInspectionRejectsFailuresAndAlwaysClosesItsAcquiredReader(t 
 				want = &storage.Error{Code: "invalid_read_count"}
 			case "corrupt":
 				reader.Reader = bytes.NewReader(bytes.Repeat([]byte("x"), len(content)))
-				want = &uploads.Error{Code: "unsupported_image"}
+				want = &uploads.Error{Code: "invalid_image"}
 			case "header_only":
 				reader.Reader = bytes.NewReader(content[:41])
 				reader.metadata, _ = storage.NewInfo("image.png", 41)

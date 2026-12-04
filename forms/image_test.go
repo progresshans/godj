@@ -122,12 +122,11 @@ func TestImageFieldPinnedDjangoObservation(t *testing.T) {
 			for _, e := range bound.Errors().All() {
 				codes = append(codes, string(e.Code()))
 			}
-			// Animated WebP policy and full GIF decoding are explicit differences,
-			// never counted as native parity. Pillow verify() accepts these broken tails.
-			different := item.Name == "truncated_gif" || item.Name == "corrupt_later_gif"
-			if different {
-				if !item.Valid || bound.Valid() || strings.Join(codes, ",") != "invalid_image" || len(calls) != 0 {
-					t.Fatal("explicit image policy", bound.Valid(), codes, calls)
+			// Keep the historical Pillow result intact. GoDj has a static-image allowlist.
+			switch item.Name {
+			case "gif", "animated_gif", "truncated_gif", "corrupt_later_gif", "animated_png", "webp", "animated_webp", "webp_alpha", "webp_lossless", "bmp", "tiff":
+				if bound.Valid() || strings.Join(codes, ",") != "unsupported_image" || len(calls) != 0 {
+					t.Fatal("excluded image reached a validator", item.Name, codes, calls)
 				}
 				return
 			}
@@ -201,7 +200,7 @@ func TestImageFieldBudgetsConfigurationAndConcurrency(t *testing.T) {
 		file   uploads.File
 		code   string
 	}{
-		{"bytes", uploads.ImageLimits{MaxBytes: 1}, upload, "image_bytes"}, {"width", uploads.ImageLimits{MaxWidth: 2}, upload, "image_pixels"}, {"height", uploads.ImageLimits{MaxHeight: 1}, upload, "image_pixels"}, {"pixels", uploads.ImageLimits{MaxPixels: 5}, upload, "image_pixels"}, {"frames", uploads.ImageLimits{MaxFrames: 1}, animated, "image_frames"}, {"aggregate", uploads.ImageLimits{MaxTotalPixels: 11}, animated, "image_pixels"},
+		{"bytes", uploads.ImageLimits{MaxBytes: 1}, upload, "image_bytes"}, {"width", uploads.ImageLimits{MaxWidth: 2}, upload, "image_pixels"}, {"height", uploads.ImageLimits{MaxHeight: 1}, upload, "image_pixels"}, {"pixels", uploads.ImageLimits{MaxPixels: 5}, upload, "image_pixels"}, {"frames", uploads.ImageLimits{MaxFrames: 1}, animated, "unsupported_image"}, {"aggregate", uploads.ImageLimits{MaxTotalPixels: 5}, upload, "image_pixels"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			calls := 0

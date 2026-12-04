@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"net/http"
@@ -52,12 +53,17 @@ func TestAdminImageUploadVerifiedContentAndStorage(t *testing.T) {
 	if err := png.Encode(&pngContent, image.NewRGBA(image.Rect(0, 0, 3, 2))); err != nil {
 		t.Fatal(err)
 	}
+	var jpegContent bytes.Buffer
+	if err := jpeg.Encode(&jpegContent, image.NewRGBA(image.Rect(0, 0, 3, 2)), nil); err != nil {
+		t.Fatal(err)
+	}
 	variants := []struct {
 		name, extension, mime string
 		frames                int
 		content               []byte
 	}{
 		{"png", ".png", "image/png", 1, pngContent.Bytes()},
+		{"jpeg", ".jpg", "image/jpeg", 1, jpegContent.Bytes()},
 		{"bmp", ".bmp", "image/bmp", 1, payload("bmp_palette")},
 		{"dib", ".dib", "image/bmp", 1, payload("dib_rgb")},
 		{"tiff", ".tiff", "image/tiff", 2, payload("tiff_pages")},
@@ -160,35 +166,25 @@ func TestAdminImageUploadVerifiedContentAndStorage(t *testing.T) {
 					client, _, _ := uploadTestSite(t, config, policy, auth.PrincipalAuthorizer{})
 					client.login(t, "admin", "secret", "/admin/")
 					page := client.do(http.MethodGet, target, nil)
-					if page.Code != 200 || !strings.Contains(page.Body.String(), `<input type="file" name="photo" accept="image/*" required>`) || !strings.Contains(page.Body.String(), `enctype="multipart/form-data"`) {
+					if page.Code != 200 || !strings.Contains(page.Body.String(), `<input type="file" name="photo" accept="image/jpeg,image/png" required>`) || !strings.Contains(page.Body.String(), `enctype="multipart/form-data"`) {
 						t.Fatal("image widget unavailable", page.Code, page.Body.String())
 					}
 					values := url.Values{"csrfmiddlewaretoken": {siteCSRFToken(t, page.Body.String())}}
 					if !command {
 						values.Set("title", "Image upload")
 					}
-					failures := []struct{ name, content, code string }{{"photo" + variant.extension, "text pretending to be an image", "invalid_image"}, {"photo.txt", encoded.String(), "invalid_extension"}}
-					if variant.name == "tiff" {
-						failures = append(failures, struct{ name, content, code string }{"later.tiff", string(payload("tiff_late_truncated")), "invalid_image"})
-					}
-					if strings.HasPrefix(variant.name, "bigtiff_") {
-						for _, broken := range []string{"bigtiff_late_pixels", "bigtiff_late_directory"} {
-							failures = append(failures, struct{ name, content, code string }{"later.tiff", string(payload(broken)), "invalid_image"})
+					if variant.name != "png" && variant.name != "jpeg" {
+						response := siteUploadSubmit(t, client, target, values, siteUploadPart{"photo", "photo" + variant.extension, encoded.String()})
+						if response.Code != 200 || calls != 0 || !strings.Contains(response.Body.String(), `data-error-code="unsupported_image"`) {
+							t.Fatal("excluded image reached storage", variant.name, response.Code, calls)
 						}
+						assertUploadTempEmpty(t, policy.TempDir)
+						return
 					}
-					if strings.HasPrefix(variant.name, "apng") {
-						for _, broken := range []string{"apng_late_pixel_error", "apng_later_control_sequence"} {
-							failures = append(failures, struct{ name, content, code string }{"later.apng", string(payload(broken)), "invalid_image"})
-						}
-					}
-					if strings.HasPrefix(variant.name, "webp") {
-						for _, broken := range []string{"webp_late_lossless_pixels", "webp_truncated_compressed_alpha"} {
-							failures = append(failures, struct{ name, content, code string }{"later.webp", string(payload(broken)), "invalid_image"})
-						}
-					}
+					failures := []struct{ name, content, code, message string }{{"photo" + variant.extension, "text pretending to be an image", "invalid_image", "Select an undamaged JPEG or static PNG image."}, {"photo.txt", encoded.String(), "invalid_extension", "Use a .jpg, .jpeg, .jpe or .png filename."}}
 					for _, test := range failures {
 						response := siteUploadSubmit(t, client, target, values, siteUploadPart{"photo", test.name, test.content})
-						if response.Code != 200 || calls != 0 || !strings.Contains(response.Body.String(), `data-error-code="`+test.code+`"`) || !strings.Contains(response.Body.String(), `data-file-reselect="photo"`) {
+						if response.Code != 200 || calls != 0 || !strings.Contains(response.Body.String(), `data-error-code="`+test.code+`"`) || !strings.Contains(response.Body.String(), test.message) || !strings.Contains(response.Body.String(), `data-file-reselect="photo"`) {
 							t.Fatal("image input error lost", response.Code, calls, response.Body.String())
 						}
 						assertUploadTempEmpty(t, policy.TempDir)

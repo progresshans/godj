@@ -7,13 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/gif"
 	"image/jpeg"
+	"image/png"
 	"io"
+	"net/http"
 	"reflect"
 
-	"golang.org/x/image/bmp"
-	"golang.org/x/image/tiff"
+	"github.com/gen2brain/pngn"
 )
 
 // ImageLimits bounds encoded input and decoded dimensions before allocation.
@@ -72,20 +72,14 @@ func (info ImageInfo) ContentType() string {
 	if !info.Valid() {
 		return ""
 	}
-	if info.format == "dib" {
-		return "image/bmp"
-	}
 	return "image/" + info.format
 }
 func (ImageInfo) Format(state fmt.State, _ rune) { fmt.Fprint(state, "uploads.ImageInfo{redacted}") }
 
 // InspectImage opens and closes its own upload reader, leaving every other
-// reader's cursor unchanged. It decodes static JPEG/BMP/DIB, every PNG/APNG,
-// GIF or WebP frame, or every main-chain page in classic TIFF or BigTIFF.
-// TIFF SubIFDs and unsupported codec features are errors.
-// Content errors use invalid_image, unsupported_image, image_bytes,
-// image_pixels, or image_frames; I/O, lifetime and cancellation errors remain
-// operational errors. No decoded pixels or encoded copies escape this call.
+// reader's cursor unchanged. Only JPEG and static PNG are admitted. Limits
+// are applied before pixel decoding. I/O, lifetime and cancellation errors
+// remain operational errors. Decoded pixels never escape the inspection.
 func InspectImage(ctx context.Context, file File, limits ImageLimits) (info ImageInfo, err error) {
 	if nilImageValue(ctx) {
 		return ImageInfo{}, &Error{Code: "invalid_context"}
@@ -230,43 +224,30 @@ func (r imageReader) ReadByte() (byte, error) {
 }
 
 func inspectImageBytes(ctx context.Context, content []byte, limits ImageLimits) (ImageInfo, error) {
+	reader := func() imageReader { return imageReader{ctx, bytes.NewReader(content)} }
+	var format string
 	var config func(io.Reader) (image.Config, error)
 	var decode func(io.Reader) (image.Image, error)
-	format := ""
 	switch {
-	case bytes.HasPrefix(content, []byte("\x89PNG\r\n\x1a\n")):
-		return inspectPNGImage(ctx, content, limits)
 	case bytes.HasPrefix(content, []byte("\xff\xd8")):
 		format, config, decode = "jpeg", jpeg.DecodeConfig, jpeg.Decode
-	case bytes.HasPrefix(content, []byte("GIF87a")) || bytes.HasPrefix(content, []byte("GIF89a")):
-		format, config = "gif", gif.DecodeConfig
-	case len(content) >= 12 && string(content[:4]) == "RIFF" && string(content[8:12]) == "WEBP":
-		return inspectWebPImage(ctx, content, limits)
-	case bytes.HasPrefix(content, []byte("BM")):
-		format, config, decode = "bmp", bmp.DecodeConfig, bmp.Decode
-		if err := bitmapImageBudget(content, 14, limits); err != nil {
+	case bytes.HasPrefix(content, []byte("\x89PNG\r\n\x1a\n")):
+		format, config, decode = "png", png.DecodeConfig, png.Decode
+		animated, err := pngn.Animated(reader())
+		if err := ctx.Err(); err != nil {
 			return ImageInfo{}, err
 		}
-	case isDIB(content):
-		format, config, decode = "dib", bmp.DecodeConfig, bmp.Decode
-		if err := bitmapImageBudget(content, 0, limits); err != nil {
-			return ImageInfo{}, err
-		}
-	case bytes.HasPrefix(content, []byte("II\x2a\x00")) || bytes.HasPrefix(content, []byte("MM\x00\x2a")) ||
-		bytes.HasPrefix(content, []byte("II\x2b\x00")) || bytes.HasPrefix(content, []byte("MM\x00\x2b")):
-		return inspectTIFFImage(ctx, content, limits)
-	default:
-		return ImageInfo{}, &Error{Code: "unsupported_image"}
-	}
-	reader := func() io.Reader { return imageReader{ctx, bytes.NewReader(content)} }
-	if format == "dib" {
-		header, err := dibFileHeader(content)
 		if err != nil {
-			return ImageInfo{}, err
+			return ImageInfo{}, &Error{Code: "invalid_image", Cause: err}
 		}
-		reader = func() io.Reader {
-			return io.MultiReader(imageReader{ctx, bytes.NewReader(header[:])}, imageReader{ctx, bytes.NewReader(content)})
+		if animated {
+			return ImageInfo{}, &Error{Code: "unsupported_image"}
 		}
+	default:
+		if excludedImageFormat(content) {
+			return ImageInfo{}, &Error{Code: "unsupported_image"}
+		}
+		return ImageInfo{}, &Error{Code: "invalid_image"}
 	}
 	metadata, err := config(reader())
 	if err != nil {
@@ -275,120 +256,47 @@ func inspectImageBytes(ctx context.Context, content []byte, limits ImageLimits) 
 	if !limits.dimensions(metadata.Width, metadata.Height) || int64(metadata.Width)*int64(metadata.Height) > limits.MaxTotalPixels {
 		return ImageInfo{}, &Error{Code: "image_pixels"}
 	}
-	info := ImageInfo{format, metadata.Width, metadata.Height, 1}
-	if format == "gif" {
-		// DecodeAll allocates every frame. Count and bound each descriptor
-		// first, including frames after the first otherwise-valid image.
-		info.frames, err = gifFrameBudget(ctx, content, limits)
-		if err != nil {
-			return ImageInfo{}, err
-		}
-		decoded, err := gif.DecodeAll(reader())
-		if err != nil {
-			return ImageInfo{}, imageDecodeError(ctx, err)
-		}
-		if len(decoded.Image) != info.frames || decoded.Config.Width != info.width || decoded.Config.Height != info.height {
-			return ImageInfo{}, &Error{Code: "invalid_image"}
-		}
-	} else {
-		decoded, err := decode(reader())
-		if err != nil {
-			return ImageInfo{}, imageDecodeError(ctx, err)
-		}
-		if decoded.Bounds().Dx() != info.width || decoded.Bounds().Dy() != info.height {
-			return ImageInfo{}, &Error{Code: "invalid_image"}
-		}
+	pixels := reader()
+	decoded, err := decode(pixels)
+	if err != nil {
+		return ImageInfo{}, imageDecodeError(ctx, err)
 	}
 	if err := ctx.Err(); err != nil {
 		return ImageInfo{}, err
 	}
-	return info, nil
+	if decoded.Bounds().Dx() != metadata.Width || decoded.Bounds().Dy() != metadata.Height || (format == "png" && pixels.Len() != 0) {
+		return ImageInfo{}, &Error{Code: "invalid_image"}
+	}
+	return ImageInfo{format, metadata.Width, metadata.Height, 1}, nil
+}
+
+// Identify retired formats only to explain the rejection. No codec is
+// selected by a filename, a client MIME type, or global image registration.
+func excludedImageFormat(content []byte) bool {
+	switch http.DetectContentType(content) {
+	case "image/gif", "image/bmp", "image/webp":
+		return true
+	}
+	if len(content) < 4 {
+		return false
+	}
+	switch string(content[:4]) {
+	case "II*\x00", "MM\x00*", "II+\x00", "MM\x00+":
+		return true
+	}
+	switch binary.LittleEndian.Uint32(content[:4]) {
+	case 12, 40, 52, 56, 64, 108, 124:
+		return true // Windows DIB header sizes
+	}
+	return false
 }
 
 func imageDecodeError(ctx context.Context, err error) error {
 	if canceled := ctx.Err(); canceled != nil {
 		return canceled
 	}
-	var unsupported tiff.UnsupportedError
-	if errors.Is(err, bmp.ErrUnsupported) || errors.As(err, &unsupported) {
-		return &Error{Code: "unsupported_image", Cause: err}
-	}
 	return &Error{Code: "invalid_image", Cause: err}
 }
 func (limits ImageLimits) dimensions(width, height int) bool {
 	return width > 0 && height > 0 && width <= limits.MaxWidth && height <= limits.MaxHeight && int64(width)*int64(height) <= limits.MaxPixels
-}
-
-func gifFrameBudget(ctx context.Context, content []byte, limits ImageLimits) (int, error) {
-	invalid := func() (int, error) { return 0, &Error{Code: "invalid_image"} }
-	if len(content) < 13 {
-		return invalid()
-	}
-	offset := 13
-	if content[10]&128 != 0 {
-		offset += 3 << (uint(content[10]&7) + 1)
-	}
-	frames, pixels := 0, int64(0)
-	for offset < len(content) {
-		if err := ctx.Err(); err != nil {
-			return 0, err
-		}
-		block := content[offset]
-		offset++
-		switch block {
-		case 0x3b:
-			if frames == 0 {
-				return invalid()
-			}
-			return frames, nil
-		case 0x21:
-			if offset >= len(content) {
-				return invalid()
-			}
-			offset++ // extension label
-		case 0x2c:
-			if len(content)-offset < 9 {
-				return invalid()
-			}
-			width := int(binary.LittleEndian.Uint16(content[offset+4:]))
-			height := int(binary.LittleEndian.Uint16(content[offset+6:]))
-			if !limits.dimensions(width, height) {
-				return 0, &Error{Code: "image_pixels"}
-			}
-			frames++
-			pixels += int64(width) * int64(height)
-			if frames > limits.MaxFrames {
-				return 0, &Error{Code: "image_frames"}
-			}
-			if pixels > limits.MaxTotalPixels {
-				return 0, &Error{Code: "image_pixels"}
-			}
-			packed := content[offset+8]
-			offset += 9
-			if packed&128 != 0 {
-				offset += 3 << (uint(packed&7) + 1)
-			}
-			if offset >= len(content) {
-				return invalid()
-			}
-			offset++ // LZW code size
-		default:
-			return invalid()
-		}
-		for {
-			if err := ctx.Err(); err != nil {
-				return 0, err
-			}
-			if offset >= len(content) {
-				return invalid()
-			}
-			length := int(content[offset])
-			offset++
-			if length == 0 {
-				break
-			}
-			offset += length
-		}
-	}
-	return invalid()
 }
