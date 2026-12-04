@@ -8,10 +8,12 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"example.com/godj-project-bundle/inventory"
+	"example.com/godj-project-bundle/project"
 	"github.com/progresshans/godj/admin"
 	"github.com/progresshans/godj/apps"
 	"github.com/progresshans/godj/auth"
@@ -102,6 +104,14 @@ func verifyAdmin(t *testing.T, backend resourceBackend) {
 	check(t, err)
 	builder := admin.NewBuilder(configured.Apps())
 	registerAsset(t, builder, a)
+	binding, err := project.Bind()
+	check(t, err)
+	models, err := admin.NewGeneratedModels(builder, binding, backend)
+	check(t, err)
+	check(t, admin.RegisterGenerated(models, "inventory", inventory.NoteDescriptor{}, "title"))
+	if err := admin.RegisterGenerated(models, "inventory", inventory.AssetDescriptor{}, "code"); err == nil {
+		t.Fatal("relation model admitted without its domain policy")
+	}
 	registry, err := builder.Build()
 	check(t, err)
 	model, found := registry.Lookup("inventory", "asset")
@@ -116,8 +126,10 @@ func verifyAdmin(t *testing.T, backend resourceBackend) {
 	check(t, err)
 	encoded, err := hasher.Hash(t.Context(), "resource-test-password")
 	check(t, err)
+	editor, err := auth.NewPrincipal(auth.PrincipalConfig{ID: "note-editor", Active: true, Staff: true, Permissions: []auth.Permission{"inventory.view_note", "inventory.add_note", "inventory.change_note", "inventory.delete_note"}})
+	check(t, err)
 	var credentials []auth.Credential
-	for _, actor := range []auth.Principal{principal(t, "writer", editPermission()), principal(t, "old", oldPermission)} {
+	for _, actor := range []auth.Principal{principal(t, "writer", editPermission()), principal(t, "old", oldPermission), editor} {
 		credential, err := auth.NewCredential(actor.ID(), encoded, actor)
 		check(t, err)
 		credentials = append(credentials, credential)
@@ -165,6 +177,63 @@ func verifyAdmin(t *testing.T, backend resourceBackend) {
 			t.Fatal("login failed", response.Code, response.Body.String())
 		}
 	}
+	t.Run("registered_scalar_crud", func(t *testing.T) {
+		const path = "/admin/note/"
+		login("old")
+		index, _ := send("GET", "/admin/", nil)
+		denied, _ := send("GET", path+"add/", nil)
+		if strings.Contains(index.Body.String(), path) || denied.Code != 403 {
+			t.Fatal("model exposed without permission")
+		}
+		login("note-editor")
+		add, _ := send("GET", path+"add/", nil)
+		if add.Code != 200 || strings.Contains(add.Body.String(), "private_memo") {
+			t.Fatal("generated add form", add.Code)
+		}
+		token := csrf(t, add)
+		post := func(urlPath string, values url.Values) *httptest.ResponseRecorder {
+			res, _ := send("POST", urlPath, values)
+			return res
+		}
+		refused := post(path+"add/", url.Values{"title": {"unwritten"}})
+		invalid := post(path+"add/", url.Values{"csrfmiddlewaretoken": {token}, "title": {""}})
+		if refused.Code != 403 || invalid.Code != 200 || !strings.Contains(invalid.Body.String(), `data-error-code="required"`) {
+			t.Fatal("CSRF or required value", refused.Code, invalid.Code)
+		}
+		created := post(path+"add/", url.Values{"csrfmiddlewaretoken": {csrf(t, invalid)}, "title": {"<draft> & first"}})
+		if created.Code != 302 {
+			t.Fatal("create", created.Code, created.Body.String())
+		}
+		rows, err := inventory.NoteObjects.Using(backend).All(t.Context())
+		check(t, err)
+		if len(rows) != 1 || rows[0].Title != "<draft> & first" || rows[0].PrivateMemo != "private" {
+			t.Fatal("created fields", rows)
+		}
+		list, _ := send("GET", path, nil)
+		if !strings.Contains(list.Body.String(), "&lt;draft&gt;") || strings.Contains(list.Body.String(), "<draft>") {
+			t.Fatal("list escaping")
+		}
+		id := strconv.FormatInt(rows[0].ID, 10)
+		change := path + "change/?id=" + id
+		form, _ := send("GET", change, nil)
+		updated := post(change, url.Values{"csrfmiddlewaretoken": {csrf(t, form)}, "title": {"edited"}})
+		rows, err = inventory.NoteObjects.Using(backend).All(t.Context())
+		check(t, err)
+		if updated.Code != 302 || len(rows) != 1 || rows[0].Title != "edited" {
+			t.Fatal("update", updated.Code, rows)
+		}
+		remove := path + "delete/?id=" + id
+		form, _ = send("GET", remove, nil)
+		if form.Code != 200 || !strings.Contains(form.Body.String(), `name="confirm"`) {
+			t.Fatal("delete confirmation", form.Code)
+		}
+		removed := post(remove, url.Values{"csrfmiddlewaretoken": {csrf(t, form)}, "confirm": {"yes"}})
+		count, err := inventory.NoteObjects.Using(backend).Count(t.Context())
+		check(t, err)
+		if removed.Code != 302 || count != 0 {
+			t.Fatal("delete", removed.Code, count)
+		}
+	})
 	login("old")
 	beforeReads, beforeWrites := probe.reads.Load(), probe.writes.Load()
 	oldPage, _ := send(http.MethodGet, "/admin/assets/add/", nil)
