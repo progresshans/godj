@@ -1,0 +1,63 @@
+package helpdesk
+
+templ serviceReportStatusPageComponent(p serviceReportStatusView) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Service report statuses</title></head>
+		<body>
+			<main>
+				<h1>Service report statuses</h1>
+				<p>Category: { p.Category }</p>
+				<p><a href="/tickets/summary/">Ticket summary</a> · <a href="/admin/service-reports/">Service reports</a></p>
+				<p>Report completion and ticket closure track separate work. A difference does not necessarily mean either status is wrong.</p>
+				<form method="get" action="/service-reports/status/"><label for="report-comparison">Show</label> <select id="report-comparison" name="comparison"><option value="all" selected?={ p.ComparisonAll }>All reports</option><option value="same" selected?={ p.ComparisonSame }>Same status</option><option value="different" selected?={ p.ComparisonDifferent }>Different status</option></select> <button type="submit">Apply filter</button> <a href="/service-reports/status/">Clear filter</a></form>
+				<p>{ p.Total } reports. Page { p.Page }.</p>
+				<table>
+					<caption>Report and ticket statuses, ordered by report ID</caption><thead><tr><th scope="col">Report</th><th scope="col">Ticket</th><th scope="col">Summary</th><th scope="col">Report status</th><th scope="col">Ticket status</th><th scope="col">Comparison</th></tr></thead>
+					<tbody>
+						if len(p.Rows) > 0 {
+							for _, row := range p.Rows {
+								<tr>
+									<th scope="row">{ row.ID }</th>
+									<td>{ row.Ticket }</td>
+									<td>{ row.Summary }</td>
+									<td>
+										if row.Completed {
+											Complete
+										} else {
+											Incomplete
+										}
+									</td>
+									<td>
+										if row.TicketClosed {
+											Closed
+										} else {
+											Open
+										}
+									</td>
+									<td>
+										if row.Matched {
+											Same
+										} else {
+											Different
+										}
+									</td>
+								</tr>
+							}
+						} else {
+							<tr><td colspan="6">No reports on this page.</td></tr>
+						}
+					</tbody>
+				</table>
+				<nav aria-label="Report status pages">
+					if len(p.Previous) != 0 {
+						<a href={ p.Previous }>Previous page</a>
+					}
+					if len(p.Next) != 0 {
+						<a href={ p.Next }>Next page</a>
+					}
+				</nav>
+			</main>
+		</body>
+	</html>
+}

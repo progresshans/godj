@@ -16,7 +16,6 @@ import (
 	"github.com/progresshans/godj/orm"
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
@@ -47,7 +46,6 @@ type TicketEditor struct {
 	app         *Application
 	auth        *sessionauth.Runtime
 	appendAudit func(context.Context, db.Session, admin.PreparedEvent) error
-	engine      *templates.Engine
 	row         forms.Spec
 	binding     orm.ProjectBinding
 }
@@ -63,15 +61,11 @@ func (a *Application) TicketEditor(config TicketEditorConfig) (*TicketEditor, er
 	if err != nil {
 		return nil, err
 	}
-	engine, err := a.pages.editor.load()
-	if err != nil {
-		return nil, err
-	}
 	binding, err := project.Bind()
 	if err != nil {
 		return nil, err
 	}
-	return &TicketEditor{app: a, auth: config.Auth, appendAudit: config.AppendAudit, engine: engine, row: row, binding: binding}, nil
+	return &TicketEditor{app: a, auth: config.Auth, appendAudit: config.AppendAudit, row: row, binding: binding}, nil
 }
 
 func (editor *TicketEditor) Routes() []web.Route {

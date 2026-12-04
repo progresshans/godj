@@ -8,16 +8,14 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/internal/temporal"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/timezone"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
 
 type DeadlineCalendar struct {
-	app    *Application
-	auth   *sessionauth.Runtime
-	engine *templates.Engine
+	app  *Application
+	auth *sessionauth.Runtime
 }
 
 func (a *Application) DeadlineCalendar(authentication *sessionauth.Runtime) (*DeadlineCalendar, error) {
@@ -27,11 +25,7 @@ func (a *Application) DeadlineCalendar(authentication *sessionauth.Runtime) (*De
 	if !authentication.CookiesApplyTo(DeadlineCalendarPath) || !authentication.AllowsNext(DeadlineCalendarPath) {
 		return nil, errors.New("helpdesk: deadline calendar requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := a.pages.standard.load()
-	if err != nil {
-		return nil, err
-	}
-	return &DeadlineCalendar{app: a, auth: authentication, engine: engine}, nil
+	return &DeadlineCalendar{app: a, auth: authentication}, nil
 }
 
 func (page *DeadlineCalendar) Routes() []web.Route {
@@ -57,7 +51,7 @@ func (page *DeadlineCalendar) get(request *web.Request, actor auth.Principal) (w
 }
 
 func (page *DeadlineCalendar) render(request *web.Request, result *deadlineCalendarPage) (web.Response, error) {
-	rows := []templates.Value{}
+	var rows []deadlineCalendarRowView
 	category, asOf, from, until, previous, next, clear := "", "", "", "", "", "", ""
 	input := deadlineCalendarQuery{page: 1, period: "day", zone: timezone.UTC()}
 	total := int64(0)
@@ -81,13 +75,14 @@ func (page *DeadlineCalendar) render(request *web.Request, result *deadlineCalen
 			if value, present := row.last.Get(); present {
 				last = temporal.Format(value)
 			}
-			value, err := templates.Object(map[string]templates.Value{
-				"key": templates.String(key), "start": templates.String(date), "total": templates.Integer(row.total),
-				"open": templates.Integer(row.open), "overdue": templates.Integer(row.overdue),
-				"first": templates.String(first), "last": templates.String(last),
-			})
-			if err != nil {
-				return web.Response{}, err
+			value := deadlineCalendarRowView{
+				Key:     key,
+				Start:   date,
+				Total:   strconv.FormatInt(row.total, 10),
+				Open:    strconv.FormatInt(row.open, 10),
+				Overdue: strconv.FormatInt(row.overdue, 10),
+				First:   first,
+				Last:    last,
 			}
 			rows = append(rows, value)
 		}
@@ -109,32 +104,72 @@ func (page *DeadlineCalendar) render(request *web.Request, result *deadlineCalen
 			next = link(input.page+1, true)
 		}
 	}
-	periods := make([]templates.Value, 0, 5)
+	periods := make([]deadlineCalendarOptionView, 0, 5)
 	labels := map[string]string{"day": "Day", "week": "Week (Monday)", "month": "Month", "quarter": "Quarter", "year": "Year"}
 	for _, period := range deadlineCalendarPeriods() {
-		option, err := templates.Object(map[string]templates.Value{
-			"value": templates.String(period), "label": templates.String(labels[period]), "selected": templates.Bool(input.period == period),
-		})
-		if err != nil {
-			return web.Response{}, err
+		option := deadlineCalendarOptionView{
+			Value:    period,
+			Label:    labels[period],
+			Selected: input.period == period,
 		}
 		periods = append(periods, option)
 	}
-	values, err := templates.NewContext(map[string]templates.Value{
-		"has_calendar": templates.Bool(result != nil), "category": templates.String(category), "rows": templates.List(rows...),
-		"as_of": templates.String(asOf), "from": templates.String(from), "until": templates.String(until),
-		"period": templates.String(input.period), "periods": templates.List(periods...),
-		"time_zone": templates.String(input.zone.Name()), "zone_name_maximum": templates.Integer(timezone.MaximumNameBytes),
-		"has_from": templates.Bool(input.from != nil), "has_until": templates.Bool(input.until != nil),
-		"has_range": templates.Bool(input.from != nil || input.until != nil), "clear_range": templates.String(clear),
-		"total": templates.Integer(total), "page": templates.Integer(int64(input.page)), "previous": templates.String(previous), "next": templates.String(next),
-	})
-	if err != nil {
-		return web.Response{}, err
+	values := deadlineCalendarView{
+		HasCalendar:     result != nil,
+		Category:        category,
+		Rows:            rows,
+		AsOf:            asOf,
+		From:            from,
+		Until:           until,
+		Period:          input.period,
+		Periods:         periods,
+		TimeZone:        input.zone.Name(),
+		ZoneNameMaximum: strconv.FormatInt(timezone.MaximumNameBytes, 10),
+		HasFrom:         input.from != nil,
+		HasUntil:        input.until != nil,
+		HasRange:        input.from != nil || input.until != nil,
+		ClearRange:      clear,
+		Total:           strconv.FormatInt(total, 10),
+		Page:            strconv.FormatInt(int64(input.page), 10),
+		Previous:        previous,
+		Next:            next,
 	}
-	body, err := page.engine.Render(request.Context(), "deadline_calendar.html", values, templates.Capabilities{})
-	if err != nil {
-		return web.Response{}, err
-	}
-	return web.NewResponse(http.StatusOK, ticketEditorHeaders("text/html; charset=utf-8"), body)
+	return renderHelpdeskPage(request, standardPageBytes, deadlineCalendarPageComponent(values))
+}
+
+type deadlineCalendarRowView struct {
+	Key     string
+	Start   string
+	Total   string
+	Open    string
+	Overdue string
+	First   string
+	Last    string
+}
+
+type deadlineCalendarOptionView struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
+type deadlineCalendarView struct {
+	HasCalendar     bool
+	Category        string
+	Rows            []deadlineCalendarRowView
+	AsOf            string
+	From            string
+	Until           string
+	Period          string
+	Periods         []deadlineCalendarOptionView
+	TimeZone        string
+	ZoneNameMaximum string
+	HasFrom         bool
+	HasUntil        bool
+	HasRange        bool
+	ClearRange      string
+	Total           string
+	Page            string
+	Previous        string
+	Next            string
 }
