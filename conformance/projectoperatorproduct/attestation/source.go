@@ -168,9 +168,7 @@ var conformanceConsumerSourcePrefixes = []string{
 	"conformance/internal/testprocess/",
 }
 
-var embeddedAssetPrefixes = []string{
-	"admin/site_templates/",
-}
+var componentSourcePrefixes = []string{"admin/", "identity/account/", "examples/article/", "examples/helpdesk/"}
 
 var migrationDataPrefixes = []string{
 	"sessions/database/migrations/",
@@ -217,8 +215,8 @@ func sourcePathOwned(path string) bool {
 	if (strings.HasPrefix(path, "internal/projectscaffold/templates/") || strings.HasPrefix(path, "internal/projectscaffold/app_templates/")) && (strings.HasSuffix(path, ".tmpl") || strings.HasSuffix(path, ".templ") || strings.HasSuffix(path, "_templ.go")) {
 		return true
 	}
-	for _, prefix := range embeddedAssetPrefixes {
-		if strings.HasPrefix(path, prefix) && filepath.Ext(path) == ".html" {
+	for _, prefix := range componentSourcePrefixes {
+		if strings.HasPrefix(path, prefix) && strings.HasSuffix(path, ".templ") && !strings.Contains(path, "/testdata/") {
 			return true
 		}
 	}
@@ -271,7 +269,7 @@ func sourceSymlinkMayHideOwnedSource(path string) bool {
 			return true
 		}
 	}
-	for _, prefix := range embeddedAssetPrefixes {
+	for _, prefix := range componentSourcePrefixes {
 		if sourceDirectoryRelated(directory, prefix) {
 			return true
 		}

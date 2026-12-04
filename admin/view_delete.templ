@@ -1,0 +1,30 @@
+package admin
+
+templ adminDeletePage(p *deleteView, n siteNavigation) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>Delete { p.ModelName }</title></head>
+		<body data-admin-view="delete">
+			<header>
+				<a href={ n.IndexPath }>Administration</a>
+				@logoutForm(n.LogoutPath, n.Token)
+			</header>
+			<main>
+				<h1>Delete { p.ModelName }</h1>
+				if p.Protected {
+					<p role="alert">This object cannot be deleted while protected related objects exist.</p>
+				} else {
+					<p>Delete { p.Label }?</p>
+					<form method="post" action={ p.Action }>
+						@csrfInput(n.Token)
+						if p.HasRevision {
+							<input type="hidden" name="expected_revision" value={ p.Revision }/>
+						}
+						<input type="hidden" name="confirm" value="yes"/><button type="submit">Yes, delete</button>
+					</form>
+				}
+				<a href={ p.ListPath }>Cancel</a>
+			</main>
+		</body>
+	</html>
+}

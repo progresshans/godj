@@ -61,10 +61,10 @@ func WithWidget(widget forms.Widget) OverrideOption {
 	})
 }
 
-// WithWidgetTemplate selects presentation without replacing the projected IR
+// WithWidgetControl selects presentation without replacing the projected IR
 // type, native widget, constraints, model clean or assignment behavior.
-func WithWidgetTemplate(name string) OverrideOption {
-	return overrideOption(func(config *overrideConfig) { config.widgetTemplate, config.hasWidgetTemplate = name, true })
+func WithWidgetControl(name string) OverrideOption {
+	return overrideOption(func(config *overrideConfig) { config.widgetControl, config.hasWidgetControl = name, true })
 }
 
 func WithValidators(validators ...forms.FieldValidator) OverrideOption {
@@ -120,8 +120,8 @@ type overrideConfig struct {
 	hasRequired         bool
 	widget              forms.Widget
 	hasWidget           bool
-	widgetTemplate      string
-	hasWidgetTemplate   bool
+	widgetControl       string
+	hasWidgetControl    bool
 	validators          []forms.FieldValidator
 }
 
@@ -313,8 +313,8 @@ func projectField(field ir.Field, override overrideConfig) (forms.Field, error) 
 		}
 		options = append(options, forms.WithChoices(choices...))
 	}
-	if override.hasWidgetTemplate {
-		options = append(options, forms.WithWidgetTemplate(override.widgetTemplate))
+	if override.hasWidgetControl {
+		options = append(options, forms.WithWidgetControl(override.widgetControl))
 	}
 	if override.hasWidget {
 		options = append(options, forms.WithWidget(override.widget))

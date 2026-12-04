@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/progresshans/godj/binaryvalue"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -23,7 +24,6 @@ import (
 	"github.com/progresshans/godj/internal/temporal"
 	"github.com/progresshans/godj/jsonvalue"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/uuid"
 )
 
@@ -110,35 +110,40 @@ type Page[M any] struct {
 	Limit  int
 }
 
-// Object is a closed immutable model snapshot suitable for templates. It
+// Object is a closed immutable model snapshot suitable for forms. It
 // cannot expose generated methods, lazy ORM state, or arbitrary Go values.
 type Object struct {
 	id             int64
 	label          string
-	values         templates.Value
-	readOnlyValues templates.Value
+	values         map[string]forms.Value
+	readOnlyValues []readOnlyFieldView
 }
 
-func NewObject(id int64, label string, values map[string]templates.Value) (Object, error) {
+func NewObject(id int64, label string, values map[string]forms.Value) (Object, error) {
 	if id <= 0 {
 		return Object{}, &ConfigError{Path: "object.id", Code: "invalid"}
 	}
 	if strings.TrimSpace(label) == "" || len(label) > MaximumDisplayBytes || !utf8.ValidString(label) || containsUnsafeDisplayControl(label) {
 		return Object{}, &ConfigError{Path: "object.label", Code: "invalid"}
 	}
-	closed, err := templates.Object(values)
-	if err != nil {
-		return Object{}, &ConfigError{Path: "object.values", Code: "invalid", Cause: err}
+	for name := range values {
+		if !validIdentifier(name, MaximumInputBytes) {
+			return Object{}, &ConfigError{Path: "object.values", Code: "invalid"}
+		}
 	}
-	return Object{id: id, label: label, values: closed, readOnlyValues: templates.List()}, nil
+	owned := make(map[string]forms.Value, len(values))
+	maps.Copy(owned, values)
+	return Object{id: id, label: label, values: owned}, nil
 }
 
-func (object Object) ID() int64               { return object.id }
-func (object Object) Label() string           { return object.label }
-func (object Object) Values() templates.Value { return object.values }
+func (object Object) ID() int64     { return object.id }
+func (object Object) Label() string { return object.label }
 
-func (object Object) Value(name string) (templates.Value, bool) {
-	return object.values.Member(name)
+// Values returns a detached map of immutable scalar and relation values.
+func (object Object) Values() map[string]forms.Value { return maps.Clone(object.values) }
+func (object Object) Value(name string) (forms.Value, bool) {
+	value, present := object.values[name]
+	return value, present
 }
 
 // ActionResult is the semantic, secret-free outcome of one selected-row
@@ -1286,66 +1291,57 @@ func validateInitialSnapshot(values forms.Values, fields []forms.Field, object O
 	return nil
 }
 
-func initialMatchesSnapshot(initial forms.Value, snapshot templates.Value) bool {
+func initialMatchesSnapshot(initial forms.Value, snapshot forms.Value) bool {
 	switch initial.Kind() {
 	case forms.ValueFile:
 		file, ok := initial.AsFile()
 		_, pending := file.Upload()
 		name, valid := snapshot.AsString()
-		return ok && !pending && !file.Clear() && valid && snapshot.Kind() == templates.ValueString && file.Name() == name
+		return ok && !pending && !file.Clear() && valid && snapshot.Kind() == forms.ValueString && file.Name() == name
 	case forms.ValueIntegerList:
 		keys, ok := initial.AsIntegers()
-		items, listed := snapshot.Items()
-		if !ok || !listed || len(keys) != len(items) {
-			return false
-		}
-		for i, item := range items {
-			key, integer := item.AsInteger()
-			if !integer || key != keys[i] {
-				return false
-			}
-		}
-		return true
+		items, listed := snapshot.AsIntegers()
+		return ok && listed && slices.Equal(keys, items)
 	case forms.ValueNull:
 		return snapshot.IsNull()
 	case forms.ValueJSON:
 		left, leftOK := initial.AsJSON()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && left.Text == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && left.Text == right
 	case forms.ValueBinary:
 		left, leftOK := initial.AsBinary()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && left.Base64() == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && left.Base64() == right
 	case forms.ValueUUID:
 		left, leftOK := initial.AsUUID()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && left.String() == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && left.String() == right
 	case forms.ValueDecimal:
 		left, leftOK := initial.AsDecimal()
 		text, rightOK := snapshot.AsString()
 		right, err := decimal.Parse(text)
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && err == nil && left.Equal(right)
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && err == nil && left.Equal(right)
 	case forms.ValueFloat:
 		left, leftOK := initial.AsFloat()
 		right, rightOK := snapshot.AsString()
 		text, err := floatvalue.JSON(left)
-		return leftOK && rightOK && err == nil && snapshot.Kind() == templates.ValueString && text == right
+		return leftOK && rightOK && err == nil && snapshot.Kind() == forms.ValueString && text == right
 	case forms.ValueDuration:
 		left, leftOK := initial.AsDuration()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && left.String() == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && left.String() == right
 	case forms.ValueTime:
 		left, leftOK := initial.AsTime()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && left.String() == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && left.String() == right
 	case forms.ValueDate:
 		left, leftOK := initial.AsDate()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && left.String() == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && left.String() == right
 	case forms.ValueDateTime:
 		left, leftOK := initial.AsDateTime()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && temporal.Format(left) == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && temporal.Format(left) == right
 	case forms.ValueInteger:
 		left, leftOK := initial.AsInteger()
 		right, rightOK := snapshot.AsInteger()
@@ -1353,10 +1349,10 @@ func initialMatchesSnapshot(initial forms.Value, snapshot templates.Value) bool 
 	case forms.ValueString:
 		left, leftOK := initial.AsString()
 		right, rightOK := snapshot.AsString()
-		return leftOK && rightOK && snapshot.Kind() == templates.ValueString && left == right
+		return leftOK && rightOK && snapshot.Kind() == forms.ValueString && left == right
 	case forms.ValueBoolean:
 		left, leftOK := initial.AsBoolean()
-		right, rightOK := snapshot.AsBool()
+		right, rightOK := snapshot.AsBoolean()
 		return leftOK && rightOK && left == right
 	default:
 		return false
@@ -1481,43 +1477,34 @@ func validateRegisteredSnapshot(object Object, modelFields map[string]ir.Field, 
 // check their required subset. Both validate exposed values against a prepared
 // field index, preserving unknown-field errors before value-constraint errors.
 func validateObject(object Object, fieldByName map[string]ir.Field, many map[string]ir.ManyToManyField) error {
-	members, ok := object.values.Members()
-	if !ok {
+	if object.values == nil {
 		return &ConfigError{Path: "snapshot.values", Code: "invalid"}
 	}
-	for _, member := range members {
-		_, stored := fieldByName[member.Name()]
-		_, collection := many[member.Name()]
+	names := slices.Sorted(maps.Keys(object.values))
+	for _, name := range names {
+		_, stored := fieldByName[name]
+		_, collection := many[name]
 		if !stored && !collection {
-			return &ConfigError{Path: "snapshot." + member.Name(), Code: "unknown_field"}
+			return &ConfigError{Path: "snapshot." + name, Code: "unknown_field"}
 		}
 	}
 	if object.id <= 0 || object.label == "" {
 		return &ConfigError{Path: "snapshot", Code: "invalid"}
 	}
-	for _, member := range members {
-		if _, collection := many[member.Name()]; collection {
-			items, ok := member.Value().Items()
-			if !ok {
-				return &ConfigError{Path: "snapshot." + member.Name(), Code: "type_or_constraint_mismatch"}
+	for _, name := range names {
+		value := object.values[name]
+		if _, collection := many[name]; collection {
+			if value.Kind() != forms.ValueIntegerList {
+				return &ConfigError{Path: "snapshot." + name, Code: "type_or_constraint_mismatch"}
 			}
-			for _, item := range items {
-				_, ok := item.AsInteger()
-				if !ok {
-					return &ConfigError{Path: "snapshot." + member.Name(), Code: "type_or_constraint_mismatch"}
-				}
-			}
-			continue
-		}
-		field := fieldByName[member.Name()]
-		if !validSnapshotValue(member.Value(), field, object.id) {
-			return &ConfigError{Path: "snapshot." + member.Name(), Code: "type_or_constraint_mismatch"}
+		} else if !validSnapshotValue(value, fieldByName[name], object.id) {
+			return &ConfigError{Path: "snapshot." + name, Code: "type_or_constraint_mismatch"}
 		}
 	}
 	return nil
 }
 
-func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) bool {
+func validSnapshotValue(value forms.Value, field ir.Field, objectID int64) bool {
 	switch field.Kind {
 	case ir.FieldAuto:
 		integer, ok := value.AsInteger()
@@ -1527,7 +1514,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		identifier, err := jsonvalue.Parse([]byte(text))
@@ -1537,7 +1524,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		data, err := binaryvalue.Parse(text)
@@ -1547,7 +1534,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		identifier, err := uuid.Parse(text)
@@ -1557,7 +1544,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString || field.Decimal == nil {
+		if !ok || value.Kind() != forms.ValueString || field.Decimal == nil {
 			return false
 		}
 		number, err := decimal.Parse(text)
@@ -1571,7 +1558,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		number, err := floatvalue.ParseInput(text)
@@ -1585,7 +1572,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		_, err := duration.Parse(text)
@@ -1595,7 +1582,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		_, err := clock.Parse(text)
@@ -1605,7 +1592,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		_, err := calendar.Parse(text)
@@ -1615,7 +1602,7 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		if !ok || value.Kind() != templates.ValueString {
+		if !ok || value.Kind() != forms.ValueString {
 			return false
 		}
 		_, err := temporal.ParseCanonical(text)
@@ -1631,13 +1618,13 @@ func validSnapshotValue(value templates.Value, field ir.Field, objectID int64) b
 			return field.Nullable
 		}
 		text, ok := value.AsString()
-		return ok && value.Kind() == templates.ValueString && utf8.ValidString(text) &&
+		return ok && value.Kind() == forms.ValueString && utf8.ValidString(text) &&
 			!strings.ContainsRune(text, 0) && (field.MaxLength == 0 || utf8.RuneCountInString(text) <= field.MaxLength)
 	case ir.FieldBoolean:
 		if value.IsNull() {
 			return field.Nullable
 		}
-		_, ok := value.AsBool()
+		_, ok := value.AsBoolean()
 		return ok
 	case ir.FieldForeignKey:
 		if value.IsNull() {

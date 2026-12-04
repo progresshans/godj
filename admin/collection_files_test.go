@@ -96,7 +96,7 @@ func TestAdminCollectionFilesRetainCurrentBindingPublicationAndRequestLifetime(t
 			calls, currentLoads := 0, 0
 			definition, err = NewCollectionFormSet(CollectionFormSetConfig[article.Article]{
 				Name: "files", Label: "Edit files", Project: binding, Source: ir.ModelIdentity{AppLabel: config.AppLabel, ModelName: metadata.Name}, Manager: manager, Permissions: config.Permissions,
-				Form: FormConfig{Definition: formmodel.Definition{Fields: []string{"title", "summary"}, Overrides: []formmodel.Override{formmodel.OverrideField("title", formmodel.WithWidgetTemplate("file_control"))}}}, Set: policy,
+				Form: FormConfig{Definition: formmodel.Definition{Fields: []string{"title", "summary"}, Overrides: []formmodel.Override{formmodel.OverrideField("title", formmodel.WithWidgetControl("file_control"))}}}, Set: policy,
 				Load: func(context.Context, auth.Principal, CollectionSetAccess) (CollectionSetSnapshot[article.Article], error) {
 					return CollectionSetSnapshot[article.Article]{Current: []article.Article{current}}, nil
 				},

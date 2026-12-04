@@ -11,7 +11,6 @@ import (
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/query"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
@@ -159,7 +158,7 @@ func (site *Site) modelList(model registeredModel) sessionauth.AuthenticatedHand
 		if err != nil {
 			return operationResponse(err)
 		}
-		return site.render(request, "list.html", context)
+		return renderSitePage(site, request, context, adminListPage)
 	}
 }
 
@@ -189,18 +188,13 @@ func (site *Site) modelAddGet(model registeredModel) sessionauth.AuthenticatedHa
 		if err != nil {
 			return operationResponse(err)
 		}
-		context, err := site.formContext(requestModel, "Add "+model.model.GoName, site.modelPath(model)+"add/", "Add", form, nil)
-		if err != nil {
-			return operationResponse(err)
-		}
+		context := site.formContext(requestModel, "Add "+model.model.GoName, site.modelPath(model)+"add/", "Add", form, nil)
 		inlines, err := site.loadInlines(request, principal, model, 0, nil, true)
 		if err != nil {
 			return operationResponse(err)
 		}
-		if err := addInlineContext(context, inlines); err != nil {
-			return operationResponse(err)
-		}
-		return site.render(request, "form.html", context)
+		context.addInlines(inlines)
+		return renderSitePage(site, request, context, adminFormPage)
 	}
 }
 
@@ -266,14 +260,9 @@ func (site *Site) modelAddPost(model registeredModel) web.Handler {
 					return operationResponse(err)
 				}
 			}
-			context, contextErr := site.formContext(requestModel, "Add "+model.model.GoName, site.modelPath(model)+"add/", "Add", form, values)
-			if contextErr != nil {
-				return web.Response{}, contextErr
-			}
-			if err := addInlineContext(context, inlines); err != nil {
-				return operationResponse(err)
-			}
-			return site.render(request, "form.html", context)
+			context := site.formContext(requestModel, "Add "+model.model.GoName, site.modelPath(model)+"add/", "Add", form, values)
+			context.addInlines(inlines)
+			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}
 }
@@ -313,10 +302,8 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 			if err != nil {
 				return operationResponse(err)
 			}
-			if err := addInlineContext(values, inlines); err != nil {
-				return operationResponse(err)
-			}
-			return site.render(request, "detail.html", values)
+			values.addInlines(inlines)
+			return renderSitePage(site, request, values, adminDetailPage)
 		}
 		if allowed, err := site.relatedChoicesAllowed(request, principal, model); err != nil {
 			return operationResponse(err)
@@ -339,17 +326,14 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 		if err != nil {
 			return operationResponse(err)
 		}
-		context, err := site.formContext(requestModel, "Change "+record.object.label, site.modelPath(model)+"change/?id="+strconv.FormatInt(id, 10), "Save", form, nil)
-		if err != nil {
-			return operationResponse(err)
-		}
+		context := site.formContext(requestModel, "Change "+record.object.label, site.modelPath(model)+"change/?id="+strconv.FormatInt(id, 10), "Save", form, nil)
 		revision, err := model.revision(record.object)
 		if err != nil {
 			return operationResponse(err)
 		}
-		revisionContext(context, revision)
-		context["readonly_fields"] = record.object.readOnlyValues
-		context["commands"], err = site.commandLinks(request.Context(), principal, model, id)
+		context.setRevision(revision)
+		context.ReadOnlyFields = record.object.readOnlyValues
+		context.Commands, err = site.commandLinks(request.Context(), principal, model, id)
 		if err != nil {
 			return operationResponse(err)
 		}
@@ -357,10 +341,8 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 		if err != nil {
 			return operationResponse(err)
 		}
-		if err := addInlineContext(context, inlines); err != nil {
-			return operationResponse(err)
-		}
-		return site.render(request, "form.html", context)
+		context.addInlines(inlines)
+		return renderSitePage(site, request, context, adminFormPage)
 	}
 }
 
@@ -447,20 +429,15 @@ func (site *Site) modelChangePost(model registeredModel) web.Handler {
 					return operationResponse(err)
 				}
 			}
-			context, contextErr := site.formContext(requestModel, "Change "+record.object.label, site.modelPath(model)+"change/?id="+strconv.FormatInt(id, 10), "Save", form, values)
-			if contextErr != nil {
-				return web.Response{}, contextErr
-			}
-			revisionContext(context, mutation.Revision)
-			context["readonly_fields"] = record.object.readOnlyValues
-			context["commands"], err = site.commandLinks(request.Context(), principal, model, id)
+			context := site.formContext(requestModel, "Change "+record.object.label, site.modelPath(model)+"change/?id="+strconv.FormatInt(id, 10), "Save", form, values)
+			context.setRevision(mutation.Revision)
+			context.ReadOnlyFields = record.object.readOnlyValues
+			context.Commands, err = site.commandLinks(request.Context(), principal, model, id)
 			if err != nil {
 				return operationResponse(err)
 			}
-			if err := addInlineContext(context, inlines); err != nil {
-				return operationResponse(err)
-			}
-			return site.render(request, "form.html", context)
+			context.addInlines(inlines)
+			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}
 }
@@ -491,7 +468,7 @@ func (site *Site) modelDeleteGet(model registeredModel) sessionauth.Authenticate
 		if err != nil {
 			return operationResponse(err)
 		}
-		return site.render(request, "delete.html", context)
+		return renderSitePage(site, request, context, adminDeletePage)
 	}
 }
 
@@ -550,8 +527,8 @@ func (site *Site) modelDeletePost(model registeredModel) web.Handler {
 					if contextErr != nil {
 						return web.Response{}, contextErr
 					}
-					values["protected"] = templates.Bool(true)
-					return site.render(request, "delete.html", values)
+					values.Protected = true
+					return renderSitePage(site, request, values, adminDeletePage)
 				}
 				return operationResponse(err)
 			}
@@ -574,11 +551,8 @@ func (site *Site) modelHistory(model registeredModel) sessionauth.AuthenticatedH
 		if err != nil {
 			return operationResponse(err)
 		}
-		context, err := site.historyContext(model, id, entries)
-		if err != nil {
-			return operationResponse(err)
-		}
-		return site.render(request, "history.html", context)
+		context := site.historyContext(model, id, entries)
+		return renderSitePage(site, request, context, adminHistoryPage)
 	}
 }
 

@@ -161,7 +161,7 @@ func TestAdminReadOnlyFieldsPreserveCancellationAndPrivateFailures(t *testing.T)
 			if err == nil {
 				t.Fatal("failed display published")
 			}
-			if _, published := value.Items(); published {
+			if value != nil {
 				t.Fatal("partial display published")
 			}
 			if mode == "canceled" && calls != 0 {

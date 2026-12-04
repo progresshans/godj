@@ -58,7 +58,7 @@ func TestComputeSourceBindingStalesOnOwnedAddRemoveMutationAndMode(t *testing.T)
 	}
 	assertDifferentSourceBinding(t, repositoryRoot, baseline, "owned remove")
 	writeTestFile(t, removedPath, []byte("package query\n"), 0o644)
-	embeddedAsset := filepath.Join(repositoryRoot, "admin", "site_templates", "added.html")
+	embeddedAsset := filepath.Join(repositoryRoot, "admin", "added_view.templ")
 	writeTestFile(t, embeddedAsset, []byte("added template\n"), 0o644)
 	assertDifferentSourceBinding(t, repositoryRoot, baseline, "embedded asset add")
 	if err := os.Remove(embeddedAsset); err != nil {
@@ -297,7 +297,7 @@ func TestSourceScopeIncludesLiveRestartTestsButExcludesOrdinaryTests(t *testing.
 		"codegen/compatibility.go":                                    true,
 		"codegen/consumertest/testdata/consumer.go":                   false,
 		"systemstate/testdata/0001_initial.godj.json":                 true,
-		"admin/site_templates/extra.html":                             true,
+		"admin/extra_view.templ":                                      true,
 		"examples/article/internal/siteapp/heading.templ":             true,
 		"examples/article/internal/siteapp/admin_templates/notes.txt": false,
 		"conformance/systemstate/attestation/testdata/evidence.go":    false,
