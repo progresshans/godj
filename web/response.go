@@ -13,6 +13,7 @@ type Response struct {
 	header       http.Header
 	body         []byte
 	stream       *streamSpec
+	direct       http.Handler
 	valid        bool
 	routingError ErrorCode
 }
@@ -84,7 +85,8 @@ func responseWithContentType(status int, contentType string, body []byte) (Respo
 	return NewResponse(status, header, body)
 }
 
-// Status returns the response status code.
+// Status returns the response status code. A delegated HTTP handler chooses
+// its own status on the real writer and reports zero before it runs.
 func (r Response) Status() int {
 	return r.status
 }
@@ -100,7 +102,7 @@ func (r Response) Body() ([]byte, error) {
 	if !r.valid {
 		return nil, &Error{Code: CodeInvalidResponse, Detail: "response is zero or invalid"}
 	}
-	if r.stream != nil {
+	if r.stream != nil || r.direct != nil {
 		return nil, &Error{Code: CodeBodyNotBuffered, Field: "body", Detail: "streaming response has no buffered body"}
 	}
 	return append([]byte(nil), r.body...), nil

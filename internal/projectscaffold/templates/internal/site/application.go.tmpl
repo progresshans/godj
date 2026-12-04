@@ -20,7 +20,7 @@ import (
 	"[[.Module]]/project"
 )
 
-func Application(ctx context.Context, backend database.Backend) (*web.Application, error) {
+func Application(ctx context.Context, backend database.Backend) (http.Handler, error) {
 	configured, err := settings.New(settings.Definition{ProjectName: "[[.Module]]", InstalledApps: project.InstalledApps()})
 	if err != nil { return nil, err }
 	routes := []web.Route{{Name: "site:home", Method: http.MethodGet, Path: "/", Handler: func(*web.Request) (web.Response, error) {
