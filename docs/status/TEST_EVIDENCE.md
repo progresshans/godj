@@ -14,6 +14,8 @@ macOS arm64, Go 1.26.5에서 실행한 예제다. 원격 환경별 결과와 실
 | `CGO_ENABLED=0 go test -count=1 ./uploads`와 실제 Form·Admin 저장 | JPEG·정적 PNG 원본과 치수 확인, GIF·APNG·WebP·BMP/DIB·TIFF/BigTIFF 거부, 오류·한도 시 무기록. 일반 FileField의 입력 계약은 별도의 테스트로 검사한다. [#47](https://github.com/progresshans/godj/pull/47) |
 | 고정한 CPython 3.14.10·uv 0.13.6의 `scripts/ci/python_semantics.py`, Go의 `godjcheck` | Python에서 311개 실제 관측, 1,083,882바이트, SHA-256 `b0189a057b16e3f0e2a6dcdf050382412ed383a63724dac1acb472d9b5731a21`. 혼합 폼 기준에서 Go 제품 원본은 실제 실행 5개, 과거 DTL은 7개다. [#54](https://github.com/progresshans/godj/pull/54) |
 
+통합 코드 `13d0a7ec`의 10개 Go 패키지와 CGO=0 uploads, 생성 모듈의 Note CRUD가 통과했다. 이어서 `e9276373`에서 다시 생성한 example.com/compiledsite는 주석·재정렬·마지막 개행 없는 descriptor를 읽고 13개 생성물 일치, HTTP 200을 반환했다. 독립 실행 디렉터리에는 site와 app.sqlite3만 있었다. 같은 checkout에서 Chromium Admin 네 흐름, 실제 Article PID·세션·오류 복구 검사도 통과했다. 통합 PR의 최신 원격 실행과 환경별 결과는 [검토 PR](https://github.com/progresshans/godj/pull/55)의 Checks에 연결한다.
+
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
