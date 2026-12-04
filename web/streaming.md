@@ -89,3 +89,20 @@ sendfile·비동기/SSE/WebSocket·공개 media directory·서명 URL 발급 pro
 URL을 만드는 [storage capability](../storage/README.md)는 서버 route나 다운로드 권한을 만들지 않는다.
 [생성 소비자](../codegen/consumertest/testdata/files/serving_test.go)가 실제 로그인/CSRF·multipart·모델/소유권·HTTP 전송을 연결한다.
 실행한 source·DB·race·platform 범위는 [TEST_EVIDENCE](../docs/status/TEST_EVIDENCE.md)를 따른다.
+
+## net/http 비교
+
+Go 1.26.5와 GoDj에 같은 요청을 보내 비교한다. [재현 테스트](standard_http_test.go)
+
+| 요청 | GoDj | 표준 |
+|---|---|---|
+| GET만 선언한 라우트에 HEAD | 405, Allow에 GET | ServeMux가 GET 핸들러를 실행해 200 |
+| 같은 라우트에 POST | 405, Allow에 GET | 405, Allow에 GET과 HEAD |
+| int64 변수에 cat 또는 인코딩된 슬래시 | 404 | 일반 와일드카드가 허용 |
+| 등록한 끝 슬래시를 생략 | 404 | ServeMux가 307로 이동 |
+| 겹치는 같은 메서드의 패턴 | 시작 때 오류 반환 | ServeMux 등록에서 panic |
+| 열린 파일의 GET 단일 범위·조건부 일치·조건부 불일치 | 206·304·412 | ServeContent도 206·304·412 |
+| HEAD에 Range | 전체 표현의 200 | ServeContent는 206 |
+| 겹치지 않는 범위 | 416, 빈 본문, no-store | ServeContent는 416과 오류 본문 |
+
+Admin을 다른 경로에 장착해도 reverse와 라우트의 타입 검사가 같은 선언을 사용해야 한다. ServeMux 앞에 전체 경로 검사와 메서드 판별을 다시 두는 방식은 채택하지 않았다. 파일은 같은 열린 핸들의 메타데이터와 전송량·범위 개수·multipart 길이를 헤더 전송 전에 검증한다. ServeContent는 write 이후 read/seek 오류를 호출자에게 반환하지 않아 전송 실패와 close를 결합하는 현재 경계에 맞지 않는다. seek가 불가능한 저장소는 전체 스트림으로 전송한다. [파일 전송과 통신 실패 테스트](file_http_test.go)
