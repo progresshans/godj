@@ -24,11 +24,20 @@ func HTTPHandler(handler http.Handler) Handler {
 // RenderHTML renders a component with the request context and configured
 // buffer limit. Nothing is published if rendering fails or is interrupted.
 func (r *Request) RenderHTML(status int, render func(context.Context, io.Writer) error) (Response, error) {
-	if r == nil || !r.active.Load() || render == nil {
+	return r.RenderHTMLWithin(status, 0, render)
+}
+
+// RenderHTMLWithin applies a narrower page-specific byte limit. Zero uses
+// the application's maximum; callers cannot raise that maximum.
+func (r *Request) RenderHTMLWithin(status int, limit int64, render func(context.Context, io.Writer) error) (Response, error) {
+	if r == nil || !r.active.Load() || render == nil || limit < 0 {
 		return Response{}, &Error{Code: CodeInvalidRequest, Detail: "render requires an active request and a component"}
 	}
 	ctx := r.Context()
-	output := renderBuffer{ctx: ctx, remaining: r.maxResponseBytes}
+	if limit == 0 || limit > r.maxResponseBytes {
+		limit = r.maxResponseBytes
+	}
+	output := renderBuffer{ctx: ctx, remaining: limit}
 	if err := ctx.Err(); err != nil {
 		return Response{}, err
 	}

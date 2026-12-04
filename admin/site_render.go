@@ -65,45 +65,6 @@ func (site *Site) render(request *web.Request, name string, values map[string]te
 	return token.Apply(response)
 }
 
-func (site *Site) indexContext(ctx context.Context, principal auth.Principal) (map[string]templates.Value, error) {
-	models := make([]templates.Value, 0, len(site.registry.models))
-	for _, model := range site.registry.models {
-		allowed, err := site.modelReadAllowed(ctx, principal, model)
-		if err != nil {
-			return nil, err
-		}
-		if !allowed {
-			continue
-		}
-		item, err := templateObject(map[string]templates.Value{
-			"name": templates.String(model.model.GoName),
-			"path": templates.String(site.modelPath(model)),
-		})
-		if err != nil {
-			return nil, err
-		}
-		models = append(models, item)
-	}
-	return map[string]templates.Value{
-		"principal_id": templates.String(principal.ID()),
-		"models":       templates.List(models...),
-	}, nil
-}
-
-func (site *Site) loginContext(username, next string, invalid bool) (map[string]templates.Value, error) {
-	fields := site.login.Fields()
-	if len(fields) != 2 {
-		return nil, &ConfigError{Path: "site.auth.login_input", Code: "invalid"}
-	}
-	return map[string]templates.Value{
-		"login_label":      templates.String(fields[0].Label()),
-		"login_max_length": templates.Integer(int64(fields[0].MaxLength())),
-		"username":         templates.String(safeDisplayText(username)),
-		"next":             templates.String(next),
-		"invalid":          templates.Bool(invalid),
-	}, nil
-}
-
 func (site *Site) listContext(
 	ctx context.Context,
 	model registeredModel,

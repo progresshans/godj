@@ -15,6 +15,8 @@ const (
 var exactSourcePaths = map[string]struct{}{
 	"api/openapi/browse/explorer.css":                                          {},
 	"api/openapi/browse/explorer.js":                                           {},
+	"admin/pages.templ":                                                        {},
+	"examples/article/internal/siteapp/heading.templ":                          {},
 	"identity/account/account.templ":                                           {},
 	"api/openapi/browse/page.html":                                             {},
 	"internal/zonerules/zoneinfo.zip":                                          {},
@@ -166,9 +168,8 @@ var conformanceConsumerSourcePrefixes = []string{
 }
 
 var embeddedAssetPrefixes = []string{
-	"admin/site_templates/",
-	"examples/article/internal/siteapp/admin_templates/",
 	"examples/article/webapp/templates/",
+	"admin/site_templates/",
 }
 
 var migrationDataPrefixes = []string{

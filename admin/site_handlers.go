@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/a-h/templ"
+
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/query"
@@ -19,11 +21,19 @@ func (site *Site) indexGet(request *web.Request, principal auth.Principal) (web.
 	if _, err := parseSiteQuery(request, inputRules{}); err != nil {
 		return siteBadRequest()
 	}
-	values, err := site.indexContext(request.Context(), principal)
-	if err != nil {
-		return operationResponse(err)
+	var links []modelLink
+	for _, model := range site.registry.models {
+		allowed, err := site.modelReadAllowed(request.Context(), principal, model)
+		if err != nil {
+			return operationResponse(err)
+		}
+		if allowed {
+			links = append(links, modelLink{Name: model.model.GoName, Path: site.modelPath(model)})
+		}
 	}
-	return site.render(request, "index.html", values)
+	return site.componentPage(request, func(token string) templ.Component {
+		return adminHome(site.title, site.heading(site.title), principal.ID(), site.basePath+"/logout/", token, links)
+	})
 }
 
 func (site *Site) loginGet(request *web.Request, principal auth.Principal) (web.Response, error) {
@@ -41,11 +51,7 @@ func (site *Site) loginGet(request *web.Request, principal auth.Principal) (web.
 			return siteRedirect(next)
 		}
 	}
-	values, err := site.loginContext("", next, false)
-	if err != nil {
-		return operationResponse(err)
-	}
-	return site.render(request, "login.html", values)
+	return site.loginPage(request, "", next, false)
 }
 
 func (site *Site) loginPost(request *web.Request) (web.Response, error) {
@@ -70,21 +76,13 @@ func (site *Site) loginPost(request *web.Request) (web.Response, error) {
 	}
 	next := site.auth.SafeNext(values.Get("next"))
 	if !form.Valid() {
-		context, contextErr := site.loginContext(values.Get("username"), next, true)
-		if contextErr != nil {
-			return web.Response{}, contextErr
-		}
-		return site.render(request, "login.html", context)
+		return site.loginPage(request, values.Get("username"), next, true)
 	}
 	username, _ := form.Cleaned().String("username")
 	password, _ := form.Cleaned().String("password")
 	result, err := site.auth.LoginStaff(request, username, password, site.access)
 	if err == auth.ErrInvalidCredentials {
-		context, contextErr := site.loginContext(values.Get("username"), next, true)
-		if contextErr != nil {
-			return web.Response{}, contextErr
-		}
-		return site.render(request, "login.html", context)
+		return site.loginPage(request, values.Get("username"), next, true)
 	}
 	if err != nil {
 		return operationResponse(err)
