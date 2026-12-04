@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/a-h/templ"
+
 	"github.com/progresshans/godj/apps"
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
@@ -46,8 +48,10 @@ type SiteConfig struct {
 	// RenderLimits bounds the complete HTML page. Zero uses template defaults.
 	// The enclosing web.Application must allow the same output-byte budget.
 	RenderLimits templates.Limits
-	// TemplateOverrides contains trusted site templates. Unspecified names use the embedded Admin files.
-	TemplateOverrides fs.FS
+	// Title supplies plain text for the document title and default heading.
+	Title string
+	// Heading optionally replaces the home heading with a trusted component.
+	Heading func(string) templ.Component
 	// Widgets registers trusted control templates for explicitly named form fields.
 	Widgets WidgetConfig
 	// Uploads snapshots a multipart policy. nil uses uploads.DefaultConfig.
@@ -71,6 +75,9 @@ type Site struct {
 	registry    Registry
 	auth        *sessionauth.Runtime
 	login       forms.Spec
+	title       string
+	heading     func(string) templ.Component
+	pageLimit   int
 	templates   *templates.Engine
 	widgets     widgetRegistry
 	routes      []web.Route
@@ -142,10 +149,6 @@ func NewSite(config SiteConfig) (*Site, error) {
 		return nil, &ConfigError{Path: "site.templates", Code: "invalid", Cause: err}
 	}
 	renderConfig := templates.Config{Limits: config.RenderLimits}
-	if config.TemplateOverrides != nil {
-		renderConfig.Fallbacks = []fs.FS{templateFS}
-		templateFS = config.TemplateOverrides
-	}
 	engine, err := templates.New(templateFS, renderConfig)
 	if err != nil {
 		return nil, &ConfigError{Path: "site.templates", Code: "invalid", Cause: err}
@@ -154,7 +157,17 @@ func NewSite(config SiteConfig) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	site := &Site{
+	if config.Title == "" {
+		config.Title = "GoDj administration"
+	}
+	if config.Heading == nil {
+		config.Heading = DefaultHeading
+	}
+	pageLimit := config.RenderLimits.MaxOutputBytes
+	if pageLimit == 0 {
+		pageLimit = templates.DefaultLimits().MaxOutputBytes
+	}
+	site := &Site{title: config.Title, heading: config.Heading, pageLimit: pageLimit,
 		namespace: config.Namespace,
 		basePath:  basePath,
 		registry:  config.Registry,

@@ -15,6 +15,9 @@ const (
 var exactSourcePaths = map[string]struct{}{
 	"api/openapi/browse/explorer.css":                                                {},
 	"api/openapi/browse/explorer.js":                                                 {},
+	"examples/article/webapp/templates/article_list.html":                            {},
+	"admin/pages.templ":                                                              {},
+	"examples/article/internal/siteapp/heading.templ":                                {},
 	"identity/account/account.templ":                                                 {},
 	"api/openapi/browse/page.html":                                                   {},
 	"sessions/database/migrations/godj_sessions_0001_initial.godj.json":              {},
@@ -73,13 +76,10 @@ var exactSourcePaths = map[string]struct{}{
 	"admin/site_templates/delete.html":                                               {},
 	"admin/site_templates/form.html":                                                 {},
 	"admin/site_templates/history.html":                                              {},
-	"admin/site_templates/index.html":                                                {},
 	"admin/site_templates/list.html":                                                 {},
-	"admin/site_templates/login.html":                                                {},
 	"admin/site_templates/logout.html":                                               {},
 	"conformance/contracts/system-state-manifest.json":                               {},
 	"examples/article/testdata/postgres/0001_initial.godj.json":                      {},
-	"examples/article/webapp/templates/article_list.html":                            {},
 	"go.mod": {},
 	"go.sum": {},
 	"systemstate/testdata/0001_initial.godj.json":             {},
@@ -171,9 +171,8 @@ var productSourcePrefixes = []string{
 }
 
 var embeddedAssetPrefixes = []string{
-	"admin/site_templates/",
-	"examples/article/internal/siteapp/admin_templates/",
 	"examples/article/webapp/templates/",
+	"admin/site_templates/",
 }
 
 var conformanceSourcePrefixes = []string{
