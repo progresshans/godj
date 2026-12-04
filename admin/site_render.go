@@ -6,7 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
-	"net/http"
+
 	"net/url"
 	"strconv"
 	"strings"
@@ -17,53 +17,8 @@ import (
 	"github.com/progresshans/godj/internal/booleaninput"
 	"github.com/progresshans/godj/internal/floatvalue"
 	"github.com/progresshans/godj/internal/temporal"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
-	"github.com/progresshans/godj/web"
 )
-
-type fixedCSRFToken string
-
-func (token fixedCSRFToken) Token(context.Context) (string, error) { return string(token), nil }
-
-func (site *Site) render(request *web.Request, name string, values map[string]templates.Value) (web.Response, error) {
-	token, err := site.auth.CSRFToken(request)
-	if err != nil {
-		return web.Response{}, err
-	}
-	// Site handlers transfer a fresh context map. NewContext snapshots it once
-	// after these shared navigation values have been added.
-	values["inline_script_url"] = templates.String(site.inlineScriptPath())
-	values["choice_script_url"] = templates.String(site.choiceScriptPath())
-	values["has_choice_search"] = templates.Bool(site.hasChoiceSearch())
-	values["index_path"] = templates.String(site.basePath + "/")
-	values["login_path"] = templates.String(site.basePath + "/login/")
-	values["logout_path"] = templates.String(site.basePath + "/logout/")
-	if err := site.widgets.apply(request.Context(), values); err != nil {
-		return web.Response{}, err
-	}
-	contextValues, err := templates.NewContext(values)
-	if err != nil {
-		return web.Response{}, &ConfigError{Path: "site.context", Code: "invalid", Cause: err}
-	}
-	body, err := site.templates.Render(request.Context(), name, contextValues, templates.Capabilities{
-		CSRF: fixedCSRFToken(token.Value()),
-	})
-	if err != nil {
-		return web.Response{}, err
-	}
-	header := make(http.Header)
-	header.Set("Cache-Control", "no-store")
-	header.Set("Content-Type", "text/html; charset=utf-8")
-	header.Set("Referrer-Policy", "same-origin")
-	header.Set("X-Content-Type-Options", "nosniff")
-	setSiteFramingHeaders(header)
-	response, err := web.NewResponse(http.StatusOK, header, body)
-	if err != nil {
-		return web.Response{}, err
-	}
-	return token.Apply(response)
-}
 
 func (site *Site) listContext(
 	ctx context.Context,
@@ -74,7 +29,7 @@ func (site *Site) listContext(
 	search string,
 	query url.Values,
 	invalidPage bool,
-) (map[string]templates.Value, error) {
+) (*listView, error) {
 	canAdd, err := site.modelWriteAllowed(ctx, model, principal, model.addPermissions...)
 	if err != nil {
 		return nil, err
@@ -87,13 +42,10 @@ func (site *Site) listContext(
 	if err != nil {
 		return nil, err
 	}
-	fields := make([]templates.Value, len(model.listFields))
-	for index, name := range model.listFields {
-		fields[index] = templates.String(name)
-	}
-	objects := make([]templates.Value, len(page.objects))
+	fields := model.listFields
+	objects := make([]listRowView, len(page.objects))
 	for index, object := range page.objects {
-		cells := make([]templates.Value, len(model.listFields))
+		cells := make([]string, len(model.listFields))
 		for fieldIndex, field := range model.listFields {
 			value, ok := object.Value(field)
 			if !ok {
@@ -101,24 +53,21 @@ func (site *Site) listContext(
 			}
 			cells[fieldIndex] = choiceDisplayValue(model.choiceLabels[field], value)
 		}
-		item, err := templateObject(map[string]templates.Value{
-			"id":              templates.Integer(object.id),
-			"label":           templates.String(object.label),
-			"cells":           templates.List(cells...),
-			"change_url":      templates.String(site.modelPath(model) + "change/?id=" + strconv.FormatInt(object.id, 10)),
-			"delete_url":      templates.String(site.modelPath(model) + "delete/?id=" + strconv.FormatInt(object.id, 10)),
-			"history_url":     templates.String(site.modelPath(model) + "history/?id=" + strconv.FormatInt(object.id, 10)),
-			"can_change":      templates.Bool(canChange),
-			"can_view_detail": templates.Bool(!model.readOnly && !canChange),
-			"can_delete":      templates.Bool(canDelete),
-			"has_history":     templates.Bool(model.hasHistory),
-		})
-		if err != nil {
-			return nil, err
+		item := listRowView{
+			ID:            strconv.FormatInt(object.id, 10),
+			Label:         object.label,
+			Cells:         cells,
+			ChangeURL:     site.modelPath(model) + "change/?id=" + strconv.FormatInt(object.id, 10),
+			DeleteURL:     site.modelPath(model) + "delete/?id=" + strconv.FormatInt(object.id, 10),
+			HistoryURL:    site.modelPath(model) + "history/?id=" + strconv.FormatInt(object.id, 10),
+			CanChange:     canChange,
+			CanViewDetail: !model.readOnly && !canChange,
+			CanDelete:     canDelete,
+			HasHistory:    model.hasHistory,
 		}
 		objects[index] = item
 	}
-	actions := make([]templates.Value, 0, len(model.actions))
+	actions := make([]actionView, 0, len(model.actions))
 	for _, action := range model.actions {
 		allowed, err := site.modelWriteAllowed(ctx, model, principal, action.permissions...)
 		if err != nil {
@@ -127,13 +76,10 @@ func (site *Site) listContext(
 		if !allowed {
 			continue
 		}
-		item, err := templateObject(map[string]templates.Value{
-			"name":  templates.String(action.name),
-			"label": templates.String(action.label),
-			"path":  templates.String(site.modelPath(model) + "action/" + action.name + "/"),
-		})
-		if err != nil {
-			return nil, err
+		item := actionView{
+			Name:  action.name,
+			Label: action.label,
+			Path:  site.modelPath(model) + "action/" + action.name + "/",
 		}
 		actions = append(actions, item)
 	}
@@ -159,30 +105,30 @@ func (site *Site) listContext(
 	if query.Get("count") != "" {
 		affected, _ = strconv.ParseInt(query.Get("count"), 10, 64)
 	}
-	return map[string]templates.Value{
-		"model_name":          templates.String(model.model.GoName),
-		"list_path":           templates.String(site.modelPath(model)),
-		"add_path":            templates.String(site.modelPath(model) + "add/"),
-		"can_add":             templates.Bool(canAdd),
-		"search":              templates.String(safeDisplayText(search)),
-		"has_search":          templates.Bool(len(model.searchFields) != 0),
-		"fields":              templates.List(fields...),
-		"objects":             templates.List(objects...),
-		"actions":             templates.List(actions...),
-		"has_actions":         templates.Bool(len(actions) > 0),
-		"collection_commands": collectionCommands,
-		"page":                templates.Integer(int64(pageNumber)),
-		"page_count":          templates.Integer(pageCount),
-		"total":               templates.Integer(page.total),
-		"previous_url":        templates.String(previousURL),
-		"has_previous":        templates.Bool(previousURL != ""),
-		"next_url":            templates.String(nextURL),
-		"has_next":            templates.Bool(nextURL != ""),
-		"notice":              templates.String(notice),
-		"notice_tag":          templates.String(noticeTag),
-		"has_notice":          templates.Bool(notice != ""),
-		"affected":            templates.Integer(affected),
-		"invalid_page":        templates.Bool(invalidPage),
+	return &listView{
+		ModelName:          model.model.GoName,
+		ListPath:           site.modelPath(model),
+		AddPath:            site.modelPath(model) + "add/",
+		CanAdd:             canAdd,
+		Search:             safeDisplayText(search),
+		HasSearch:          len(model.searchFields) != 0,
+		Fields:             fields,
+		Objects:            objects,
+		Actions:            actions,
+		HasActions:         len(actions) > 0,
+		CollectionCommands: collectionCommands,
+		Page:               strconv.FormatInt(int64(pageNumber), 10),
+		PageCount:          strconv.FormatInt(pageCount, 10),
+		Total:              strconv.FormatInt(page.total, 10),
+		PreviousURL:        previousURL,
+		HasPrevious:        previousURL != "",
+		NextURL:            nextURL,
+		HasNext:            nextURL != "",
+		Notice:             notice,
+		NoticeTag:          noticeTag,
+		HasNotice:          notice != "",
+		Affected:           strconv.FormatInt(affected, 10),
+		InvalidPage:        invalidPage,
 	}, nil
 }
 
@@ -303,34 +249,23 @@ func (site *Site) formContext(
 	title, action, submit string,
 	form forms.Form,
 	submitted url.Values,
-) (map[string]templates.Value, error) {
-	fieldValues, err := formFieldContext(model.form.Fields(), form, submitted, "", true, model.choiceViews)
-	if err != nil {
-		return nil, err
+) *formView {
+	fieldValues := formFieldContext(model.form.Fields(), form, submitted, "", true, model.choiceViews)
+	nonField := violationValues(form.Errors().ByField(validation.NonField))
+	return &formView{
+		Title:          title,
+		Action:         action,
+		SubmitLabel:    submit,
+		ListPath:       site.modelPath(model),
+		Fields:         fieldValues,
+		NonFieldErrors: nonField,
+		Bound:          form.Bound(),
+		formSections:   formSections{Multipart: model.form.IsMultipart()},
 	}
-	nonField, err := violationValues(form.Errors().ByField(validation.NonField))
-	if err != nil {
-		return nil, err
-	}
-	return map[string]templates.Value{
-		"title":            templates.String(title),
-		"has_revision":     templates.Bool(false),
-		"commands":         templates.List(),
-		"readonly_fields":  templates.List(),
-		"inlines":          templates.List(),
-		"revision":         templates.Integer(0),
-		"action":           templates.String(action),
-		"submit_label":     templates.String(submit),
-		"list_path":        templates.String(site.modelPath(model)),
-		"fields":           templates.List(fieldValues...),
-		"non_field_errors": templates.List(nonField...),
-		"bound":            templates.Bool(form.Bound()),
-		"multipart":        templates.Bool(model.form.IsMultipart()),
-	}, nil
 }
 
-func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) ([]templates.Value, error) {
-	fieldValues := make([]templates.Value, len(fields))
+func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) []FieldView {
+	fieldValues := make([]FieldView, len(fields))
 	for index, field := range fields {
 		value, checked := renderedFieldValue(field, form, submitted)
 		fileName, fileInitial, clearChecked, reselect := "", false, false, false
@@ -383,75 +318,68 @@ func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Value
 		if discardLabels {
 			view.Items, view.More, view.Offset = nil, false, 0
 		}
-		options, err := choiceOptionValues(field, selected...)
+		var options []FieldOption
 		if searchable || discardLabels {
-			options, err = searchedChoiceOptionValues(field, view, selected, discardLabels)
+			options = searchedChoiceOptionValues(field, view, selected, discardLabels)
+		} else {
+			options = choiceOptionValues(field, selected...)
 		}
-		if err != nil {
-			return nil, err
-		}
-		errors, err := violationValues(form.Errors().ByField(validation.Field(field.Name())))
-		if err != nil {
-			return nil, err
-		}
-		item, err := templateObject(map[string]templates.Value{
-			"name":              templates.String(prefix + field.Name()),
-			"widget_template":   templates.String(field.WidgetTemplate()),
-			"widget_kind":       templates.Integer(int64(field.Widget())),
-			"control_id":        templates.String(prefix + field.Name() + "-control"),
-			"error_id":          templates.String(prefix + field.Name() + "-errors"),
-			"invalid":           templates.Bool(len(errors) != 0),
-			"readonly":          templates.Bool(form.ReadOnly()),
-			"label":             templates.String(field.Label()),
-			"char":              templates.Bool((field.Kind() == forms.FieldChar || field.Kind() == forms.FieldEmail || field.Kind() == forms.FieldURL || field.Kind() == forms.FieldSlug || field.Kind() == forms.FieldBinary || field.Kind() == forms.FieldUUID || field.Kind() == forms.FieldJSON) && field.Widget() == forms.TextInput),
-			"password":          templates.Bool(field.Widget() == forms.PasswordInput),
-			"file":              templates.Bool(field.AcceptsUpload()),
-			"image":             templates.Bool(field.Kind() == forms.FieldImage),
-			"file_initial":      templates.Bool(fileInitial && field.Widget() == forms.ClearableFileInput),
-			"file_name":         templates.String(fileName),
-			"file_clear":        templates.Bool(fileInitial && field.Widget() == forms.ClearableFileInput && !field.Required() && !form.ReadOnly()),
-			"clear_name":        templates.String(prefix + field.Name() + "-clear"),
-			"clear_checked":     templates.Bool(clearChecked),
-			"file_reselect":     templates.Bool(reselect),
-			"hidden":            templates.Bool(field.Widget() == forms.HiddenInput),
-			"email":             templates.Bool(field.Widget() == forms.EmailInput),
-			"url":               templates.Bool(field.Widget() == forms.URLInput),
-			"textarea":          templates.Bool(field.Widget() == forms.Textarea),
-			"integer":           templates.Bool(field.Kind() == forms.FieldInteger && field.Widget() != forms.Select && field.Widget() != forms.HiddenInput),
-			"select":            templates.Bool(field.Widget() == forms.Select || field.Widget() == forms.NullBooleanSelect || field.Widget() == forms.SelectMultiple),
-			"options":           templates.List(options...),
-			"multiple":          templates.Bool(field.Widget() == forms.SelectMultiple),
-			"choice_search":     templates.Bool(searchable),
-			"choice_url":        templates.String(view.URL),
-			"choice_offset":     templates.Integer(int64(view.Offset)),
-			"choice_limit":      templates.Integer(int64(view.Limit)),
-			"choice_more":       templates.Bool(view.More),
-			"choice_disabled":   templates.Bool(view.Disabled || form.ReadOnly()),
-			"datetime":          templates.Bool(field.Kind() == forms.FieldDateTime),
-			"time":              templates.Bool(field.Kind() == forms.FieldTime),
-			"duration":          templates.Bool(field.Kind() == forms.FieldDuration),
-			"number":            templates.Bool((field.Kind() == forms.FieldFloat || field.Kind() == forms.FieldDecimal) && field.Widget() == forms.NumberInput),
-			"number_step":       templates.String(field.NumberStep()),
-			"number_text":       templates.Bool((field.Kind() == forms.FieldFloat || field.Kind() == forms.FieldDecimal) && field.Widget() == forms.TextInput),
-			"date":              templates.Bool(field.Kind() == forms.FieldDate),
-			"boolean":           templates.Bool(field.Widget() == forms.Checkbox),
-			"required":          templates.Bool(require && field.Required() && field.Widget() != forms.NullBooleanSelect && !fileInitial),
-			"binary_max_length": templates.Integer(int64(renderedBinaryMaxLength(field))),
-			"value":             templates.String(value),
-			"checked":           templates.Bool(checked),
-			"errors":            templates.List(errors...),
-		})
-		if err != nil {
-			return nil, err
+		errors := violationValues(form.Errors().ByField(validation.Field(field.Name())))
+		item := FieldView{
+			Name:            prefix + field.Name(),
+			WidgetControl:   field.WidgetControl(),
+			WidgetKind:      field.Widget(),
+			ControlID:       prefix + field.Name() + "-control",
+			ErrorID:         prefix + field.Name() + "-errors",
+			Invalid:         len(errors) != 0,
+			ReadOnly:        form.ReadOnly(),
+			Label:           field.Label(),
+			Char:            (field.Kind() == forms.FieldChar || field.Kind() == forms.FieldEmail || field.Kind() == forms.FieldURL || field.Kind() == forms.FieldSlug || field.Kind() == forms.FieldBinary || field.Kind() == forms.FieldUUID || field.Kind() == forms.FieldJSON) && field.Widget() == forms.TextInput,
+			Password:        field.Widget() == forms.PasswordInput,
+			File:            field.AcceptsUpload(),
+			Image:           field.Kind() == forms.FieldImage,
+			FileInitial:     fileInitial && field.Widget() == forms.ClearableFileInput,
+			FileName:        fileName,
+			FileClear:       fileInitial && field.Widget() == forms.ClearableFileInput && !field.Required() && !form.ReadOnly(),
+			ClearName:       prefix + field.Name() + "-clear",
+			ClearChecked:    clearChecked,
+			FileReselect:    reselect,
+			Hidden:          field.Widget() == forms.HiddenInput,
+			Email:           field.Widget() == forms.EmailInput,
+			URL:             field.Widget() == forms.URLInput,
+			Textarea:        field.Widget() == forms.Textarea,
+			Integer:         field.Kind() == forms.FieldInteger && field.Widget() != forms.Select && field.Widget() != forms.HiddenInput,
+			Select:          field.Widget() == forms.Select || field.Widget() == forms.NullBooleanSelect || field.Widget() == forms.SelectMultiple,
+			Options:         options,
+			Multiple:        field.Widget() == forms.SelectMultiple,
+			ChoiceSearch:    searchable,
+			ChoiceURL:       view.URL,
+			ChoiceOffset:    strconv.FormatInt(int64(view.Offset), 10),
+			ChoiceLimit:     strconv.FormatInt(int64(view.Limit), 10),
+			ChoiceMore:      view.More,
+			ChoiceDisabled:  view.Disabled || form.ReadOnly(),
+			DateTime:        field.Kind() == forms.FieldDateTime,
+			Time:            field.Kind() == forms.FieldTime,
+			Duration:        field.Kind() == forms.FieldDuration,
+			Number:          (field.Kind() == forms.FieldFloat || field.Kind() == forms.FieldDecimal) && field.Widget() == forms.NumberInput,
+			NumberStep:      field.NumberStep(),
+			NumberText:      (field.Kind() == forms.FieldFloat || field.Kind() == forms.FieldDecimal) && field.Widget() == forms.TextInput,
+			Date:            field.Kind() == forms.FieldDate,
+			Boolean:         field.Widget() == forms.Checkbox,
+			Required:        require && field.Required() && field.Widget() != forms.NullBooleanSelect && !fileInitial,
+			BinaryMaxLength: renderedBinaryMaxLength(field),
+			Value:           value,
+			Checked:         checked,
+			Errors:          errors,
 		}
 		fieldValues[index] = item
 	}
-	return fieldValues, nil
+	return fieldValues
 }
 
 // searchedChoiceOptionValues combines only the current selection and one search
 // page for display. The bound field keeps its Resolve-only validation choices.
-func searchedChoiceOptionValues(field forms.Field, view choiceFieldView, selected []string, discardLabels bool) ([]templates.Value, error) {
+func searchedChoiceOptionValues(field forms.Field, view choiceFieldView, selected []string, discardLabels bool) []FieldOption {
 	chosen := make(map[string]bool, len(selected))
 	for _, value := range selected {
 		chosen[value] = true
@@ -467,26 +395,22 @@ func searchedChoiceOptionValues(field forms.Field, view choiceFieldView, selecte
 		value := choice.InputValue()
 		labels[value], page[value] = choice.Label, true
 	}
-	result := make([]templates.Value, 0, len(selected)+len(view.Items)+1)
+	result := make([]FieldOption, 0, len(selected)+len(view.Items)+1)
 	seen := make(map[string]bool)
-	appendOption := func(value, label string) error {
+	appendOption := func(value, label string) {
 		if seen[value] {
-			return nil
+			return
 		}
 		seen[value] = true
-		option, err := templateObject(map[string]templates.Value{
-			"value": templates.String(value), "label": templates.String(label),
-			"selected": templates.Bool(chosen[value]), "page": templates.Bool(page[value]),
+		result = append(result, FieldOption{
+			Value:    value,
+			Label:    label,
+			Selected: chosen[value],
+			Page:     page[value],
 		})
-		if err == nil {
-			result = append(result, option)
-		}
-		return err
 	}
 	if field.Widget() == forms.Select {
-		if err := appendOption("", "---------"); err != nil {
-			return nil, err
-		}
+		appendOption("", "---------")
 	}
 	for _, value := range selected {
 		if value == "" {
@@ -496,16 +420,12 @@ func searchedChoiceOptionValues(field forms.Field, view choiceFieldView, selecte
 		if !present {
 			label = value
 		}
-		if err := appendOption(value, label); err != nil {
-			return nil, err
-		}
+		appendOption(value, label)
 	}
 	for _, choice := range view.Items {
-		if err := appendOption(choice.InputValue(), choice.Label); err != nil {
-			return nil, err
-		}
+		appendOption(choice.InputValue(), choice.Label)
 	}
-	return result, nil
+	return result
 }
 
 func renderedFieldValue(field forms.Field, form forms.Form, submitted url.Values) (string, bool) {
@@ -622,9 +542,9 @@ func renderedFieldValue(field forms.Field, form forms.Form, submitted url.Values
 	return safeDisplayText(value), false
 }
 
-func violationValues(errors validation.Errors) ([]templates.Value, error) {
+func violationValues(errors validation.Errors) []FieldError {
 	violations := errors.All()
-	result := make([]templates.Value, len(violations))
+	result := make([]FieldError, len(violations))
 	for index, violation := range violations {
 		message := string(violation.Code())
 		switch violation.Code() {
@@ -656,24 +576,21 @@ func violationValues(errors validation.Errors) ([]templates.Value, error) {
 			}
 			message += " (" + strings.Join(parts, ", ") + ")"
 		}
-		item, err := templates.Object(map[string]templates.Value{
-			"code":    templates.String(string(violation.Code())),
-			"message": templates.String(message),
-		})
-		if err != nil {
-			return nil, &ConfigError{Path: "site.context.errors", Code: "invalid", Cause: err}
+		item := FieldError{
+			Code:    string(violation.Code()),
+			Message: message,
 		}
 		result[index] = item
 	}
-	return result, nil
+	return result
 }
 
 // detailContext projects only the configured form fields from the authorized
 // object snapshot. It does not load selectable catalogs for a view-only actor.
 // Relation keys are displayed as stored identifiers, without inventing labels
 // or granting access to unselected target objects.
-func (site *Site) detailContext(model registeredModel, object Object) (map[string]templates.Value, error) {
-	fields := make([]templates.Value, 0, len(model.form.Fields()))
+func (site *Site) detailContext(model registeredModel, object Object) (*detailView, error) {
+	fields := make([]readOnlyFieldView, 0, len(model.form.Fields()))
 	for _, field := range model.form.Fields() {
 		if field.Widget() == forms.PasswordInput {
 			continue
@@ -682,78 +599,56 @@ func (site *Site) detailContext(model registeredModel, object Object) (map[strin
 		if !ok {
 			return nil, &ConfigError{Path: "site.detail." + field.Name(), Code: "missing_snapshot_value"}
 		}
-		if items, list := value.Items(); list {
-			parts := make([]string, len(items))
-			for i, item := range items {
-				number, ok := item.AsInteger()
-				if !ok {
-					return nil, &ConfigError{Path: "site.detail." + field.Name(), Code: "invalid_relation_key"}
-				}
-				parts[i] = strconv.FormatInt(number, 10)
-			}
-			value = templates.String(strings.Join(parts, ", "))
-		}
-		entry, err := templateObject(map[string]templates.Value{"name": templates.String(field.Name()), "label": templates.String(field.Label()), "value": choiceDisplayValue(model.choiceLabels[field.Name()], value)})
-		if err != nil {
-			return nil, err
+		entry := readOnlyFieldView{
+			Name:  field.Name(),
+			Label: field.Label(),
+			Value: choiceDisplayValue(model.choiceLabels[field.Name()], value),
 		}
 		fields = append(fields, entry)
 	}
-	readOnly, _ := object.readOnlyValues.Items()
+	readOnly := object.readOnlyValues
 	fields = append(fields, readOnly...)
-	return map[string]templates.Value{
-		"inlines": templates.List(), "title": templates.String("View " + object.label), "fields": templates.List(fields...), "list_path": templates.String(site.modelPath(model))}, nil
+	return &detailView{
+		Title:          "View " + object.label,
+		ReadOnlyFields: fields,
+		ListPath:       site.modelPath(model),
+	}, nil
 }
 
-func (site *Site) deleteContext(model registeredModel, object Object) (map[string]templates.Value, error) {
+func (site *Site) deleteContext(model registeredModel, object Object) (*deleteView, error) {
 	revision, err := model.revision(object)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]templates.Value{
-		"has_revision": templates.Bool(revision != 0),
-		"revision":     templates.Integer(revision),
-		"model_name":   templates.String(model.model.GoName),
-		"protected":    templates.Bool(false),
-		"label":        templates.String(object.label),
-		"action":       templates.String(site.modelPath(model) + "delete/?id=" + strconv.FormatInt(object.id, 10)),
-		"list_path":    templates.String(site.modelPath(model)),
+	return &deleteView{
+		HasRevision: revision != 0,
+		Revision:    strconv.FormatInt(revision, 10),
+		ModelName:   model.model.GoName,
+		Label:       object.label,
+		Action:      site.modelPath(model) + "delete/?id=" + strconv.FormatInt(object.id, 10),
+		ListPath:    site.modelPath(model),
 	}, nil
 }
 
-func (site *Site) historyContext(model registeredModel, id int64, entries []AuditEntry) (map[string]templates.Value, error) {
-	items := make([]templates.Value, len(entries))
+func (site *Site) historyContext(model registeredModel, id int64, entries []AuditEntry) *historyView {
+	items := make([]historyEntryView, len(entries))
 	for index, entry := range entries {
-		changed := make([]templates.Value, len(entry.ChangedFields))
-		for fieldIndex, field := range entry.ChangedFields {
-			changed[fieldIndex] = templates.String(field)
-		}
-		item, err := templateObject(map[string]templates.Value{
-			"sequence": templates.Integer(int64(entry.Sequence)),
-			"actor":    templates.String(entry.ActorID),
-			"action":   templates.String(string(entry.Action)),
-			"label":    templates.String(entry.DisplayLabel),
-			"changed":  templates.List(changed...),
-		})
-		if err != nil {
-			return nil, err
+		changed := strings.Join(entry.ChangedFields, ", ")
+		item := historyEntryView{
+			Sequence: strconv.FormatInt(int64(entry.Sequence), 10),
+			Actor:    entry.ActorID,
+			Action:   string(entry.Action),
+			Label:    entry.DisplayLabel,
+			Changed:  changed,
 		}
 		items[index] = item
 	}
-	return map[string]templates.Value{
-		"model_name": templates.String(model.model.GoName),
-		"object_id":  templates.Integer(id),
-		"entries":    templates.List(items...),
-		"list_path":  templates.String(site.modelPath(model)),
-	}, nil
-}
-
-func templateObject(values map[string]templates.Value) (templates.Value, error) {
-	value, err := templates.Object(values)
-	if err != nil {
-		return templates.Value{}, &ConfigError{Path: "site.context.object", Code: "invalid", Cause: err}
+	return &historyView{
+		ModelName: model.model.GoName,
+		ObjectID:  strconv.FormatInt(id, 10),
+		Entries:   items,
+		ListPath:  site.modelPath(model),
 	}
-	return value, nil
 }
 
 func safeDisplayText(value string) string {

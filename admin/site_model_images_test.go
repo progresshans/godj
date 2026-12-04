@@ -16,7 +16,6 @@ import (
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/schema"
 	"github.com/progresshans/godj/storage"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/uploads"
 )
 
@@ -50,11 +49,11 @@ func TestAdminModelImageDimensionsStayPrivateAndReachPersistence(t *testing.T) {
 	initialMode := ""
 	var received uploads.File
 	var published []string
-	nullable := func(value *int64) templates.Value {
+	nullable := func(value *int64) forms.Value {
 		if value == nil {
-			return templates.Null()
+			return forms.Null()
 		}
-		return templates.Integer(*value)
+		return forms.Integer(*value)
 	}
 	config := ModelConfig[registryPhotograph]{AppLabel: s.AppLabel, Slug: "articles", Model: s.Models[0], ListFields: []string{"id", "title", "photo"}, SearchFields: []string{"photo"}, Permissions: validRegistryConfig(t).Permissions,
 		List: func(_ context.Context, _ auth.Principal, request ListRequest) (Page[registryPhotograph], error) {
@@ -64,11 +63,11 @@ func TestAdminModelImageDimensionsStayPrivateAndReachPersistence(t *testing.T) {
 			return current, id == current.id, nil
 		},
 		Snapshot: func(value registryPhotograph) (Object, error) {
-			photo := templates.Null()
+			photo := forms.Null()
 			if value.photo != nil {
-				photo = templates.String(*value.photo)
+				photo = forms.String(*value.photo)
 			}
-			return NewObject(value.id, value.title, map[string]templates.Value{"id": templates.Integer(value.id), "title": templates.String(value.title), "photo": photo, "width": nullable(value.width), "height": nullable(value.height)})
+			return NewObject(value.id, value.title, map[string]forms.Value{"id": forms.Integer(value.id), "title": forms.String(value.title), "photo": photo, "width": nullable(value.width), "height": nullable(value.height)})
 		},
 		Initial: func(value registryPhotograph) (map[string]forms.Value, error) {
 			values := map[string]forms.Value{"title": forms.String(value.title), "photo": forms.Null(), "width": forms.Null(), "height": forms.Null()}

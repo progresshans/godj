@@ -17,7 +17,6 @@ import (
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/schema/ir"
 	"github.com/progresshans/godj/settings"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 )
@@ -97,7 +96,7 @@ func newManagementFormSite(t *testing.T, authorizer auth.Authorizer, customize .
 			return state.row, state.found && id == state.row.id, ctx.Err()
 		},
 		Snapshot: func(row managementFormRow) (Object, error) {
-			return NewObject(row.id, row.username, map[string]templates.Value{"id": templates.Integer(row.id), "username": templates.String(row.username), "active": templates.Bool(row.active), "revision": templates.Integer(row.revision)})
+			return NewObject(row.id, row.username, map[string]forms.Value{"id": forms.Integer(row.id), "username": forms.String(row.username), "active": forms.Boolean(row.active), "revision": forms.Integer(row.revision)})
 		},
 		Initial: func(row managementFormRow) (map[string]forms.Value, error) {
 			return map[string]forms.Value{"username": forms.String(row.username), "active": forms.Boolean(row.active)}, nil

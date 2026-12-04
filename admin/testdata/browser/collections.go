@@ -2,12 +2,10 @@ package main
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -45,9 +43,6 @@ import (
 )
 
 const collectionBrowserPath = "/admin/assets/collection-set/edit/"
-
-//go:embed widgets/*.html
-var collectionWidgetFiles embed.FS
 
 var collectionPermissions = admin.Permissions{View: "browser_inventory.view_asset", Add: "browser_inventory.add_asset", Change: "browser_inventory.change_asset", Delete: "browser_inventory.delete_asset"}
 
@@ -187,14 +182,10 @@ func runCollectionFixture() (runErr error) {
 	if err != nil {
 		return err
 	}
-	widgetFiles, err := fs.Sub(collectionWidgetFiles, "widgets")
-	if err != nil {
-		return err
-	}
 	uploadPolicy := uploads.DefaultConfig()
 	uploadPolicy.MemoryBytes, uploadPolicy.TempDir = 0, fixture.uploadDirectory
 	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "browser_inventory", Registry: registry, Auth: authentication, Uploads: &uploadPolicy,
-		Widgets: admin.WidgetConfig{Templates: widgetFiles, Entries: []admin.WidgetTemplate{{Name: "asset_code", Widget: forms.TextInput, Template: "code.html"}, {Name: "asset_file", Widget: forms.ClearableFileInput, Template: "file.html"}}},
+		Widgets: admin.WidgetConfig{Entries: []admin.WidgetControl{{Name: "asset_code", Widget: forms.TextInput, Render: assetCode}, {Name: "asset_file", Widget: forms.ClearableFileInput, Render: assetFile}}},
 	})
 	if err != nil {
 		return err
@@ -383,13 +374,13 @@ func (fixture *collectionBrowserFixture) register(builder *admin.Builder) error 
 	var declaration admin.ModelCollectionFormSet[inventory.Asset]
 	declaration, err = admin.NewCollectionFormSet(admin.CollectionFormSetConfig[inventory.Asset]{Name: "edit", Label: "Edit inventory", Project: fixture.binding, Source: ir.ModelIdentity{AppLabel: "browser_inventory", ModelName: "asset"}, Manager: inventory.AssetObjects, Permissions: collectionPermissions, RevisionField: "revision", Set: policy,
 		Form: admin.FormConfig{Definition: formmodel.Definition{Fields: []string{"code", "enabled", "attachment", "labels"}, Overrides: []formmodel.Override{
-			formmodel.OverrideField("code", formmodel.WithStringNormalizer(strings.ToUpper), formmodel.WithWidgetTemplate("asset_code"), formmodel.WithValidators(forms.FieldValidatorFunc(func(value forms.Value) validation.Errors {
+			formmodel.OverrideField("code", formmodel.WithStringNormalizer(strings.ToUpper), formmodel.WithWidgetControl("asset_code"), formmodel.WithValidators(forms.FieldValidatorFunc(func(value forms.Value) validation.Errors {
 				code, _ := value.AsString()
 				if strings.HasPrefix(code, "REJECT") {
 					return validation.NewErrors(validation.New("code", "code_review"))
 				}
 				return validation.Errors{}
-			}))), formmodel.OverrideField("attachment", formmodel.WithWidgetTemplate("asset_file")),
+			}))), formmodel.OverrideField("attachment", formmodel.WithWidgetControl("asset_file")),
 		}, PostClean: formmodel.PostClean{Fields: []string{"category"}, Clean: func(values forms.Values) (forms.Values, validation.Errors) {
 			var failures validation.Errors
 			if code, _ := values.String("code"); code == "" {

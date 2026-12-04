@@ -49,15 +49,11 @@ func TestInlineDynamicPrototypeRetainsOnlyServerParentAndDefaults(t *testing.T) 
 		if _, present := entry.empty.Form().Initial().Get("id"); present {
 			t.Fatal("prototype adopted child identity")
 		}
-		if _, err := inlineRowContext(entry, *entry.empty, forms.Null(), 0); err != nil {
-			t.Fatal(err)
+		if view := inlineRowContext(entry, *entry.empty, forms.Null(), 0); view.Prefix != entry.empty.Prefix() || view.Identity != "" {
+			t.Fatal("prototype row did not preserve its empty identity and prefix")
 		}
-		view, err := inlineContext(InlineSubmission{entries: []inlineBound{entry}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		groups, ok := view.Items()
-		if !ok || len(groups) != 1 {
+		view := inlineContext(InlineSubmission{entries: []inlineBound{entry}})
+		if len(view) != 1 {
 			t.Fatal("missing zero-extra group")
 		}
 	}

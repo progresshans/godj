@@ -11,7 +11,6 @@ import (
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -21,9 +20,9 @@ func TestAdminModelCandidatePreservesOmissionAndOriginalNormalization(t *testing
 			t.Run(operation+"/"+input, func(t *testing.T) {
 				config := validRegistryConfig(t)
 				config.Snapshot = func(row registryArticle) (Object, error) {
-					return NewObject(row.id, "Article", map[string]templates.Value{
-						"id": templates.Integer(row.id), "title": templates.String(row.title),
-						"published": templates.Bool(row.published), "summary": templates.Null(),
+					return NewObject(row.id, "Article", map[string]forms.Value{
+						"id": forms.Integer(row.id), "title": forms.String(row.title),
+						"published": forms.Boolean(row.published), "summary": forms.Null(),
 					})
 				}
 				for i := range config.Model.Fields {

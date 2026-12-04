@@ -23,7 +23,6 @@ import (
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/settings"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
@@ -406,19 +405,12 @@ func TestAdminFileWidgetRetainsInitialClearAndNeverPopulatesFileValue(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			fields, err := formFieldContext(spec.Fields(), form, raw, "rows-0-", true)
-			if err != nil {
+			fields := formFieldContext(spec.Fields(), form, raw, "rows-0-", true)
+			var rendered strings.Builder
+			if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)
 			}
-			values, err := templates.NewContext(map[string]templates.Value{"field": fields[0]})
-			if err != nil {
-				t.Fatal(err)
-			}
-			html, err := site.templates.Render(t.Context(), "field.html", values, templates.Capabilities{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			body := string(html)
+			body := rendered.String()
 			if !strings.Contains(body, `<input type="file" name="rows-0-document">`) || strings.Contains(body, "forged-value") || strings.Contains(body, `href=`) || strings.Contains(body, `<report>`) {
 				t.Fatal("unsafe file widget", body)
 			}
@@ -500,7 +492,7 @@ func TestAdminInlineUploadUsesActualChangeRouteAndAdmittedRows(t *testing.T) {
 				},
 				Get: func(context.Context, auth.Principal, int64) (models.Ticket, bool, error) { return parent, true, nil },
 				Snapshot: func(value models.Ticket) (Object, error) {
-					return NewObject(value.ID, value.Subject, map[string]templates.Value{"id": templates.Integer(value.ID), "subject": templates.String(value.Subject)})
+					return NewObject(value.ID, value.Subject, map[string]forms.Value{"id": forms.Integer(value.ID), "subject": forms.String(value.Subject)})
 				},
 				Initial: func(value models.Ticket) (map[string]forms.Value, error) {
 					return map[string]forms.Value{"subject": forms.String(value.Subject)}, nil

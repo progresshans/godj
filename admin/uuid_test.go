@@ -8,7 +8,6 @@ import (
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/uuid"
 )
 
@@ -31,21 +30,21 @@ func TestUUIDAdminTypedSnapshotCanonicalRenderingAndRevalidation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		value, _ := object.Values().Member("reference")
+		value, _ := object.Value("reference")
 		if text, ok := value.AsString(); !ok || text != identifier.String() {
 			t.Fatal("UUID admin snapshot changed canonical value")
 		}
 		if !initialMatchesSnapshot(forms.UUID(identifier), value) {
 			t.Fatal("UUID initial and snapshot disagree")
 		}
-		for _, wrong := range []templates.Value{templates.Integer(0), templates.Null(), templates.String(identifier.Hex()), templates.String(identifier.String() + " ")} {
+		for _, wrong := range []forms.Value{forms.Integer(0), forms.Null(), forms.String(identifier.Hex()), forms.String(identifier.String() + " ")} {
 			if initialMatchesSnapshot(forms.UUID(identifier), wrong) {
 				t.Fatal("UUID snapshot matched a different representation or type")
 			}
 		}
 	}
 	for _, text := range []string{sample.Hex(), strings.ToUpper(sample.String()), "urn:uuid:" + sample.String(), "invalid"} {
-		if validSnapshotValue(templates.String(text), metadata.Fields[1], 1) {
+		if validSnapshotValue(forms.String(text), metadata.Fields[1], 1) {
 			t.Fatal("noncanonical UUID snapshot admitted")
 		}
 	}

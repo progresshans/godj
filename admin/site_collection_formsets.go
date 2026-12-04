@@ -2,10 +2,10 @@ package admin
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
@@ -149,42 +149,38 @@ func (site *Site) renderCollectionFormSet(request *web.Request, model registered
 		}
 		return views
 	}
-	rows := make([]templates.Value, 0, bound.set.TotalForms())
+	rows := make([]inlineRowView, 0, bound.set.TotalForms())
 	for _, row := range bound.set.Forms() {
-		value, err := formSetRowContext(row, definition.primary, bound.identities[row.Index()], definition.revision != "", bound.revisions[row.Index()], bound.access.Add && row.Index() >= bound.set.InitialForms(), viewsFor(row.Index()))
-		if err != nil {
-			return web.Response{}, err
-		}
+		value := formSetRowContext(row, definition.primary, bound.identities[row.Index()], definition.revision != "", bound.revisions[row.Index()], bound.access.Add && row.Index() >= bound.set.InitialForms(), viewsFor(row.Index()))
 		rows = append(rows, value)
 	}
-	empty := templates.List()
+	var empty []inlineRowView
 	if bound.empty != nil {
-		prototype, err := formSetRowContext(*bound.empty, definition.primary, forms.Null(), definition.revision != "", 0, true, viewsFor(-1))
-		if err != nil {
-			return web.Response{}, err
-		}
-		empty = templates.List(prototype)
+		prototype := formSetRowContext(*bound.empty, definition.primary, forms.Null(), definition.revision != "", 0, true, viewsFor(-1))
+		empty = []inlineRowView{prototype}
 	}
-	failures, err := violationValues(validation.Join(bound.set.NonFormErrors(), bound.set.Management().Errors()))
-	if err != nil {
-		return web.Response{}, err
-	}
-	group, err := templateObject(map[string]templates.Value{
-		"prefix": templates.String(definition.config.Prefix), "label": templates.String(definition.label),
-		"total": templates.Integer(int64(bound.set.TotalForms())), "initial": templates.Integer(int64(bound.set.InitialForms())),
-		"rows": templates.List(rows...), "errors": templates.List(failures...),
-		"can_add": templates.Bool(bound.empty != nil), "empty": empty,
-		"minimum": templates.Integer(int64(bound.policy.MinForms)), "maximum": templates.Integer(int64(min(bound.policy.MaxForms, bound.policy.AbsoluteMax))),
-	})
-	if err != nil {
-		return web.Response{}, err
+	failures := violationValues(validation.Join(bound.set.NonFormErrors(), bound.set.Management().Errors()))
+	group := inlineGroupView{
+		Prefix:  definition.config.Prefix,
+		Label:   definition.label,
+		Total:   strconv.FormatInt(int64(bound.set.TotalForms()), 10),
+		Initial: strconv.FormatInt(int64(bound.set.InitialForms()), 10),
+		Rows:    rows,
+		Errors:  failures,
+		CanAdd:  bound.empty != nil,
+		Empty:   empty,
+		Minimum: strconv.FormatInt(int64(bound.policy.MinForms), 10),
+		Maximum: strconv.FormatInt(int64(min(bound.policy.MaxForms, bound.policy.AbsoluteMax)), 10),
 	}
 	multipart := (bound.access.Add || bound.access.Change) && len(definition.files) != 0
-	return site.render(request, "form.html", map[string]templates.Value{
-		"title": templates.String(definition.label), "has_revision": templates.Bool(false),
-		"commands": templates.List(), "readonly_fields": templates.List(), "inlines": templates.List(group),
-		"revision": templates.Integer(0), "action": templates.String(site.collectionFormSetPath(model, definition)),
-		"submit_label": templates.String(definition.label), "list_path": templates.String(site.modelPath(model)),
-		"fields": templates.List(), "non_field_errors": templates.List(), "bound": templates.Bool(bound.set.Bound()), "multipart": templates.Bool(multipart),
-	})
+	view := &formView{
+		Title: definition.label,
+
+		Action:       site.collectionFormSetPath(model, definition),
+		SubmitLabel:  definition.label,
+		ListPath:     site.modelPath(model),
+		Bound:        bound.set.Bound(),
+		formSections: formSections{Inlines: []inlineGroupView{group}, Multipart: multipart},
+	}
+	return renderSitePage(site, request, view, adminFormPage)
 }
