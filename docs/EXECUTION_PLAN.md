@@ -126,7 +126,7 @@ K2는 provider·backend별 기능, T1은 tag/filter/확장 계약을 각각 열�
 |---|---|---|---|
 | M1 | schema/data migration / B0 | 현재 bounded writer를 일반적인 앱 성장으로 확장하고 custom/data operation·historical model 접근·populated schema 변경·역방향/비가역 진단을 연결한다. | 채운 DB에서 필드/관계/제약 변경과 데이터 변환을 실행한다. plan과 실행의 fresh history·revision fence·durable prefix를 유지한다. 중간 실패·취소·재시작·재실행·reverse와 불가역 거부에서 행·catalog·recorder를 대조한다. |
 | A2 | API 일반화와 client 도구 / A1, C1 | typed model/viewset/router·CRUD, 업무 endpoint, optional 출력, filter/page·throttling/versioning·browsable API/docs UI와 배포형/다언어 client를 연결한다. | 실제 HTTP·OpenAPI·생성 client의 입력/출력/오류·auth·body/header·null/omitted/exact numeric 의미가 일치한다. 최소 Go와 브라우저 TypeScript 흐름을 포함하고 확정한 언어·도구 목록 전체를 검증한다. UI에도 같은 권한/CSRF를 적용하고 version·rate 제한의 동시 요청/우회 경로를 검증한다. 다른 언어 요구를 목록 없이 완료 처리하지 않는다. |
-| T1 | Template의 기능·확장 / F1 | 현재 inheritance/include와 닫힌 값 모델 위에 고정 기준의 남은 tag/filter, 명시적 Go 확장점·loader/cache·안전한 오류 위치를 제공한다. | 공개 요구 목록의 정상·실패·조합을 실제 렌더링에서 확인한다. escaping/trusted 경계·순환 include/상속·큰 입력·취소·동시 렌더링을 유지한다. 임의 Python callable/attribute 실행은 추가하지 않는다. |
+| T1 | 타입이 있는 서버 렌더링 / F1 | 내장 Admin·계정과 예제는 templ 컴포넌트를 사용한다. 프로젝트는 제목·위젯 등 필요한 부분을 교체한다. | 실제 앱의 폼·오류·권한·CSRF·이스케이프, 생성물 재현과 개발 서버의 변경·실패·복구를 확인한다. [전환 작업](../work/0141-template-language-and-extensions.md) |
 | L1 | 번역·locale·표시 시간 / T1, C1 | gettext/catalog 생성·갱신, 요청별 locale, 날짜/숫자/시간 형식, validation/template/Admin 번역과 명시적 사용자 시간대·naive/wall-time 입력을 연결한다. | 두 locale와 시간대를 가진 동시 요청에서 설정이 섞이지 않는다. plural/context/fallback·missing catalog·format/parse round trip·DST gap/overlap·브라우저 표시를 검증한다. 저장된 UTC와 API canonical wire를 표시 정책이 암묵적으로 바꾸지 않는다. IANA 지원만으로 지역화 완료를 선언하지 않는다. |
 
 #### M1의 첫 구현과 검증
