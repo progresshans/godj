@@ -857,6 +857,7 @@ github.com/progresshans/godj/storage|TestS3LiveServer/rejected_credentials
 github.com/progresshans/godj/storage|TestS3LiveServer/lost_publication_response
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/create/s3/png
+github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/create/s3/jpeg
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/create/s3/bmp
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/create/s3/dib
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/create/s3/tiff
@@ -865,6 +866,7 @@ github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/create/s3/webp_mixed
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/create/s3/webp_alpha
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/command/s3/png
+github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/command/s3/jpeg
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/command/s3/bmp
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/command/s3/dib
 github.com/progresshans/godj/admin|TestAdminImageUploadVerifiedContentAndStorage/command/s3/tiff
