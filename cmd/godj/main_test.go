@@ -66,7 +66,7 @@ func TestActualGodjMigrationCheckProcess(t *testing.T) {
 	})
 
 	t.Run("invalid descriptor", func(t *testing.T) {
-		fixture.writeDescriptor(t, "format_version = 1\n[project]\npackage = \"./cmd/site\"")
+		fixture.writeDescriptor(t, "format_version = 1\n[project]\npackge = \"./cmd/site\"")
 		defer fixture.writeDescriptor(t, canonicalE2EDescriptor)
 		result := fixture.run(t, fixture.project, nil, "migrations", "check")
 		if result.exit != 2 || result.stdout != "" || result.stderr != protocol.CategorySelection+"/"+protocol.CodeInvalidProjectDescriptor+"\n" {

@@ -17,7 +17,7 @@ class GoModuleDownloadTest(unittest.TestCase):
         with patch("download_go_modules.subprocess.run", side_effect=results) as run, \
                 patch("download_go_modules.time.sleep") as sleep, contextlib.redirect_stderr(diagnostics):
             self.assertEqual(download(), expected)
-        self.assertEqual([c.args for c in run.call_args_list], [(["go", "mod", "download", "all"],)] * len(responses))
+        self.assertEqual([c.args for c in run.call_args_list], [(["go", "mod", "download", "all", "github.com/stretchr/testify@v1.11.1"],)] * len(responses))
         self.assertEqual([c.args[0] for c in sleep.call_args_list], delays)
         self.assertIn(responses[0][1], diagnostics.getvalue())
 

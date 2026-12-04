@@ -9,15 +9,13 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/internal/temporal"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
 
 type ServicePreview struct {
-	app    *Application
-	auth   *sessionauth.Runtime
-	engine *templates.Engine
+	app  *Application
+	auth *sessionauth.Runtime
 }
 
 func (a *Application) ServicePreview(authentication *sessionauth.Runtime) (*ServicePreview, error) {
@@ -27,11 +25,7 @@ func (a *Application) ServicePreview(authentication *sessionauth.Runtime) (*Serv
 	if !authentication.CookiesApplyTo(ServicePreviewPath) || !authentication.AllowsNext(ServicePreviewPath) {
 		return nil, errors.New("helpdesk: service preview requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := a.pages.standard.load()
-	if err != nil {
-		return nil, err
-	}
-	return &ServicePreview{app: a, auth: authentication, engine: engine}, nil
+	return &ServicePreview{app: a, auth: authentication}, nil
 }
 func (page *ServicePreview) Routes() []web.Route {
 	return []web.Route{{Name: "helpdesk:service-preview-page", Method: http.MethodGet, Path: ServicePreviewPath, Handler: page.auth.Require(ViewTicket, page.get)}}
@@ -48,7 +42,7 @@ func (page *ServicePreview) get(request *web.Request, actor auth.Principal) (web
 	if err != nil {
 		return ticketEditorOperationError(err)
 	}
-	rows := make([]templates.Value, 0, len(result.tickets.Rows))
+	rows := make([]servicePreviewRowView, 0, len(result.tickets.Rows))
 	for _, row := range result.tickets.Rows {
 		day, wall, elapsed, due, start, adjusted, finish, slack := "Not set", "Not set", "Not set", "Not set", "Not set", "Not set", "Not set", "Not set"
 		if row.day != nil {
@@ -79,17 +73,25 @@ func (page *ServicePreview) get(request *web.Request, actor auth.Principal) (web
 		startDate, startClock, _ := strings.Cut(start, "T")
 		adjustedDate, adjustedClock, _ := strings.Cut(adjusted, "T")
 		finishDate, finishClock, _ := strings.Cut(finish, "T")
-		value, err := templates.Object(map[string]templates.Value{
-			"id": templates.Integer(row.id), "subject": templates.String(ticketEditorDisplay(row.subject)),
-			"day": templates.String(day), "clock": templates.String(wall), "elapsed": templates.String(elapsed), "due": templates.String(due),
-			"start": templates.String(start), "adjusted": templates.String(adjusted), "finish": templates.String(finish), "slack": templates.String(slack),
-			"due_date": templates.String(dueDate), "due_clock": templates.String(dueClock),
-			"start_date": templates.String(startDate), "start_clock": templates.String(startClock),
-			"adjusted_date": templates.String(adjustedDate), "adjusted_clock": templates.String(adjustedClock),
-			"finish_date": templates.String(finishDate), "finish_clock": templates.String(finishClock),
-		})
-		if err != nil {
-			return web.Response{}, err
+		value := servicePreviewRowView{
+			ID:            strconv.FormatInt(row.id, 10),
+			Subject:       ticketEditorDisplay(row.subject),
+			Day:           day,
+			Clock:         wall,
+			Elapsed:       elapsed,
+			Due:           due,
+			Start:         start,
+			Adjusted:      adjusted,
+			Finish:        finish,
+			Slack:         slack,
+			DueDate:       dueDate,
+			DueClock:      dueClock,
+			StartDate:     startDate,
+			StartClock:    startClock,
+			AdjustedDate:  adjustedDate,
+			AdjustedClock: adjustedClock,
+			FinishDate:    finishDate,
+			FinishClock:   finishClock,
 		}
 		rows = append(rows, value)
 	}
@@ -111,18 +113,51 @@ func (page *ServicePreview) get(request *web.Request, actor auth.Principal) (web
 	if input.page < servicePreviewMaximumPage && int64(input.page*servicePreviewPageSize) < result.tickets.Total {
 		next = link(input.page+1, true)
 	}
-	values, err := templates.NewContext(map[string]templates.Value{
-		"category": templates.String(ticketEditorDisplay(result.category.Name)), "rows": templates.List(rows...),
-		"total": templates.Integer(result.tickets.Total), "page": templates.Integer(int64(input.page)),
-		"shift": templates.String(input.shift.String()), "minimum": templates.String(minimum), "has_minimum": templates.Bool(input.minimum != nil),
-		"clear_minimum": templates.String(link(1, false)), "previous": templates.String(previous), "next": templates.String(next),
-	})
-	if err != nil {
-		return web.Response{}, err
+	values := servicePreviewView{
+		Category:     ticketEditorDisplay(result.category.Name),
+		Rows:         rows,
+		Total:        strconv.FormatInt(result.tickets.Total, 10),
+		Page:         strconv.FormatInt(int64(input.page), 10),
+		Shift:        input.shift.String(),
+		Minimum:      minimum,
+		HasMinimum:   input.minimum != nil,
+		ClearMinimum: link(1, false),
+		Previous:     previous,
+		Next:         next,
 	}
-	body, err := page.engine.Render(request.Context(), "service_preview.html", values, templates.Capabilities{})
-	if err != nil {
-		return web.Response{}, err
-	}
-	return web.NewResponse(http.StatusOK, ticketEditorHeaders("text/html; charset=utf-8"), body)
+	return renderHelpdeskPage(request, standardPageBytes, servicePreviewPageComponent(values))
+}
+
+type servicePreviewRowView struct {
+	ID            string
+	Subject       string
+	Day           string
+	Clock         string
+	Elapsed       string
+	Due           string
+	Start         string
+	Adjusted      string
+	Finish        string
+	Slack         string
+	DueDate       string
+	DueClock      string
+	StartDate     string
+	StartClock    string
+	AdjustedDate  string
+	AdjustedClock string
+	FinishDate    string
+	FinishClock   string
+}
+
+type servicePreviewView struct {
+	Category     string
+	Rows         []servicePreviewRowView
+	Total        string
+	Page         string
+	Shift        string
+	Minimum      string
+	HasMinimum   bool
+	ClearMinimum string
+	Previous     string
+	Next         string
 }

@@ -6,7 +6,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/templates"
 )
 
 const MaximumReadOnlyFields = 64
@@ -26,7 +25,7 @@ type ReadOnlyFieldDescriptor struct {
 	Label string
 }
 
-func prepareReadOnlyFields[M any](configured []ReadOnlyField[M], form, create forms.Spec) ([]ReadOnlyFieldDescriptor, func(context.Context, M) (templates.Value, error), error) {
+func prepareReadOnlyFields[M any](configured []ReadOnlyField[M], form, create forms.Spec) ([]ReadOnlyFieldDescriptor, func(context.Context, M) ([]readOnlyFieldView, error), error) {
 	if len(configured) > MaximumReadOnlyFields {
 		return nil, nil, &ConfigError{Path: "model.read_only_fields", Code: "limit_exceeded"}
 	}
@@ -46,29 +45,30 @@ func prepareReadOnlyFields[M any](configured []ReadOnlyField[M], form, create fo
 		reserved[field.Name] = true
 		descriptors[index] = ReadOnlyFieldDescriptor{Name: field.Name, Label: field.Label}
 	}
-	read := func(ctx context.Context, item M) (templates.Value, error) {
-		values := make([]templates.Value, 0, len(owned))
+	read := func(ctx context.Context, item M) ([]readOnlyFieldView, error) {
+		values := make([]readOnlyFieldView, 0, len(owned))
 		for _, field := range owned {
 			if err := ctx.Err(); err != nil {
-				return templates.Value{}, err
+				return nil, err
 			}
 			value, err := field.Value(item)
 			if err != nil {
-				return templates.Value{}, &ConfigError{Path: "object.read_only_fields", Code: "read_failed", Cause: err}
+				return nil, &ConfigError{Path: "object.read_only_fields", Code: "read_failed", Cause: err}
 			}
 			if len(value) > MaximumDisplayBytes || !utf8.ValidString(value) || containsUnsafeDisplayControl(value) {
-				return templates.Value{}, &ConfigError{Path: "object.read_only_fields", Code: "invalid_value"}
+				return nil, &ConfigError{Path: "object.read_only_fields", Code: "invalid_value"}
 			}
-			entry, err := templates.Object(map[string]templates.Value{"name": templates.String(field.Name), "label": templates.String(field.Label), "value": templates.String(value)})
-			if err != nil {
-				return templates.Value{}, err
+			entry := readOnlyFieldView{
+				Name:  field.Name,
+				Label: field.Label,
+				Value: value,
 			}
 			values = append(values, entry)
 		}
 		if err := ctx.Err(); err != nil {
-			return templates.Value{}, err
+			return nil, err
 		}
-		return templates.List(values...), nil
+		return values, nil
 	}
 	return descriptors, read, nil
 }

@@ -265,15 +265,11 @@ slash/backslash·control·dot segment를 거부한다. OpenAPI는 실제 kind와
 Response는 불변 buffered body 또는 유한 stream descriptor다. Stream은 전체 middleware가 성공한 뒤 별도 context I/O로 열며
 빌린 Request/upload 수명을 연장하지 않는다. Same-handle metadata·별도 byte 한도·once close와 header 이후 transport abort를
 유지한다. Storage alias와 URL 생성은 현재 모델/사용자의 인가를 대신하지 않는다. [파일 응답](../web/streaming.md)을 따른다.
- Template은 closed value를 render하고 기본 escape를
-적용한다. Model method나 arbitrary attribute lookup이 template evaluation 중 I/O를 실행하게 하지 않는다. Safe HTML은
-검토 가능한 construction 경계에서만 만든다.
+공식 서버 화면은 Go 구조체를 받아 컴파일한 templ 컴포넌트다. 라우트에서 조회와 인가를 끝내고, 표시 값·확정된 링크·요청별 CSRF 토큰을 준비한다. Admin의 제목과 필드 컨트롤은 타입이 있는 컴포넌트로 교체한다. HTML 응답은 요청의 context와 바이트 한도 안에서 렌더링에 성공해야 전송한다. [컴포넌트와 배포](DEVELOPER_EXPERIENCE.md#templ-화면-개발과-배포) · [위젯](../admin/widgets.md)
 
-Template은 startup에서 참조·cycle을 검증하고 상속 parent와 불변 block override를 준비한다. 기본 root block은 별도 override로
-복제하지 않고 block 없는 child는 부모 map을 공유한다. Engine의 render 깊이로 실행할 수 없는 상속에는 map을 준비하지 않으며,
-실제 Render는 기존 깊이·취소·오류 위치를 유지한다. JSON List/Object는 생성 시 입력 container와 자식 유효성을 확인해 게시하고,
+JSON List/Object는 생성 시 입력 container와 자식 유효성을 확인해 게시하고,
 Encode와 Spec.Bind는 그 private 불변 상태를 신뢰한다. 문자열 유효성과 출력별 resource limit은 계속 검사한다.
-JSON·HTML escape는 출력 예산을 검사하며 최종 버퍼에 직접 기록한다. 큰 중간 escape 문자열을 만들지 않고,
+JSON escape는 출력 예산을 검사하며 최종 버퍼에 직접 기록한다. 큰 중간 escape 문자열을 만들지 않고,
 오류가 나면 부분 출력을 게시하지 않는다. 성공한 독점 출력 버퍼는 반환 시 소유권을 이전한다.
 Public Response 입력과 mutable getter의 방어적 복사는 유지한다.
 

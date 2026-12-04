@@ -10,9 +10,9 @@ import (
 	"github.com/progresshans/godj/validation"
 )
 
-func TestModelWidgetTemplateKeepsIRAndModelCleanOwnership(t *testing.T) {
+func TestModelWidgetControlKeepsIRAndModelCleanOwnership(t *testing.T) {
 	definition := formmodel.Definition{Fields: []string{"title"}, Overrides: []formmodel.Override{
-		formmodel.OverrideField("title", formmodel.WithWidgetTemplate("title_control"), formmodel.WithMaxLength(8), formmodel.WithStringNormalizer(func(string) string { return "CLEAN" })),
+		formmodel.OverrideField("title", formmodel.WithWidgetControl("title_control"), formmodel.WithMaxLength(8), formmodel.WithStringNormalizer(func(string) string { return "CLEAN" })),
 	}, PostClean: formmodel.PostClean{Fields: []string{"summary"}, Clean: func(values forms.Values) (forms.Values, validation.Errors) {
 		if value, _ := values.String("title"); value != "CLEAN" {
 			t.Fatal("model clean did not receive the normalized native value")
@@ -38,7 +38,7 @@ func TestModelWidgetTemplateKeepsIRAndModelCleanOwnership(t *testing.T) {
 		t.Fatal("presentation changed typed preparation", model, err)
 	}
 	field := spec.Fields()[0]
-	if field.WidgetTemplate() != "title_control" || field.Widget() != forms.TextInput || field.MaxLength() != 8 || !field.Required() || field.Nullable() {
+	if field.WidgetControl() != "title_control" || field.Widget() != forms.TextInput || field.MaxLength() != 8 || !field.Required() || field.Nullable() {
 		t.Fatal("presentation replaced projected field policy")
 	}
 	raw, _ := bound.BoundForm().Form().Submitted().Get("title")
@@ -46,12 +46,12 @@ func TestModelWidgetTemplateKeepsIRAndModelCleanOwnership(t *testing.T) {
 		t.Fatal("normalization rewrote redisplay input")
 	}
 	for _, name := range []string{"id", "computed"} {
-		if _, err := formmodel.NewSpecForFields(models.ArticleDescriptor{}.Metadata(), []string{"title"}, formmodel.OverrideField(name, formmodel.WithWidgetTemplate("custom"))); err == nil {
+		if _, err := formmodel.NewSpecForFields(models.ArticleDescriptor{}.Metadata(), []string{"title"}, formmodel.OverrideField(name, formmodel.WithWidgetControl("custom"))); err == nil {
 			t.Fatal("renderer promoted an unselected or computed field", name)
 		}
 	}
-	choices, err := formmodel.NewSpecForFields(helpdmodels.TicketDescriptor{}.Metadata(), []string{"labels"}, formmodel.OverrideField("labels", formmodel.WithWidgetTemplate("membership")))
-	if err != nil || choices.Fields()[0].WidgetTemplate() != "membership" || choices.Fields()[0].Widget() != forms.SelectMultiple || !choices.Fields()[0].ModelChoice() {
+	choices, err := formmodel.NewSpecForFields(helpdmodels.TicketDescriptor{}.Metadata(), []string{"labels"}, formmodel.OverrideField("labels", formmodel.WithWidgetControl("membership")))
+	if err != nil || choices.Fields()[0].WidgetControl() != "membership" || choices.Fields()[0].Widget() != forms.SelectMultiple || !choices.Fields()[0].ModelChoice() {
 		t.Fatal("collection presentation lost canonical membership type", err)
 	}
 }

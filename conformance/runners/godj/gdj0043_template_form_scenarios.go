@@ -6,27 +6,19 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"testing/fstest"
 
 	"github.com/progresshans/godj/conformance/internal/protocol"
 	"github.com/progresshans/godj/db/sqlite"
 	"github.com/progresshans/godj/examples/article/models"
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
 type templateFormScenario func(context.Context, string) (protocol.Observation, error)
 
 var templateFormScenarioRegistry = map[string]templateFormScenario{
-	"django.template_form.scalar_and_missing":        templateFormScalarAndMissing,
-	"django.template_form.dotted_lookup_precedence":  templateFormDottedLookupPrecedence,
-	"django.template_form.autoescape_and_safe":       templateFormAutoescapeAndSafe,
-	"django.template_form.if_for_and_empty":          templateFormIfForAndEmpty,
-	"django.template_form.closed_filters":            templateFormClosedFilters,
-	"django.template_form.construction_failures":     templateFormConstructionFailures,
-	"django.template_form.callable_exposure":         templateFormCallableExposure,
+
 	"django.template_form.unbound_and_bound_empty":   templateFormUnboundAndBoundEmpty,
 	"django.template_form.valid_article_clean":       templateFormValidArticleClean,
 	"django.template_form.field_error_codes":         templateFormFieldErrorCodes,
@@ -35,7 +27,7 @@ var templateFormScenarioRegistry = map[string]templateFormScenario{
 }
 
 // templateFormScenarioHandler is the exact Phase D registry boundary for
-// WEB-021..027 and FRM-001..005. The shared runner owns whether and when this
+// the five active form contracts FRM-001..005. The shared runner owns whether and when this
 // lane is published; this file only provides fail-closed scenario dispatch.
 func templateFormScenarioHandler(scenario string) (scenarioHandler, bool) {
 	run, ok := templateFormScenarioRegistry[scenario]
@@ -45,275 +37,6 @@ func templateFormScenarioHandler(scenario string) (scenarioHandler, bool) {
 	return func(ctx context.Context, contract protocol.Contract) (protocol.Observation, error) {
 		return run(ctx, contract.ID)
 	}, true
-}
-
-func templateFormScalarAndMissing(ctx context.Context, contractID string) (protocol.Observation, error) {
-	output, err := renderTemplateFormSource(ctx, `{{ title }}|{{ missing }}`, map[string]templates.Value{
-		"title": templates.String("Article"),
-	})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("render scalar and missing variables: %w", err)
-	}
-	parts, err := splitTemplateFormOutput(output, 2)
-	if err != nil {
-		return protocol.Observation{}, err
-	}
-	result := protocol.Object(map[string]protocol.Value{
-		"missing_is_empty": protocol.Boolean(parts[1] == ""),
-		"scalar":           protocol.String(parts[0]),
-	})
-	metrics := protocol.Object(map[string]protocol.Value{
-		"rendered_bytes": protocol.Integer(strconv.Itoa(len(output))),
-	})
-	return templateFormObservation(contractID, protocol.PhaseEvaluation, result, metrics), nil
-}
-
-func templateFormDottedLookupPrecedence(ctx context.Context, contractID string) (protocol.Observation, error) {
-	mapping, err := templates.Object(map[string]templates.Value{
-		"name": templates.String("mapping-value"),
-	})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("construct mapping value: %w", err)
-	}
-	probe, err := templates.Object(map[string]templates.Value{
-		"name": templates.String("dictionary-value"),
-	})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("construct probe value: %w", err)
-	}
-	values := templates.List(templates.String("zero"), templates.String("one"))
-
-	// Observe the public closed algebra independently of the renderer. The
-	// protocol field retains Django's cross-product name, but GoDj does not
-	// synthesize an attribute-bearing probe: a true value means the rendered
-	// probe member is exactly the member published by templates.Value.Member.
-	probeMember, probeMemberFound := probe.Member("name")
-	probeText, probeTextOK := probeMember.AsString()
-	mappingMember, mappingMemberFound := mapping.Member("name")
-	mappingText, mappingTextOK := mappingMember.AsString()
-	listItems, listItemsOK := values.Items()
-	if !probeMemberFound || !probeTextOK || !mappingMemberFound || !mappingTextOK || !listItemsOK || len(listItems) != 2 {
-		return protocol.Observation{}, fmt.Errorf("observe closed dotted lookup inputs: probe=%t/%t mapping=%t/%t list=%t/%d",
-			probeMemberFound, probeTextOK, mappingMemberFound, mappingTextOK, listItemsOK, len(listItems))
-	}
-	listText, listTextOK := listItems[1].AsString()
-	if !listTextOK {
-		return protocol.Observation{}, fmt.Errorf("observe closed list index input: item is not a string")
-	}
-	output, err := renderTemplateFormSource(
-		ctx,
-		`{{ mapping.name }}|{{ probe.name }}|{{ values.1 }}`,
-		map[string]templates.Value{
-			"mapping": mapping,
-			"probe":   probe,
-			"values":  values,
-		},
-	)
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("render dotted lookups: %w", err)
-	}
-	parts, err := splitTemplateFormOutput(output, 3)
-	if err != nil {
-		return protocol.Observation{}, err
-	}
-	closedLookupMeaningObserved := parts[0] == mappingText && parts[1] == probeText && parts[2] == listText
-	if !closedLookupMeaningObserved {
-		return protocol.Observation{}, fmt.Errorf("rendered closed dotted lookups do not match their public Value inputs")
-	}
-	result := protocol.Object(map[string]protocol.Value{
-		// GoDj's closed Value algebra has no competing Go attribute fallback.
-		// Report that locked Django semantic honestly as unobserved; DEV-0003
-		// owns this exact selector while the member and list results remain
-		// directly comparable.
-		"attribute_fallback_shadowed": protocol.Boolean(false),
-		"dictionary":                  protocol.String(parts[0]),
-		"list_index":                  protocol.String(parts[2]),
-		"object_dictionary":           protocol.String(parts[1]),
-	})
-	metrics := protocol.Object(map[string]protocol.Value{
-		"callable_invocations": protocol.Integer("0"),
-		// Rendering a closed Object performs no application-level dictionary
-		// callback comparable to Django's probe.__getitem__ invocation.
-		"object_dictionary_lookups": protocol.Integer("0"),
-	})
-	return templateFormObservation(contractID, protocol.PhaseEvaluation, result, metrics), nil
-}
-
-func templateFormAutoescapeAndSafe(ctx context.Context, contractID string) (protocol.Observation, error) {
-	const (
-		ordinary = "<b>&"
-		trusted  = "<i>trusted</i>"
-	)
-	safeCapabilities := 1
-	output, err := renderTemplateFormSource(ctx, `{{ ordinary }}|{{ trusted }}`, map[string]templates.Value{
-		"ordinary": templates.String(ordinary),
-		"trusted":  templates.TrustedHTML(trusted),
-	})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("render escaped and trusted values: %w", err)
-	}
-	parts, err := splitTemplateFormOutput(output, 2)
-	if err != nil {
-		return protocol.Observation{}, err
-	}
-	result := protocol.Object(map[string]protocol.Value{
-		"ordinary_markup_escaped":        protocol.Boolean(parts[0] == "&lt;b&gt;&amp;"),
-		"ordinary_markup_literal_absent": protocol.Boolean(!strings.Contains(parts[0], ordinary)),
-		"trusted_markup_preserved":       protocol.Boolean(parts[1] == trusted),
-	})
-	metrics := protocol.Object(map[string]protocol.Value{
-		"rendered_bytes":    protocol.Integer(strconv.Itoa(len(output))),
-		"safe_capabilities": protocol.Integer(strconv.Itoa(safeCapabilities)),
-	})
-	return templateFormObservation(contractID, protocol.PhaseEvaluation, result, metrics), nil
-}
-
-func templateFormIfForAndEmpty(ctx context.Context, contractID string) (protocol.Observation, error) {
-	const source = `{% if enabled %}enabled{% else %}disabled{% endif %}|{% for item in items %}{{ forloop.counter }}={{ item }};{% empty %}empty{% endfor %}`
-	populatedItems := []templates.Value{templates.String("alpha"), templates.String("beta")}
-	renders := 0
-	populated, err := renderTemplateFormSource(ctx, source, map[string]templates.Value{
-		"enabled": templates.Bool(true),
-		"items":   templates.List(populatedItems...),
-	})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("render populated branch: %w", err)
-	}
-	renders++
-	empty, err := renderTemplateFormSource(ctx, source, map[string]templates.Value{
-		"enabled": templates.Bool(false),
-		"items":   templates.List(),
-	})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("render empty branch: %w", err)
-	}
-	renders++
-	populatedParts, err := splitTemplateFormOutput(populated, 2)
-	if err != nil {
-		return protocol.Observation{}, err
-	}
-	emptyParts, err := splitTemplateFormOutput(empty, 2)
-	if err != nil {
-		return protocol.Observation{}, err
-	}
-	result := protocol.Object(map[string]protocol.Value{
-		"empty_branch": protocol.String(emptyParts[1]),
-		"false_branch": protocol.String(emptyParts[0]),
-		"ordered_loop": protocol.String(populatedParts[1]),
-		"true_branch":  protocol.String(populatedParts[0]),
-	})
-	metrics := protocol.Object(map[string]protocol.Value{
-		"loop_items": protocol.Integer(strconv.Itoa(len(populatedItems))),
-		"renders":    protocol.Integer(strconv.Itoa(renders)),
-	})
-	return templateFormObservation(contractID, protocol.PhaseEvaluation, result, metrics), nil
-}
-
-func templateFormClosedFilters(ctx context.Context, contractID string) (protocol.Observation, error) {
-	const filtersEvaluated = 3
-	output, err := renderTemplateFormSource(
-		ctx,
-		`{{ missing|default:"fallback" }}|{{ items|length }}|{{ label|lower }}`,
-		map[string]templates.Value{
-			"items": templates.List(templates.Integer(1), templates.Integer(2), templates.Integer(3)),
-			"label": templates.String("GoDJ"),
-		},
-	)
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("render closed filters: %w", err)
-	}
-	parts, err := splitTemplateFormOutput(output, 3)
-	if err != nil {
-		return protocol.Observation{}, err
-	}
-	length, err := strconv.Atoi(parts[1])
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("parse rendered length %q: %w", parts[1], err)
-	}
-	result := protocol.Object(map[string]protocol.Value{
-		"default": protocol.String(parts[0]),
-		"length":  protocol.Integer(strconv.Itoa(length)),
-		"lower":   protocol.String(parts[2]),
-	})
-	metrics := protocol.Object(map[string]protocol.Value{
-		"filters_evaluated": protocol.Integer(strconv.Itoa(filtersEvaluated)),
-	})
-	return templateFormObservation(contractID, protocol.PhaseEvaluation, result, metrics), nil
-}
-
-func templateFormConstructionFailures(_ context.Context, contractID string) (protocol.Observation, error) {
-	tests := []struct {
-		code        string
-		source      string
-		productCode string
-	}{
-		{code: "unknown_tag", source: `{% unknown_tag %}`, productCode: "unknown_tag"},
-		{code: "unknown_filter", source: `{{ value|unknown_filter }}`, productCode: "invalid_expression"},
-		{code: "private_lookup", source: `{{ value._private }}`, productCode: "invalid_expression"},
-		{code: "unclosed_if", source: `{% if value %}open`, productCode: "unclosed_block"},
-	}
-	cases := make([]protocol.Value, 0, len(tests))
-	accepted := 0
-	for _, test := range tests {
-		_, constructionErr := templates.New(templateFormSource(test.source), templates.Config{})
-		caseAccepted := constructionErr == nil
-		pythonType := protocol.Null()
-		if caseAccepted {
-			accepted++
-		} else {
-			var templateErr *templates.Error
-			if !errors.As(constructionErr, &templateErr) {
-				return protocol.Observation{}, fmt.Errorf("%s construction error = %T, want *templates.Error: %w", test.code, constructionErr, constructionErr)
-			}
-			if templateErr.Code != test.productCode {
-				return protocol.Observation{}, fmt.Errorf("%s construction code = %q, want %q", test.code, templateErr.Code, test.productCode)
-			}
-			// The pinned protocol field is Python-named. Normalize GoDj's
-			// structured parse failure to the same cross-product syntax-error
-			// category only after observing the concrete templates.Error.
-			pythonType = protocol.String("django.template.exceptions.TemplateSyntaxError")
-		}
-		cases = append(cases, protocol.Object(map[string]protocol.Value{
-			"accepted":    protocol.Boolean(caseAccepted),
-			"code":        protocol.String(test.code),
-			"python_type": pythonType,
-		}))
-	}
-	result := protocol.Object(map[string]protocol.Value{"cases": protocol.List(cases...)})
-	metrics := protocol.Object(map[string]protocol.Value{
-		"accepted": protocol.Integer(strconv.Itoa(accepted)),
-		"rejected": protocol.Integer(strconv.Itoa(len(tests) - accepted)),
-	})
-	return templateFormObservation(contractID, protocol.PhaseConstruction, result, metrics), nil
-}
-
-func templateFormCallableExposure(ctx context.Context, contractID string) (protocol.Observation, error) {
-	// GoDj never accepts a function or method in template Context. Observe the
-	// public member as an ordinary closed value, so a successful render cannot
-	// be mistaken for an invocation.
-	probe, err := templates.Object(map[string]templates.Value{
-		"exposed": templates.String("closed-value"),
-	})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("construct callable probe replacement: %w", err)
-	}
-	callableInvocations := 0
-	output, err := renderTemplateFormSource(ctx, `{{ probe.exposed }}`, map[string]templates.Value{"probe": probe})
-	if err != nil {
-		return protocol.Observation{}, fmt.Errorf("render callable exposure probe: %w", err)
-	}
-	category := "other"
-	if string(output) == "closed-value" {
-		category = "closed_value"
-	}
-	result := protocol.Object(map[string]protocol.Value{
-		"auto_called":              protocol.Boolean(callableInvocations != 0),
-		"rendered_return_category": protocol.String(category),
-	})
-	metrics := protocol.Object(map[string]protocol.Value{
-		"callable_invocations": protocol.Integer(strconv.Itoa(callableInvocations)),
-	})
-	return templateFormObservation(contractID, protocol.PhaseEvaluation, result, metrics), nil
 }
 
 func templateFormUnboundAndBoundEmpty(_ context.Context, contractID string) (protocol.Observation, error) {
@@ -561,32 +284,6 @@ func templateFormModelFormWriteBoundary(ctx context.Context, contractID string) 
 			Metrics: valuePointer(metrics),
 		}, nil
 	})
-}
-
-func renderTemplateFormSource(ctx context.Context, source string, values map[string]templates.Value) ([]byte, error) {
-	engine, err := templates.New(templateFormSource(source), templates.Config{})
-	if err != nil {
-		return nil, err
-	}
-	templateContext, err := templates.NewContext(values)
-	if err != nil {
-		return nil, err
-	}
-	return engine.Render(ctx, "scenario.html", templateContext, templates.Capabilities{})
-}
-
-func templateFormSource(source string) fstest.MapFS {
-	return fstest.MapFS{
-		"scenario.html": &fstest.MapFile{Data: []byte(source), Mode: 0o444},
-	}
-}
-
-func splitTemplateFormOutput(output []byte, parts int) ([]string, error) {
-	values := strings.Split(string(output), "|")
-	if len(values) != parts {
-		return nil, fmt.Errorf("rendered output %q has %d parts, want %d", output, len(values), parts)
-	}
-	return values, nil
 }
 
 func templateFormObservation(contractID string, phase protocol.Phase, result, metrics protocol.Value) protocol.Observation {

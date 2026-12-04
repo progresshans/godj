@@ -20,11 +20,11 @@ import (
 	"[[.Module]]/project"
 )
 
-func Application(ctx context.Context, backend database.Backend) (*web.Application, error) {
+func Application(ctx context.Context, backend database.Backend) (http.Handler, error) {
 	configured, err := settings.New(settings.Definition{ProjectName: "[[.Module]]", InstalledApps: project.InstalledApps()})
 	if err != nil { return nil, err }
-	routes := []web.Route{{Name: "site:home", Method: http.MethodGet, Path: "/", Handler: func(*web.Request) (web.Response, error) {
-		return web.NewResponse(http.StatusOK, http.Header{"Content-Type": {"text/html; charset=utf-8"}}, []byte(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>GoDj project</title><main><h1>Your GoDj project is running</h1><p><a href="/admin/">Open administration</a></p><p>Create the initial account with godj createsuperuser after applying migrations.</p></main></html>`))
+	routes := []web.Route{{Name: "site:home", Method: http.MethodGet, Path: "/", Handler: func(request *web.Request) (web.Response,error) {
+		return request.RenderHTML(http.StatusOK,welcome().Render)
 	}}}
 	runtime, err := accounts.New(ctx, backend)
 	if err != nil { return nil, err }

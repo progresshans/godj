@@ -83,6 +83,9 @@ func newManagedRunserver(ctx context.Context, input RunServerInvocation, prepare
 	command := Command{Dir: prepared.command.selected.rootPath,
 		Argv: []string{prepared.binary, "serve", "--listen", listener.Addr().String(), runservercontrol.Argument},
 		Env:  gobuild.RuntimeEnvironment(input.Environment)}
+	if prepared.views != nil {
+		command.Env = prepared.views.environment(command.Env)
+	}
 	input.Context = ctx
 	return startManagedRunserverProcess(input, command, control, []*os.File{listenerFile, childFile}), nil
 }
@@ -410,6 +413,10 @@ func runReloadingServer(input RunServerInvocation, arguments runserverArguments)
 			current, observeErr := source.observe(ctx)
 			failed := observeErr != nil
 			if failed != observeFailed || !failed && current != observed {
+				if !failed && building == nil && active != nil && active.prepared.views != nil && active.prepared.views.refresh(ctx, source) {
+					observeFailed, observed, dirty = false, current, false
+					continue
+				}
 				observeFailed, observed, dirty = failed, current, true
 				if cancelBuild != nil {
 					cancelBuild()

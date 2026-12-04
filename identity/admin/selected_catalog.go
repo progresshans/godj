@@ -11,7 +11,6 @@ import (
 	accountmodel "github.com/progresshans/godj/identity/model"
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 )
 
 // CatalogPresentation selects routing and columns within the catalog's explicit
@@ -26,12 +25,8 @@ type CatalogRegistration struct {
 	Groups, Permissions CatalogPresentation
 }
 
-func integerValues(ids []int64) templates.Value {
-	values := make([]templates.Value, len(ids))
-	for i, id := range ids {
-		values[i] = templates.Integer(id)
-	}
-	return templates.List(values...)
+func integerValues(ids []int64) forms.Value {
+	return forms.Integers(ids...)
 }
 
 // RegisterCatalog binds the actual selected Group/Permission types and current
@@ -150,11 +145,7 @@ func catalogAdminConfig[M any](resource accountmodel.CatalogResource[M], present
 			if !selected {
 				return object, nil
 			}
-			members, _ := object.Values().Members()
-			values := make(map[string]templates.Value, len(members)+1)
-			for _, member := range members {
-				values[member.Name()] = member.Value()
-			}
+			values := object.Values()
 			values[description.CollectionField] = integerValues(keys)
 			return admin.NewObject(row.ID(), label, values)
 		},

@@ -105,6 +105,26 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) int 
 		}
 		decision = deviationExpected.Decision
 	}
+	// Validate the complete sealed reference and reviewed deviations above. Publish
+	// product observations only for contracts exercised by the current product.
+	comparisonManifest, err = godjrunner.ActiveProductManifest(comparisonManifest)
+	if err != nil {
+		return reportFailure(stderr, err)
+	}
+	historical := len(manifest.Contracts) - len(comparisonManifest.Contracts)
+	if historical > 0 {
+		ids := make(map[string]bool, len(comparisonManifest.Contracts))
+		for _, contract := range comparisonManifest.Contracts {
+			ids[contract.ID] = true
+		}
+		active := make([]protocol.Observation, 0, len(ids))
+		for _, observation := range comparisonExpected.Contracts {
+			if ids[observation.ID] {
+				active = append(active, observation)
+			}
+		}
+		comparisonExpected.Contracts = active
+	}
 	runnerInputs, err := loadRunnerInputs(
 		comparisonManifest,
 		*manifestPath,
@@ -165,7 +185,9 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) int 
 			)
 			return 0
 		}
-		if decision == "" {
+		if historical > 0 {
+			fmt.Fprintf(stdout, "GoDj observations match the locked reference for %d active contracts; %d historical template contracts are reference-only\n", len(comparisonManifest.Contracts), historical)
+		} else if decision == "" {
 			if manifestHasDecisionReference(manifest) {
 				fmt.Fprintf(stdout, "GoDj observations match the locked reference oracle for %d contracts\n", len(manifest.Contracts))
 			} else {

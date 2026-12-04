@@ -8,7 +8,6 @@ import (
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 )
 
 func TestDecimalAdminTypedSnapshotPrecisionAndRevalidation(t *testing.T) {
@@ -29,7 +28,7 @@ func TestDecimalAdminTypedSnapshotPrecisionAndRevalidation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		value, _ := object.Values().Member("cost")
+		value, _ := object.Value("cost")
 		got, ok := value.AsString()
 		want, _ := number.Fixed(2)
 		if !ok || got != want {
@@ -38,7 +37,7 @@ func TestDecimalAdminTypedSnapshotPrecisionAndRevalidation(t *testing.T) {
 		if !initialMatchesSnapshot(forms.Decimal(number), value) {
 			t.Fatal("Decimal form initial did not match its fixed-scale snapshot")
 		}
-		for _, wrong := range []templates.Value{templates.String("2.00"), templates.Integer(0), templates.Null(), templates.String("NaN")} {
+		for _, wrong := range []forms.Value{forms.String("2.00"), forms.Integer(0), forms.Null(), forms.String("NaN")} {
 			if initialMatchesSnapshot(forms.Decimal(number), wrong) {
 				t.Fatal("Decimal initial accepted a mismatched snapshot")
 			}
@@ -51,7 +50,7 @@ func TestDecimalAdminTypedSnapshotPrecisionAndRevalidation(t *testing.T) {
 	}
 	field := metadata.Fields[1]
 	for _, text := range []string{"1.5", "1.500", "1000.00", "NaN"} {
-		if validSnapshotValue(templates.String(text), field, 1) {
+		if validSnapshotValue(forms.String(text), field, 1) {
 			t.Fatal("noncanonical or overflowing snapshot admitted")
 		}
 	}

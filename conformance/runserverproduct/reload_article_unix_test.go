@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -218,20 +219,42 @@ func TestGlobalReloadPreservesArticleSessionsRelationsAndCurrentPermissions(t *t
 	}
 	const adminName, adminPassword = "reload-admin", "Quartz-91!Orbit-Secret"
 	provisionRunserverOperator(t, global, project, filepath.Join(project, "godj.toml"), environment, adminName, adminPassword)
-	const templateName = "webapp/templates/article_list.html"
+	const templateName = "webapp/articles.templ"
 	template, err := os.ReadFile(filepath.Join(project, templateName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Count(template, []byte("</body>")) != 1 {
-		t.Fatal("Article template has no unique document end")
+	const heading = "<h1>Articles</h1>"
+	if bytes.Count(template, []byte(heading)) != 1 {
+		t.Fatal("fixture needs one Article list heading")
 	}
 	versionTemplate := func(marker string) string {
-		return strings.Replace(string(template), "</body>", "<p>"+marker+"</p>\n</body>", 1)
+		src := strings.Replace(string(template), `import "strconv"`, `import "strconv"
+import "os"`, 1)
+		return strings.Replace(src, heading, `<h1>`+marker+`</h1><p id="reload-pid">{ strconv.Itoa(os.Getpid()) }</p>`, 1)
 	}
 	writeReloadFile(t, project, templateName, versionTemplate("reload-article-one"))
 	p := startReloadProcess(t, global, project, environment, "article site listening on http://", true)
 	p.articleMarker(t, "reload-article-one")
+	runtimePID := func() string {
+		t.Helper()
+		client := http.Client{Timeout: 5 * time.Second}
+		res, err := client.Get("http://" + p.address + articleListPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		data, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		if err != nil {
+			t.Fatal(err)
+		}
+		match := regexp.MustCompile(`<p id="reload-pid">([0-9]+)</p>`).FindSubmatch(data)
+		if len(match) != 2 {
+			t.Fatal("no runtime pid", res.StatusCode)
+		}
+		return string(match[1])
+	}
+	originalPID := runtimePID()
 	sensitive := []string{adminPassword}
 	admin := newReloadArticleClient(t, p, adminName, adminPassword, &sensitive)
 	if got := admin.request(t, "GET", "/api/articles/", "", "", false); got.status != 200 {
@@ -342,9 +365,18 @@ func TestGlobalReloadPreservesArticleSessionsRelationsAndCurrentPermissions(t *t
 		}
 	}
 	runPhase("failed-template-keeps-current-authenticated-app", func(t *testing.T) {
-		before := strings.Count(p.stderr.String(), "project_runserver_reload_rejected/project_runtime_readiness_failed\n")
+		before := strings.Count(p.stderr.String(), "project_runserver_reload_rejected/project_runtime_build_failed\n")
 		writeReloadFile(t, project, templateName, "{{")
-		p.rejected(t, "project_runtime_readiness_failed", before)
+		p.rejected(t, "project_runtime_build_failed", before)
+		if !strings.Contains(p.stderr.String(), templateName) {
+			t.Fatal("template diagnostic did not name its source")
+		}
+		before = strings.Count(p.stderr.String(), "project_runserver_reload_rejected/project_runtime_build_failed\n")
+		writeReloadFile(t, project, templateName, strings.Replace(versionTemplate("rejected-build"), "strconv.Itoa(os.Getpid())", "strconv.Itoa(false)", 1))
+		p.rejected(t, "project_runtime_build_failed", before)
+		if runtimePID() != originalPID {
+			t.Fatal("bad candidate replaced active process")
+		}
 		p.articleMarker(t, "reload-article-one")
 		if got := reader.request(t, "GET", "/api/articles/", "", "", false); got.status != 200 {
 			t.Fatal("failed startup discarded current session", got.status)
@@ -353,6 +385,9 @@ func TestGlobalReloadPreservesArticleSessionsRelationsAndCurrentPermissions(t *t
 	runPhase("embedded-change-keeps-address-session-and-relations", func(t *testing.T) {
 		writeReloadFile(t, project, templateName, versionTemplate("reload-article-two"))
 		p.articleMarker(t, "reload-article-two")
+		if runtimePID() != originalPID {
+			t.Fatal("static edit restarted the serving process")
+		}
 		got := reader.request(t, "GET", "/api/articles/"+strconv.FormatInt(article.ID, 10)+"/", "", "", false)
 		var stored struct{ Title string }
 		if got.status != 200 || json.Unmarshal(got.body, &stored) != nil || stored.Title != inputs.Article.Title {
@@ -382,8 +417,11 @@ func TestGlobalReloadPreservesArticleSessionsRelationsAndCurrentPermissions(t *t
 		if revoked.status != 403 {
 			t.Fatal("session retained revoked group authority", revoked.status)
 		}
-		writeReloadFile(t, project, templateName, versionTemplate("reload-article-three"))
+		writeReloadFile(t, project, templateName, strings.Replace(versionTemplate("reload-article-three"), "strconv.Itoa(os.Getpid())", "strconv.FormatInt(int64(os.Getpid()),10)", 1))
 		p.articleMarker(t, "reload-article-three")
+		if runtimePID() == originalPID {
+			t.Fatal("Go expression change kept the old runtime")
+		}
 		afterReload := reader.request(t, "GET", "/api/articles/", "", "", false)
 		if afterReload.status != 403 {
 			t.Fatal("new runtime restored revoked authority", afterReload.status)

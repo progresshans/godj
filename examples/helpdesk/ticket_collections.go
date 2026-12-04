@@ -3,6 +3,7 @@ package helpdesk
 import (
 	"context"
 	"errors"
+	"github.com/progresshans/godj/forms"
 	"slices"
 
 	"github.com/progresshans/godj/admin"
@@ -13,7 +14,6 @@ import (
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -40,16 +40,8 @@ func ticketSnapshot(value ticketRecord, projector admin.ModelProjector[models.Ti
 	if err != nil {
 		return admin.Object{}, err
 	}
-	members, _ := base.Values().Members()
-	values := make(map[string]templates.Value, len(members)+1)
-	for _, member := range members {
-		values[member.Name()] = member.Value()
-	}
-	labels := make([]templates.Value, len(value.labels))
-	for index, key := range value.labels {
-		labels[index] = templates.Integer(key)
-	}
-	values["labels"] = templates.List(labels...)
+	values := base.Values()
+	values["labels"] = forms.Integers(value.labels...)
 	return admin.NewObject(value.ID, value.Subject, values)
 }
 

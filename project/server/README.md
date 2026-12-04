@@ -69,3 +69,9 @@ Listener close는 net/http와 최종 owner 사이에서 한 번만 실행한다.
 취소 여부를 기록하며 주소·요청·credential·callback 원문은 넣지 않는다. `Logger.With`로 프로젝트/실행 ID를 붙인다.
 로그는 별도 goroutine에 맡겨두지 않고 handler 반환을 기다린다. Sink 오류·panic·Goexit는 원래 결과를 바꾸지 않으며
 nil은 아무 로그도 만들지 않는다. Handler의 추가 정보·concurrency·출력 resource의 수명은 caller가 소유한다.
+
+## 표준 HTTP 핸들러와 화면
+
+`web.Route{Method: "GET", Path: "/items/<int64:id>", Name: "site:item", Handler: web.HTTPHandler(h)}`는 일반 `http.Handler` 또는 `http.HandlerFunc`를 등록한다. 표준 핸들러는 `r.PathValue("id")`로 검증된 경로 값을 읽는다. 먼저 GoDj 미들웨어와 해당 라우트를 감싼 접근 정책이 실행된다. 미들웨어는 위임 응답의 헤더를 설정하거나 응답을 교체할 수 있다. 실제 상태와 본문, flush는 허용된 표준 핸들러가 담당한다. 표준 미들웨어로 앱 전체를 감싸려면 `server.Runtime{Application: middleware(app)}`으로 전달한다.
+
+GoDj 화면은 `request.RenderHTML(http.StatusOK, component.Render)`를 사용한다. 요청 context와 출력 한도를 적용하고 렌더 오류가 발생하면 부분 HTML을 폐기한다. 직접 쓰는 표준 핸들러는 연결의 실제 writer를 받으며, 전송 도중 panic이 발생하면 net/http가 연결을 중단한다. 공식 서버는 해당 호출이 반환한 뒤 앱 자원을 정리한다. [실제 리스너에서 두 경로 확인](http_composition_test.go)

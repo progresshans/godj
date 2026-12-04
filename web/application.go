@@ -95,15 +95,26 @@ func (a *Application) ServeHTTP(writer http.ResponseWriter, rawRequest *http.Req
 		return
 	}
 	request := newRequest(rawRequest, a.settings, a.router.reverse, a.middlewareCount)
+	request.maxResponseBytes = a.maxResponseBytes
 	response, err := a.execute(request)
-	if cleanupErr := request.release(); cleanupErr != nil {
-		// Resource cleanup cannot turn an already-committed handler result
-		// into a retryable HTTP failure. Keep the result and report cleanup.
-		a.logger.ErrorContext(logContext(rawRequest), "web upload cleanup failed", "route", request.routeName, "error", cleanupErr)
-	}
 	if err == nil {
 		err = response.validate(a.maxResponseBytes)
 	}
+	if err == nil && response.direct != nil {
+		defer a.releaseRequest(request, rawRequest)
+		directRequest := rawRequest.Clone(rawRequest.Context())
+		for _, p := range request.parameters {
+			value := p.stringValue
+			if p.kind == routeParameterInt64 {
+				value = strconv.FormatInt(p.integerValue, 10)
+			}
+			directRequest.SetPathValue(p.name, value)
+		}
+		copyResponseHeaders(writer.Header(), response.header)
+		response.direct.ServeHTTP(writer, directRequest)
+		return
+	}
+	a.releaseRequest(request, rawRequest)
 	if err == nil && response.stream != nil {
 		committed, streamErr, closeErr := writeStream(rawRequest.Context(), writer, response, rawRequest, a.maxStreamBytes)
 		if closeErr != nil {
@@ -131,6 +142,12 @@ func (a *Application) ServeHTTP(writer http.ResponseWriter, rawRequest *http.Req
 		response.header.Set("Referrer-Policy", "no-referrer")
 	}
 	writeResponse(writer, response, rawRequest.Method == http.MethodHead)
+}
+
+func (a *Application) releaseRequest(request *Request, raw *http.Request) {
+	if err := request.release(); err != nil {
+		a.logger.ErrorContext(logContext(raw), "web upload cleanup failed", "route", request.routeName, "error", err)
+	}
 }
 
 func (a *Application) execute(request *Request) (response Response, err error) {

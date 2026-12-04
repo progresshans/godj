@@ -24,6 +24,7 @@ var privateEnvironmentKeys = map[string]struct{}{
 }
 
 type privateWorkspace struct {
+	overlay          string
 	root             string
 	environment      []string
 	buildEnvironment []string

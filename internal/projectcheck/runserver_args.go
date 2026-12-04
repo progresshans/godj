@@ -51,3 +51,18 @@ func validRunserverAddress(address string) bool {
 	port, err := strconv.ParseUint(portText, 10, 16)
 	return err == nil && port <= 65_535
 }
+
+func canonicalDecimal(value string) bool {
+	if value == "0" {
+		return true
+	}
+	if value == "" || value[0] < '1' || value[0] > '9' {
+		return false
+	}
+	for i := 1; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	return true
+}

@@ -1,0 +1,59 @@
+package helpdesk
+
+templ deadlinePreviewPageComponent(p deadlinePreviewView) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Deadline preview</title></head>
+		<body>
+			<main>
+				<h1>Deadline preview</h1>
+				<p><a href="/tickets/summary/">Ticket summary</a> · <a href="/tickets/deadline-calendar/">Deadline calendar</a> · <a href="/tickets/edit/">Ticket editor</a></p>
+				<p>Preview a shift to ticket deadlines and the time remaining from a reference time you choose. Stored tickets stay unchanged. Missing deadlines remain unset.</p>
+				<form id="deadline-adjustment" method="get" action="/tickets/deadline-preview/">
+					<label for="deadline-reference">Reference time</label> <input id="deadline-reference" name="as_of" value={ p.AsOf } maxlength="64" required aria-describedby="deadline-reference-help"/>
+					<span id="deadline-reference-help">Include a timezone offset, for example 2026-10-15T09:00:00+09:00. Results use UTC.</span>
+					<label for="deadline-shift">Shift</label> <input id="deadline-shift" name="shift" value={ p.Shift } maxlength="26" required aria-describedby="deadline-shift-help"/>
+					<span id="deadline-shift-help">Use 01:30:00 for 90 minutes, 1 00:00:00 for one day, or -1 23:59:59.999999 for minus one microsecond. Zero is 00:00:00.</span>
+					if p.HasMinimum {
+						<input type="hidden" name="min_remaining" value={ p.Minimum }/>
+					}
+					<button type="submit">Preview deadlines</button> <a href="/tickets/deadline-preview/">Choose another reference time</a>
+				</form>
+				if p.HasPreview {
+					<p>Category: { p.Category }. Reference time: <time>{ p.AsOf }</time>.</p>
+					<form id="deadline-minimum" method="get" action="/tickets/deadline-preview/">
+						<input type="hidden" name="as_of" value={ p.AsOf }/><input type="hidden" name="shift" value={ p.Shift }/>
+						<label for="deadline-min">Minimum remaining time</label> <input id="deadline-min" name="min_remaining" value={ p.Minimum } maxlength="26" required/>
+						<button type="submit">Filter current preview</button>
+						if p.HasMinimum {
+							<a href={ p.ClearMinimum }>Clear minimum</a>
+						}
+					</form>
+					<p>{ p.Total } tickets. Page { p.Page }.</p>
+					<table>
+						<caption>Tickets by remaining time, shortest first; unset deadlines last</caption><thead><tr><th scope="col">Ticket</th><th scope="col">Original deadline</th><th scope="col">Adjusted deadline</th><th scope="col">Remaining time</th></tr></thead>
+						<tbody>
+							if len(p.Rows) > 0 {
+								for _, row := range p.Rows {
+									<tr data-ticket-id={ row.ID }><th scope="row">{ row.Subject }</th><td>{ row.Original }</td><td>{ row.Adjusted }</td><td>{ row.Remaining }</td></tr>
+								}
+							} else {
+								<tr><td colspan="4">No tickets on this page.</td></tr>
+							}
+						</tbody>
+					</table>
+					<nav aria-label="Deadline preview pages">
+						if len(p.Previous) != 0 {
+							<a href={ p.Previous }>Previous page</a>
+						}
+						if len(p.Next) != 0 {
+							<a href={ p.Next }>Next page</a>
+						}
+					</nav>
+				} else {
+					<p>Enter a reference time to load the preview.</p>
+				}
+			</main>
+		</body>
+	</html>
+}

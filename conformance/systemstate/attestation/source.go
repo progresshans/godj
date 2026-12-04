@@ -15,6 +15,10 @@ const (
 var exactSourcePaths = map[string]struct{}{
 	"api/openapi/browse/explorer.css":                                                {},
 	"api/openapi/browse/explorer.js":                                                 {},
+	"examples/article/webapp/articles.templ":                                         {},
+	"admin/pages.templ":                                                              {},
+	"examples/article/internal/siteapp/heading.templ":                                {},
+	"identity/account/account.templ":                                                 {},
 	"api/openapi/browse/page.html":                                                   {},
 	"sessions/database/migrations/godj_sessions_0001_initial.godj.json":              {},
 	"account/audit/migrations/godj_account_audit_0001_initial.godj.json":             {},
@@ -69,16 +73,9 @@ var exactSourcePaths = map[string]struct{}{
 	".github/actions/go-object-update/action.yml":                                    {},
 	".github/workflows/ci.yml":                                                       {},
 	"Makefile":                                                                       {},
-	"admin/site_templates/delete.html":                                               {},
-	"admin/site_templates/form.html":                                                 {},
-	"admin/site_templates/history.html":                                              {},
-	"admin/site_templates/index.html":                                                {},
-	"admin/site_templates/list.html":                                                 {},
-	"admin/site_templates/login.html":                                                {},
-	"admin/site_templates/logout.html":                                               {},
-	"conformance/contracts/system-state-manifest.json":                               {},
-	"examples/article/testdata/postgres/0001_initial.godj.json":                      {},
-	"examples/article/webapp/templates/article_list.html":                            {},
+
+	"conformance/contracts/system-state-manifest.json":          {},
+	"examples/article/testdata/postgres/0001_initial.godj.json": {},
 	"go.mod": {},
 	"go.sum": {},
 	"systemstate/testdata/0001_initial.godj.json":             {},
@@ -169,12 +166,7 @@ var productSourcePrefixes = []string{
 	"web/",
 }
 
-var embeddedAssetPrefixes = []string{
-	"identity/account/templates/",
-	"admin/site_templates/",
-	"examples/article/internal/siteapp/admin_templates/",
-	"examples/article/webapp/templates/",
-}
+var componentSourcePrefixes = []string{"admin/", "identity/account/", "examples/article/", "examples/helpdesk/"}
 
 var conformanceSourcePrefixes = []string{
 	"internal/accountstoretest/",
@@ -211,8 +203,8 @@ func sourcePathOwned(path string) bool {
 	if _, exact := exactSourcePaths[path]; exact {
 		return true
 	}
-	for _, prefix := range embeddedAssetPrefixes {
-		if strings.HasPrefix(path, prefix) && filepath.Ext(path) == ".html" {
+	for _, prefix := range componentSourcePrefixes {
+		if strings.HasPrefix(path, prefix) && strings.HasSuffix(path, ".templ") && !strings.Contains(path, "/testdata/") {
 			return true
 		}
 	}
@@ -251,7 +243,7 @@ func sourceSymlinkMayHideOwnedSource(path string) bool {
 			return true
 		}
 	}
-	for _, prefix := range embeddedAssetPrefixes {
+	for _, prefix := range componentSourcePrefixes {
 		if sourceDirectoryRelated(directory, prefix) {
 			return true
 		}

@@ -17,7 +17,6 @@ import (
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/schema"
 	"github.com/progresshans/godj/storage"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/uploads"
 )
 
@@ -67,7 +66,7 @@ func TestAdminStoredImageChoicesRespectHTTPAdmissionAndCurrentPolicy(t *testing.
 			return current, id == current.id, nil
 		},
 		Snapshot: func(value registryPhotograph) (Object, error) {
-			return NewObject(value.id, value.title, map[string]templates.Value{"id": templates.Integer(value.id), "title": templates.String(value.title), "photo": templates.String(*value.photo), "width": templates.Integer(*value.width), "height": templates.Integer(*value.height)})
+			return NewObject(value.id, value.title, map[string]forms.Value{"id": forms.Integer(value.id), "title": forms.String(value.title), "photo": forms.String(*value.photo), "width": forms.Integer(*value.width), "height": forms.Integer(*value.height)})
 		},
 		Initial: func(value registryPhotograph) (map[string]forms.Value, error) {
 			file, err := forms.ExistingFile(*value.photo)

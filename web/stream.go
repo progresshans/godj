@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"reflect"
 	"strconv"
 	"strings"
 )
@@ -64,18 +63,6 @@ func validateStreamHeaders(header http.Header) error {
 	return nil
 }
 
-func nilStreamValue(value any) bool {
-	if value == nil {
-		return true
-	}
-	v := reflect.ValueOf(value)
-	switch v.Kind() {
-	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
-		return v.IsNil()
-	}
-	return false
-}
-
 func streamFailure(field string, cause error) error {
 	return &Error{Code: CodeStreamFailure, Field: field, Detail: "stream operation failed", Cause: cause}
 }
@@ -90,7 +77,7 @@ func writeStream(ctx context.Context, writer http.ResponseWriter, response Respo
 		if recover() != nil {
 			err = streamFailure("panic", nil)
 		}
-		if !nilStreamValue(stream.Reader) {
+		if !nilHTTPValue(stream.Reader) {
 			closeErr = closeStream(stream.Reader)
 		}
 	}()
@@ -101,7 +88,7 @@ func writeStream(ctx context.Context, writer http.ResponseWriter, response Respo
 	if err != nil {
 		return false, streamFailure("open", err), nil
 	}
-	if nilStreamValue(stream.Reader) || stream.Size < -1 {
+	if nilHTTPValue(stream.Reader) || stream.Size < -1 {
 		return false, streamFailure("source", nil), nil
 	}
 	bodyless := false

@@ -41,7 +41,7 @@ func (FileOptions) Format(s fmt.State, _ rune) { fmt.Fprint(s, "web.FileOptions{
 // responses do not enable caching or act as preconditions for a handler's writes.
 // A missing file returns 404 after admission; other backend failures remain 500.
 func FileResponse(backend storage.Backend, name string, options FileOptions) (Response, error) {
-	if nilStreamValue(backend) {
+	if nilHTTPValue(backend) {
 		return Response{}, &Error{Code: CodeInvalidResponse, Field: "file", Detail: "storage backend is nil"}
 	}
 	if _, err := storage.NewInfo(name, 0); err != nil {
@@ -76,7 +76,7 @@ func FileResponse(backend storage.Backend, name string, options FileOptions) (Re
 	response, err := NewStreamResponse(http.StatusOK, header, func(ctx context.Context) (stream Stream, err error) {
 		stream.Reader, err = backend.Open(ctx, name)
 		if err != nil {
-			if nilStreamValue(stream.Reader) && errors.Is(err, fs.ErrNotExist) && ctx.Err() == nil {
+			if nilHTTPValue(stream.Reader) && errors.Is(err, fs.ErrNotExist) && ctx.Err() == nil {
 				return stream, errStoredFileMissing
 			}
 			return stream, err // Application owns any returned reader, even on error.

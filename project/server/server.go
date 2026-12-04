@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"reflect"
 	"sync"
 	"time"
@@ -24,7 +25,7 @@ import (
 // Start owns all resources until it returns and must clean them on abnormal
 // exit. An application without resources may omit Stop.
 type Runtime struct {
-	Application *web.Application
+	Application http.Handler
 	Stop        func(context.Context) error
 }
 

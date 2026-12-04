@@ -20,18 +20,19 @@ var inactiveRequestContext = func() context.Context {
 // Request is borrowed for exactly one synchronous handler and middleware
 // invocation. Context is authoritative for all request-scoped I/O.
 type Request struct {
-	httpRequest  *http.Request
-	settings     settings.Settings
-	reverse      func(string, []ReverseArgument) (string, error)
-	parameters   []routeParameterValue
-	routeName    string
-	active       atomic.Bool
-	nextCalls    []atomic.Uint32
-	uploadMu     sync.Mutex
-	uploadParsed bool
-	uploadConfig uploads.Config
-	uploadForm   *uploads.Form
-	uploadErr    error
+	maxResponseBytes int64
+	httpRequest      *http.Request
+	settings         settings.Settings
+	reverse          func(string, []ReverseArgument) (string, error)
+	parameters       []routeParameterValue
+	routeName        string
+	active           atomic.Bool
+	nextCalls        []atomic.Uint32
+	uploadMu         sync.Mutex
+	uploadParsed     bool
+	uploadConfig     uploads.Config
+	uploadForm       *uploads.Form
+	uploadErr        error
 }
 
 func newRequest(

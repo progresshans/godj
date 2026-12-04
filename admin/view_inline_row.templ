@@ -1,0 +1,30 @@
+package admin
+
+templ adminInlineRow(row inlineRowView, widgets widgetRegistry) {
+	<fieldset data-inline-row={ row.Index } data-inline-row-prefix={ row.Prefix }>
+		<legend>Item <span data-inline-number>{ row.Number }</span></legend>
+		if len(row.IdentityName) > 0 {
+			<input type="hidden" data-choice-row-id name={ row.IdentityName } value={ row.Identity }/>
+		}
+		if row.HasRevision {
+			<input type="hidden" name={ row.Prefix + "-expected_revision" } value={ row.Revision }/>
+		}
+		<fieldset data-inline-fields disabled?={ row.ReadOnly }>
+			for _, field := range row.Fields {
+				@adminField(field, widgets)
+			}
+		</fieldset>
+		if row.CanOrder {
+			<label>Order <input name={ row.Prefix + "-ORDER" } value={ row.Order } inputmode="numeric"/></label>
+		}
+		if row.CanDelete {
+			<label>Delete <input type="checkbox" name={ row.Prefix + "-DELETE" } value="on" checked?={ row.Deleted }/></label>
+		}
+		for _, error := range row.Errors {
+			<p data-inline-error={ row.Prefix } data-error-code={ error.Code }>{ error.Message }</p>
+		}
+		if row.CanRemove {
+			<button type="button" data-inline-remove hidden aria-label={ "Remove item " + row.Number }>Remove item</button>
+		}
+	</fieldset>
+}

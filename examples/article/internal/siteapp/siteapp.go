@@ -6,10 +6,8 @@ package siteapp
 
 import (
 	"context"
-	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 
 	"github.com/progresshans/godj/admin"
@@ -38,9 +36,6 @@ import (
 	"github.com/progresshans/godj/web"
 	websessionauth "github.com/progresshans/godj/web/sessionauth"
 )
-
-//go:embed admin_templates/*.html
-var articleSiteTemplates embed.FS
 
 const (
 	adminBasePath = "/admin"
@@ -300,12 +295,9 @@ func New(ctx context.Context, config Config) (*web.Application, error) {
 	if err != nil {
 		return nil, fmt.Errorf("article site application: session authentication: %w", err)
 	}
-	siteTemplates, err := fs.Sub(articleSiteTemplates, "admin_templates")
-	if err != nil {
-		return nil, fmt.Errorf("article Admin templates: %w", err)
-	}
 	adminSite, err := admin.NewSite(admin.SiteConfig{
-		TemplateOverrides:   siteTemplates,
+		Title:               "Article administration",
+		Heading:             articleHeading,
 		Apps:                projectSettings.Apps(),
 		Namespace:           apiapp.Namespace,
 		BasePath:            adminBasePath,

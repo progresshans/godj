@@ -832,6 +832,9 @@ ADR과 deviation으로 이 결정을 Superseded합니다. 단순히 comparator�
 
 ## DEV-0003 — Template은 closed value algebra만 해석하고 arbitrary attribute/callable을 실행하지 않음
 
+이 항목은 이전 엔진의 관측 기록이다. 현재 화면은 typed templ 컴포넌트를 사용한다. WEB-021부터 WEB-027은 고정 Django 관측으로 보존하고, 같은 원본에 기록된 FRM-001부터 FRM-005는 실행한 Go 폼 결과와 계속 비교한다.
+
+
 - Status: Verified
 - Date: 2026-08-24
 - Contracts: WEB-022, WEB-027
