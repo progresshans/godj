@@ -661,3 +661,17 @@ export GODJ_ARTICLE_POSTGRES_SCHEMA="godj_article_demo"
 
 DB/schema의 생성 권한과 isolation은 caller가 준비한다. Tests의 pinned PostgreSQL 환경과 임의 production 배포는 같은 검증이 아니다.
 현재 backend 제한은 [BACKEND_MATRIX](BACKEND_MATRIX.md)에 있다.
+
+## 일반 모델의 Admin 등록
+
+앱은 프로젝트의 전체 관계 바인딩, DB와 Admin builder를 시작할 때 한 번 연결한다. 아래는 독립 소비자 앱이 사용하는 등록 코드다.
+
+```go
+binding, err := project.Bind()
+if err != nil { return err }
+models, err := admin.NewGeneratedModels(builder, binding, backend)
+if err != nil { return err }
+return admin.RegisterGenerated(models, "inventory", inventory.NoteDescriptor{}, "title")
+```
+
+등록한 필드 이름은 목록·폼에서 공개할 허용 목록이다. 레이블·타입·기본값·폼 검증은 모델 정보를 사용한다. PK는 표시 전용이며, 예제의 private_memo는 화면과 입력에서 제외된다. 사이트 인증에 모델별 inventory.view_note, add_note, change_note, delete_note 권한을 연결한다. 각 쓰기는 하나의 DB 트랜잭션에서 실행한다. 객체별 접근 범위, 관계 삭제, 파일 게시와 도메인 감사가 있는 모델은 기존 명시적 RegisterModel 어댑터를 사용한다. [소비자의 등록과 실제 CRUD](../codegen/consumertest/testdata/modelresource/admin_test.go)
