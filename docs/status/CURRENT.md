@@ -1,5 +1,5 @@
 # 현재 상태
 
-최신 main `a39b71d9`에서 [공식 화면과 표준 라이브러리 전환](../../work/0141-template-language-and-extensions.md)을 시작했다. 첫 검토 단위는 프로젝트 descriptor의 표준 TOML 파싱이다. 생성 프로젝트의 실제 명령과 거부 결과는 [TEST_EVIDENCE](TEST_EVIDENCE.md#프로젝트-설정의-toml-검증)에 기록한다.
+`feature/templ-framework-integration`에 공식 화면, 모델 등록형 Admin, 표준 HTTP, 프로젝트 설정과 이미지 검증의 변경을 모았다. 시작한 main은 `a39b71d9`다. 검토 단위와 기능별 담당 코드는 [활성 작업](../../work/0141-template-language-and-extensions.md), 실제 예제 및 검증 결과는 [검증 이력](TEST_EVIDENCE.md#typed-화면과-표준-go-통합)에서 확인할 수 있다.
 
-다음 작업은 공식 서버에서 표준 HTTP 핸들러와 GoDj 화면을 함께 실행하는 것이다. Django식 템플릿 언어의 추가 구현은 종료했다.
+재개할 때는 통합 PR의 최신 head에 연결된 full과 미해결 리뷰를 확인한다. 검토 및 병합 이후의 개발 기준은 main이 결정하며 정식 릴리스는 별도 승인 대상이다.

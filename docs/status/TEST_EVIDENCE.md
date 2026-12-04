@@ -1,5 +1,19 @@
 # 테스트 증거
 
+## Typed 화면과 표준 Go 통합
+
+macOS arm64, Go 1.26.5에서 실행한 예제다. 원격 환경별 결과와 실행 attempt는 해당 PR의 Checks가 소유한다.
+
+| 실제 실행 | 관찰한 결과 |
+|---|---|
+| 새 프로젝트의 godj.toml을 한글·줄 끝 주석, 재정렬된 키와 마지막 개행 없이 작성한 뒤 `godj generate --check` | 13개 생성물 일치, SHA-256 `6de4d25185e6921b4c65735970a5013bc0f378162297df94c668d9e8a3d0e96d`. 버전·오타·패키지 역할 충돌은 진단하고 종료했다. [#44](https://github.com/progresshans/godj/pull/44) |
+| 공식 HTTP 서버에 일반 화면과 표준 핸들러를 같이 장착 | 표준 미들웨어, 인가 거부 403, 경로값 7을 첫 flush에서 확인, 취소 후 자원 정리. 렌더 오류·초과는 각각 500이며 부분 본문은 게시되지 않았다. [테스트](../../project/server/http_composition_test.go) |
+| 외부 Article에서 저장한 후 같은 주소에 요청, 별도 디렉터리에서 생성 앱 바이너리 실행 | 문구 수정 후 PID 유지, Go 표현식 변경 후 PID 교체, 구문·빌드 오류 동안 세션과 기존 응답 유지. runtime-only 디렉터리에서 바이너리와 마이그레이션한 SQLite로 HTTP 200, 348바이트 응답 뒤 SIGTERM 종료값 0. [#51](https://github.com/progresshans/godj/pull/51) |
+| 별도 Go 모듈에서 inventory.Note 등록과 DB CRUD, Article 게시 액션, 입력 컴포넌트가 있는 생성 앱의 폼셋 | 공개 필드 allowlist, private 기본값, 변경·삭제와 재조회, 선택한 행만 게시, 쓰기 거부, 오류·escaping·multipart 확인. [Note](../../codegen/consumertest/testdata/modelresource/admin_test.go) · [위젯과 DB](../../codegen/consumertest/testdata/admincollection/runtime_test.go) |
+| Chromium 155.0.8059.12, 저장소 고정 Playwright CLI 0.1.22 | Admin `2220e609`의 inline·uploads·choices·collections 네 흐름 모두 통과. Helpdesk `77334c10`의 브라우저 실행도 통과. SQLite 페이지와 요청별 값·한도·취소는 Helpdesk Go 테스트로 확인했다. [Admin](https://github.com/progresshans/godj/pull/53) · [Helpdesk](https://github.com/progresshans/godj/pull/52) |
+| `CGO_ENABLED=0 go test -count=1 ./uploads`와 실제 Form·Admin 저장 | JPEG·정적 PNG 원본과 치수 확인, GIF·APNG·WebP·BMP/DIB·TIFF/BigTIFF 거부, 오류·한도 시 무기록. 일반 FileField의 입력 계약은 별도의 테스트로 검사한다. [#47](https://github.com/progresshans/godj/pull/47) |
+| 고정한 CPython 3.14.10·uv 0.13.6의 `scripts/ci/python_semantics.py`, Go의 `godjcheck` | Python에서 311개 실제 관측, 1,083,882바이트, SHA-256 `b0189a057b16e3f0e2a6dcdf050382412ed383a63724dac1acb472d9b5731a21`. 혼합 폼 기준에서 Go 제품 원본은 실제 실행 5개, 과거 DTL은 7개다. [#54](https://github.com/progresshans/godj/pull/54) |
+
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 

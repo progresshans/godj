@@ -1,15 +1,15 @@
-# GoDj 화면과 표준 라이브러리 전환
+# GoDj의 서버 화면과 표준 Go 통합
 
-시작점은 main [a39b71d9](https://github.com/progresshans/godj/commit/a39b71d94240ba49a884ecaff978d9a189d17422)다. 지시서와 같은 소스였고 열린 PR은 없었다. 프로젝트의 공식 HTML은 Go 타입을 사용하는 templ 컴포넌트로 작성한다. Django식 언어의 태그·필터·부모 블록 추가 개발을 종료한다. 기존 화면의 인가·CSRF·DB 쓰기·파일 수명은 이관할 때마다 실제 요청에서 대조한다. [이전 작업과 관찰 기록](https://github.com/progresshans/godj/blob/a39b71d94240ba49a884ecaff978d9a189d17422/work/0141-template-language-and-extensions.md)
+시작한 main은 `a39b71d94240ba49a884ecaff978d9a189d17422`이고 당시 열린 PR은 0개였다. 미배포 단계의 화면 계약을 typed templ로 교체했다. 프로젝트 파일을 만드는 Go text/template와 이전 Django 관측 원본은 각각의 용도로 사용한다. [이전 언어 계획](https://github.com/progresshans/godj/blob/a39b71d94240ba49a884ecaff978d9a189d17422/work/0141-template-language-and-extensions.md)
 
-| 현재 기능 | 새 구현 담당 | 검토자가 실행할 사용자 경로 | 상태 |
-|---|---|---|---|
-| 프로젝트 설정의 줄 단위 해석 | projectcheck와 go-toml/v2 | 생성 프로젝트에서 주석·키 순서를 바꾼 뒤 generate --check | 이 변경 |
-| GoDj Handler와 서버 | web 라우트와 project/server | 보호 경로, 표준 미들웨어·flush·취소, SSR 실패, 정리 순서 | 예정 |
-| 파일 이름으로 고르는 Admin·계정·예제 화면 | 고정 templ과 타입을 갖는 화면 컴포넌트 | 기본 화면과 제목 교체, 브라우저에서 오류·이스케이프·URL 확인, 생성물 재생성 | 예정 |
-| 모델별 CRUD 연결 | Schema IR의 생성 정보와 typed persistence, Admin 등록 | 독립 앱의 DB CRUD와 Article의 권한 있는 액션·CSRF 거부 | 예정 |
-| runserver 소스 교체 | GoDj 프로세스 관리와 templ 개발 생성물 | 외부 앱의 정적 문구 변경, Go 변경, 오류 복구와 종료 | 예정 |
-| ImageField 내 포맷 해석 | 표준·전문 디코더와 uploads 정책 | Form·Admin 업로드, DB·저장소 원본 및 실패 확인 | 예정 |
-| URL 매칭과 파일 응답 | web과 net/http의 실측 비교 | prefix 변경, 405·reverse, 같은 파일 핸들의 조건·범위 응답 | 예정 |
+| 검토 단위 | 구현 및 검증하는 경로 |
+|---|---|
+| [#44](https://github.com/progresshans/godj/pull/44) | go-toml/v2가 문법을 읽고 projectcheck가 버전·키·상대 패키지 경로·역할을 검사한다. 생성 프로젝트에서 주석·키 순서·개행을 바꾸고 실제 CLI를 실행한다. |
+| [#45](https://github.com/progresshans/godj/pull/45), [#48](https://github.com/progresshans/godj/pull/48) | 표준 핸들러에 변환한 경로 값, 요청 context와 실제 writer를 전달한다. 공식 서버에서 미들웨어·권한·첫 flush·취소·종료·SSR 실패를 관찰한다. ServeMux와 ServeContent의 HEAD·Allow·redirect·range 차이는 [비교 테스트](../web/standard_http_test.go)로 재현한다. |
+| [#46](https://github.com/progresshans/godj/pull/46), [#50](https://github.com/progresshans/godj/pull/50), [#53](https://github.com/progresshans/godj/pull/53) | 계정 인증·복구, Admin 홈·모델 CRUD·이력·파일·인라인과 관계 선택은 compiled templ을 사용한다. 제목과 입력 컨트롤을 Go 함수로 교체한다. Chromium, 독립 생성 모듈, SQLite에서 인가·CSRF·오류·URL·DB 결과를 검사한다. |
+| [#49](https://github.com/progresshans/godj/pull/49) | 일반 스칼라 모델은 프로젝트의 DB와 권한 체계에 연결한 후 descriptor와 공개 필드 목록을 한 번 등록한다. 관계·파일·객체 범위·도메인 감사가 필요한 모델은 명시적인 모델 등록을 사용한다. [독립 Note 앱](../codegen/consumertest/testdata/modelresource/admin_test.go) · [Article 액션](../examples/article/adminapp/registration.go) |
+| [#51](https://github.com/progresshans/godj/pull/51), [#52](https://github.com/progresshans/godj/pull/52) | Article, Helpdesk 예제와 새 프로젝트의 환영 화면은 자체 컴포넌트를 소유한다. runserver는 선택된 패키지의 .templ을 감시한다. 단일 파일에서 정적 문구만 바뀌면 기존 PID가 새 문구를 제공하고, Go 구조 변경은 정상 후보를 빌드한 후 게시한다. 실패 시 현재 화면과 세션을 보존한다. |
+| [#47](https://github.com/progresshans/godj/pull/47) | ImageField는 JPEG·정적 PNG를 검증하고 원본을 보관한다. 판별기·전체 디코딩·한도·Form→Admin→스토리지 실행과 제외 형식의 쓰기 거부는 [지원표](../uploads/README.md)에 기록했다. |
+| [#54](https://github.com/progresshans/godj/pull/54) | DTL 파서·값 타입·동적 파일 교체를 제거했다. Django 레퍼런스 311개의 원본을 보존하고 기존 혼합 suite의 실제 Go 폼 5개를 비교한다. 구문·동적 callable 등 7개는 과거 관측이다. 네이티브 파일 교체의 현재 책임은 runserver의 원자적 문구 게시와 열린 핸들 보존 검사다. |
 
-일반 FileField와 이미지 정책, 프로젝트 생성에 쓰는 Go text/template와 HTTP 화면 렌더링은 각각 독립된 경로다. ORM의 Decimal·Query AST 의미는 각 모델 계약을 따른다. 이전 Django 관측 원본은 해당 시점의 비교 근거로 보관한다.
+검토 시에는 통합 브랜치의 full 결과를 확인한다. Linux의 두 아키텍처와 normal·race·CGO=0, Apple Silicon 네이티브, Intel 설치·CGO=0 호환, Darwin 교차 컴파일과 PostgreSQL·S3 증거는 각 실행의 담당 job이 게시한다. 실제 실행한 로컬 예제와 소스 식별자는 [검증 이력](../docs/status/TEST_EVIDENCE.md#typed-화면과-표준-go-통합)에 기록했다.
