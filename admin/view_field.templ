@@ -87,7 +87,7 @@ templ DefaultControl(field FieldView) {
 			type="file"
 			name={ field.Name }
 			if field.Image {
-				accept="image/*"
+				accept="image/jpeg,image/png"
 			}
 			required?={ field.Required }
 		/>

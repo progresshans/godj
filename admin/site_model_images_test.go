@@ -166,7 +166,7 @@ func TestAdminModelImageDimensionsStayPrivateAndReachPersistence(t *testing.T) {
 				target = "/admin/articles/add/"
 			}
 			page := client.do(http.MethodGet, target, nil)
-			if page.Code != 200 || !strings.Contains(page.Body.String(), `type="file" name="photo" accept="image/*"`) || strings.Contains(page.Body.String(), `name="width"`) || strings.Contains(page.Body.String(), `name="height"`) {
+			if page.Code != 200 || !strings.Contains(page.Body.String(), `type="file" name="photo" accept="image/jpeg,image/png"`) || strings.Contains(page.Body.String(), `name="width"`) || strings.Contains(page.Body.String(), `name="height"`) {
 				t.Fatal("image widget/dimension privacy", page.Code, page.Body.String())
 			}
 			raw := url.Values{"csrfmiddlewaretoken": {siteCSRFToken(t, page.Body.String())}, "title": {"Photo"}}
