@@ -16,7 +16,7 @@ GoDj가 향하는 기능 범위다. 아래 목록은 구현 완료·지원·API 
 | Migration | writer/autodetector, graph/history/state, forward/backward, schema operations·custom/data operation, restart/repair/adoption, fake/squash/optimizer, multi-DB |
 | Database | SQLite/PostgreSQL/MySQL/MariaDB/Oracle, capabilities, compiler/editor, introspection, connection/transaction lifetime, schema constraints/indexes |
 | Validation/Form | 공통 validation, Form/ModelForm, cleaned data와 errors, widgets, relation choice, formset, files, cross-field validation |
-| Template | escaping/trusted value, inheritance/include, filters/tags, localization, safe rendering과 resource limits |
+| Template | typed templ 컴포넌트, 문맥별 escaping, 제목·입력 컨트롤 교체, locale별 표시와 출력 한도 |
 | Admin | metadata registry, list/search/filter/order/page, relation UI, CRUD/actions/history, permission, safe extension points |
 | Identity/security | user/group/permission, credential lifecycle, server-side session, CSRF, login/logout/reset/revocation, security headers, audit |
 | API | serializer/model serializer, typed 요청/응답·endpoint 선언, JSON/viewset/router, filtering/pagination, Session/Bearer/OAuth/OIDC, 실행과 연결된 OpenAPI·client tooling, browsable API, throttling/versioning |

@@ -17,7 +17,7 @@ func TestGDJ0043ProductContractsAreRegisteredAndReviewed(t *testing.T) {
 		deviationIDs []string
 		decision     string
 	}{
-		{manifestName: "template-form-manifest.json", deviationIDs: []string{"WEB-022", "WEB-027"}, decision: "DEV-0003"},
+		{manifestName: "template-form-manifest.json"},
 		{manifestName: "auth-session-manifest.json", deviationIDs: []string{"AUT-004", "AUT-005"}, decision: "DEV-0004"},
 		{manifestName: "article-admin-manifest.json", deviationIDs: []string{"ADM-002"}, decision: "DEV-0005"},
 	}
@@ -27,6 +27,10 @@ func TestGDJ0043ProductContractsAreRegisteredAndReviewed(t *testing.T) {
 			t.Parallel()
 
 			manifest, err := protocol.LoadManifest(filepath.Join(root, "conformance", "contracts", set.manifestName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			manifest, err = ActiveProductManifest(manifest)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +81,7 @@ func TestGDJ0043UnknownProductScenarioRemainsFailClosed(t *testing.T) {
 	t.Parallel()
 
 	root := filepath.Join("..", "..", "..")
-	manifest, err := protocol.LoadManifest(filepath.Join(root, "conformance", "contracts", "template-form-manifest.json"))
+	manifest, err := protocol.LoadManifest(filepath.Join(root, "conformance", "contracts", "auth-session-manifest.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,4 +100,40 @@ func decisionProvenanceCount(contract protocol.Contract, decision string) int {
 		}
 	}
 	return count
+}
+
+func TestHistoricalTemplateScopeRetainsFormContracts(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "conformance", "contracts", "template-form-manifest.json")
+	history, err := protocol.LoadManifest(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := ActiveProductManifest(history)
+	if err != nil || len(active.Contracts) != 5 || len(history.Contracts) != 12 {
+		t.Fatalf("product/reference counts %d/%d: %v", len(active.Contracts), len(history.Contracts), err)
+	}
+	for _, contract := range active.Contracts {
+		if !strings.HasPrefix(contract.ID, "FRM-") {
+			t.Fatalf("unexpected live contract %s", contract.ID)
+		}
+		if _, registered := templateFormScenarioHandler(contract.Scenario); !registered {
+			t.Fatalf("unobserved live contract %s", contract.ID)
+		}
+	}
+	for _, scenario := range historicalTemplateScenarios {
+		if _, registered := templateFormScenarioHandler(scenario); registered {
+			t.Fatalf("historical scenario still runs as product: %s", scenario)
+		}
+	}
+	incomplete := history
+	incomplete.Contracts = history.Contracts[1:]
+	if _, err := ActiveProductManifest(incomplete); err == nil {
+		t.Fatal("partial historical set accepted")
+	}
+	reassigned := history
+	reassigned.Contracts = append([]protocol.Contract(nil), history.Contracts...)
+	reassigned.Contracts[0].Scenario = active.Contracts[0].Scenario
+	if _, err := ActiveProductManifest(reassigned); err == nil {
+		t.Fatal("reassigned active scenario removed")
+	}
 }
