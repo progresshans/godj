@@ -113,7 +113,7 @@ func TestStartProjectBuildFailurePreservesExistingFilesAndCleansCandidate(t *tes
 		t.Fatal("failed candidate returned a created result", report)
 	}
 	command := backend.commands[0]
-	if !reflect.DeepEqual(command.Argv, []string{"go", "list", "-mod=mod", "-deps", "./cmd/projectrunner"}) || !strings.HasPrefix(filepath.Base(command.Dir), ".godj-startproject-") || !bytes.Equal(raw, make([]byte, len(raw))) {
+	if !reflect.DeepEqual(command.Argv, []string{"go", "list", "-mod=mod", "-deps", "./cmd/projectrunner", "github.com/a-h/templ/runtime"}) || !strings.HasPrefix(filepath.Base(command.Dir), ".godj-startproject-") || !bytes.Equal(raw, make([]byte, len(raw))) {
 		t.Fatal("bootstrap ran a runtime or retained raw output")
 	}
 	after, err := os.ReadFile(filepath.Join(fixture.project, "godj.toml"))
