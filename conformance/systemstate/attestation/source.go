@@ -15,7 +15,7 @@ const (
 var exactSourcePaths = map[string]struct{}{
 	"api/openapi/browse/explorer.css":                                                {},
 	"api/openapi/browse/explorer.js":                                                 {},
-	"examples/article/webapp/articles.templ":                            {},
+	"examples/article/webapp/articles.templ":                                         {},
 	"admin/pages.templ":                                                              {},
 	"examples/article/internal/siteapp/heading.templ":                                {},
 	"identity/account/account.templ":                                                 {},
