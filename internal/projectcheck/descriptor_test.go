@@ -61,6 +61,7 @@ func TestArgumentsAndDescriptorAreClosed(t *testing.T) {
 		[]byte("format_version = 1\n[project]\nrunserver_package = \"./cmd/site\"\npackage = \"./cmd/projectrunner\"\n"),
 		[]byte("# 한글\nformat_version = 1 # 도구\n[project]\ncommands_package = './cmd/commands'\npackage = './cmd/runner'\nrunserver_package = './cmd/site'"),
 		[]byte("format_version=1\nproject.package='./cmd/site'"),
+		[]byte("format_version=1\n[project]\npackage='./ok'\ncommands_package='./app'\nrunserver_package='./app'"),
 	} {
 		if _, primary := parseProjectDescriptor(document); primary != nil {
 			t.Fatalf("valid TOML %q: %+v", document, primary)
@@ -76,7 +77,7 @@ func TestArgumentsAndDescriptorAreClosed(t *testing.T) {
 		[]byte("format_version=1\n[project]\nPackage='./ok'"),
 		[]byte("format_version=1\n[project]\npackage='./ok'\ncommands_package=''"),
 		[]byte("format_version=1\n[project]\npackage='./ok'\ncommands_package='./../bad'"),
-		[]byte("format_version=1\n[project]\npackage='./ok'\ncommands_package='./app'\nrunserver_package='./app'"),
+		[]byte("format_version=1\n[project]\npackage='./ok'\ncommands_package='./ok'\nrunserver_package='./app'"),
 		[]byte("format_version=1\n[project]\npackage='./ok'\n[unknown]"),
 		[]byte("format_version=1\n[project]\npackage='./ok'\n#" + strings.Repeat(" ", maxDescriptorBytes)),
 		[]byte("format_version = 01\n[project]\npackage = \"./cmd/site\"\n"),

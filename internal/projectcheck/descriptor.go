@@ -61,7 +61,7 @@ func parseProjectDescriptor(document []byte) (projectDescriptor, *Failure) {
 		result.runserverPackagePath = *pkg
 	}
 	if pkg := config.Project.Commands; pkg != nil {
-		if !validProjectPackage(*pkg) || *pkg == result.packagePath || *pkg == result.runserverPackagePath {
+		if !validProjectPackage(*pkg) || *pkg == result.packagePath {
 			return projectDescriptor{}, &invalid
 		}
 		result.commandsPackagePath = *pkg
