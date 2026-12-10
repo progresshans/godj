@@ -115,7 +115,7 @@ Chromium에서 집계 검사 34개를 통과했다. 등록 필터가 그린 우�
 
 Apple Silicon에서 잠금 파일의 Django 6.1로 CPython 3.12.13·3.13.15·3.14.10의 관찰 테스트 7개를 정순·역순으로 실행했다. 태그 사례 45개의 Python 버전 외 의미 결과는 세 환경 모두 SHA-256 `1342c8b00b15c05ba70b7a15050f441375534cb135c2f2c02ee05319a4d36f59`였다. Go 1.26.5 일반 모드에서 템플릿 검사 343개가 통과했다. 태그 필수 검사 67개와 별도 conformance 패키지의 호출 경계 필수 검사 22개는 normal·race·CGO=0에서 각각 통과했다. `go vet`는 템플릿·Helpdesk·해당 conformance 패키지에서 통과했다. [차이를 포함한 Django 기준](../../templates/testdata/simple-tags-django61.json) · [요청 값의 호출 경계](../../conformance/runners/godj/template_registry_contract_test.go)
 
-인증된 Helpdesk HTTP 경로를 SQLite와 전용 PostgreSQL 17.5에서 실행했다. 두 페이지에 표시된 이전·다음 링크를 DB의 행 수와 맞췄고 기존 쿼리 수 검사도 통과했다. Chromium 155.0.8059.12에서 최소 미결 건수 1과 비율 6667을 함께 적용하고, 그린 다음·이전 링크의 주소와 실제 문서 요청의 200 응답을 대조했다. 집계 검사 35개와 서버 종료 후 SQLite 재조회가 통과했다. [실제 화면](../../examples/helpdesk/editor_templates/summary.html) · [두 DB 검사](../../examples/helpdesk/ticket_summary_test.go) · [브라우저 검사](../../examples/helpdesk/testdata/browser/summary_probe.js)
+인증된 Helpdesk HTTP 경로를 SQLite와 전용 PostgreSQL 17.5에서 실행했다. 두 페이지에 표시된 이전·다음 링크를 DB의 행 수와 맞췄고 기존 쿼리 수 검사도 통과했다. Chromium 155.0.8059.12에서 최소 미결 건수 1과 비율 6667을 함께 적용하고, 그린 다음·이전 링크의 주소와 실제 문서 요청의 200 응답을 대조했다. 집계 검사 35개와 서버 종료 후 SQLite 재조회가 통과했다. [실제 화면](https://github.com/progresshans/godj/blob/6fea4a3780fe5f7ace66698db4357d8c0dc13f09/examples/helpdesk/editor_templates/summary.html) · [두 DB 검사](../../examples/helpdesk/ticket_summary_test.go) · [브라우저 검사](../../examples/helpdesk/testdata/browser/summary_probe.js)
 
 대입을 사용하지 않는 기존 1,000행 렌더링을 같은 CPU에서 여섯 번씩 교대로 측정했다. 기준 중앙값은 159.650µs, 후보는 159.398µs였고 양쪽 모두 호출당 15,104바이트와 할당 18회였다. 이 커밋에 대한 Linux·Hosted macOS·PostgreSQL 17.10의 검증은 남아 있다. [반복문 벤치마크](../../templates/benchmark_test.go) · [원격 태그 필수 관측](../../scripts/ci/portable-core-required.txt)
 
@@ -143,11 +143,11 @@ Linux AMD64·ARM64의 일반·race·CGO 비활성 작업 6개에서 ADM-009가 �
 
 ## T1 Helpdesk 화면의 템플릿 수명
 
-Apple Silicon·Go 1.26.5에서 SQLite 기반 Helpdesk 서버를 실행했다. 기준 `e7f70e78`과 제품 `2d3f80ae`에 같은 측정 코드를 Go overlay로 적용했다. 각 실행은 새 DB에서 비로그인 집계의 302와 로그인 후 200을 확인하고 서버를 종료했다. 한 CPU에서 양쪽을 여섯 번씩 교대로 시작했다. 매번 내장 파일 9개를 컴파일한 횟수는 8회에서 2회로 줄었다. 일반 화면 일곱 개가 하나를 사용하고 편집기는 별도 제한으로 한 번 컴파일했다. [실제 화면 구성 경로](../../examples/helpdesk/testdata/browser/main.go) · [앱에서 엔진을 소유하는 코드](../../examples/helpdesk/template_filters.go)
+Apple Silicon·Go 1.26.5에서 SQLite 기반 Helpdesk 서버를 실행했다. 기준 `e7f70e78`과 제품 `2d3f80ae`에 같은 측정 코드를 Go overlay로 적용했다. 각 실행은 새 DB에서 비로그인 집계의 302와 로그인 후 200을 확인하고 서버를 종료했다. 한 CPU에서 양쪽을 여섯 번씩 교대로 시작했다. 매번 내장 파일 9개를 컴파일한 횟수는 8회에서 2회로 줄었다. 일반 화면 일곱 개가 하나를 사용하고 편집기는 별도 제한으로 한 번 컴파일했다. [실제 화면 구성 경로](../../examples/helpdesk/testdata/browser/main.go) · [앱에서 엔진을 소유하는 코드](https://github.com/progresshans/godj/blob/e7f70e789c7772f3b0a14f5450fcd738aedc144c/examples/helpdesk/template_filters.go)
 
 첫 편집기부터 마지막 서비스 미리보기까지 경로를 구성하는 구간의 중앙값은 6.188ms에서 4.042ms로 줄었다. 같은 구간의 누적 할당량은 4,172,376바이트에서 2,388,408바이트로, 할당 횟수는 27,476회에서 17,342회로 줄었다. 데이터베이스 초기화와 요청 처리 시간은 이 구간 밖이다.
 
-측정 코드를 제외한 제품 커밋에서 두 프로필의 동시 첫 구성, 요청마다 다른 CSRF 값, 일반·편집기의 출력 및 반복 한도, 실패한 소스의 복구와 이미 컴파일한 앱의 결과를 검증했다. 일반·race·CGO 비활성 모드에서 필수 항목 4개가 각각 통과했고 `go vet ./examples/helpdesk`도 통과했다. SQLite와 전용 PostgreSQL 17.5에서 기존 편집·집계·권한 흐름 4개가 DB마다 통과했다. 같은 원격 실행 계획의 세 모드에서 신규 검사의 소유자는 기존 `core` 작업이며 선행 검사의 배정은 모두 일치했다. [동시 구성과 한도](../../examples/helpdesk/template_lifetime_test.go) · [실행 소유 목록](../../scripts/ci/postgres-core-required.txt)
+측정 코드를 제외한 제품 커밋에서 두 프로필의 동시 첫 구성, 요청마다 다른 CSRF 값, 일반·편집기의 출력 및 반복 한도, 실패한 소스의 복구와 이미 컴파일한 앱의 결과를 검증했다. 일반·race·CGO 비활성 모드에서 필수 항목 4개가 각각 통과했고 `go vet ./examples/helpdesk`도 통과했다. SQLite와 전용 PostgreSQL 17.5에서 기존 편집·집계·권한 흐름 4개가 DB마다 통과했다. 같은 원격 실행 계획의 세 모드에서 신규 검사의 소유자는 기존 `core` 작업이며 선행 검사의 배정은 모두 일치했다. [동시 구성과 한도](https://github.com/progresshans/godj/blob/4a178af73e3c383496a462e45b174cb83b30ce25/examples/helpdesk/template_lifetime_test.go) · [실행 소유 목록](../../scripts/ci/postgres-core-required.txt)
 
 후속 커밋 `e691d9df`에서 SQLite 집계의 기존 권한·질의 검사를 필수 목록에 명시했다. 같은 HTTP 실행 원본에서 이 항목의 시작과 성공을 확인했다. 그 항목을 제외한 입력은 저장소의 검사기가 거절했다. 세 모드에서 같은 상위 테스트를 실행하며 기존 항목의 소유자는 그대로였다. [실행 판독기](../../scripts/ci/go_test_events.py)
 
@@ -205,7 +205,7 @@ Apple Silicon의 독립 렌더러로 ASCII 소문자 4 KiB에 `lower|length`를 
 
 ## T1 Admin 변경 이력의 필드 목록
 
-Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](../../admin/site_templates/history.html)
+Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](https://github.com/progresshans/godj/blob/67614ab7063b6b03af3099461b41b4bf21b89ce5/admin/site_templates/history.html)
 
 CPython 3.12.13·3.13.15·3.14.10에서 잠금 파일의 Django 6.1을 설치해 관찰기 다섯 개를 정순·역순으로 실행했다. `join` 사례 32개의 관측은 Python 버전 필드를 제외하고 세 환경에서 같은 SHA-256 `9ef4ff5c00c69f26f15adbce3e0c435cd15c32ffabf5ab2e443a7c59b05e90ee`을 냈다. GoDj의 객체 키 순서, 따옴표 엔티티, 리터럴의 신뢰, null 출력, 컨테이너의 암시적 변환과 신뢰한 HTML의 소문자 변환은 별도 기대값 여덟 개로 대조한다. [실제 Django 입력·출력](../../templates/testdata/join-django61.json) · [공개 렌더러 대조](../../templates/join_test.go)
 
@@ -404,7 +404,7 @@ Apple Silicon의 Go 1.26.5에서 커밋 `aea885a1`, 트리 `571b9b477c04`로 열
 
 같은 커밋에서 Helpdesk 티켓 폼의 혼합 저장과 잘못된 행의 재표시를 SQLite 및 PostgreSQL 17.10에서 실행했다. HTML을 파싱해 필드셋의 순서·총수를 실제 렌더링한 행 수와 대조하고 기존 폼·DB 결과를 검사했다. 네 DB별 하위 검사 모두 실행됐고 이벤트 원본의 SHA-256은 `e782dcc481f3f6ff943638c768bf082c670587b06c89fdcd0a75fee364edca34`이다. 원격에서는 Linux 세 모드의 core 이벤트, 두 DB의 네 하위 검사와 고정 Python 관측을 확인할 예정이다. [실제 HTTP 폼 검사](../../examples/helpdesk/ticket_editor_test.go) · [core 필수 목록](../../scripts/ci/portable-core-required.txt)
 
-Apple Silicon의 Chromium 155.0.8059.12에서도 `cd9a041d`의 Helpdesk 편집 폼을 열었다. 저장된 티켓 1개와 빈 폼 2개의 그룹 이름은 `Ticket 1 of 3`부터 `Ticket 3 of 3`까지였다. 잘못된 UUID를 제출하자 HTTP 200으로 오류와 입력값이 다시 표시됐고 세 그룹과 DB 행이 유지됐다. UUID를 수정해 다시 제출하자 HTTP 303 뒤 그룹이 네 개로 늘었다. API와 서버 종료 후 다시 연 SQLite에서 새 티켓 ID 2와 기존 티켓을 확인했다. 로컬 관찰 원본의 SHA-256은 `0c1e80e65ae719f73e28f229a03481203953f25433b2db553e612680b3376c79`이다. [티켓 편집 폼](../../examples/helpdesk/editor_templates/tickets.html) · [SQLite를 다시 여는 브라우저 검증 앱](../../examples/helpdesk/testdata/browser/main.go)
+Apple Silicon의 Chromium 155.0.8059.12에서도 `cd9a041d`의 Helpdesk 편집 폼을 열었다. 저장된 티켓 1개와 빈 폼 2개의 그룹 이름은 `Ticket 1 of 3`부터 `Ticket 3 of 3`까지였다. 잘못된 UUID를 제출하자 HTTP 200으로 오류와 입력값이 다시 표시됐고 세 그룹과 DB 행이 유지됐다. UUID를 수정해 다시 제출하자 HTTP 303 뒤 그룹이 네 개로 늘었다. API와 서버 종료 후 다시 연 SQLite에서 새 티켓 ID 2와 기존 티켓을 확인했다. 로컬 관찰 원본의 SHA-256은 `0c1e80e65ae719f73e28f229a03481203953f25433b2db553e612680b3376c79`이다. [티켓 편집 폼](https://github.com/progresshans/godj/blob/cd9a041d5fabc319e1e692440d2c89559a98f503/examples/helpdesk/editor_templates/tickets.html) · [SQLite를 다시 여는 브라우저 검증 앱](../../examples/helpdesk/testdata/browser/main.go)
 
 ## A2 브라우저 SDK의 Ticket 모델 main 통합
 
