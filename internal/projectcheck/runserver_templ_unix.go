@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"go/format"
 	"os"
@@ -26,11 +27,13 @@ type developmentViews struct {
 	sourceRoot, codeRoot, textRoot, overlay string
 	core                                    [sha256.Size]byte
 	pages                                   map[string]developmentPage
+	sourceBytes                             uint64
 }
 type developmentPage struct {
-	source [sha256.Size]byte
-	output generator.GeneratorOutput
-	text   string
+	source   [sha256.Size]byte
+	output   generator.GeneratorOutput
+	text     string
+	compiled string
 }
 
 func compileView(root, path string, content []byte) (generator.GeneratorOutput, []byte, error) {
@@ -59,7 +62,17 @@ func prepareDevelopmentViews(ctx context.Context, source *runserverSource, works
 	if err := os.Mkdir(v.textRoot, 0700); err != nil {
 		return nil, err
 	}
-	replacements := map[string]string{}
+	if _, err := v.expand(ctx, source); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+// Keep generated inputs across discovery rounds: an authored view may import
+// another package whose checked-in Go has not picked up its own new imports.
+func (v *developmentViews) expand(ctx context.Context, source *runserverSource) (bool, error) {
+	previous := len(v.pages)
+	limits := defaultMakemigrationsBuildInputLimits()
 	names := make([]string, 0, len(source.components))
 	for name := range source.components {
 		names = append(names, name)
@@ -67,52 +80,126 @@ func prepareDevelopmentViews(ctx context.Context, source *runserverSource, works
 	sort.Strings(names)
 	for _, name := range names {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return false, err
 		}
 		content := source.components[name]
+		digest := sha256.Sum256(content)
+		if page, staged := v.pages[name]; staged {
+			if page.source != digest {
+				return false, errRunserverSource
+			}
+			continue
+		}
+		if len(v.pages) >= limits.memberCount || uint64(len(content)) > limits.documentBytes-v.sourceBytes {
+			return false, errors.New("templ dependency inventory exceeds the development source limit")
+		}
 		output, code, err := compileView(source.root, name, content)
 		if err != nil {
-			return nil, err
+			return false, err
 		}
 		rel, err := filepath.Rel(source.root, name)
 		if err != nil {
-			return nil, err
+			return false, err
 		}
 		staged := filepath.Join(v.codeRoot, rel)
 		if err := os.MkdirAll(filepath.Dir(staged), 0700); err != nil {
-			return nil, err
+			return false, err
 		}
 		if err := os.WriteFile(staged, content, 0600); err != nil {
-			return nil, err
+			return false, err
 		}
 		target := strings.TrimSuffix(staged, ".templ") + "_templ.go"
 		// The templ runtime locates the active generation's text using the
 		// caller filename. The production checkout stays untouched.
 		if strings.ContainsAny(target, "\r\n") {
-			return nil, fmt.Errorf("invalid templ source path")
+			return false, fmt.Errorf("invalid templ source path")
 		}
 		code = append([]byte("//line "+target+":1\n"), code...)
 		// cmd/go maps the physical overlay input back to its logical source
 		// name. Keep a distinct existing anchor for templ's runtime.Caller.
 		if err := os.WriteFile(target, nil, 0600); err != nil {
-			return nil, err
+			return false, err
 		}
 		compiled := target + ".build.go"
 		if err := os.WriteFile(compiled, code, 0600); err != nil {
-			return nil, err
+			return false, err
 		}
-		replacements[strings.TrimSuffix(name, ".templ")+"_templ.go"] = compiled
 		text := filepath.Join(v.textRoot, filepath.Base(templruntime.GetDevModeTextFileName(staged)))
 		if err := os.WriteFile(text, []byte(strings.Join(output.Literals, "\n")), 0600); err != nil {
-			return nil, err
+			return false, err
 		}
-		v.pages[name] = developmentPage{sha256.Sum256(content), output, text}
+		v.pages[name] = developmentPage{source: digest, output: output, text: text, compiled: compiled}
+		v.sourceBytes += uint64(len(content))
+	}
+	grew := len(v.pages) > previous
+	if !grew {
+		// Every reachable view is staged. A removed import must stop contributing
+		// to the active overlay and to literal-only refresh decisions.
+		for name := range v.pages {
+			if _, active := source.components[name]; !active {
+				delete(v.pages, name)
+			}
+		}
+	}
+	replacements := make(map[string]string, len(v.pages))
+	for name, page := range v.pages {
+		replacements[strings.TrimSuffix(name, ".templ")+"_templ.go"] = page.compiled
 	}
 	document, err := json.Marshal(struct{ Replace map[string]string }{replacements})
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	return v, os.WriteFile(v.overlay, document, 0600)
+	return grew, os.WriteFile(v.overlay, document, 0600)
+}
+
+func prepareRunserverViews(input RunServerInvocation, prepared *preparedProjectRuntime, report *RunServerReport) *RunServerFailure {
+	reject := func(err error) *RunServerFailure {
+		if terminal := runserverBarrier(input, nil); terminal != nil {
+			return terminal
+		}
+		if errors.Is(err, errRunserverSource) {
+			return runserverSourceFailure(RunServerCodeSourceChanged)
+		}
+		report.BuildDiagnostic = err.Error()
+		return runserverSourceFailure(RunServerCodeRuntimeBuildFailed)
+	}
+
+	source := prepared.source
+	views, err := prepareDevelopmentViews(input.Context, source, prepared.command.workspace.root)
+	if err != nil {
+		return reject(err)
+	}
+	prepared.views = views
+	prepared.command.workspace.overlay = views.overlay
+	for {
+		next, failure := captureRunserverSource(input, prepared.command, report, true)
+		prepared.source = next
+		if failure != nil {
+			return failure
+		}
+		if views.matches(next) {
+			break
+		}
+		// Re-observe the previous graph without another go list. Only a change
+		// in reachability can extend this candidate; a concurrent edit rejects it.
+		digest, err := source.observePreparation(input.Context, true)
+		if err != nil || digest != source.digest {
+			// The reload supervisor compares against this earlier digest to retry
+			// an edit that arrived while the overlay was being prepared.
+			prepared.source = source
+			return reject(errRunserverSource)
+		}
+		grew, err := views.expand(input.Context, next)
+		if err != nil {
+			return reject(err)
+		}
+		if !grew {
+			break
+		}
+		source = next
+	}
+	views.core = prepared.source.coreDigest
+	return nil
 }
 
 func (v *developmentViews) environment(base []string) []string {
@@ -155,7 +242,8 @@ func (v *developmentViews) refresh(ctx context.Context, s *runserverSource) bool
 		if err != nil || generator.HasGoChanged(p.output, output) {
 			return false
 		}
-		updates[name] = developmentPage{digest, output, p.text}
+		p.source, p.output = digest, output
+		updates[name] = p
 	}
 	// Change one component atomically. Multi-file edits use candidate
 	// publication so a request cannot observe a partially updated set.
