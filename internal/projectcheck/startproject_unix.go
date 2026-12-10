@@ -218,8 +218,9 @@ func prepareScaffoldProject(ctx context.Context, candidate string, input StartPr
 		}
 		return nil
 	}
-	// Bootstrap only the declaration graph: runtime imports do not exist yet.
-	if err := run("list", "-mod=mod", "-deps", "./cmd/projectrunner"); err != nil {
+	// Generated app packages do not exist yet. Resolve the declaration runner
+	// and its UI runtime before checking the complete candidate read-only.
+	if err := run("list", "-mod=mod", "-deps", "./cmd/projectrunner", "github.com/a-h/templ/runtime"); err != nil {
 		return err
 	}
 	generate := func(check bool) error {

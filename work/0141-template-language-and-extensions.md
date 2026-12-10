@@ -12,4 +12,6 @@
 | [#47](https://github.com/progresshans/godj/pull/47) | ImageField는 JPEG·정적 PNG를 검증하고 원본을 보관한다. 판별기·전체 디코딩·한도·Form→Admin→스토리지 실행과 제외 형식의 쓰기 거부는 [지원표](../uploads/README.md)에 기록했다. |
 | [#54](https://github.com/progresshans/godj/pull/54) | DTL 파서·값 타입·동적 파일 교체를 제거했다. Django 레퍼런스 311개의 원본을 보존하고 기존 혼합 suite의 실제 Go 폼 5개를 비교한다. 구문·동적 callable 등 7개는 과거 관측이다. 네이티브 파일 교체의 현재 책임은 runserver의 원자적 문구 게시와 열린 핸들 보존 검사다. |
 
+TOML의 선언 runner는 독립 패키지이며 웹 서버와 관리 명령은 하나의 런타임 패키지를 공유할 수 있다. 새 프로젝트 준비 시 공식 렌더러의 런타임을 함께 해석한 다음 생성 후보를 읽기 전용으로 검사한다. Intel 설치 검사는 생성 앱의 welcome.templ에 Go 표현식을 넣어 새 후보를 실제 HTTP로 확인한다. [설치형 소비자](../conformance/runserverproduct/compatibility_darwin_amd64_test.go)
+
 검토 시에는 통합 브랜치의 full 결과를 확인한다. Linux의 두 아키텍처와 normal·race·CGO=0, Apple Silicon 네이티브, Intel 설치·CGO=0 호환, Darwin 교차 컴파일과 PostgreSQL·S3 증거는 각 실행의 담당 job이 게시한다. 실제 실행한 로컬 예제와 소스 식별자는 [검증 이력](../docs/status/TEST_EVIDENCE.md#typed-화면과-표준-go-통합)에 기록했다.
