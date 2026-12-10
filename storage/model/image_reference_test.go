@@ -121,8 +121,8 @@ func TestRefreshStoredImagesAgainstPinnedDjangoAndExplicitContentDifferences(t *
 					t.Fatal("missing image lost operational failure", err)
 				}
 			case "corrupt":
-				if observed.Error != nil || observed.After.Width != nil || observed.After.Height != nil || !errors.Is(err, &uploads.Error{Code: "unsupported_image"}) || inspection.Valid() || value != (photograph{}) {
-					t.Fatal("corrupt image difference became a successful NULL update", err)
+				if observed.Error != nil || observed.After.Width != nil || observed.After.Height != nil || !errors.Is(err, &uploads.Error{Code: "invalid_image"}) || inspection.Valid() || value != (photograph{}) {
+					t.Fatal("corrupt content must report invalid_image without publishing dimensions", err)
 				}
 			case "header_only":
 				if observed.Error != nil || observed.After.Width == nil || *observed.After.Width != 3 || observed.After.Height == nil || *observed.After.Height != 2 || !errors.Is(err, &uploads.Error{Code: "invalid_image"}) || inspection.Valid() || value != (photograph{}) {
