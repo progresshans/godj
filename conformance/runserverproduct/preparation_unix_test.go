@@ -367,7 +367,7 @@ func runserverPreparationProgress(environment []string, started, now time.Time) 
 			lastPhase = "private_telemetry_init"
 		case reflect.DeepEqual(arguments, []string{"list", "-mod=readonly", "-find", "-json", "github.com/progresshans/godj/identity/models"}):
 			lastPhase = "identity_metadata"
-		case reflect.DeepEqual(arguments, []string{"list", "-mod=mod", "-deps", "./cmd/projectrunner"}) && record.BuildWorkspace != "":
+		case reflect.DeepEqual(arguments, []string{"list", "-mod=mod", "-deps", "./cmd/projectrunner", "github.com/a-h/templ/runtime"}) && record.BuildWorkspace != "":
 			lastPhase = "scaffold_dependencies"
 		case reflect.DeepEqual(arguments, []string{"mod", "tidy"}) && record.BuildWorkspace != "":
 			lastPhase = "module_tidy"
@@ -425,7 +425,7 @@ func TestRunserverPreparationDiagnosticsExcludeArgumentsAndDistinguishUnavailabl
 	}
 	var scaffold []byte
 	for index, arguments := range [][]string{
-		{"list", "-mod=mod", "-deps", "./cmd/projectrunner"},
+		{"list", "-mod=mod", "-deps", "./cmd/projectrunner", "github.com/a-h/templ/runtime"},
 		{"build", "-buildvcs=false", "-mod=readonly", "-o", filepath.Join(t.TempDir(), secret), "./cmd/projectrunner"},
 		{"telemetry", "off"},
 		{"list", "-m", "-json", "-buildvcs=false", "-mod=readonly"},

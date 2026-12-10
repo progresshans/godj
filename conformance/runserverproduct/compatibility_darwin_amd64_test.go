@@ -119,9 +119,10 @@ func nativeCompatibility(t *testing.T, installed bool) {
 			t.Fatal(err)
 		}
 		if installed {
-			const source = "internal/site/application.go"
+			const source = "internal/site/welcome.templ"
 			const marker = "Native reloaded site"
-			replaceReloadSource(t, project, source, "Your GoDj project is running", marker)
+			// A Go expression changes the generated program and exercises candidate replacement.
+			replaceReloadSource(t, project, source, "<h1>Your GoDj project is running</h1>", `<h1>{ "`+marker+`" }</h1>`)
 			client := &http.Client{Timeout: 5 * time.Second}
 			defer client.CloseIdleConnections()
 			active := func() bool {

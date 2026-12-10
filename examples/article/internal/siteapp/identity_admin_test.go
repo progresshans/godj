@@ -9,10 +9,13 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/html"
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/auth/passwordpolicy"
@@ -104,8 +107,33 @@ func TestArticleCompositionPublishesIdentityAdminWithDurableUserCreation(t *test
 		t.Fatal("Article policy lost the read-only login timestamp")
 	}
 	index := call("GET", "/admin/", nil, 200)
-	if !strings.Contains(index, "<title>Article administration</title>") || !strings.Contains(index, "<h1>Article administration</h1>") {
-		t.Fatal("the authenticated Admin index did not render the site's title")
+	document, err := html.Parse(strings.NewReader(index))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var title, heading []string
+	for node := range document.Descendants() {
+		if node.Type != html.ElementNode || (node.Data != "title" && node.Data != "h1") {
+			continue
+		}
+		var content strings.Builder
+		for child := range node.Descendants() {
+			if child.Type == html.TextNode {
+				content.WriteString(child.Data)
+			}
+		}
+		if node.Data == "title" {
+			title = append(title, strings.TrimSpace(content.String()))
+		} else {
+			if !slices.Contains(node.Attr, html.Attribute{Key: "data-site", Val: "article"}) {
+				t.Fatal("Article heading component was not used")
+			}
+			heading = append(heading, strings.TrimSpace(content.String()))
+		}
+	}
+	wantTitle := []string{"Article administration"}
+	if !slices.Equal(title, wantTitle) || !slices.Equal(heading, wantTitle) {
+		t.Fatalf("authenticated Admin title = %q, heading = %q", title, heading)
 	}
 	for _, path := range []string{"/admin/users/", "/admin/groups/", "/admin/permissions/", "/admin/articles/"} {
 		if !strings.Contains(index, path) {
