@@ -205,7 +205,7 @@ Apple Silicon의 독립 렌더러로 ASCII 소문자 4 KiB에 `lower|length`를 
 
 ## T1 Admin 변경 이력의 필드 목록
 
-Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](../../admin/site_templates/history.html)
+Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](https://github.com/progresshans/godj/blob/67614ab7063b6b03af3099461b41b4bf21b89ce5/admin/site_templates/history.html)
 
 CPython 3.12.13·3.13.15·3.14.10에서 잠금 파일의 Django 6.1을 설치해 관찰기 다섯 개를 정순·역순으로 실행했다. `join` 사례 32개의 관측은 Python 버전 필드를 제외하고 세 환경에서 같은 SHA-256 `9ef4ff5c00c69f26f15adbce3e0c435cd15c32ffabf5ab2e443a7c59b05e90ee`을 냈다. GoDj의 객체 키 순서, 따옴표 엔티티, 리터럴의 신뢰, null 출력, 컨테이너의 암시적 변환과 신뢰한 HTML의 소문자 변환은 별도 기대값 여덟 개로 대조한다. [실제 Django 입력·출력](../../templates/testdata/join-django61.json) · [공개 렌더러 대조](../../templates/join_test.go)
 
