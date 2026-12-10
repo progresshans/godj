@@ -9,9 +9,10 @@ import (
 
 // HTTPHandler admits a standard handler through a normal GoDj route. GoDj
 // middleware and route guards may reject or replace the response before this
-// handler starts. Its request exposes converted parameters through PathValue.
-// Once admitted it owns the actual writer, including flush and status, and
-// runs with the client context until it returns.
+// handler starts. The transport request exposes converted parameters through
+// PathValue and incoming trailers after the body reaches EOF. Once admitted
+// the handler owns the actual writer, including flush and status. Multipart
+// files first parsed by the handler are released when it returns or panics.
 func HTTPHandler(handler http.Handler) Handler {
 	if nilHTTPValue(handler) {
 		return nil
