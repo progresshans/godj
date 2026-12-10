@@ -13,7 +13,7 @@ GDJ-0134에서 named annotation과 ORM 전환 기준을 충족해 A1의 모델 �
 
 ## 계획의 기준과 해석
 
-1. 이미 구현·검증한 scalar, 관계, bulk, formset/inline, 템플릿 상속/include, 인증, 파일·메일 등의 단면은 재사용한다.
+1. 이미 구현·검증한 scalar, 관계, bulk, formset/inline, 인증, 파일·메일 등의 단면은 재사용한다.
    같은 영역에 미완료 기능이 있다는 이유로 기존 구현을 모두 다시 만들지 않는다.
 2. 현재의 `미지원`, 범용성 미검증, 필요한 환경의 미실행, 구체적 지원 목록 미확정은 모두 미완료다.
    다른 작업으로 이관할 때는 받는 작업 ID와 완료 조건을 남긴다. 기록 없이 사라지는 잔여 범위를 허용하지 않는다.
@@ -81,7 +81,7 @@ B0는 GDJ-0133 이후 Q1을 재개할 기준을 확인한 단계다. 이후 수�
 | C08 | Migration | writer/autodetector·graph/history/state, 제한된 schema 변경·reverse·revision fence·재개 | 일반 schema/custom/data operation, populated 변경·복구/adoption, fake/squash/optimizer, multi-DB와 introspection | M1, M2 |
 | C09 | Database | SQLite/PostgreSQL의 현재 compiler/editor·연결/transaction·schema 검사 | MySQL/MariaDB/Oracle, introspection, 확장 constraints/indexes, 새 기능별 capability와 각 DB의 실제 검증 | M2, D1, D2, S1, S2, O1 |
 | C10 | Validation/Form | 공통 validation, Form/ModelForm, A1의 모델 입력·저장, F1의 관계 선택·formset/inline·파일 저장·widget/validation 확장, I1의 사용자 정의 계정 프로필 | 새 필드·관계·지역화·GIS까지 재사용 가능한 입력·저장·검증, widget 확장과 복합 오류 처리를 대조 | A1, F1, I1, L1, S1, S2, G1 |
-| C11 | Template | escaping/trusted value, if/for, inheritance/include, default/length/lower 등 닫힌 필터 | 나머지 선택된 tag/filter와 안전한 Go 확장점, 지역화, loader/cache·오류·자원 한도의 조합 | T1, L1 |
+| C11 | 서버 화면 | Admin·계정과 예제 앱의 typed templ 컴포넌트, 문맥별 이스케이프, 제목·입력 컨트롤 교체, 렌더 실패와 출력 한도 | T1에서 생성물 재현·개발 서버의 변경과 복구를 지원 환경에서 확인한다. L1에서 요청별 번역과 지역화된 표시를 연결한다. | T1, L1 |
 | C12 | Admin | metadata 등록, list/search/filter/order/page, A1의 기본 CRUD 조립, actions/history, F1의 권한·관계 선택·inline·파일 UI | 더 넓은 관계 UI·선택과 안전한 확장점, 새 모델·locale·사용자 정의 계정·GIS 연결과 범용성 검증 | A1, F1, I1, L1, S1, S2, G1 |
 | C13 | Identity/security | 선택 모델의 인증·직접/그룹 권한·관리, password/session/CSRF, login/logout/reset/revocation·audit, injected Bearer, 새 앱과 채운 DB의 명시적 계정 전환 | token 발급/갱신/JWT/OAuth/OIDC, 넓은 사용자 수명·policy/key 분배, security header·운영 통합 | I1, I2, S1, C2, O1 |
 | C14 | API | serializer/model serializer, A1의 모델 CRUD 조립, typed 입력/출력/endpoint, JSON·filter/page, Session/Bearer, OpenAPI·고정 Go client | 일반 viewset/router를 통한 CRUD 구성, 출력 optional omission, browsable API/docs UI, 배포형·다언어 client, throttling/versioning, 새 인증 profile | A1, A2, I2, L1, O1 |
