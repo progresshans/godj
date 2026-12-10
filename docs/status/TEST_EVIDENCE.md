@@ -6,6 +6,12 @@
 
 Article의 로그인 후 문서 제목·앱별 제목 컴포넌트, 원본이 손상된 저장 이미지의 오류·무기록을 각각 실제 검사로 확인했다. Intel 설치 검사는 생성 앱의 현재 welcome.templ을 수정한다. 이전 DTL 관측은 각 시점에 존재한 Git 파일에 연결했다. 표준 HTTP 서버의 [#45 집계 재실행](https://github.com/progresshans/godj/actions/runs/47290207388/attempts/2)은 통과했다.
 
+12월 10일 통합 소스 [0d4a06ec](https://github.com/progresshans/godj/commit/0d4a06ec7aa6282362a14c2fd3cff5185981ddb5)을 macOS arm64에서 실행했다.
+
+- 새 외부 프로젝트 `example.com/verifiedsite`에서 `generate --check`로 13개 파일 일치와 `migrate`로 정의 8개를 확인했다. `runserver`로 연 환영 화면의 문구를 바꾼 뒤 PID 44035가 같은 주소에서 HTTP 200을 반환했다. Go 표현식을 바꾸자 PID 45107로 교체됐다. 다음 빌드가 실패해도 해당 프로세스가 직전 화면을 제공했다. 소스를 복구한 뒤 PID 47112에서 새 화면을 받았다. SIGINT 종료 코드는 0이었고 확인한 앱 프로세스는 모두 종료됐다. [생성 앱의 소스](../../internal/projectscaffold/templates/internal/site/welcome.templ) · [Intel에서 같은 편집을 검증하는 테스트](../../conformance/runserverproduct/compatibility_darwin_amd64_test.go)
+- Linux arm64 컨테이너에서 CI와 같은 PostgreSQL 17.10, UTF-8, libc/C를 설정하고 macOS 앱에서 접속했다. Article Admin 사용자 흐름, 생성 모듈의 기본·변경 모델과 폼셋이 통과했다. 한 번 등록한 Note의 CRUD는 두 모델 구성에서 SQLite와 PostgreSQL로 각각 실행했다. PostgreSQL로 새 프로젝트의 마이그레이션, 인증된 쓰기, 재시작 후 재조회, 물리 연결 종료도 확인했다. [Article](../../examples/article/admin_site_postgres_integration_test.go) · [생성 모델](../../codegen/consumertest/model_resource_test.go) · [새 프로젝트의 재시작](../../conformance/runserverproduct/startproject_postgres_unix_test.go)
+- `make generate-check`에서 실제 CLI로 11개 프로젝트의 생성물을 확인했다. CI 도구 검사 178개가 생략 없이 통과했다. `go list -mod=readonly -deps`로 검사한 GoDj CLI·Admin·계정과 새 프로젝트 서버의 종속 패키지에 Helpdesk는 0개였다. Helpdesk의 업무 화면과 모델은 예제 앱이 소유한다. [Helpdesk 프로젝트](../../examples/helpdesk/godj.toml)
+
 macOS arm64, Go 1.26.5에서 실행한 예제다. 원격 환경별 결과와 실행 attempt는 해당 PR의 Checks가 소유한다.
 
 | 실제 실행 | 관찰한 결과 |
