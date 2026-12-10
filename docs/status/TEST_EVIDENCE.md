@@ -143,7 +143,7 @@ Linux AMD64·ARM64의 일반·race·CGO 비활성 작업 6개에서 ADM-009가 �
 
 ## T1 Helpdesk 화면의 템플릿 수명
 
-Apple Silicon·Go 1.26.5에서 SQLite 기반 Helpdesk 서버를 실행했다. 기준 `e7f70e78`과 제품 `2d3f80ae`에 같은 측정 코드를 Go overlay로 적용했다. 각 실행은 새 DB에서 비로그인 집계의 302와 로그인 후 200을 확인하고 서버를 종료했다. 한 CPU에서 양쪽을 여섯 번씩 교대로 시작했다. 매번 내장 파일 9개를 컴파일한 횟수는 8회에서 2회로 줄었다. 일반 화면 일곱 개가 하나를 사용하고 편집기는 별도 제한으로 한 번 컴파일했다. [실제 화면 구성 경로](../../examples/helpdesk/testdata/browser/main.go) · [앱에서 엔진을 소유하는 코드](https://github.com/progresshans/godj/blob/e7f70e789c7772f3b0a14f5450fcd738aedc144c/examples/helpdesk/template_filters.go)
+Apple Silicon·Go 1.26.5에서 SQLite 기반 Helpdesk 서버를 실행했다. 기준 `e7f70e78`과 제품 `2d3f80ae`에 같은 측정 코드를 Go overlay로 적용했다. 각 실행은 새 DB에서 비로그인 집계의 302와 로그인 후 200을 확인하고 서버를 종료했다. 한 CPU에서 양쪽을 여섯 번씩 교대로 시작했다. 매번 내장 파일 9개를 컴파일한 횟수는 8회에서 2회로 줄었다. 일반 화면 일곱 개가 하나를 사용하고 편집기는 별도 제한으로 한 번 컴파일했다. [실제 화면 구성 경로](../../examples/helpdesk/testdata/browser/main.go) · [앱에서 엔진을 소유하는 코드](https://github.com/progresshans/godj/blob/f812f8ce92b08716297d575a8fff05fd945e5884/examples/helpdesk/template_filters.go)
 
 첫 편집기부터 마지막 서비스 미리보기까지 경로를 구성하는 구간의 중앙값은 6.188ms에서 4.042ms로 줄었다. 같은 구간의 누적 할당량은 4,172,376바이트에서 2,388,408바이트로, 할당 횟수는 27,476회에서 17,342회로 줄었다. 데이터베이스 초기화와 요청 처리 시간은 이 구간 밖이다.
 
@@ -205,7 +205,7 @@ Apple Silicon의 독립 렌더러로 ASCII 소문자 4 KiB에 `lower|length`를 
 
 ## T1 Admin 변경 이력의 필드 목록
 
-Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](https://github.com/progresshans/godj/blob/67614ab7063b6b03af3099461b41b4bf21b89ce5/admin/site_templates/history.html)
+Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](https://github.com/progresshans/godj/blob/21fbf0efdbc79e51746a610ff14ef4e6eef5374a/admin/site_templates/history.html)
 
 CPython 3.12.13·3.13.15·3.14.10에서 잠금 파일의 Django 6.1을 설치해 관찰기 다섯 개를 정순·역순으로 실행했다. `join` 사례 32개의 관측은 Python 버전 필드를 제외하고 세 환경에서 같은 SHA-256 `9ef4ff5c00c69f26f15adbce3e0c435cd15c32ffabf5ab2e443a7c59b05e90ee`을 냈다. GoDj의 객체 키 순서, 따옴표 엔티티, 리터럴의 신뢰, null 출력, 컨테이너의 암시적 변환과 신뢰한 HTML의 소문자 변환은 별도 기대값 여덟 개로 대조한다. [실제 Django 입력·출력](../../templates/testdata/join-django61.json) · [공개 렌더러 대조](../../templates/join_test.go)
 
@@ -404,7 +404,7 @@ Apple Silicon의 Go 1.26.5에서 커밋 `aea885a1`, 트리 `571b9b477c04`로 열
 
 같은 커밋에서 Helpdesk 티켓 폼의 혼합 저장과 잘못된 행의 재표시를 SQLite 및 PostgreSQL 17.10에서 실행했다. HTML을 파싱해 필드셋의 순서·총수를 실제 렌더링한 행 수와 대조하고 기존 폼·DB 결과를 검사했다. 네 DB별 하위 검사 모두 실행됐고 이벤트 원본의 SHA-256은 `e782dcc481f3f6ff943638c768bf082c670587b06c89fdcd0a75fee364edca34`이다. 원격에서는 Linux 세 모드의 core 이벤트, 두 DB의 네 하위 검사와 고정 Python 관측을 확인할 예정이다. [실제 HTTP 폼 검사](../../examples/helpdesk/ticket_editor_test.go) · [core 필수 목록](../../scripts/ci/portable-core-required.txt)
 
-Apple Silicon의 Chromium 155.0.8059.12에서도 `cd9a041d`의 Helpdesk 편집 폼을 열었다. 저장된 티켓 1개와 빈 폼 2개의 그룹 이름은 `Ticket 1 of 3`부터 `Ticket 3 of 3`까지였다. 잘못된 UUID를 제출하자 HTTP 200으로 오류와 입력값이 다시 표시됐고 세 그룹과 DB 행이 유지됐다. UUID를 수정해 다시 제출하자 HTTP 303 뒤 그룹이 네 개로 늘었다. API와 서버 종료 후 다시 연 SQLite에서 새 티켓 ID 2와 기존 티켓을 확인했다. 로컬 관찰 원본의 SHA-256은 `0c1e80e65ae719f73e28f229a03481203953f25433b2db553e612680b3376c79`이다. [티켓 편집 폼](https://github.com/progresshans/godj/blob/cd9a041d5fabc319e1e692440d2c89559a98f503/examples/helpdesk/editor_templates/tickets.html) · [SQLite를 다시 여는 브라우저 검증 앱](../../examples/helpdesk/testdata/browser/main.go)
+Apple Silicon의 Chromium 155.0.8059.12에서도 `cd9a041d`의 Helpdesk 편집 폼을 열었다. 저장된 티켓 1개와 빈 폼 2개의 그룹 이름은 `Ticket 1 of 3`부터 `Ticket 3 of 3`까지였다. 잘못된 UUID를 제출하자 HTTP 200으로 오류와 입력값이 다시 표시됐고 세 그룹과 DB 행이 유지됐다. UUID를 수정해 다시 제출하자 HTTP 303 뒤 그룹이 네 개로 늘었다. API와 서버 종료 후 다시 연 SQLite에서 새 티켓 ID 2와 기존 티켓을 확인했다. 로컬 관찰 원본의 SHA-256은 `0c1e80e65ae719f73e28f229a03481203953f25433b2db553e612680b3376c79`이다. [티켓 편집 폼](https://github.com/progresshans/godj/blob/ecee3b409df1954e0e29301e59801d90db5a6c72/examples/helpdesk/editor_templates/tickets.html) · [SQLite를 다시 여는 브라우저 검증 앱](../../examples/helpdesk/testdata/browser/main.go)
 
 ## A2 브라우저 SDK의 Ticket 모델 main 통합
 
