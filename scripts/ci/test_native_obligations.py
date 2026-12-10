@@ -242,8 +242,12 @@ class NativeObligationsTests(unittest.TestCase):
         self.assertCountEqual(check+reload, complete)
         self.assertFalse(set(check)&set(reload))
         self.assertEqual({v.split('|')[0] for v in reload}, boundary.RELOAD_PACKAGES)
-        self.assertEqual((len(check),len(reload)), (16,6))
+        self.assertEqual((len(check),len(reload)), (17,6))
         self.assertIn('github.com/progresshans/godj/internal/projectcheck|TestDevelopmentComponentTextReplacement', check)
+        self.assertIn(
+            boundary.MODULE + "internal/projectcheck|TestDevelopmentViewsDropUnreferencedComponentsAfterDiscovery",
+            check,
+        )
 
     def test_intel_lifecycle_has_a_distinct_owner_from_reference_producers(self):
         from native_suites import INTEL_ROOTS, SERVER

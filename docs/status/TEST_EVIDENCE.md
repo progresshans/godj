@@ -6,6 +6,11 @@
 
 Article의 로그인 후 문서 제목·앱별 제목 컴포넌트, 원본이 손상된 저장 이미지의 오류·무기록을 각각 실제 검사로 확인했다. Intel 설치 검사는 생성 앱의 현재 welcome.templ을 수정한다. 이전 DTL 관측은 각 시점에 존재한 Git 파일에 연결했다. 표준 HTTP 서버의 [#45 집계 재실행](https://github.com/progresshans/godj/actions/runs/47290207388/attempts/2)은 통과했다.
 
+12월 11일 macOS arm64에서 두 리뷰를 실제 사용 경로로 재현하고 수정했다.
+
+- 표준 HTTP 핸들러가 요청 본문을 끝까지 읽은 뒤 원래 연결에서 보낸 트레일러를 읽었다. multipart 파일은 핸들러 안에서 사용할 수 있었고, 정상 반환과 요청 중단 뒤에는 정리됐다. 호출자가 미리 만든 multipart 폼의 수명도 별도로 확인했다. web·공식 서버 패키지와 HTTP 핸들러 race 검사가 통과했다. [HTTP 수정과 검사](https://github.com/progresshans/godj/commit/976042656dce05c98794078a2e7c9633f34ca9ec)
+- 외부 Article 앱에서 새 템플릿 패키지를 import하면 기존 runserver는 시작 중 `project_source_changed`를 반환했다. 수정 후에는 시작 시 새 패키지를 찾고 실행 중 두 단계로 중첩된 컴포넌트까지 화면에 표시했다. 문구 수정 시 PID 유지, Go 표현식 수정 시 PID 교체, 잘못된 편집 후 기존 세션·관계·권한 보존을 검증한 Article 실행은 116.24초였다. [개발 서버 수정과 검사](https://github.com/progresshans/godj/commit/fa0ba481a09d664796d3550b31016269d2111269)
+
 12월 10일 통합 소스 [0d4a06ec](https://github.com/progresshans/godj/commit/0d4a06ec7aa6282362a14c2fd3cff5185981ddb5)을 macOS arm64에서 실행했다.
 
 - 새 외부 프로젝트 `example.com/verifiedsite`에서 `generate --check`로 13개 파일 일치와 `migrate`로 정의 8개를 확인했다. `runserver`로 연 환영 화면의 문구를 바꾼 뒤 PID 44035가 같은 주소에서 HTTP 200을 반환했다. Go 표현식을 바꾸자 PID 45107로 교체됐다. 다음 빌드가 실패해도 해당 프로세스가 직전 화면을 제공했다. 소스를 복구한 뒤 PID 47112에서 새 화면을 받았다. SIGINT 종료 코드는 0이었고 확인한 앱 프로세스는 모두 종료됐다. [생성 앱의 소스](../../internal/projectscaffold/templates/internal/site/welcome.templ) · [Intel에서 같은 편집을 검증하는 테스트](../../conformance/runserverproduct/compatibility_darwin_amd64_test.go)

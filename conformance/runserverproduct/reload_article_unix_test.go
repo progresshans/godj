@@ -228,14 +228,38 @@ func TestGlobalReloadPreservesArticleSessionsRelationsAndCurrentPermissions(t *t
 	if bytes.Count(template, []byte(heading)) != 1 {
 		t.Fatal("fixture needs one Article list heading")
 	}
+	// The checked-in Article view imports neither package. The authored view
+	// discovers one at startup and a second dependency level after an edit.
+	writeReloadFile(t, project, "internal/reloadlabel/doc.go", "package reloadlabel\n")
+	writeReloadFile(t, project, "internal/reloadlabel/view.templ", `package reloadlabel
+
+templ Marker() {
+	<span>composed Article label</span>
+}
+`)
+	writeReloadFile(t, project, "internal/reloadheading/doc.go", "package reloadheading\n")
+	writeReloadFile(t, project, "internal/reloadheading/view.templ", `package reloadheading
+
+import "`+module+`/internal/reloadlabel"
+
+templ Marker() {
+	<aside data-view="nested">
+		@reloadlabel.Marker()
+	</aside>
+}
+`)
 	versionTemplate := func(marker string) string {
 		src := strings.Replace(string(template), `import "strconv"`, `import "strconv"
-import "os"`, 1)
-		return strings.Replace(src, heading, `<h1>`+marker+`</h1><p id="reload-pid">{ strconv.Itoa(os.Getpid()) }</p>`, 1)
+import "os"
+import reloadview "`+module+`/internal/reloadlabel"`, 1)
+		return strings.Replace(src, heading, `<h1>`+marker+`</h1>
+@reloadview.Marker()
+<p id="reload-pid">{ strconv.Itoa(os.Getpid()) }</p>`, 1)
 	}
 	writeReloadFile(t, project, templateName, versionTemplate("reload-article-one"))
 	p := startReloadProcess(t, global, project, environment, "article site listening on http://", true)
 	p.articleMarker(t, "reload-article-one")
+	p.articleMarker(t, "composed Article label")
 	runtimePID := func() string {
 		t.Helper()
 		client := http.Client{Timeout: 5 * time.Second}
@@ -417,10 +441,19 @@ import "os"`, 1)
 		if revoked.status != 403 {
 			t.Fatal("session retained revoked group authority", revoked.status)
 		}
-		writeReloadFile(t, project, templateName, strings.Replace(versionTemplate("reload-article-three"), "strconv.Itoa(os.Getpid())", "strconv.FormatInt(int64(os.Getpid()),10)", 1))
+		expression := strings.Replace(versionTemplate("reload-article-three"), "strconv.Itoa(os.Getpid())", "strconv.FormatInt(int64(os.Getpid()),10)", 1)
+		writeReloadFile(t, project, templateName, expression)
 		p.articleMarker(t, "reload-article-three")
-		if runtimePID() == originalPID {
+		expressionPID := runtimePID()
+		if expressionPID == originalPID {
 			t.Fatal("Go expression change kept the old runtime")
+		}
+		composed := strings.Replace(expression, module+"/internal/reloadlabel", module+"/internal/reloadheading", 1)
+		writeReloadFile(t, project, templateName, composed)
+		p.articleMarker(t, `data-view="nested"`)
+		p.articleMarker(t, "composed Article label")
+		if runtimePID() == expressionPID {
+			t.Fatal("component import change kept the old runtime")
 		}
 		afterReload := reader.request(t, "GET", "/api/articles/", "", "", false)
 		if afterReload.status != 403 {
