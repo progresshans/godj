@@ -87,7 +87,7 @@ Field/Cross/Model clean callback은 계속 pure이고 DB·storage 쓰기를 하�
 
 ```go
 photo, err := forms.ImageField("photo", forms.WithImageLimits(uploads.ImageLimits{
-    MaxBytes: 8 << 20, MaxPixels: 4 << 20, MaxFrames: 32, MaxTotalPixels: 8 << 20,
+    MaxBytes: 8 << 20, MaxPixels: 4 << 20,
 }))
 if err != nil { return err }
 spec, err := forms.NewSpec([]forms.Field{photo})
@@ -112,7 +112,7 @@ if verified {
 
 이미지에 허용하는 확장자는 .png, .jpg, .jpeg, .jpe이며 대소문자를 구분하지 않는다. 허용 확장자들 사이에서는 내용에서 판별한 MIME을 사용한다. 일반 FileField는 자기 파일 정책을 사용한다. 알 수 없는 입력이나 손상된 지원 형식은 invalid_image다. 읽기·닫기·요청 취소 실패는 호출자에게 전달한다. 검증한 원본을 그대로 저장한다.
 
-기본 입력 한도는 16 MiB, 너비·높이 각각 16,384, 이미지 하나는 8,388,608픽셀이다. MaxTotalPixels도 한 장의 면적에 적용한다. 64 MiB 입력 상한 안에서 동일한 원본에 DecodeConfig와 Decode를 적용한다. pngn의 Animated는 IDAT 전의 acTL에서 멈추므로 잘림·CRC·픽셀의 유효성은 표준 디코더가 판단한다. go.mod의 순수 Go 의존성은 Linux와 Darwin용 CGO=0 빌드에도 들어간다. [pngn 판별 코드와 라이선스](https://github.com/gen2brain/pngn/tree/v0.1.3)
+기본 입력 한도는 16 MiB, 너비·높이 각각 16,384, 이미지 하나는 8,388,608픽셀이다. 지원 이미지의 Frames()는 1이다. MaxTotalPixels도 한 장의 면적에 적용한다. 64 MiB 입력 상한 안에서 동일한 원본에 DecodeConfig와 Decode를 적용한다. pngn의 Animated는 IDAT 전의 acTL에서 멈추므로 잘림·CRC·픽셀의 유효성은 표준 디코더가 판단한다. go.mod의 순수 Go 의존성은 Linux와 Darwin용 CGO=0 빌드에도 들어간다. [pngn 판별 코드와 라이선스](https://github.com/gen2brain/pngn/tree/v0.1.3)
 
 golang.org/x/image/webp는 VP8X의 캔버스 크기를 먼저 반환하고 첫 래스터의 디코딩을 마치면 뒤의 전체 컨테이너를 검사하지 않는다. 새 자체 RIFF 해석기 없이 정적 전용임을 입증하지 못해 WebP를 제외했다. [상류 디코더](https://github.com/golang/image/blob/v0.46.0/webp/decode.go) · [당시 Pillow와 libwebp 관측](testdata/webp-animation-django61.json) · [APNG 관측](testdata/apng-django61.json) · [TIFF 관측](testdata/bigtiff-libtiff471.json)
 

@@ -79,13 +79,20 @@ InMemoryStorage의 공유 cursor·실패 뒤 부분 파일·재귀 directory 삭
 실제 쓰기/인가 경계가 소유하며 응답의 conditional 판단으로 대체하지 않는다.
 
 
+## 이미지 입력
+
+Form의 `Bind(ctx, ...)`와 저장소의 `InspectImage`는 JPEG와 정적 PNG에 같은 내용 검사를 적용한다. GoDj는 입력 바이트·치수·픽셀 한도, 취소, reader 수명과 오류의 분류를 담당한다. PNG는 pngn으로 애니메이션 여부를 판별하고, Go 표준 JPEG·PNG 디코더로 같은 원본의 치수와 실제 픽셀을 검사한다. 검증한 파일의 원본을 저장하고, 거부된 업로드는 DB와 스토리지에 쓰기 전에 중단한다. [ImageField 지원표와 저장 계약](../../uploads/README.md#이미지-내용-검증)
+
+<details>
+<summary>이전 코덱 구현과 당시의 Django·Pillow·LibTIFF 비교</summary>
+
 ImageField의 공통 입력 기반은 `Bind(ctx, ...)`가 소유한다. 업로드 capability를 독립 reader로 읽고 실제 pixel 디코딩 전에
 인코딩 bytes·폭/높이·pixel 수·GIF/APNG/WebP frame/TIFF page 수와 합계를 제한한다. 미배포 Bind API 자체에 context를 전달하며 숨은 Background
 context나 별도 호환 Bind를 만들지 않는다. Form/ModelForm/Formset/Admin/인증 소비자는 같은 context 경계를 따른다.
 Codec registry는 전역 mutable image 등록 상태에 의존하지 않는다. PNG/APNG/JPEG/GIF/WebP/BMP/DIB/TIFF의 검증 metadata는 immutable
 FileValue에만 연결하며 client MIME을 덮어쓰거나 참조 이름을 자동으로 열지 않는다. 요청 파일의 수명도 늘리지 않는다.
 
-현재 GIF/APNG/WebP는 모든 frame, classic TIFF는 주 IFD 목록의 모든 page를 디코딩한다. BigTIFF·SubIFD와
+당시 GIF/APNG/WebP는 모든 frame, classic TIFF는 주 IFD 목록의 모든 page를 디코딩한다. BigTIFF·SubIFD와
 지원하지 않는 색/압축/header 형식은 명시적 오류다. Header만 읽어
 검증 성공으로 처리하지 않는다. 잘못된 이미지와 실제 I/O/취소/정리 실패를 분리한다. Limit는 검사별 예산이며 전체 process
 heap/동시 요청 제한을 대신하지 않는다. 검증 원문은 변환/정화하지 않고 그대로 저장한다. [이미지 계약](../../uploads/README.md#이미지-내용-검증)을 따른다.
@@ -124,6 +131,10 @@ Metadata는 canvas 크기와 전체 frame 수이며 요청/저장소의 기존 �
 [WebP 관찰](../../conformance/runners/django/webp_animation_reference.py)에 별도로 남긴다. 정적 alpha header 모순처럼 고정
 decoder가 거부하는 입력을 위한 호환 계층을 추가하지 않는다.
 
+
+</details>
+
+## 모델 이미지의 크기와 저장
 
 모델 ImageField의 width/height 참조는 canonical IR이 소유한다. 같은 모델의 일반 정수 필드를 각각 한 이미지가 소유하고,
 shared/잘못된 참조는 정규화에서 거부한다. 개별 migration field는 가짜 모델을 만들지 않고 로컬 의미를 정규화한 뒤 실제 모델의

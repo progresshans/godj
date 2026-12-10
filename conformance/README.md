@@ -60,8 +60,7 @@ uv run --project conformance/reference/images --frozen python conformance/runner
 BigTIFF observer는 별도로 설치된 LibTIFF **4.7.1**의 `tiffcp`와 `tiffinfo`를 요구하며 버전과 실행 파일 hash를 기록한다.
 Pillow의 `big_tiff` 플래그만으로 압축 BigTIFF를 만들었다고 간주하지 않는다. 합성 입력을 `tiffcp -8`로 생성하고 두 도구의
 전체 디코딩 결과·페이지별 픽셀 hash·Django 폼 승인 결과를 구분한다. 도구는 제품 runtime dependency가 아니다.
-Palette는 TIFF의 16-bit ColorMap을 그대로 비교한다. 고정 x/image의 CCITT BlackIsZero 색 해석은 LibTIFF와 차이가 있어
-독립 classic CCITT와 BigTIFF 뷰의 결과를 함께 대조하며 테스트에 차이를 명시한다. 이미지 검사는 렌더링 픽셀을 반환하지 않는다.
+이전 GoDj 코덱의 검증에서는 TIFF의 16-bit ColorMap과 classic CCITT·BigTIFF 뷰의 픽셀을 비교해 x/image와 LibTIFF의 BlackIsZero 해석 차이를 기록했다. 위 관측기는 당시 기준을 재현하는 도구다. 현재 GoDj 폼과 Admin은 JPEG·정적 PNG를 검증하며 TIFF·APNG·WebP를 미지원 형식으로 처리한다. [현재 형식과 오류 분류](../uploads/README.md#이미지-내용-검증)
 
 - Product scenario는 사용자 API, 별도 module과 실제 child/DB를 사용한다. Test-local counters만으로 process 종료·restart를 대신하지 않는다.
 - DB/schema/temp/port는 lane마다 분리한다. 필요한 모듈·build cache는 재사용하되 격리 자체를 검사하는 경계는 유지한다.

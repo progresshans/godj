@@ -76,8 +76,8 @@ func FileField(name string, options ...FieldOption) (Field, error) {
 	return newFileField(name, FieldFile, options...)
 }
 
-// ImageField verifies supported PNG/APNG/JPEG/BMP/DIB/WebP, GIF frames and TIFF
-// pages before pure validators run. Bind performs cancellable upload I/O.
+// ImageField verifies JPEG and static PNG uploads before pure validators run.
+// Bind uses the request context for upload I/O and preserves the original bytes.
 func ImageField(name string, options ...FieldOption) (Field, error) {
 	return newFileField(name, FieldImage, options...)
 }

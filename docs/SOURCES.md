@@ -73,6 +73,8 @@ reverse/M2M aggregate·FILTER·JOIN 재사용·HAVING·재집계를 독립 synth
   직접 구현했다. [PostgreSQL width_bucket](https://www.postgresql.org/docs/17/functions-math.html)은 이 전환표를 SQL 내부에서 조회한다.
 - [Go specification](https://go.dev/ref/spec), [context](https://pkg.go.dev/context), [database/sql](https://pkg.go.dev/database/sql)
 - [Go testing](https://pkg.go.dev/testing), [Go command](https://pkg.go.dev/cmd/go)
+- 공식 화면은 templ v0.3.1118의 컴포넌트 런타임을 사용한다. 개발 서버와 생성 명령도 같은 버전의 생성기를 사용한다. [templ 소스와 MIT 라이선스](https://github.com/a-h/templ/tree/v0.3.1118)
+- 프로젝트 CLI는 go-toml/v2 v2.4.3으로 TOML 문법을 해석하고 GoDj의 설정 스키마를 검사한다. [go-toml 소스와 MIT 라이선스](https://github.com/pelletier/go-toml/tree/v2.4.3)
 - [RFC 9110 HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-13): conditional 우선순위·validator·Range/HEAD/206/304/412/416 기준.
   [고정 Django conditional observer](../conformance/runners/django/file_conditional_reference.py)는 같은 6.1 `django/utils/cache.py`의
   공통 결과와 세 명시적 차이를 관찰한다. Range의 공통 결과는 실행 Go 버전의 `net/http.ServeContent`와 별도로 대조한다.
@@ -219,9 +221,9 @@ portable 이름 제한은 [파일 경계](adr/0082-file-storage-publication-and-
 [독립 관찰](../conformance/runners/django/image_field_reference.py)한다. Python/Django/Pillow 버전은 별도
 [이미지 reference 프로젝트](../conformance/reference/images/pyproject.toml)와 [lock](../conformance/reference/images/uv.lock)으로 고정하고
 [관찰 fixture](../forms/testdata/image-django61.json)에 실행 source SHA256과 직접 생성한 합성 image bytes를 둔다.
-GoDj wrapper와 GIF/container 예산 검사는 독립 작성했으며 실제 디코딩은 Go 1.26.5의 `image/png`, `image/jpeg`, `image/gif`
-및 [golang.org/x/image v0.46.0](https://pkg.go.dev/golang.org/x/image@v0.46.0)의 WebP·BMP·TIFF decoder(BSD-3-Clause)를 사용한다.
-지원 형식·전체 GIF 검증·한도/취소의 차이는 [이미지 계약](../uploads/README.md#이미지-내용-검증)과 ADR-0082를 따른다.
+현재 GoDj는 Go 표준 `image/jpeg`와 `image/png`로 JPEG·정적 PNG의 치수와 픽셀을 확인하고, pngn v0.1.3의 `Animated`로 APNG를 거부한다. [pngn 소스와 MIT 라이선스](https://github.com/gen2brain/pngn/tree/v0.1.3) · [현재 ImageField 지원표](../uploads/README.md#이미지-내용-검증)
+
+이전 구현의 GIF·WebP·BMP·TIFF 검사에는 Go 1.26.5의 `image/gif`와 golang.org/x/image v0.46.0(BSD-3-Clause)을 사용했다. 당시 포맷별 디코딩과 예산 조건은 이전 결정에 기록돼 있다. [당시 Go 라이브러리](https://pkg.go.dev/golang.org/x/image@v0.46.0) · [코덱 결정의 이력](adr/0082-file-storage-publication-and-reference.md#이미지-입력)
 
 
 모델 이미지의 기본 이름 길이·폭/높이 필드 반영·기존 파일 재개방·clear/DB rollback/삭제 의미는 같은 고정 Django 6.1의
@@ -243,20 +245,20 @@ BMP/DIB·TIFF는 같은 고정 Django/Pillow 환경의 [codec observer](../confo
 여러 페이지·tile과 손상 입력에 원본 bytes와 native 진단을 둔다. `PIL.BmpImagePlugin`의 SHA-256은
 `e0067eb268d1257de5a1d746652938a39107a06eb5e3fe415d31ee07b7a83b0f`, `PIL.TiffImagePlugin`은
 `440b2a3a80b280d18cda3fc70d9fd206e2fa44e9897c9550f70b51395047b273`다(MIT-CMU). GoDj의 DIB prefix·TIFF 페이지/예산 검사는
-독립 작성했고 실제 pixel 디코딩에는 위 고정 Go 라이브러리를 사용한다. 미지원 특성·전체 내용 검증의 차이는 이미지 계약을 따른다.
+독립 작성했고 실제 pixel 디코딩에는 위 고정 Go 라이브러리를 사용했다. 현재 ImageField는 BMP/DIB와 TIFF를 미지원 형식으로 처리한다.
 
-APNG의 구조·sequence·frame 범위·data 상속은
+이전 GoDj 구현의 APNG 구조·sequence·frame 범위·data 상속은
 [PNG Third Edition, W3C Recommendation 2025-06-24](https://www.w3.org/TR/2025/REC-png-3-20250624/)을 기준으로
-독립 작성했다. PNG pixel 디코딩은 Go 1.26.5 표준 라이브러리의 BSD-3-Clause 구현을 사용한다. 같은 고정 Django/Pillow의
+독립 작성했다. 당시 PNG pixel 디코딩에는 Go 1.26.5 표준 라이브러리의 BSD-3-Clause 구현을 사용했다. 같은 고정 Django/Pillow의
 [observer](../conformance/runners/django/apng_reference.py)와 [49개 관찰](../uploads/testdata/apng-django61.json)에 폼 결과와
 별도 frame player 결과를 구분한다. `PIL.PngImagePlugin` SHA-256은
 `5911ebb3c8e58edf4fccace85ade20c3a062cc41dc55340bfb7b40f0bf1861c5`다(MIT-CMU). 합성 grayscale/RGB/RGBA·palette·16-bit·Adam7·
 기본 이미지/부분 frame·분할/빈 data·잘못된 control/CRC/pixels를 포함한다. 고정 player의 Adam7/ancillary 실패도 관찰값에 남긴다.
 
 
-WebP의 RIFF·VP8X·ANIM/ANMF·ALPH 구조, 크기/좌표·padding·reserved/future field 처리는
+이전 GoDj 구현의 WebP RIFF·VP8X·ANIM/ANMF·ALPH 구조, 크기/좌표·padding·reserved/future field 처리는
 [Google WebP Container Specification](https://developers.google.com/speed/webp/docs/riff_container)을 기준으로 독립 작성했다.
-Pixel 디코딩은 위 고정 `golang.org/x/image`의 BSD-3-Clause 구현을 사용한다. 같은 고정 Django/Pillow와 libwebp 1.6.0의
+당시 픽셀 디코딩에는 고정 `golang.org/x/image`의 BSD-3-Clause 구현을 사용했다. 같은 고정 Django/Pillow와 libwebp 1.6.0의
 [독립 observer](../conformance/runners/django/webp_animation_reference.py), [61개 관찰](../uploads/testdata/webp-animation-django61.json)은
 lossy/lossless·raw/compressed alpha·부분 frame·metadata·reserved field·손상 입력의 폼/별도 frame 결과를 구분한다.
 `PIL.WebPImagePlugin` SHA-256은 `634360a326abfcd29ec5e05f6b84c3be6e5a783e7c4dd6ad46bd0eba182dae23`다(MIT-CMU).
