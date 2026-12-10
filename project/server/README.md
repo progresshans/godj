@@ -74,4 +74,6 @@ nil은 아무 로그도 만들지 않는다. Handler의 추가 정보·concurren
 
 `web.Route{Method: "GET", Path: "/items/<int64:id>", Name: "site:item", Handler: web.HTTPHandler(h)}`는 일반 `http.Handler` 또는 `http.HandlerFunc`를 등록한다. 표준 핸들러는 `r.PathValue("id")`로 검증된 경로 값을 읽는다. 먼저 GoDj 미들웨어와 해당 라우트를 감싼 접근 정책이 실행된다. 미들웨어는 위임 응답의 헤더를 설정하거나 응답을 교체할 수 있다. 실제 상태와 본문, flush는 허용된 표준 핸들러가 담당한다. 표준 미들웨어로 앱 전체를 감싸려면 `server.Runtime{Application: middleware(app)}`으로 전달한다.
 
+표준 핸들러는 본문을 끝까지 읽은 뒤 요청의 `Trailer`에서 최종 값을 읽을 수 있다. 핸들러에서 처음 파싱한 multipart 임시 파일은 반환 또는 panic 시 정리한다. 외부 미들웨어에서 먼저 파싱한 폼은 해당 호출자가 관리한다.
+
 GoDj 화면은 `request.RenderHTML(http.StatusOK, component.Render)`를 사용한다. 요청 context와 출력 한도를 적용하고 렌더 오류가 발생하면 부분 HTML을 폐기한다. 직접 쓰는 표준 핸들러는 연결의 실제 writer를 받으며, 전송 도중 panic이 발생하면 net/http가 연결을 중단한다. 공식 서버는 해당 호출이 반환한 뒤 앱 자원을 정리한다. [실제 리스너에서 두 경로 확인](http_composition_test.go)
