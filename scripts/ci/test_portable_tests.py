@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 
+from download_go_modules import OFFLINE_MODULES
 from packages import MODULE
 from workflow import JOBS
 
@@ -21,7 +22,7 @@ class PortableOwnerTests(unittest.TestCase):
 import json, os, pathlib, sys
 module = 'github.com/progresshans/godj/'
 scenario = os.environ['GODJ_FAKE_GO_SCENARIO']
-if sys.argv[1:] == ['mod', 'download', 'all']: sys.exit(0)
+if sys.argv[1:] == json.loads(os.environ['GODJ_FAKE_GO_DOWNLOAD']): sys.exit(0)
 required = [line.split('|', 1) for line in pathlib.Path(os.environ['GODJ_FAKE_GO_REQUIRED']).read_text().splitlines()]
 if sys.argv[1:] == ['list', './...']:
     packages = [module + name for name in ('admin', 'auth', 'db/postgres', 'orm', 'conformance/cmd/godjcheck')]
@@ -65,6 +66,7 @@ sys.exit(7 if scenario == 'exit_failure' else 0)
             environment = dict(os.environ, PATH=str(directory) + os.pathsep + os.environ['PATH'],
                                GODJ_CI_OWNERS=json.dumps(sorted(JOBS)),
                                GODJ_FAKE_GO_SCENARIO=scenario,
+                               GODJ_FAKE_GO_DOWNLOAD=json.dumps(['mod', 'download', *OFFLINE_MODULES]),
                                GODJ_FAKE_GO_INVOCATION=str(invocation),
                                GODJ_FAKE_GO_REQUIRED=str(fixture),
                                GODJ_PORTABLE_EVIDENCE_DIR=str(evidence),
