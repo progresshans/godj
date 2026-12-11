@@ -10,7 +10,7 @@ GDJ-0134는 query가 소유하는 명명 scalar·aggregate와 alias, 정의 순�
 별도 명명 셀을 반환한다. 구조가 다른 두 생성 소비자, 고정 Django 77개 관측의 native 비교와 Helpdesk 기한
 미리보기의 HTML/API/client 경로를 연결했다. Source `82142bbf`의 양 DB·세 mode·독립 비교·생성 소비자와
 전체 CI 90개 작업의 필수 실행·원본 대조를 완료해 Q1/G-ORM을 충족했다. 후속 A1·F1·C1과 [I1의 선택 계정 수명](../../work/0138-custom-account-lifecycle.md#요구와-실제-소비자)도 수용했다.
-Named eager/prefetch 조합은 Q2, named 표현식 쓰기는 Q3의 미완료 요구로 유지한다.
+Q2의 [명명한 모델 관계 조회](../../work/0143-named-model-relations.md)는 생성 모델의 Annotate/Alias와 eager/prefetch를 양쪽 순서로 연결한다. Named 표현식 쓰기는 Q3에 남아 있다.
 이름·도메인의 명시적 차이는 [DEV-0026](../DEVIATIONS.md#dev-0026--명명-조회의-예약-이름과-식별자-경계)과
 [DEV-0021](../DEVIATIONS.md#dev-0021--query-update의-정확한-정수와-명시적-변환), 실행 상태는 TEST_EVIDENCE를 따른다.
 

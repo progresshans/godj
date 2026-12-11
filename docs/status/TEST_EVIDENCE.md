@@ -3,6 +3,28 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Q2 명명한 모델과 관계 조회
+
+시작한 `main`은 `a39b71d9`다. 외부 게시글 소비자에서 작성자를 조인하고 리뷰어를 prefetch한 뒤
+`AnnotateBlogPost`에 전달하자 생성된 prefetch 조회가 annotation 원본 인터페이스를 구현하지 않아 컴파일이 실패했다.
+[제품·생성기·검사 변경](https://github.com/progresshans/godj/commit/23add2b1280d4f074ab17aa109ae29522ad85ee8)
+
+Apple Silicon의 실제 SQLite에서 작성자 Ada, 리뷰어 Grace인 첫 게시글과 리뷰어가 없는 둘째 게시글을 읽었다.
+ID에 1을 더한 값은 2·3이었다. 두 호출 순서 모두 전체 읽기와 관계 접근이 SQL 2회, 같은 조회의 두 번째 읽기가
+추가 SQL 0회였다. 둘째 글만 반환하는 페이지는 총수 2와 계산값 3을 가져왔고 빈 리뷰어용 SQL을 실행하지 않았다.
+
+Go 1.26.5에서 별도 모듈로 생성한 티켓 앱을 실제 SQLite와 로컬 PostgreSQL 17.5에서 실행했다.
+분류·역방향 상세·라벨·집계, 페이지, DTO, 실패/재시도와 세션 검사를 포함한 명명 조회의 시작/통과 이벤트는
+17/17이었다. 로컬 Django 6.1 (Python 3.14.3, SQLite 3.50.4)과 비교한 두 호출 순서는 티켓 6개 및
+중복 라벨의 개수와 쿼리 수가 일치했다. 이 대조의 시작/통과 이벤트는 두 Go DB와 상위 테스트를 포함해 7/7이었다.
+두 실행을 합친 raw JSONL의 SHA-256은 `1ef6f9ef8de870e5546879186533c167c5fbecd07d93b3151bdcb73d6ce4205e`다.
+12개 프로젝트와 생성 기준 파일을 같은 생성기로 다시 출력해 변경 0건을 확인했다.
+
+재현하려면 저장소에서 `go test -count=1 -run '^TestGeneratedNamedAnnotations$/^collections$' ./codegen/consumertest`를
+실행한다. PostgreSQL은 테스트 전용 `GODJ_TEST_POSTGRES_URL`을 제공한다.
+고정 Python 3.14.10·PostgreSQL 17.10의 양 DB Django 비교와 Linux·Darwin CI는 PR 실행의 소스와 결과를 확인한다.
+[소비자](../../codegen/consumertest/testdata/namedannotation/collections_test.go) · [독립 기준](../../conformance/runners/django/collection_aggregate_reference/README.md)
+
 ## T1 firstof와 폼 오류의 main 통합
 
 폼 오류의 템플릿 대체값 작업을 [PR #42](https://github.com/progresshans/godj/pull/42)에 통합했다.

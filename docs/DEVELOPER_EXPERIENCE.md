@@ -221,9 +221,41 @@ Integer/Float/Decimal 배율과 나눗셈을 지원한다. 중간 분수를 유�
 고정 IANA 데이터의 전체 이름/alias를 지원한다. 잘못된 이름이나 변환 범위 오류를 UTC·NULL로 대체하지 않는다.
 이 명시적 조회 기능과 locale 표시·naive 입력·일반 wall-time 산술·사용자 설정 저장은 별개다.
 
-JSON scalar 계산 비교·일반 named annotation·나머지 function/subquery/window는 아직 지원하지 않는다.
+JSON scalar 계산 비교, 나머지 함수와 subquery/window는 후속 범위다.
 [Helpdesk 계산 조회](../examples/helpdesk/README.md)에서 실제 조립을 확인한다.
 설계와 실제 환경별 검증은 [ADR-0090](adr/0090-query-update-and-scalar-expressions.md)·[TEST_EVIDENCE](status/TEST_EVIDENCE.md)를 따른다.
+
+## 모델의 계산값과 관계 미리 읽기
+
+게시글과 함께 작성자와 선택적 리뷰어를 읽는 예다. `app`은 생성된 프로젝트의 DB 바인딩이다.
+`SelectRelatedPaths`는 작성자를 게시글과 조인하고 `PrefetchRelatedPaths`는 반환할 게시글의 리뷰어를 한꺼번에 읽는다.
+
+```go
+posts := app.BlogPost.OrderBy(blog.PostFields.ID.Asc())
+named, displayID, err := project.AnnotateBlogPost(posts, "display_id", orm.Add(orm.F(blog.PostFields.ID), int64(1)))
+if err != nil { return err }
+named, err = named.SelectRelatedPaths("author")
+if err != nil { return err }
+named, err = named.PrefetchRelatedPaths("reviewer")
+if err != nil { return err }
+rows, err := named.All(ctx)
+if err != nil { return err }
+for _, row := range rows {
+    author, err := row.Value.Author(ctx)
+    if err != nil { return err }
+    value, err := displayID.Get(row)
+    if err != nil { return err }
+    id, present := value.Get()
+    if present { fmt.Println(author.Name, id) }
+}
+```
+
+관계를 먼저 구성해도 같은 조회가 된다. 타입이 있는 선택자도 가능하다. 예를 들어
+`named.PrefetchRelated(app.BlogPost.Prefetch.Reviewer)`는 같은 바인딩의 선택자를 사용한다.
+`All`의 결과를 다시 읽으면 이미 저장된 행과 관계를 복사한다. `Page`는 지정한 범위의 관계만 채우고
+`Select…NamedQuery`로 DTO를 만들면 지정한 열만 읽는다. 여러 문장을 한 트랜잭션에서 실행할 때는
+`project.UsingSession`으로 결합하며, 해당 세션 안에서 행과 관계를 소비한다.
+[공개 API를 양 DB에서 실행하는 생성 소비자](../codegen/consumertest/testdata/namedannotation/collections_test.go)
 
 ## 프로젝트 명령
 
