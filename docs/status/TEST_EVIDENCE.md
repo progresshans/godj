@@ -8,6 +8,10 @@ macOS arm64, Go 1.26.5에서 독립 도서관 HTTP 서버에 `Accept-Language: f
 
 선행 #64의 PR CI에서는 같은 트리의 기본·사용자 정의·파일 필수 계정으로 초기/재시작과 SQLite/PostgreSQL을 확인했다. 인쇄 화면은 후속 통합 소스에 추가했다. 통합 CI의 Chromium 검증기는 일반 화면과 인쇄 화면에서 언어·날짜 문구·시간대·오프셋·UTC를 각각 읽어 비교하고, 별도 API 요청과 SQL로 같은 일정을 확인한다. [#64 실행](https://github.com/progresshans/godj/actions/runs/48854911263) · [#64 브라우저 원본](https://github.com/progresshans/godj/actions/runs/48854911263/artifacts/16561437133) · [통합 검사](../../conformance/runserverproduct/testdata/starteraccount/preferences.cjs)
 
+통합 head `1e123e22`에서 빌드한 도서관 바이너리를 macOS의 독립 디렉터리에서 실행했다. 4개 언어·3개 시간대의 HTTP 표시 36건과 폼 제출 16건이 기준값과 일치했다. 폴란드어 22권은 `książki`, 캐나다 프랑스어에서 같은 원문 `Open`은 문맥에 따라 `Ouvrir`와 `Ouvert`로 표시됐다. [도서관 앱](../../examples/localized/README.md)
+
+첫 통합 CI에서 생성 앱 여섯 구성의 초기 브라우저 검사가 `Vary` 개수를 세는 단계에서 실패했다. 같은 Chromium 155.0.8059.12로 재현하니 Playwright의 `headers().vary`는 실제 두 줄을 개행으로 이었고, `headersArray()`는 `Accept-Language`와 `Cookie`를 각각 반환했다. 검증기가 각 헤더 줄과 그 안의 쉼표 목록을 읽도록 고쳤다. 두 필드가 각각 정확히 한 번이어야 한다는 조건은 일반·인쇄 화면 모두에 적용한다. [실패 원본](https://github.com/progresshans/godj/actions/runs/48872391243/artifacts/16569816797)
+
 ## L1 계정에 저장한 언어와 시간대
 
 12월 12일 macOS arm64의 Go 1.26.5로 `godj startproject example.com/started-site`를 실행하고 독립 모듈에서 `generate`, `makemigrations`, `generate --check`, `check`, `migrations check`, `migrate`, `createsuperuser`를 실행했다. `Appointment`의 제목과 시각을 한 번 등록한 후 프로젝트 서버를 빌드했다. SQLite와 CI가 고정한 Linux arm64 PostgreSQL 17.10 서비스에 각각 연결해 같은 바이너리를 재시작했다. [등록과 읽기 경로](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointments.go) · [HTML 화면](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointment.templ)

@@ -31,12 +31,14 @@ async function appointment(page, url, lang) {
     const response = await page.goto(url);
     assert.equal(response.status(), 200);
     assert.match(response.headers()["cache-control"], /no-store/);
-    const varies = response.headers().vary.split(",").map(v => v.trim().toLowerCase());
+    const headers = await response.headersArray();
+    const varies = headers.filter(h => h.name.toLowerCase() === "vary")
+        .flatMap(h => h.value.split(",")).map(v => v.trim().toLowerCase());
     for (const name of ["accept-language", "cookie"]) {
         assert.equal(varies.filter(value => value === name).length, 1);
     }
-    const headers = (await response.headersArray()).filter(x => x.name.toLowerCase() === "content-language");
-    assert.deepEqual(headers.map(x => x.value), [lang]);
+    const audience = headers.filter(h => h.name.toLowerCase() === "content-language");
+    assert.deepEqual(audience.map(h => h.value), [lang]);
     const field = page.locator("main time");
     const observed = {
         language: await page.locator("html").getAttribute("lang"),
