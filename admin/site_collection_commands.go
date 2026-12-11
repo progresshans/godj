@@ -71,7 +71,7 @@ func (site *Site) collectionCommandPost(model registeredModel, command registere
 		if err != nil {
 			return siteFormResponse(err)
 		}
-		if response, rejected, err := site.verifyCSRF(request, input.values["csrfmiddlewaretoken"]); rejected || err != nil {
+		if response, rejected, err := site.verifyEditForm(request, input.values); rejected || err != nil {
 			return response, err
 		}
 		return site.adminAuthorize(request, command.permissions[0], func(principal auth.Principal) (web.Response, error) {

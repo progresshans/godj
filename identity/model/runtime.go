@@ -23,6 +23,7 @@ type RuntimeConfig[M, G, P any] struct {
 	Catalog        CatalogConfig[G, P]
 	SessionStorage sessiondb.Config
 	Sessions       sessions.Config
+	Locale         *LocaleFields
 }
 
 func (RuntimeConfig[M, G, P]) Format(state fmt.State, _ rune) {
@@ -45,6 +46,7 @@ type Runtime[M, G, P any] struct {
 	accounts       *AccountManagement[M]
 	catalog        *Catalog[G, P]
 	passwordPolicy PasswordChangeConfig[M]
+	locales        LocalePreferences
 }
 
 func (*Runtime[M, G, P]) Format(state fmt.State, _ rune) {
@@ -104,6 +106,10 @@ func NewRuntime[M, G, P, GL, PL, GP any](ctx context.Context, backend sessiondb.
 	if err != nil {
 		return nil, err
 	}
+	locales, err := newLocalePreferences(store, manager, config.Locale)
+	if err != nil {
+		return nil, err
+	}
 	catalog, err := NewCatalog(store, binding, groups, permissions, groupGrants, deleteGroups, deletePermissions, overlay, config.Catalog)
 	if err != nil {
 		return nil, err
@@ -130,7 +136,15 @@ func NewRuntime[M, G, P, GL, PL, GP any](ctx context.Context, backend sessiondb.
 	if err := ctx.Err(); err != nil {
 		return nil, managementError(CodeInvalidInput, err)
 	}
-	return &Runtime[M, G, P]{store, verifier, manager, login, passwordChange, accounts, catalog, passwordPolicy}, nil
+	return &Runtime[M, G, P]{store, verifier, manager, login, passwordChange, accounts, catalog, passwordPolicy, locales}, nil
+}
+
+// LocalePreferences is nil when the project has not selected preference fields.
+func (runtime *Runtime[M, G, P]) LocalePreferences() LocalePreferences {
+	if runtime == nil {
+		return nil
+	}
+	return runtime.locales
 }
 
 func sameRuntimeDeletionPermissions(left, right DeletionPermissions) bool {

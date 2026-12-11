@@ -7,6 +7,7 @@ import (
 	"[[.Module]]/project"
 	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/auth"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/identity"
 	identityadmin "github.com/progresshans/godj/identity/admin"
 	accountmodel "github.com/progresshans/godj/identity/model"
@@ -27,6 +28,13 @@ func OpenAPIAccess() (api.PermissionPolicy, error) {
 
 func Policy() (accountmodel.RuntimeConfig[models.User, models.Group, models.Permission], error) {
 	var result accountmodel.RuntimeConfig[models.User, models.Group, models.Permission]
+	languages, err := i18n.NewLanguages(i18n.Config{
+		Default: "en", Supported: []string{"en", "ko", "fr", "pl"}, CookieName: "godj_language",
+	})
+	if err != nil {
+		return result, err
+	}
+	result.Locale = &accountmodel.LocaleFields{Language: "preferred_language", TimeZone: "preferred_timezone", Languages: languages}
 	binding, err := project.BindAccount()
 	if err != nil {
 		return result, err

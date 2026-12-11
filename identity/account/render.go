@@ -15,6 +15,7 @@ type accountPageData struct {
 	Language, ChangePassword, SignIn, SignOut, RequestReset string
 	Title, Kind, Message, Action, Submit, Next, Token       string
 	LoginPath, PasswordPath, LogoutPath, ResetPath          string
+	PreferencesPath, PreferencesLabel                       string
 	Login, Done, SignedIn, ResetEnabled                     bool
 	Fields                                                  []accountField
 	Errors                                                  []accountError
@@ -33,7 +34,7 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 	if err != nil {
 		return web.Response{}, err
 	}
-	locale := a.catalogs.languages.Select(request.HTTP())
+	locale := a.pageLanguage(request.HTTP())
 	text := a.catalogs.text(locale.Tag())
 	var fields []accountField
 	for _, field := range spec.Fields() {
@@ -81,6 +82,9 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 		Title: text(title), Kind: kind, Login: kind == "login", Done: done, SignedIn: signedIn, Message: text(message), ResetEnabled: a.resetMailer != nil,
 		ResetPath: a.basePath + "/reset/", LoginPath: a.basePath + "/login/", PasswordPath: a.basePath + "/password/", LogoutPath: a.basePath + "/logout/",
 		Action: action, Submit: text(submit), Next: next, Token: token.Value(), Fields: fields, Errors: errorValues(failures.ByField(validation.NonField), text)}
+	if a.preferences != nil && signedIn {
+		page.PreferencesPath, page.PreferencesLabel = a.basePath+"/preferences/", text("Language and time zone")
+	}
 	response, err := request.RenderHTML(http.StatusOK, accountPage(page).Render)
 	if err != nil {
 		return web.Response{}, err
@@ -116,6 +120,12 @@ func errorValues(failures validation.Errors, text func(string) string) []account
 			message = "Submit this field once."
 		case "max_length":
 			message = "This value is too long."
+		case "unsupported_language":
+			message = "Choose a language supported by this site."
+		case "invalid_timezone":
+			message = "Choose a time zone from the list."
+		case "revision_conflict":
+			message = "Your account changed. Review the current settings and save again."
 		case "invalid_login":
 			message = "Please enter a correct username and password."
 		case "password_incorrect":

@@ -13,6 +13,26 @@ import (
 
 type AuthenticatedHandler func(*web.Request, auth.Principal) (web.Response, error)
 
+// UsesSessions checks that an account operation and the HTTP cookie use the
+// same configured session owner.
+func (r *Runtime) UsesSessions(manager *sessions.Manager) bool {
+	return r != nil && manager != nil && r.sessions == manager
+}
+
+// PresentedSession reads the opaque session ID from the configured cookie.
+// The caller must resolve it against the live session owner before using it.
+func (r *Runtime) PresentedSession(request *http.Request) (sessions.ID, bool) {
+	if r == nil || request == nil {
+		return sessions.ID{}, false
+	}
+	encoded, found, err := r.namedCookie(request, r.sessionCookie.Name)
+	if err != nil || !found {
+		return sessions.ID{}, false
+	}
+	id, err := sessions.ParseID(encoded)
+	return id, err == nil
+}
+
 // Principal resolves one active typed principal. A missing, malformed, stale,
 // inactive or unknown session is anonymous; no-session requests do not write a
 // session. Valid active loads advance the Manager's idle expiry.
@@ -33,12 +53,8 @@ func (r *Runtime) principal(request *web.Request, inspect bool) (auth.Principal,
 	if err != nil {
 		return auth.Principal{}, err
 	}
-	encoded, found, cookieErr := r.namedCookie(httpRequest, r.sessionCookie.Name)
-	if cookieErr != nil || !found {
-		return auth.Anonymous(), nil
-	}
-	id, err := sessions.ParseID(encoded)
-	if err != nil {
+	id, found := r.PresentedSession(httpRequest)
+	if !found {
 		return auth.Anonymous(), nil
 	}
 	load := r.sessions.Load

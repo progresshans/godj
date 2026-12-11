@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/timezone"
 	"github.com/progresshans/godj/validation"
+	"golang.org/x/text/language"
 )
 
 func TestZonedDateTimeFormsAgainstDjango(t *testing.T) {
@@ -99,6 +101,41 @@ func dateTimeSpec(t *testing.T) forms.Spec {
 		t.Fatal(err)
 	}
 	return spec
+}
+
+func TestRequestUsesItsOwnEditableTimeZone(t *testing.T) {
+	base := dateTimeSpec(t)
+	for _, tc := range []struct {
+		zone string
+		tag  language.Tag
+		hour int
+	}{
+		{"America/New_York", language.English, 15},
+		{"Asia/Seoul", language.Korean, 1},
+	} {
+		t.Run(tc.zone, func(t *testing.T) {
+			t.Parallel()
+			zone, err := timezone.Parse(tc.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, err := forms.WithTimeZone(t.Context(), zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx = i18n.WithFormats(ctx, i18n.FormatsFor(tc.tag, i18n.FormatOptions{DisplayZone: zone}))
+			spec := base.ForRequest(ctx)
+			bound, err := spec.Bind(ctx, forms.NewData(map[string][]string{"at": {"2026-12-11 10:04:05.123456"}}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			instant, ok := bound.Cleaned().DateTime("at")
+			want := time.Date(2026, 12, 11, tc.hour, 4, 5, 123456000, time.UTC)
+			if !bound.Valid() || !ok || !instant.Equal(want) || spec.Fields()[0].DateTimeZoneName() != tc.zone || base.Fields()[0].DateTimeZoneName() != "UTC" {
+				t.Fatalf("request zone %s produced %v, expected %v", tc.zone, instant, want)
+			}
+		})
+	}
 }
 
 func TestZonedDateTimeRetainsOriginalSpecAndModelYearBounds(t *testing.T) {

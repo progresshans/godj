@@ -75,19 +75,23 @@ func validateAccountSessionScope(ctx context.Context, scope db.Queryer) error {
 	return errors.Join(ctx.Err(), validator.ValidateSession(ctx))
 }
 func (store *SessionStore[M]) namespaceIn(ctx context.Context, scope db.Queryer) (*sessiondb.Store, error) {
-	if err := validateAccountSessionScope(ctx, scope); err != nil {
-		return nil, err
-	}
-	binding := store.state.credentials.state.binding
-	ownership, err := binding.RequireDomainIn(ctx, scope)
-	if err != nil {
-		return nil, err
-	}
-	domain, err := binding.CredentialDomain(ownership.Generation())
+	domain, err := store.domainIn(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
 	return store.state.database.Store(domain.Identifier())
+}
+
+func (store *SessionStore[M]) domainIn(ctx context.Context, scope db.Queryer) (auth.CredentialDomain, error) {
+	if err := validateAccountSessionScope(ctx, scope); err != nil {
+		return auth.CredentialDomain{}, err
+	}
+	binding := store.state.credentials.state.binding
+	ownership, err := binding.RequireDomainIn(ctx, scope)
+	if err != nil {
+		return auth.CredentialDomain{}, err
+	}
+	return binding.CredentialDomain(ownership.Generation())
 }
 
 type accountSessionRecord struct {

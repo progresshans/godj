@@ -8,6 +8,7 @@ import (
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/identity"
+	accountmodel "github.com/progresshans/godj/identity/model"
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
@@ -209,7 +210,8 @@ func csrfFailure(err error) (web.Response, error) {
 	return web.Response{}, err
 }
 func unknownOutcome(err error) bool {
-	return errors.Is(err, &query.Error{Code: query.CodeCommitOutcomeUnknown}) || errors.Is(err, &query.Error{Code: query.CodeTransactionOutcomeUnknown}) || errors.Is(err, &identity.Error{Code: identity.CodeOutcomeUnknown})
+	return errors.Is(err, &query.Error{Code: query.CodeCommitOutcomeUnknown}) || errors.Is(err, &query.Error{Code: query.CodeTransactionOutcomeUnknown}) ||
+		errors.Is(err, &identity.Error{Code: identity.CodeOutcomeUnknown}) || errors.Is(err, &accountmodel.Error{Code: accountmodel.CodeOutcomeUnknown})
 }
 func formFailure(err error) (web.Response, error) {
 	if unknownOutcome(err) {

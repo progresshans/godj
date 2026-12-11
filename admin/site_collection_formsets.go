@@ -96,7 +96,7 @@ func (site *Site) collectionFormSetPost(model registeredModel, definition Collec
 			if err != nil {
 				return siteFormResponse(err)
 			}
-			if response, rejected, err := site.verifyCSRF(request, input.values["csrfmiddlewaretoken"]); rejected || err != nil {
+			if response, rejected, err := site.verifyEditForm(request, input.values); rejected || err != nil {
 				return response, err
 			}
 			delete(input.values, "csrfmiddlewaretoken")

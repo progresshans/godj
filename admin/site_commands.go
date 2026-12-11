@@ -90,7 +90,7 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 			return siteFormResponse(err)
 		}
 		values := input.values
-		if response, rejected, err := site.verifyCSRF(request, values["csrfmiddlewaretoken"]); rejected || err != nil {
+		if response, rejected, err := site.verifyEditForm(request, values); rejected || err != nil {
 			return response, err
 		}
 		return site.adminAuthorize(request, command.permissions[0], func(principal auth.Principal) (web.Response, error) {

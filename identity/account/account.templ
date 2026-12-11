@@ -42,6 +42,9 @@ templ accountPage(p accountPageData) {
 					</form>
 				}
 				if p.SignedIn {
+					if p.PreferencesPath != "" {
+						<p><a href={ p.PreferencesPath }>{ p.PreferencesLabel }</a></p>
+					}
 					<form method="post" action={ p.LogoutPath }>
 						@csrfInput(p.Token)
 						<button type="submit">{ p.SignOut }</button>
@@ -57,4 +60,42 @@ templ accountPage(p accountPageData) {
 
 templ csrfInput(token string) {
 	<input type="hidden" name="csrfmiddlewaretoken" value={ token }/>
+}
+
+templ preferencesPage(p preferencesView) {
+	<!DOCTYPE html>
+	<html lang={ p.lang }>
+		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ p.title }</title></head>
+		<body data-account-view="preferences">
+			<main>
+				<h1>{ p.title }</h1>
+				for _, e := range p.errors {
+					<p role="alert" data-error-field={ e.Field } data-error-code={ e.Code } id={ "error_" + e.Field }>{ e.Message }</p>
+				}
+				<form method="post" action={ p.action }>
+					@csrfInput(p.token)
+					<input type="hidden" name="expected_revision" value={ p.revision }/>
+					<p><label for="account-language">{ p.languageLabel }</label>
+						<select id="account-language" name="language" { preferenceError(p.errors, "language")... }>
+							<option value="" selected?={ p.language == "" }>{ p.useBrowser }</option>
+							for _, option := range p.languages {
+								<option value={ option.value } selected?={ p.language == option.value }>{ option.label }</option>
+							}
+						</select>
+					</p>
+					<p><label for="account-zone">{ p.zoneLabel }</label>
+						<input id="account-zone" name="timezone" list="account-zones" value={ p.zone } placeholder={ p.useDefault } { preferenceError(p.errors, "timezone")... }/>
+						<datalist id="account-zones">
+							for _, name := range p.zones {
+								<option value={ name }></option>
+							}
+						</datalist>
+					</p>
+					<button type="submit">{ p.save }</button>
+				</form>
+				<p>{ p.clock } <time datetime={ p.instant.HTMLDateTime } data-value={ p.instant.UTC } data-zone={ p.instant.Zone } data-offset={ p.instant.Offset }>{ p.instant.Text }</time></p>
+				<p><a href={ p.passwordPath }>{ p.account }</a></p>
+			</main>
+		</body>
+	</html>
 }

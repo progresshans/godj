@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"time"
@@ -54,22 +55,48 @@ func (s Spec) InTimeZone(zone timezone.Zone) (Spec, error) {
 	if !s.valid {
 		return Spec{}, &ConfigError{Path: "spec", Code: "uninitialized"}
 	}
-	location, err := zone.Location()
+	zoned, err := prepareTimeZone(zone)
 	if err != nil {
 		return Spec{}, err
+	}
+	return s.withTimeZone(zoned), nil
+}
+
+func prepareTimeZone(zone timezone.Zone) (*formTimeZone, error) {
+	location, err := zone.Location()
+	if err != nil {
+		return nil, err
 	}
 	rules, err := zonerules.Load(zone.Name())
 	if err != nil {
-		return Spec{}, err
+		return nil, err
 	}
-	zoned := &formTimeZone{location: location, rules: rules}
+	return &formTimeZone{location: location, rules: rules}, nil
+}
+
+type requestTimeZoneKey struct{}
+
+// WithTimeZone prepares the editable wall-clock rules once for a request.
+// ForRequest applies them to ordinary forms, model forms and Admin formsets.
+func WithTimeZone(ctx context.Context, zone timezone.Zone) (context.Context, error) {
+	if ctx == nil {
+		return nil, &ConfigError{Path: "context", Code: "nil"}
+	}
+	zoned, err := prepareTimeZone(zone)
+	if err != nil {
+		return nil, err
+	}
+	return context.WithValue(ctx, requestTimeZoneKey{}, zoned), nil
+}
+
+func (s Spec) withTimeZone(zoned *formTimeZone) Spec {
 	s.fields = slices.Clone(s.fields)
 	for i := range s.fields {
 		if s.fields[i].kind == FieldDateTime {
 			s.fields[i].timeZone = zoned
 		}
 	}
-	return s, nil
+	return s
 }
 
 type formTimeZone struct {

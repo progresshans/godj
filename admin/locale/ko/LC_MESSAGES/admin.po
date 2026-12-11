@@ -24,11 +24,11 @@ msgstr "항목 추가"
 msgid "Add {model}"
 msgstr "{model} 추가"
 
-#: view_delete.templ:12 view_detail.templ:12 view_form.templ:21 view_history.templ:12 view_list.templ:12
+#: view_delete.templ:12 view_detail.templ:12 view_form.templ:22 view_history.templ:12 view_list.templ:12
 msgid "Administration"
 msgstr "관리"
 
-#: view_detail.templ:24 view_form.templ:56 view_history.templ:25
+#: view_detail.templ:24 view_form.templ:60 view_history.templ:25
 msgid "Back to list"
 msgstr "목록으로 돌아가기"
 
@@ -271,6 +271,10 @@ msgstr "삭제 확인"
 #: view_field.templ:116
 msgid "[days] HH:MM:SS"
 msgstr "[일] HH:MM:SS"
+
+#: site_request.go:31
+msgid "Your language or time zone changed. Reload the form and review the values before saving."
+msgstr "언어 또는 시간대가 변경되었습니다. 양식을 새로 고친 후 값을 확인하고 저장하세요."
 
 #: view_history.templ:20
 msgid "{action} by {actor}: {label} [{fields}]"

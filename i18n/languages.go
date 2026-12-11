@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -60,6 +61,33 @@ func NewLanguages(config Config) (*Languages, error) {
 }
 
 const maxLanguageBytes = 500
+
+// Supported returns the canonical tags a user can explicitly choose.
+func (p *Languages) Supported() []string {
+	if p == nil {
+		return nil
+	}
+	names := make([]string, 0, len(p.byName))
+	for _, tag := range p.byName {
+		names = append(names, tag.String())
+	}
+	slices.Sort(names)
+	return names
+}
+
+// SupportedTag resolves an explicit choice without substituting a parent
+// language or a regional alternative as HTTP negotiation does.
+func (p *Languages) SupportedTag(name string) (language.Tag, bool) {
+	if p == nil {
+		return language.Und, false
+	}
+	tag, ok := parseTag(name)
+	if !ok {
+		return language.Und, false
+	}
+	tag, ok = p.byName[strings.ToLower(tag.String())]
+	return tag, ok
+}
 
 var (
 	tagPattern   = regexp.MustCompile(`(?i)^[a-z]{1,8}(?:-[a-z0-9]{1,8})*$`)

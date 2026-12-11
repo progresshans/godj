@@ -23,11 +23,11 @@ msgstr ""
 msgid "Add {model}"
 msgstr ""
 
-#: view_delete.templ:12 view_detail.templ:12 view_form.templ:21 view_history.templ:12 view_list.templ:12
+#: view_delete.templ:12 view_detail.templ:12 view_form.templ:22 view_history.templ:12 view_list.templ:12
 msgid "Administration"
 msgstr ""
 
-#: view_detail.templ:24 view_form.templ:56 view_history.templ:25
+#: view_detail.templ:24 view_form.templ:60 view_history.templ:25
 msgid "Back to list"
 msgstr ""
 
@@ -265,6 +265,10 @@ msgstr ""
 
 #: view_delete.templ:26
 msgid "Yes, delete"
+msgstr ""
+
+#: site_request.go:31
+msgid "Your language or time zone changed. Reload the form and review the values before saving."
 msgstr ""
 
 #: view_field.templ:116

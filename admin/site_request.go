@@ -4,17 +4,37 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/web"
 )
 
 type inputRules map[string]int
+
+// A dot cannot occur in a model or command field name.
+const inputLocaleField = "godj.input_locale"
+
+func (site *Site) verifyEditForm(request *web.Request, values url.Values) (web.Response, bool, error) {
+	if response, rejected, err := site.verifyCSRF(request, values["csrfmiddlewaretoken"]); rejected || err != nil {
+		return response, rejected, err
+	}
+	if locale, echoed := values[inputLocaleField]; echoed {
+		delete(values, inputLocaleField)
+		if len(locale) != 1 || locale[0] != forms.InputLocale(request.Context()) {
+			message := i18n.Gettext(site.locale(request).messages, "Your language or time zone changed. Reload the form and review the values before saving.")
+			response, err := siteText(http.StatusConflict, message+"\n")
+			return response, true, err
+		}
+	}
+	return web.Response{}, false, nil
+}
 
 func parseSiteQuery(request *web.Request, rules inputRules) (url.Values, error) {
 	httpRequest := request.HTTP()
@@ -107,6 +127,7 @@ func modelFormRules(model registeredModel) inputRules {
 	}
 	// VerifyCSRF receives the complete slice and owns duplicate rejection.
 	rules["csrfmiddlewaretoken"] = MaximumInputValues
+	rules[inputLocaleField] = 1
 	if model.revisionField != "" {
 		rules["expected_revision"] = 1
 	}

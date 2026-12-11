@@ -1,6 +1,7 @@
 package forms
 
 import (
+	"context"
 	"slices"
 	"strconv"
 
@@ -8,6 +9,40 @@ import (
 	"github.com/progresshans/godj/internal/floatvalue"
 	"github.com/progresshans/godj/validation"
 )
+
+// ForRequest derives the input formats and editable time zone selected by
+// this request. A form with no request override keeps its own configuration.
+func (s Spec) ForRequest(ctx context.Context) Spec {
+	if formats := i18n.FormatsFromContext(ctx); formats.Enabled() {
+		s = s.WithFormats(formats)
+	}
+	if zoned, ok := ctx.Value(requestTimeZoneKey{}).(*formTimeZone); ok {
+		s = s.withTimeZone(zoned)
+	}
+	return s
+}
+
+// InputLocale identifies the request's wall-clock and number parsing settings.
+// An HTML form can echo it and ask the user to reload if it differs on POST.
+// The submitted string never selects formats, a time zone, or an identity.
+func InputLocale(ctx context.Context) string {
+	formats := i18n.FormatsFromContext(ctx)
+	zoned, _ := ctx.Value(requestTimeZoneKey{}).(*formTimeZone)
+	if !formats.Enabled() && zoned == nil {
+		return ""
+	}
+	var tag, zone string
+	if formats.Enabled() {
+		tag = formats.Language().String()
+		if formats.Options().GroupThousands {
+			tag += ",grouped"
+		}
+	}
+	if zoned != nil {
+		zone = zoned.location.String()
+	}
+	return tag + "|" + zone
+}
 
 // WithFormats derives an immutable form for a locale. Numeric and calendar
 // inputs use these formats for initial display, cleaning and change detection.

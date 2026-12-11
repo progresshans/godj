@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/progresshans/godj/admin"
 	apisessionauth "github.com/progresshans/godj/api/sessionauth"
@@ -34,13 +35,16 @@ func Application(ctx context.Context, backend database.Backend) (http.Handler, e
 	if !inspection.Ready() { return nil, errors.New("account storage is unavailable") }
 	builder := admin.NewBuilder(configured.Apps())
 	if err := registerIdentityModels(builder, runtime); err != nil { return nil, err }
-	if err := registerProjectModels(builder, runtime); err != nil { return nil, err }
+	if err := registerProjectModels(builder, runtime, backend); err != nil { return nil, err }
 	registry, err := builder.Build()
 	if err != nil { return nil, err }
 	allowedNext, err := admin.SiteAllowedNextPaths(registry, "/admin")
 	if err != nil { return nil, err }
 	accountNext, err := identityaccount.AllowedNextPaths(identityaccount.DefaultBasePath)
 	if err != nil { return nil, err }
+	if runtime.LocalePreferences() != nil {
+		accountNext = append(accountNext, identityaccount.DefaultBasePath+"/preferences/")
+	}
 	allowedNext = append(allowedNext, accountNext...)
 	resetPersistence, resetSurface, err := bindPasswordReset(ctx, runtime)
 	if err != nil { return nil, err }
@@ -52,7 +56,11 @@ func Application(ctx context.Context, backend database.Backend) (http.Handler, e
 		LoginPath: "/admin/login/", FallbackPath: "/admin/", AllowedNextPaths: allowedNext,
 	})
 	if err != nil { return nil, err }
-	adminSite, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "site", BasePath: "/admin", Registry: registry, Auth: webAuth, AdditionalNextPaths: accountNext})
+	adminConfig := admin.SiteConfig{Apps: configured.Apps(), Namespace: "site", BasePath: "/admin", Registry: registry, Auth: webAuth, AdditionalNextPaths: accountNext}
+	if preferences := runtime.LocalePreferences(); preferences != nil {
+		adminConfig.Languages = preferences.Languages()
+	}
+	adminSite, err := admin.NewSite(adminConfig)
 	if err != nil { return nil, err }
 	apiAuth, err := apisessionauth.New(webAuth)
 	if err != nil { return nil, err }
@@ -66,9 +74,9 @@ func Application(ctx context.Context, backend database.Backend) (http.Handler, e
 	if err != nil { return nil, err }
 	schemaHandler, err := apiAuth.RequirePolicy(schemaAccess, func(*web.Request, auth.Principal) (web.Response, error) { return document.Response() })
 	if err != nil { return nil, err }
-	account, err := identityaccount.New(identityaccount.Config{Apps: configured.Apps(), Namespace: "site", Auth: webAuth, PasswordReset: resetSurface})
+	account, err := identityaccount.New(identityaccount.Config{Apps: configured.Apps(), Namespace: "site", Auth: webAuth, PasswordReset: resetSurface, Preferences: runtime.LocalePreferences()})
 	if err != nil { return nil, err }
-	applicationRoutes, applicationMiddleware, err := projectRoutes(runtime, apiAuth)
+	applicationRoutes, applicationMiddleware, err := projectRoutes(runtime, apiAuth, backend)
 	if err != nil { return nil, err }
 	routes = append(routes, adminSite.Routes()...)
 	routes = append(routes, identityAPI.Routes()...)
@@ -77,5 +85,14 @@ func Application(ctx context.Context, backend database.Backend) (http.Handler, e
 	routes = append(routes, applicationRoutes...)
 	middleware := append(identityAPI.Middleware(), account.Middleware()...)
 	middleware = append(middleware, applicationMiddleware...)
-	return web.NewApplication(web.Config{Settings: configured, Routes: routes, Middleware: middleware})
+	application, err := web.NewApplication(web.Config{Settings: configured, Routes: routes, Middleware: middleware})
+	if err != nil { return nil, err }
+	pages := account.Localize(application)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/admin/") || strings.HasPrefix(r.URL.Path, identityaccount.DefaultBasePath+"/") {
+			pages.ServeHTTP(w, r)
+			return
+		}
+		application.ServeHTTP(w, r)
+	}), nil
 }

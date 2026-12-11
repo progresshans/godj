@@ -109,3 +109,33 @@ msgstr "비밀번호가 숫자로만 이루어져 있습니다."
 
 msgid "This password is too similar to your account information."
 msgstr "비밀번호가 계정 정보와 너무 비슷합니다."
+
+msgid "Language and time zone"
+msgstr "언어 및 시간대"
+
+msgid "Language"
+msgstr "언어"
+
+msgid "Time zone"
+msgstr "시간대"
+
+msgid "Use browser language"
+msgstr "브라우저 언어 사용"
+
+msgid "Use site time zone"
+msgstr "사이트 시간대 사용"
+
+msgid "Save"
+msgstr "저장"
+
+msgid "Current local time"
+msgstr "현재 현지 시각"
+
+msgid "Choose a language supported by this site."
+msgstr "이 사이트에서 지원하는 언어를 선택하세요."
+
+msgid "Choose a time zone from the list."
+msgstr "목록에서 시간대를 선택하세요."
+
+msgid "Your account changed. Review the current settings and save again."
+msgstr "계정이 변경되었습니다. 현재 설정을 확인한 후 다시 저장하세요."

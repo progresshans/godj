@@ -214,7 +214,7 @@ func (site *Site) modelAddPost(model registeredModel) web.Handler {
 			return siteFormResponse(err)
 		}
 		values := input.values
-		if response, rejected, err := site.verifyCSRF(request, values["csrfmiddlewaretoken"]); rejected || err != nil {
+		if response, rejected, err := site.verifyEditForm(request, values); rejected || err != nil {
 			return response, err
 		}
 		return site.adminAuthorize(request, model.permissions.Add, func(principal auth.Principal) (web.Response, error) {
@@ -368,7 +368,7 @@ func (site *Site) modelChangePost(model registeredModel) web.Handler {
 			return siteFormResponse(err)
 		}
 		values := input.values
-		if response, rejected, err := site.verifyCSRF(request, values["csrfmiddlewaretoken"]); rejected || err != nil {
+		if response, rejected, err := site.verifyEditForm(request, values); rejected || err != nil {
 			return response, err
 		}
 		return site.adminAuthorize(request, model.permissions.Change, func(principal auth.Principal) (web.Response, error) {

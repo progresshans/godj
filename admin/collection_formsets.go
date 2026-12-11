@@ -463,7 +463,7 @@ func collectionSetRevision[M any](manager orm.Manager[M], definition CollectionF
 }
 
 func collectionSetInputRules(definition CollectionFormSet) (inputRules, map[string]bool) {
-	rules, files := inputRules{"csrfmiddlewaretoken": MaximumInputValues}, make(map[string]bool)
+	rules, files := inputRules{"csrfmiddlewaretoken": MaximumInputValues, inputLocaleField: 1}, make(map[string]bool)
 	for _, name := range []string{"TOTAL_FORMS", "INITIAL_FORMS", "MIN_NUM_FORMS", "MAX_NUM_FORMS"} {
 		rules[definition.config.Prefix+"-"+name] = MaximumInputValues
 	}

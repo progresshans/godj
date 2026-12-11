@@ -24,11 +24,11 @@ msgstr "Dodaj kolejny element"
 msgid "Add {model}"
 msgstr "Dodaj {model}"
 
-#: view_delete.templ:12 view_detail.templ:12 view_form.templ:21 view_history.templ:12 view_list.templ:12
+#: view_delete.templ:12 view_detail.templ:12 view_form.templ:22 view_history.templ:12 view_list.templ:12
 msgid "Administration"
 msgstr "Administracja"
 
-#: view_detail.templ:24 view_form.templ:56 view_history.templ:25
+#: view_detail.templ:24 view_form.templ:60 view_history.templ:25
 msgid "Back to list"
 msgstr "Wróć do listy"
 
@@ -271,6 +271,10 @@ msgstr "Tak, usuń"
 #: view_field.templ:116
 msgid "[days] HH:MM:SS"
 msgstr "[dni] HH:MM:SS"
+
+#: site_request.go:31
+msgid "Your language or time zone changed. Reload the form and review the values before saving."
+msgstr "Język lub strefa czasowa uległy zmianie. Odśwież formularz i sprawdź wartości przed zapisaniem."
 
 #: view_history.templ:20
 msgid "{action} by {actor}: {label} [{fields}]"

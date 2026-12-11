@@ -58,6 +58,12 @@ func FormatsFor(tag language.Tag, options FormatOptions) Formats {
 
 type formatsContextKey struct{}
 
+// Options returns the active formatting policy so that a user can override
+// one setting without losing the site's numeric grouping or display zone.
+func (f Formats) Options() FormatOptions {
+	return FormatOptions{GroupThousands: f.grouped, DisplayZone: f.zone}
+}
+
 // Language is the requested language. It can have a project message catalog
 // even when its calendar uses global settings. The zero value selects English.
 func (f Formats) Language() language.Tag {

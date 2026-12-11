@@ -70,12 +70,8 @@ func (r *Runtime) passwordChangeSession(request *web.Request) (sessions.ID, erro
 	if r.passwordChangePersistence == nil {
 		return sessions.ID{}, &Error{Code: CodeInvalidConfig, Field: "password_change_persistence", Detail: "password change persistence is not configured"}
 	}
-	encoded, found, cookieErr := r.namedCookie(httpRequest, r.sessionCookie.Name)
-	if cookieErr != nil || !found {
-		return sessions.ID{}, auth.ErrInvalidCredentials
-	}
-	id, err := sessions.ParseID(encoded)
-	if err != nil {
+	id, found := r.PresentedSession(httpRequest)
+	if !found {
 		return sessions.ID{}, auth.ErrInvalidCredentials
 	}
 	return id, nil
