@@ -1,50 +1,42 @@
 package identityaccount
 
 import (
-	_ "embed"
-	"errors"
+	"context"
+	"embed"
+	"io/fs"
 	"sync"
 
-	"github.com/leonelquinteros/gotext"
 	"github.com/progresshans/godj/i18n"
 	"golang.org/x/text/language"
 )
 
 //go:generate python3 ../../scripts/compile_catalog.py locale/ko/LC_MESSAGES/account.po
 
-// Only the GNU-compiled, repository-owned catalog is parsed. Compiled servers
-// need neither a translation directory nor a tool on the user's PATH.
-//
 //go:embed locale/ko/LC_MESSAGES/account.mo
-var koreanMessages []byte
+var accountLocales embed.FS
 
 type accountCatalogs struct {
 	languages *i18n.Languages
-	korean    map[string]*gotext.Translation
+	messages  *i18n.Catalog
 }
 
 var loadAccountCatalogs = sync.OnceValues(func() (*accountCatalogs, error) {
-	languages, err := i18n.NewLanguages(i18n.Config{Default: "en", Supported: []string{"en", "ko"}, CookieName: "godj_language"})
+	langs, err := i18n.NewLanguages(i18n.Config{Default: "en", Supported: []string{"en", "ko"}, CookieName: "godj_language"})
 	if err != nil {
 		return nil, err
 	}
-	c := gotext.NewMo()
-	c.Parse(koreanMessages)
-	if c.Language != "ko" {
-		return nil, errors.New("identity/account: invalid embedded Korean catalog")
+	files, err := fs.Sub(accountLocales, "locale")
+	if err != nil {
+		return nil, err
 	}
-	entries := c.GetDomain().GetTranslations()
-	delete(entries, "") // gettext reserves the empty identifier for metadata.
-	return &accountCatalogs{languages: languages, korean: entries}, nil
+	messages, err := langs.LoadCatalog(context.Background(), files, "account")
+	if err != nil {
+		return nil, err
+	}
+	return &accountCatalogs{languages: langs, messages: messages}, nil
 })
 
 func (c *accountCatalogs) text(tag language.Tag) func(string) string {
-	return func(source string) string {
-		if tag == language.Korean {
-			if message := c.korean[source]; message != nil {
-				return message.Get()
-			}
-		}
-		return source
-	}
+	messages := c.messages.For(tag)
+	return func(source string) string { return i18n.Gettext(messages, source) }
 }
