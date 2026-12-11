@@ -10,6 +10,8 @@ GNU gettext 0.26로 소스 PO를 다시 컴파일해 포함된 MO와 바이트�
 
 [첫 full CI](https://github.com/progresshans/godj/actions/runs/48722334245)에서 Intel 일반·CGO=0 작업은 실행 증거를 만들기 전에 소스 변경을 감지했다. 같은 커밋의 모듈 파일을 복사해 CI 준비 명령을 실행하니 `go.sum`에 `golang.org/x/lint` 체크섬 두 줄이 추가됐다. 그 값을 기록한 뒤 Go 1.26.5로 준비 명령을 두 번 실행해 `go.mod`와 `go.sum`이 모두 유지되는 것을 확인했다. [Intel 작업 로그](https://github.com/progresshans/godj/actions/runs/48722334245/job/149771588056)
 
+같은 실행의 [Linux CGO=0 검사](https://github.com/progresshans/godj/actions/runs/48722334245/job/149771588287)에서는 운영 명령과 시스템 상태의 증거가 새 언어 패키지와 내장 MO의 변경을 감지하지 못하는 문제를 발견했다. 두 검증기에서 같은 실패를 로컬로 재현했다. 패키지, 번역 원본 PO, 배포 MO, 컴파일 스크립트를 각각 소스 목록에 넣고 네 파일을 하나씩 바꿀 때 두 증거의 해시가 달라지는지 검사한다.
+
 새 앱 `example.com/requestlocale`의 첫 생성은 번역 모듈 체크섬이 없어서 실패했다. 빈 프로젝트의 모든 실제 패키지에서 의존성을 준비한 `c603c3eb` 코드로 생성이 성공했고 `generate --check`에서 13개 일치를 확인했다. `migrate`와 터미널 `createsuperuser`로 SQLite를 준비한 뒤 `CGO_ENABLED=0 GOPROXY=off go build -mod=readonly -trimpath`로 서버를 빌드했다. 바이너리와 DB만 복사한 별도 디렉터리에서 실행 도구 없는 PATH로 기동했다. 영어·한국어 브라우저 헤더와 영어 헤더+한국어 쿠키 조합에서 각 로그인 HTML과 Content-Language가 모두 200으로 일치했다. [새 프로젝트 명령과 기동 기준](../DEVELOPER_EXPERIENCE.md#새-프로젝트)
 
 ## L1 지역 시각 폼과 UTC 저장
