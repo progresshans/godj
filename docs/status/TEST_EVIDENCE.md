@@ -1,5 +1,13 @@
 # 테스트 증거
 
+## L1 지역 시각 폼과 UTC 저장
+
+제품 커밋 `2db50fce`의 Apple Silicon·Go 1.26.5에서 모델 폼을 확인했다. [시간대 폼](../../forms/zoned_datetime_test.go)과 공통 시각·IANA 규칙·직렬화 검사가 통과했다. 고정 CPython 3.14.10·Django 6.1의 모델 폼에 IANA 2025c 데이터를 주어 얻은 9개 시간대의 32건을 Go 결과와 대조했다. 정상 18건, 건너뛰거나 겹친 지역 시각 13건, 일반 형식 오류 1건이다. 각 정상값은 UTC와 현지 시계·오프셋을 확인한 뒤 표시값으로 재입력했다. [관측 원본](../../forms/testdata/zoned-datetime-django61.json) · [독립 관측기](../../conformance/runners/django/zoned_datetime_form_reference.py)
+
+같은 GoDj 기능을 SQLite와 전용 PostgreSQL 17.5에서 실행했다. 뉴욕의 `2024-07-15 09:12:34.123456`을 티켓 모델 폼으로 저장한 뒤 다른 연결과 로그인한 HTTP API에서 `2024-07-15T13:12:34.123456Z`를 읽었다. 서울 편집란에는 `22:12:34.123456+09:00`이 표시됐다. 거절된 폼으로 저장 준비를 할 수 없었고, JSON PATCH로 오프셋 없는 입력을 보내면 `due_at` 필드가 400 오류를 반환했다. [두 DB의 동일한 소비자 검사](../../examples/helpdesk/zoned_form_test.go)
+
+Chromium 155.0.8059.12를 로컬 HTTPS 리스너의 실제 templ Admin 명령에 연결했다. 로그인 후 가을의 두 번째 `01:30`은 `-05:00`으로 표시됐다. 오프셋을 뺀 입력에서는 `ambiguous_timezone` 안내와 원문이 남았다. 여름 오전 9시로 고쳐 제출한 뒤 목록의 변경 확인 화면으로 돌아왔고 명령 콜백은 UTC 13시를 한 번 받았다. [Admin HTTP 회귀 검사](../../admin/zoned_form_test.go) · [입력 컴포넌트](../../admin/view_field.templ)
+
 ## Typed 화면과 표준 Go 통합
 
 [첫 통합 full](https://github.com/progresshans/godj/actions/runs/47303413103)에서 `dbd1f1b9`의 실패를 확인했다. 12월 10일 로컬 Darwin arm64에서 같은 TOML로 모든 전역 명령의 호환성 검사 이전 거부를 재현했다. 선언 패키지만 독립시키고 웹·명령 런타임 공유를 허용한 후 검사가 통과했다. 빈 프로젝트의 계정 화면 의존성 누락도 실제 CLI로 재현했다. 수정한 `startproject`가 생성한 example.com/checkaccount에서 `generate --check`가 13개 파일 일치를 보고했다. [#44](https://github.com/progresshans/godj/pull/44) · [#46](https://github.com/progresshans/godj/pull/46)

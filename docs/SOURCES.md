@@ -125,6 +125,8 @@ DateTimeField는 고정 Django 6.1의 model/form field·dateparse와 SQLite/Post
 [ADR-0061](adr/0061-datetime-field-and-canonical-instant-values.md#출처와-남은-범위), [UTC 관찰 runner](../conformance/runners/django/datetime_field_reference.py)에
 Python 3.14.3 환경·지원 입력·정규화 정책·NUL 결과 차이를 명시한다.
 
+모델 폼의 지역 시각은 별도로 고정 Django 6.1·Python 3.14.10에서 관찰했다. Django의 모델 폼 필드와 CPython ZoneInfo에 GoDj가 제공하는 IANA 2025c 데이터를 입력해 시계 전환과 명시적 오프셋의 UTC 결과를 비교한다. [비교 코드](../conformance/runners/django/zoned_datetime_form_reference.py) · [Django 폼의 시간대 변환](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/forms/utils.py) · [IANA 원본](../internal/zonerules/source.json)
+
 Calendar Date는 같은 고정 Django의 model/form DateField·dateparse·en-us date input formats와 DRF 3.18.0 DateField를
 참조한다(BSD-3-Clause). [ADR-0065](adr/0065-calendar-date-field-and-input-boundaries.md#출처와-검증-경계)와
 [독립 reference](../conformance/runners/django/calendar_date_reference.py)에 입력 경계·실제 DB 관찰을 둔다. Go의 comparable Date,

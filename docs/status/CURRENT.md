@@ -1,5 +1,5 @@
 # 현재 상태
 
-공식 화면·모델 등록형 Admin·표준 HTTP·설정·이미지 검증의 통합 변경은 [PR #55](https://github.com/progresshans/godj/pull/55)에서 검토한다. 시작한 main은 `a39b71d9`다. [활성 작업](../../work/0141-template-language-and-extensions.md) · [실행 근거](TEST_EVIDENCE.md#typed-화면과-표준-go-통합)
+공식 화면 전환 [PR #55](https://github.com/progresshans/godj/pull/55)는 `c720964f9`의 [full CI](https://github.com/progresshans/godj/actions/runs/48636255449)를 통과해 검토 대기 중이다. 일반 HTTP로 API를 쓰는 [예제 PR #56](https://github.com/progresshans/godj/pull/56)도 [PR CI](https://github.com/progresshans/godj/actions/runs/48693507018)를 통과했다. 추가 SDK 언어 범위는 [Q-016](../OPEN_QUESTIONS.md)에 열려 있다.
 
-제품 소스 `b6bebcdb`가 [full CI 140개](https://github.com/progresshans/godj/actions/runs/48499238245)를 통과했다. 후속 리뷰에서 표준 HTTP 요청의 트레일러와 업로드 파일 수명, 개발 서버의 컴포넌트 패키지 탐색을 수정했다. ImageField의 Go 문서와 코덱 결정 이력도 현재 지원표에 맞췄다. 다음 확인 대상은 두 수정이 포함된 통합 PR의 full CI와 개별 PR의 CI·리뷰다. 검토 후 실행 계획의 다음 미완료 항목을 선정한다.
+현재 [L1 지역화](../../work/0142-request-localization.md)의 첫 변경은 사용자가 명시한 시간대에서 날짜·시간을 입력하고 저장된 순간을 다시 편집하는 폼이다. 다음은 요청 언어 선택과 카탈로그 fallback이다. [현재 검증 범위](TEST_EVIDENCE.md#l1-지역-시각-폼과-utc-저장)

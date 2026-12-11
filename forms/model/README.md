@@ -345,6 +345,24 @@ err = backend.AtomicRelation(ctx, func(session db.RelationSession) error {
 브라우저의 미저장 행 추가/제거에 사용한다. 파일의 multipart 수신·Form/Formset 바인딩과 Admin 파일 widget/전송을 연결했다.
 일반 여러 행 저장과 모델 파일 게시도 아래와 같은 `PreparedSet.SaveFiles`·`SavePlan`으로 연결한다. [Storage alias/URL](../../storage/README.md)과 [인가된 serving](../../web/streaming.md)을 명시적으로 연결하며 추가 backend는 미완료 범위다.
 
+## 사용자 시간대로 날짜와 시간 입력
+
+공유하는 모델 폼에서 사용자에게 적용할 IANA 시간대를 선택한다. 이 예제는 같은 날짜와 시간 필드 정의를 요청마다 재사용한다.
+
+```go
+func deadlineForm(base forms.Spec, userZone string) (forms.Spec, error) {
+	zone, err := timezone.Parse(userZone)
+	if err != nil {
+		return forms.Spec{}, err
+	}
+	return base.InTimeZone(zone)
+}
+```
+
+반환된 spec을 `formmodel.BindInstance`에 넘긴다. `America/New_York`에서 `2024-07-15 09:12:34.123456`을 입력하면 모델에는 `2024-07-15T13:12:34.123456Z`가 들어간다. 입력 필드의 `DateTimeText(initial)`은 저장 시각을 해당 시간대와 오프셋으로 표시한다. 가을에 두 번 나타나는 `2024-11-03 01:30`은 `ambiguous_timezone` 오류가 된다. 사용자가 `-04:00`이나 `-05:00`을 붙이면 서로 다른 순간을 선택할 수 있다. 봄에 건너뛴 시각도 같은 오류로 안내한다.
+
+시간대를 설정하지 않은 폼은 기존 UTC 기본값을 쓴다. JSON API 입력은 명시적 오프셋을 요구하고 응답에는 UTC 마이크로초를 쓴다. [두 DB의 모델 저장과 HTTP 조회](../../examples/helpdesk/zoned_form_test.go) · [Admin의 시간대 안내와 재입력](../../admin/zoned_form_test.go)
+
 ## 생성 모델의 typed 준비
 
 `orm.Manager.Metadata`는 생성 시점 IR의 복사본, `ModelValues`는 PK 존재와 nullable 값을 보존한 scalar snapshot을 반환한다.
