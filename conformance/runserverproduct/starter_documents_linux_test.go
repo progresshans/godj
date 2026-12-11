@@ -98,8 +98,10 @@ func checkStarterDocuments(t *testing.T, ctx context.Context, database *sql.DB, 
 	}{{starterOperator, "NZ", first}, {starterReader, region, member}} {
 		var login, profile, stored string
 		var id, revision int64
+		// Each account made one confirmed preference change after its most
+		// recent file mutation. Saving identical preferences was a no-op.
 		if !rows.Next() || rows.Scan(&login, &id, &revision, &profile, &stored) != nil ||
-			login != want.login || profile != want.region || id != want.stored.ID || revision != want.stored.Revision || stored != want.stored.Name {
+			login != want.login || profile != want.region || id != want.stored.ID || revision != want.stored.Revision+1 || stored != want.stored.Name {
 			t.Fatal("native account differs from its file report")
 		}
 	}

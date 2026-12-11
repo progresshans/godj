@@ -62,14 +62,19 @@ func TestStarterSelectedAccountBrowser(t *testing.T) {
 				writeStartedAppSource(t, project, to, string(source))
 			}
 			copySource(filepath.Join(app.fixture, "internal/site/password_reset.go"), "internal/site/password_reset.go")
+			copySource(filepath.Join(app.fixture, "modeldef/apps.go"), "modeldef/apps.go")
 			if variant != "default" {
 				copySource(filepath.Join(repo, "internal/testschema/account.go"), "modeldef/testschema/account.go")
 				writeStartedAppSource(t, project, "internal/hostprofile/profile.go", fmt.Sprintf("package hostprofile\n\nconst Document = %t\n", variant == "document"))
 				for _, name := range []string{"modeldef/project.go", "modeldef/migrations.go", "internal/accounts/policy.go"} {
 					copySource(filepath.Join(app.fixture, name), name)
 				}
-				app.cli(t, project, env, "generate")
-				app.cli(t, project, env, "makemigrations")
+			}
+			app.cli(t, project, env, "generate")
+			app.cli(t, project, env, "makemigrations")
+			copySource(filepath.Join(app.fixture, "internal/site/appointments.go"), "internal/site/models.go")
+			for _, name := range []string{"appointment.templ", "appointment_templ.go"} {
+				copySource(filepath.Join(app.fixture, "internal/site", name), "internal/site/"+name)
 			}
 			for _, args := range [][]string{{"generate", "--check"}, {"check"}, {"migrations", "check"}} {
 				app.cli(t, project, env, args...)
@@ -205,11 +210,17 @@ func (app starterBrowserProject) probe(t *testing.T, address, variant, phase, ma
 	probe := testprocess.Run(t, testprocess.CommandLimits{Timeout: 3 * time.Minute, Output: 8192}, app.fixture, environment,
 		"node", "browser.cjs", app.tools, "http://"+address, variant, phase, mailbox)
 	type loginLabels struct{ Language, HTML, Heading, Username, Password, Submit string }
+	type appointmentView struct{ Language, Zone, Offset, Text, UTC, Wire string }
 	var receipt struct {
 		BrowserVersion string      `json:"browser_version"`
 		Variant        string      `json:"variant"`
 		Phase          string      `json:"phase"`
 		Locale         loginLabels `json:"admin_locale"`
+		Preferences    struct {
+			Views    []appointmentView
+			Rejected []string
+			Cleared  *appointmentView
+		}
 	}
 	if probe.ExitCode != 0 || json.Unmarshal([]byte(probe.Stdout), &receipt) != nil || receipt.Variant != variant || receipt.Phase != phase || receipt.BrowserVersion == "" {
 		return fmt.Errorf("Chromium %s/%s exit=%d: %s", variant, phase, probe.ExitCode, probe.Stderr)
@@ -223,6 +234,22 @@ func (app starterBrowserProject) probe(t *testing.T, address, variant, phase, ma
 		return fmt.Errorf("generated Admin login translation differs: %+v", locale)
 	}
 	t.Logf("Chromium %s: Korean Admin login %+v", receipt.BrowserVersion, locale)
+	preferences := receipt.Preferences
+	if len(preferences.Views) != 2 || preferences.Views[0].Zone != "America/New_York" || preferences.Views[1].Zone != "Asia/Seoul" {
+		return errors.New("missing the two authenticated readers of the appointment")
+	}
+	for _, view := range preferences.Views {
+		if view.UTC != "2026-12-11T15:04:05.123456Z" || view.Wire != view.UTC || view.Text == "" {
+			return errors.New("displayed appointment and API instant differ")
+		}
+		t.Logf("Chromium %s: %s %s (%s) %q, API %s", receipt.BrowserVersion, view.Language, view.Zone, view.Offset, view.Text, view.Wire)
+	}
+	if phase == "initial" && !slices.Equal(preferences.Rejected, []string{"2026-03-08 02:30:00", "2026-11-01 01:30:00"}) {
+		return errors.New("missing rejected gap or overlap from the editable Admin form")
+	}
+	if phase == "restart" && (preferences.Cleared == nil || preferences.Cleared.Language != "fr" || preferences.Cleared.Zone != "UTC" || preferences.Cleared.Wire != preferences.Views[0].Wire) {
+		return errors.New("missing the cleared account's negotiated display after restart")
+	}
 	return nil
 }
 
@@ -343,6 +370,7 @@ func checkStarterRows(t *testing.T, variant, phase string, settings map[string]s
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	database := starterObserver(t, settings)
+	checkStoredPreferences(t, ctx, database, variant, phase, settings["GODJ_POSTGRES_URL"] != "")
 	if variant == "document" {
 		checkStarterDocuments(t, ctx, database, phase, settings)
 		return

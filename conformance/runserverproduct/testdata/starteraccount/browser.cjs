@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const {exercisePreferences} = require("./preferences.cjs");
 
 const [tools, origin, variant, phase, mailbox] = process.argv.slice(2);
 const modules = path.join(tools, "node_modules");
@@ -26,6 +27,7 @@ const base = "/api/identity/";
 let stage = "arguments";
 let unexpectedStatus = "";
 let launchDiagnostic = "";
+let preferences;
 
 async function api(page, method, route, expected, data, revision) {
     const headers = {Accept: "application/json"};
@@ -119,7 +121,7 @@ function confirmURL(link) {
 }
 
 async function requestReset(browser, email) {
-    const page = await browser.newPage();
+    const page = await browser.newPage({locale: "en-US"});
     await page.goto(origin + "/account/reset/");
     await page.getByLabel("Email address").fill(email);
     await page.getByRole("button", {name: "Send reset link"}).click();
@@ -134,7 +136,7 @@ async function prepareReset(browser, member) {
     assert.equal(fs.existsSync(path.join(mailbox, "message.json")), false);
     assert.equal(await requestReset(browser, reader), unknown);
     const link = mailLink();
-    const page = await browser.newPage();
+    const page = await browser.newPage({locale: "en-US"});
     const confirm = await page.goto(link.href);
     assert.equal(page.url(), confirmURL(link));
     assert.equal(confirm.headers()["cache-control"], "no-store");
@@ -147,8 +149,8 @@ async function prepareReset(browser, member) {
 
 async function completeReset(browser) {
     const link = mailLink();
-    const proof = await browser.newContext({storageState: path.join(mailbox, "proof.json")});
-    const existing = await browser.newContext({storageState: path.join(mailbox, "member.json")});
+    const proof = await browser.newContext({locale: "en-US", storageState: path.join(mailbox, "proof.json")});
+    const existing = await browser.newContext({locale: "en-US", storageState: path.join(mailbox, "member.json")});
     const session = await existing.newPage();
     await api(session, "GET", "/api/account/csrf/", 204);
     const page = await proof.newPage();
@@ -159,6 +161,9 @@ async function completeReset(browser) {
     await page.getByRole("button", {name: "Reset password"}).click();
     await page.waitForURL(origin + "/account/reset/complete/");
     await api(session, "GET", "/api/account/csrf/", 403);
+    const signedOutSettings = await session.request.get(origin + "/account/preferences/", {maxRedirects: 0});
+    assert.equal(signedOutSettings.status(), 302);
+    assert.match(signedOutSettings.headers().location, /^\/account\/login\//);
     await page.goto(link.href);
     await page.locator('body[data-account-view="reset-invalid"]').waitFor();
     await Promise.all([proof.close(), existing.close()]);
@@ -214,6 +219,8 @@ async function exerciseDocuments(browser) {
         assert.equal(created.count, 2);
         assert.equal(created.items.find(row => row.fields.contact === reader).fields.document, "documents/reader.txt");
         const member = await login(browser, reader, readerPassword);
+        stage = "document-account preferences";
+        preferences = await exercisePreferences(admin, member, origin, phase);
         await member.close();
     } else {
         stage = "edit a stored document after restart";
@@ -242,6 +249,10 @@ async function exerciseDocuments(browser) {
         const committed = await (await api(admin, "GET", detail, 200)).json();
         assert.equal(committed.revision, revised.revision + 1);
         assert.equal(committed.fields.document, "documents/reconciled.txt");
+        stage = "document-account preferences after restart";
+        const member = await login(browser, reader, readerPassword);
+        preferences = await exercisePreferences(admin, member, origin, phase);
+        await member.close();
     }
     await admin.close();
 }
@@ -251,6 +262,7 @@ async function exercise(browser) {
     stage = "anonymous schema";
     const anonymous = await browser.newPage();
     await api(anonymous, "GET", base + "openapi.json", 403);
+    assert.equal((await anonymous.request.get(origin + "/account/preferences/", {maxRedirects: 0})).status(), 302);
     await anonymous.close();
     stage = "operator login and selected Admin columns";
     const admin = await login(browser, operator, "Slate-Meadow-946!private");
@@ -262,6 +274,8 @@ async function exercise(browser) {
     if (phase === "restart") {
         stage = "persisted reset proof after restart";
         const member = await completeReset(browser);
+        stage = "account preferences after restart and password reset";
+        preferences = await exercisePreferences(admin, member, origin, phase);
         await api(member, "GET", base + "openapi.json", 200);
         stage = "deactivation after reset";
         const listing = await (await api(admin, "GET", accountPath, 200)).json();
@@ -373,6 +387,8 @@ async function exercise(browser) {
         assert.deepEqual(after.fields.teams, [group.id]);
         assert.deepEqual(after.fields.grants, [directGrant.id]);
     }
+    stage = "two accounts localize the same appointment";
+    preferences = await exercisePreferences(admin, current, origin, phase);
     stage = "recipient mail and exchange for a reset proof";
     await prepareReset(browser, current);
     await Promise.all([member.close(), current.close(), admin.close()]);
@@ -399,13 +415,13 @@ async function main() {
     } finally {
         await browser.close();
     }
-    process.stdout.write(JSON.stringify({variant, phase, browser_version: version, admin_locale: adminLocale}) + "\n");
+    process.stdout.write(JSON.stringify({variant, phase, browser_version: version, admin_locale: adminLocale, preferences}) + "\n");
 }
 
 main().catch(error => {
     // Keep credentials, cookies, form values and response bodies out of CI logs.
-    const line = /browser\.cjs:(\d+):(\d+)/.exec(error.stack || "");
-    const location = line ? " browser.cjs:" + line[1] + ":" + line[2] : "";
+    const line = /(browser|preferences)\.cjs:(\d+):(\d+)/.exec(error.stack || "");
+    const location = line ? " " + line[0] : "";
     if (stage === "Chromium launch") {
         const cause = /(ENAMETOOLONG|SingletonSocket|ProcessSingleton|EACCES|ENOENT|error while loading shared libraries|No usable sandbox)/i.exec(error.message || "");
         launchDiagnostic = cause ? cause[1] : "launcher rejected before the browser connected";

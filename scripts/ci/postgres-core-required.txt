@@ -651,6 +651,7 @@ github.com/progresshans/godj/db/postgres|TestPostgresIdentityUnicodeProfile/adop
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedEmailConsumer
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedURLConsumer
 github.com/progresshans/godj/db/postgres|TestPostgresIdentityUserEmailMigration
+github.com/progresshans/godj/db/postgres|TestPostgresIdentityUserLocaleMigration
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedBlankPolicyConsumer
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedModelFormDatabaseConsumer
 github.com/progresshans/godj/examples/helpdesk|TestHelpdeskPageComponents
