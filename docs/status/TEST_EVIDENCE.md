@@ -10,6 +10,8 @@ Apple Silicon·Go 1.26.5의 [제품·예제 커밋](https://github.com/progressh
 
 같은 커밋의 실제 Helpdesk Admin에서 영어·프랑스어 세션에 잘못된 금액과 날짜를 동시에 제출했다. 프랑스어 일괄 편집 행의 `31/02/2026`은 `invalid`, `Saisissez une date valide.`와 연결됐다. 수정 후 API 값과 서버를 종료한 뒤 다시 연 SQLite에서 금액 `1234.50`, 날짜 `2026-12-11`, UTC 순간 `2026-12-11T15:04:05.123456Z`가 일치했다. [브라우저·DB 검증](../../scripts/ci/helpdesk_browser.py)
 
+Article의 [첫 Linux 통합 검사](https://github.com/progresshans/godj/actions/runs/48790755582/job/150002979155)에서 바뀐 화면을 예전 진단 문자열로 판정하던 검사를 발견했다. 실제 SQLite 앱에서 한글 201자를 제출해 `max_length`, 영어 문구의 한도 200과 실제 길이 201, 입력과 오류 ID 연결을 확인했다. 행과 감사 이력은 수정 전과 같았고 200자는 저장됐다. 기본 화면과 프로젝트 제목을 교체한 화면 모두 로컬에서 통과했다. [Article의 SQLite 사용자 경로](../../examples/article/admin_site_integration_test.go)
+
 ## L1 읽기 화면의 날짜와 시간
 
 CPython 3.14.10·Django 6.1에서 날짜 네 형식, 시계 한 형식, 순간 두 형식의 출력을 독립적으로 관측했다. 107개 언어·지역과 대체 태그 5개에서 달력 날짜 16개, 시계 18개, 시간대를 지정한 순간 9개를 사용해 결과 11,200건을 비교했다. 윤일·연도 경계, 월 이름의 격, 정오·자정, 뉴욕의 두 01:30과 가나의 과거 오프셋 `-00:00:52`를 포함한다. Apple Silicon·Go 1.26.5에서 표시 API·폼·Admin 검사를 일반·race·CGO=0로 실행했다. [Django 관측과 데이터 생성](../../conformance/runners/django/locale_display_reference.py) · [Go 비교](../../i18n/display_test.go) · [표시 구현](https://github.com/progresshans/godj/commit/4259647bec4604b78cee9b541216fe488932b5d6)
