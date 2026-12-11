@@ -149,8 +149,8 @@ func TestInspectBorrowedImageReaderUsesBoundedChunksAndChecksAllEncodedBytes(t *
 		r := &imageReaderProbe{Reader: bytes.NewReader(content)}
 		info, err := InspectImageReader(t.Context(), r, ImageLimits{MaxBytes: bound})
 		if bound == int64(len(content)) {
-			if err != nil || !info.Valid() || r.bytesRead != len(content) {
-				t.Fatal("inspection stopped at image header or decoder end", err, r.bytesRead)
+			if !errors.Is(err, &Error{Code: "invalid_image"}) || info.Valid() || r.bytesRead != len(content) {
+				t.Fatal("PNG with trailing bytes must be read and rejected", err, r.bytesRead)
 			}
 		} else if info.Valid() || !errors.Is(err, &Error{Code: "image_bytes"}) || r.bytesRead != int(bound)+1 {
 			t.Fatal("encoded tail escaped input limit", err, r.bytesRead)

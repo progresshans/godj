@@ -19,7 +19,6 @@ import (
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/orm"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 )
 
 func TestRelatedChoiceScopeRejectsMissingRepeatedEscapedAndUnjoinedCallbacks(t *testing.T) {
@@ -431,7 +430,7 @@ func TestAdminSnapshotsPreserveSignedTargetKeysAndPositiveOwningIdentity(t *test
 		many[field.Name] = field
 	}
 	for _, key := range []int64{math.MinInt64, -1, 0, 1, math.MaxInt64} {
-		object, err := NewObject(1, "Ticket", map[string]templates.Value{"id": templates.Integer(1), "category": templates.Integer(key), "labels": templates.List(templates.Integer(key))})
+		object, err := NewObject(1, "Ticket", map[string]forms.Value{"id": forms.Integer(1), "category": forms.Integer(key), "labels": forms.Integers(key)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -439,9 +438,9 @@ func TestAdminSnapshotsPreserveSignedTargetKeysAndPositiveOwningIdentity(t *test
 			t.Fatal("target key acquired owning object positivity constraint", key, err)
 		}
 	}
-	for _, values := range []map[string]templates.Value{
-		{"category": templates.String("0")}, {"category": templates.Null()},
-		{"labels": templates.List(templates.String("-1"))}, {"labels": templates.List(templates.Null())},
+	for _, values := range []map[string]forms.Value{
+		{"category": forms.String("0")}, {"category": forms.Null()},
+		{"labels": forms.String("-1")}, {"labels": forms.Null()},
 	} {
 		object, err := NewObject(1, "Ticket", values)
 		if err != nil {
@@ -452,7 +451,7 @@ func TestAdminSnapshotsPreserveSignedTargetKeysAndPositiveOwningIdentity(t *test
 		}
 	}
 	for _, id := range []int64{0, -1} {
-		object, err := NewObject(id, "Invalid route identity", map[string]templates.Value{"id": templates.Integer(id)})
+		object, err := NewObject(id, "Invalid route identity", map[string]forms.Value{"id": forms.Integer(id)})
 		if err == nil && validateObject(object, fields, many) == nil {
 			t.Fatal("target key support widened owning Admin identity", id)
 		}

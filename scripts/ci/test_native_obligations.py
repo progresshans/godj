@@ -229,9 +229,9 @@ class NativeObligationsTests(unittest.TestCase):
         module = 'github.com/progresshans/godj/'
         self.assertEqual(set(intel), {module + package for package in (
             'conformance/runserverproduct', 'db/sqlite', 'internal/projectcheck',
-            'internal/projectgenerate', 'internal/projectscaffold', 'templates',
+            'internal/projectgenerate', 'internal/projectscaffold',
         )})
-        self.assertEqual(intel[module + 'templates'], ['TestProjectTemplateFilesCanBeReplaced'])
+        self.assertIn('TestDevelopmentComponentTextReplacement', intel[module + 'internal/projectcheck'])
         with self.assertRaises(ValueError):
             manifest('intel-compatibility', 'race')
 
@@ -242,8 +242,12 @@ class NativeObligationsTests(unittest.TestCase):
         self.assertCountEqual(check+reload, complete)
         self.assertFalse(set(check)&set(reload))
         self.assertEqual({v.split('|')[0] for v in reload}, boundary.RELOAD_PACKAGES)
-        self.assertEqual((len(check),len(reload)), (15,7))
-        self.assertIn('github.com/progresshans/godj/templates|TestProjectTemplateFilesCanBeReplaced', reload)
+        self.assertEqual((len(check),len(reload)), (17,6))
+        self.assertIn('github.com/progresshans/godj/internal/projectcheck|TestDevelopmentComponentTextReplacement', check)
+        self.assertIn(
+            boundary.MODULE + "internal/projectcheck|TestDevelopmentViewsDropUnreferencedComponentsAfterDiscovery",
+            check,
+        )
 
     def test_intel_lifecycle_has_a_distinct_owner_from_reference_producers(self):
         from native_suites import INTEL_ROOTS, SERVER

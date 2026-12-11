@@ -98,12 +98,16 @@ func renderTemplates(directory string, data any) ([]File, error) {
 		if err != nil || entry.IsDir() {
 			return err
 		}
-		if !strings.HasSuffix(name, ".tmpl") {
-			return fmt.Errorf("scaffold: invalid embedded template")
-		}
 		source, err := scaffoldTemplates.ReadFile(name)
 		if err != nil {
 			return err
+		}
+		if strings.HasSuffix(name, ".templ") || strings.HasSuffix(name, "_templ.go") {
+			files = append(files, File{Path: strings.TrimPrefix(name, directory+"/"), Data: source, Mode: 0o644})
+			return nil
+		}
+		if !strings.HasSuffix(name, ".tmpl") {
+			return fmt.Errorf("scaffold: invalid embedded template")
 		}
 		parsed, err := template.New(name).Delims("[[", "]]").Option("missingkey=error").Parse(string(source))
 		if err != nil {

@@ -27,7 +27,7 @@ func TestGeneratedAdminCollections(t *testing.T) {
 				t.Fatal(err)
 			}
 			root := writeProjectBundleModule(t, bundle)
-			for _, file := range []struct{ folder, name string }{{"modelresource", "backend_test.go"}, {"admincollection", "runtime_test.go"}} {
+			for _, file := range []struct{ folder, name string }{{"modelresource", "backend_test.go"}, {"admincollection", "runtime_test.go"}, {"admincollection", "widgets_templ.go"}} {
 				data, err := os.ReadFile(filepath.Join("testdata", file.folder, file.name))
 				if err != nil {
 					t.Fatal(err)

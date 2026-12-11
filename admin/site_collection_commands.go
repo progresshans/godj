@@ -6,7 +6,6 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
@@ -21,7 +20,7 @@ func collectionCommandModel(model registeredModel, command registeredCollectionC
 	return model
 }
 
-func (site *Site) collectionCommandContext(model registeredModel, command registeredCollectionCommand, form forms.Form, raw url.Values) (map[string]templates.Value, error) {
+func (site *Site) collectionCommandContext(model registeredModel, command registeredCollectionCommand, form forms.Form, raw url.Values) *formView {
 	return site.formContext(model, command.label, site.collectionCommandPath(model, command), command.label, form, raw)
 }
 
@@ -54,11 +53,8 @@ func (site *Site) collectionCommandGet(model registeredModel, command registered
 		if err != nil {
 			return operationResponse(err)
 		}
-		values, err := site.collectionCommandContext(requestModel, command, form, nil)
-		if err != nil {
-			return operationResponse(err)
-		}
-		return site.render(request, "form.html", values)
+		values := site.collectionCommandContext(requestModel, command, form, nil)
+		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
 
@@ -111,44 +107,41 @@ func (site *Site) collectionCommandPost(model registeredModel, command registere
 					return operationResponse(err)
 				}
 			}
-			values, err := site.collectionCommandContext(requestModel, command, form, input.values)
-			if err != nil {
-				return operationResponse(err)
-			}
-			return site.render(request, "form.html", values)
+			values := site.collectionCommandContext(requestModel, command, form, input.values)
+			return renderSitePage(site, request, values, adminFormPage)
 		})
 	}
 }
 
-func (site *Site) collectionCommandLinks(ctx context.Context, principal auth.Principal, model registeredModel) (templates.Value, error) {
-	links := make([]templates.Value, 0, len(model.collectionCommands)+len(model.collectionFormSets))
+func (site *Site) collectionCommandLinks(ctx context.Context, principal auth.Principal, model registeredModel) ([]actionView, error) {
+	links := make([]actionView, 0, len(model.collectionCommands)+len(model.collectionFormSets))
 	for _, command := range model.collectionCommands {
 		allowed, err := site.collectionCommandAllowed(ctx, principal, model, command)
 		if err != nil {
-			return templates.Value{}, err
+			return nil, err
 		}
 		if !allowed {
 			continue
 		}
-		link, err := templates.Object(map[string]templates.Value{"label": templates.String(command.label), "path": templates.String(site.collectionCommandPath(model, command))})
-		if err != nil {
-			return templates.Value{}, err
+		link := actionView{
+			Label: command.label,
+			Path:  site.collectionCommandPath(model, command),
 		}
 		links = append(links, link)
 	}
 	for _, definition := range model.collectionFormSets {
 		allowed, err := site.collectionFormSetAllowed(ctx, principal, model, definition)
 		if err != nil {
-			return templates.Value{}, err
+			return nil, err
 		}
 		if !allowed {
 			continue
 		}
-		link, err := templates.Object(map[string]templates.Value{"label": templates.String(definition.label), "path": templates.String(site.collectionFormSetPath(model, definition))})
-		if err != nil {
-			return templates.Value{}, err
+		link := actionView{
+			Label: definition.label,
+			Path:  site.collectionFormSetPath(model, definition),
 		}
 		links = append(links, link)
 	}
-	return templates.List(links...), nil
+	return links, nil
 }

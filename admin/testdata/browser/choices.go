@@ -32,7 +32,6 @@ import (
 	"github.com/progresshans/godj/schema/ir"
 	"github.com/progresshans/godj/sessions"
 	"github.com/progresshans/godj/settings"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
@@ -391,11 +390,7 @@ func (fixture *choiceFixture) registerTickets(builder *admin.Builder) error {
 			return fixture.ticket(ctx, fixture.backend, id)
 		},
 		Snapshot: func(value choiceTicket) (admin.Object, error) {
-			keys := make([]templates.Value, len(value.labels))
-			for i, key := range value.labels {
-				keys[i] = templates.Integer(key)
-			}
-			return admin.NewObject(value.ID, value.Subject, map[string]templates.Value{"id": templates.Integer(value.ID), "subject": templates.String(value.Subject), "labels": templates.List(keys...)})
+			return admin.NewObject(value.ID, value.Subject, map[string]forms.Value{"id": forms.Integer(value.ID), "subject": forms.String(value.Subject), "labels": forms.Integers(value.labels...)})
 		},
 		Initial: func(value choiceTicket) (map[string]forms.Value, error) {
 			return formmodel.InitialValues(metadata, spec, value, func(value choiceTicket, field ir.Field) (queryValue query.Value, ok bool) {

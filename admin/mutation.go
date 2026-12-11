@@ -2,12 +2,12 @@ package admin
 
 import (
 	"fmt"
+	"github.com/progresshans/godj/forms"
 	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 )
 
@@ -116,9 +116,9 @@ func (model registeredModel) checkObservedMutation(value Mutation, object Object
 	return nil
 }
 
-func revisionContext(values map[string]templates.Value, revision int64) {
-	values["has_revision"] = templates.Bool(revision != 0)
-	values["revision"] = templates.Integer(revision)
+func (values *formView) setRevision(revision int64) {
+	values.HasRevision = revision != 0
+	values.Revision = strconv.FormatInt(revision, 10)
 }
 
 func (model registeredModel) validateMutation(value Mutation) error {
@@ -140,7 +140,7 @@ func (model registeredModel) revision(object Object) (int64, error) {
 		return 0, nil
 	}
 	value, found := object.Value(model.revisionField)
-	if !found || value.Kind() != templates.ValueInteger {
+	if !found || value.Kind() != forms.ValueInteger {
 		return 0, &ConfigError{Path: "object.revision", Code: "invalid"}
 	}
 	number, ok := value.AsInteger()

@@ -421,7 +421,7 @@ def run(node_tools, output):
                         'source_tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip(),
                         'fixture_source_sha256': digest(FIXTURE / 'main.go'),
                         'fixture_sources_sha256': {str(path.relative_to(FIXTURE)): digest(path) for path in sorted(FIXTURE.rglob('*.go'))},
-                        'fixture_widgets_sha256': {path.name: digest(path) for path in sorted((FIXTURE / 'widgets').glob('*.html'))},
+                        'fixture_widgets_sha256': {name: digest(FIXTURE / name) for name in ('widgets.templ', 'widgets_templ.go')},
                         'fixture_manifest_sha256': digest(FIXTURE / '.godj/generated-manifest.json')})
         receipt['node_version'] = command(receipt, output, environment, 'node-version', ['node', '--version']).strip()
         browser_path = command(receipt, output, environment, 'browser-path', ['node', '-e', 'process.stdout.write(require(process.argv[1]).chromium.executablePath())', str(node_tools / 'node_modules/playwright')]).strip()

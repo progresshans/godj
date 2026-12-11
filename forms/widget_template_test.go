@@ -8,19 +8,19 @@ import (
 	"github.com/progresshans/godj/validation"
 )
 
-func TestWidgetTemplateSelectionKeepsNativeInputAndValidators(t *testing.T) {
-	for _, name := range []string{"", "../control", "_private", "with-space", strings.Repeat("x", forms.MaximumWidgetTemplateNameBytes+1)} {
-		if _, err := forms.CharField("text", forms.WithWidgetTemplate(name)); err == nil {
+func TestWidgetControlSelectionKeepsNativeInputAndValidators(t *testing.T) {
+	for _, name := range []string{"", "../control", "_private", "with-space", strings.Repeat("x", forms.MaximumWidgetControlNameBytes+1)} {
+		if _, err := forms.CharField("text", forms.WithWidgetControl(name)); err == nil {
 			t.Fatalf("invalid template name accepted: %q", name)
 		}
 	}
-	if _, err := forms.CharField("secret", forms.WithWidget(forms.PasswordInput), forms.WithWidgetTemplate("custom")); err == nil {
+	if _, err := forms.CharField("secret", forms.WithWidget(forms.PasswordInput), forms.WithWidgetControl("custom")); err == nil {
 		t.Fatal("password accepted a custom renderer")
 	}
-	if _, err := forms.IntegerField("identity", forms.WithWidget(forms.HiddenInput), forms.WithWidgetTemplate("custom")); err == nil {
+	if _, err := forms.IntegerField("identity", forms.WithWidget(forms.HiddenInput), forms.WithWidgetControl("custom")); err == nil {
 		t.Fatal("hidden identity accepted a custom renderer")
 	}
-	field, err := forms.IntegerField("quantity", forms.WithWidgetTemplate("quantity_control"), forms.WithValidators(forms.FieldValidatorFunc(func(value forms.Value) validation.Errors {
+	field, err := forms.IntegerField("quantity", forms.WithWidgetControl("quantity_control"), forms.WithValidators(forms.FieldValidatorFunc(func(value forms.Value) validation.Errors {
 		integer, _ := value.AsInteger()
 		if integer == 7 {
 			return validation.NewErrors(validation.New("quantity", "reserved"))
@@ -47,7 +47,7 @@ func TestWidgetTemplateSelectionKeepsNativeInputAndValidators(t *testing.T) {
 			t.Fatal("widget replaced native or custom validation", bound.Errors())
 		}
 		raw, _ := bound.Submitted().Get("quantity")
-		if len(raw) != 1 || raw[0] != test.input || spec.Fields()[0].WidgetTemplate() != "quantity_control" || spec.Fields()[0].Widget() != forms.TextInput {
+		if len(raw) != 1 || raw[0] != test.input || spec.Fields()[0].WidgetControl() != "quantity_control" || spec.Fields()[0].Widget() != forms.TextInput {
 			t.Fatal("widget selection rewrote raw input or native type")
 		}
 		if test.valid {

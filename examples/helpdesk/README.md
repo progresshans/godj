@@ -246,7 +246,7 @@ batch로 저장한다. 라벨 연결, 저장된 JSON의 digest, 전체 응답 �
 포함한다. 뒤쪽 batch·라벨·출력·audit·취소 실패는 전체 rollback이며 부분 성공·충돌 생략·자동 재시도는 없다.
 전체 JSON 결과는 1 MiB·깊이 16·65,536개 값 한도를 적용한다. Commit/rollback 결과 불확실성은 실행 오류다.
 
-Admin은 40행의 선택 목록을 표시하므로 `admin.SiteConfig.RenderLimits: helpdesk.AdminRenderLimits()`와
+Admin은 40행의 선택 목록을 표시하므로 `admin.SiteConfig.MaxPageBytes: helpdesk.AdminMaxPageBytes`와
 `web.Config.MaxResponseBytes: helpdesk.TicketEditorMaxResponseBytes`를 함께 설정한다. 요청은 64 KiB·1,024개 값·값당
 4 KiB이며, 선택지는 최대 256개다. 기본 출력 예산을 넘는 HTML을 잘라 반환하지 않는다.
 

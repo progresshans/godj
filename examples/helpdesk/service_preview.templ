@@ -1,0 +1,94 @@
+package helpdesk
+
+templ servicePreviewPageComponent(p servicePreviewView) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>Service schedule preview</title><style>body{font-family:system-ui,sans-serif;margin:1.5rem}form{margin:1rem 0}label{font-weight:600}.schedule-table{max-width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:86rem;table-layout:fixed}caption{text-align:left;margin:1rem 0}th,td{border:1px solid #ccc;padding:.5rem;text-align:left;vertical-align:top}tbody th{overflow-wrap:anywhere}tbody td{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.875rem}time span,.clock-value{white-space:nowrap}thead{background:#f3f4f6}nav{margin-top:1rem}</style>
+		</head>
+		<body>
+			<main>
+				<h1>Service schedule preview</h1>
+				<p><a href="/tickets/summary/">Ticket summary</a> · <a href="/tickets/deadline-preview/">Deadline preview</a> · <a href="/tickets/edit/">Ticket editor</a></p>
+				<p>Combine each ticket's service date and time in UTC, shift its start, then add its recorded elapsed time to preview the finish. Stored tickets stay unchanged. A missing date or time leaves the start unset; missing elapsed time leaves the finish unset.</p>
+				<p>Category: { p.Category }.</p>
+				<form id="service-adjustment" method="get" action="/tickets/service-preview/">
+					<label for="service-shift">Shift</label> <input id="service-shift" name="shift" value={ p.Shift } maxlength="26" required aria-describedby="service-shift-help"/>
+					<span id="service-shift-help">Use 01:30:00 for 90 minutes, 1 00:00:00 for one day, or -1 23:59:59.999999 for minus one microsecond. Zero is 00:00:00.</span>
+					if p.HasMinimum {
+						<input type="hidden" name="min_start" value={ p.Minimum }/>
+					}
+					<button type="submit">Preview schedule</button> <a href="/tickets/service-preview/">Reset preview</a>
+				</form>
+				<form id="service-minimum" method="get" action="/tickets/service-preview/">
+					<input type="hidden" name="shift" value={ p.Shift }/>
+					<label for="service-min">Earliest adjusted start</label> <input id="service-min" name="min_start" value={ p.Minimum } maxlength="64" required aria-describedby="service-min-help"/>
+					<span id="service-min-help">Include a complete clock and timezone offset, for example 2026-10-18T09:00:00+09:00. Results use UTC.</span>
+					<button type="submit">Filter current preview</button>
+					if p.HasMinimum {
+						<a href={ p.ClearMinimum }>Clear earliest start</a>
+					}
+				</form>
+				<p>{ p.Total } tickets. Page { p.Page }.</p>
+				<div class="schedule-table" role="region" aria-label="Service schedule results" tabindex="0">
+					<table>
+						<caption>Tickets by adjusted start, earliest first; unset starts last. Positive deadline slack means time remains after the finish.</caption><thead><tr><th scope="col">Ticket</th><th scope="col">Service date</th><th scope="col">Service time (UTC)</th><th scope="col">Elapsed time</th><th scope="col">Deadline</th><th scope="col">Service start</th><th scope="col">Adjusted start</th><th scope="col">Finish</th><th scope="col">Deadline slack</th></tr></thead>
+						<tbody>
+							if len(p.Rows) > 0 {
+								for _, row := range p.Rows {
+									<tr data-ticket-id={ row.ID }>
+										<th scope="row">{ row.Subject }</th>
+										<td class="clock-value">{ row.Day }</td>
+										<td class="clock-value">{ row.Clock }</td>
+										<td>{ row.Elapsed }</td>
+										<td>
+											if len(row.DueClock) != 0 {
+												<time datetime={ row.Due }><span>{ row.DueDate }T</span><wbr/><span>{ row.DueClock }</span></time>
+											} else {
+												{ row.Due }
+											}
+										</td>
+										<td>
+											if len(row.StartClock) != 0 {
+												<time datetime={ row.Start }><span>{ row.StartDate }T</span><wbr/><span>{ row.StartClock }</span></time>
+											} else {
+												{ row.Start }
+											}
+										</td>
+										<td>
+											if len(row.AdjustedClock) != 0 {
+												<time datetime={ row.Adjusted }><span>{ row.AdjustedDate }T</span><wbr/><span>{ row.AdjustedClock }</span></time>
+											} else {
+												{ row.Adjusted }
+											}
+										</td>
+										<td>
+											if len(row.FinishClock) != 0 {
+												<time datetime={ row.Finish }><span>{ row.FinishDate }T</span><wbr/><span>{ row.FinishClock }</span></time>
+											} else {
+												{ row.Finish }
+											}
+										</td>
+										<td>{ row.Slack }</td>
+									</tr>
+								}
+							} else {
+								<tr><td colspan="9">No tickets on this page.</td></tr>
+							}
+						</tbody>
+					</table>
+				</div>
+				<nav aria-label="Service preview pages">
+					if len(p.Previous) != 0 {
+						<a href={ p.Previous }>Previous page</a>
+					}
+					if len(p.Next) != 0 {
+						<a href={ p.Next }>Next page</a>
+					}
+				</nav>
+			</main>
+		</body>
+	</html>
+}

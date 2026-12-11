@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -31,20 +30,13 @@ func TestChoiceSearchRenderingKeepsSelectionSeparateFromSearchMembership(t *test
 		{Value: forms.Integer(0), Label: "Zero"},
 		{Value: forms.Integer(-4), Label: `<img src=x onerror="alert(1)">`},
 	}}
-	fields, err := formFieldContext(spec.Fields(), form, nil, "rows-2-", false, map[string]choiceFieldView{"members": view})
-	if err != nil {
-		t.Fatal(err)
-	}
-	context, err := templates.NewContext(map[string]templates.Value{"field": fields[0]})
-	if err != nil {
-		t.Fatal(err)
-	}
+	fields := formFieldContext(spec.Fields(), form, nil, "rows-2-", false, map[string]choiceFieldView{"members": view})
 	site := newSiteApplicationHarness(t, 2).site
-	output, err := site.templates.Render(t.Context(), "field.html", context, templates.Capabilities{})
-	if err != nil {
+	var rendered strings.Builder
+	if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
 		t.Fatal(err)
 	}
-	body := string(output)
+	body := rendered.String()
 	for _, expected := range []string{
 		`<select name="rows-2-members" id="rows-2-members-choices" aria-describedby="rows-2-members-choice-status" multiple>`,
 		`<option value="9007199254740993" selected>Selected &lt;member&gt;</option>`,
@@ -101,19 +93,12 @@ func TestChoiceSearchRenderingRetainsRejectedValuesAndReadOnlyIdentifiers(t *tes
 			if !readonly {
 				view.URL = "/admin/team/add/choices/owner/"
 			}
-			fields, err := formFieldContext(spec.Fields(), form, raw, "", true, map[string]choiceFieldView{"owner": view})
-			if err != nil {
+			fields := formFieldContext(spec.Fields(), form, raw, "", true, map[string]choiceFieldView{"owner": view})
+			var rendered strings.Builder
+			if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)
 			}
-			context, err := templates.NewContext(map[string]templates.Value{"field": fields[0]})
-			if err != nil {
-				t.Fatal(err)
-			}
-			output, err := site.templates.Render(t.Context(), "field.html", context, templates.Capabilities{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			body := string(output)
+			body := rendered.String()
 			if strings.Contains(body, "<bad") {
 				t.Fatal("unescaped rejected value", body)
 			}
@@ -157,19 +142,12 @@ func TestChoiceSearchRenderingDiscardsLabelsAfterLateMembershipRejection(t *test
 			if searchable {
 				views = map[string]choiceFieldView{"target": {URL: "/admin/target/add/choices/target/", Limit: 20, More: true, Items: []forms.Choice{{Value: forms.Integer(7), Label: "Revoked page label"}, {Value: forms.Integer(9), Label: "Prior page row"}}}}
 			}
-			fields, err := formFieldContext(spec.Fields(), form, raw, "", true, views)
-			if err != nil {
+			fields := formFieldContext(spec.Fields(), form, raw, "", true, views)
+			var rendered strings.Builder
+			if err := adminField(fields[0], newSiteApplicationHarness(t, 2).site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)
 			}
-			context, err := templates.NewContext(map[string]templates.Value{"field": fields[0]})
-			if err != nil {
-				t.Fatal(err)
-			}
-			output, err := newSiteApplicationHarness(t, 2).site.templates.Render(t.Context(), "field.html", context, templates.Capabilities{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			body := string(output)
+			body := rendered.String()
 			if !strings.Contains(body, `<option value="7" selected>7</option>`) || !strings.Contains(body, `data-error-code="invalid_choice"`) || strings.Contains(body, "Revoked") || strings.Contains(body, "Prior page row") || strings.Contains(body, `value="9"`) {
 				t.Fatal("late rejection reused stale choice labels", body)
 			}

@@ -5,9 +5,9 @@ package projectcheck
 import (
 	"bytes"
 	"path"
-	"strconv"
 	"strings"
-	"unicode/utf8"
+
+	"github.com/pelletier/go-toml/v2"
 )
 
 type commandArguments struct {
@@ -32,149 +32,62 @@ func parseArguments(argv []string) (commandArguments, *Failure) {
 	return commandArguments{}, &primary
 }
 
+type descriptorDocument struct {
+	FormatVersion *uint16 `toml:"format_version"`
+	Project       struct {
+		Package   string  `toml:"package"`
+		Runserver *string `toml:"runserver_package"`
+		Commands  *string `toml:"commands_package"`
+	} `toml:"project"`
+}
+
 func parseProjectDescriptor(document []byte) (projectDescriptor, *Failure) {
-	invalid := func() (projectDescriptor, *Failure) {
-		primary := failure("migration_project_selection_error", "invalid_project_descriptor")
-		return projectDescriptor{}, &primary
+	invalid := failure("migration_project_selection_error", "invalid_project_descriptor")
+	if len(document) == 0 || len(document) > maxDescriptorBytes {
+		return projectDescriptor{}, &invalid
 	}
-	if len(document) == 0 || len(document) > maxDescriptorBytes || !utf8.Valid(document) || bytes.HasPrefix(document, []byte{0xef, 0xbb, 0xbf}) {
-		return invalid()
+	var config descriptorDocument
+	if err := toml.NewDecoder(bytes.NewReader(document)).DisallowUnknownFields().Decode(&config); err != nil {
+		return projectDescriptor{}, &invalid
 	}
-	lines, ok := descriptorLines(document)
-	if !ok {
-		return invalid()
+	if config.FormatVersion == nil || !validProjectPackage(config.Project.Package) || !exactDescriptorKeys(document) {
+		return projectDescriptor{}, &invalid
 	}
-	semantic := make([]string, 0, 4)
-	for _, line := range lines {
-		trimmed := strings.Trim(line, " \t")
-		if trimmed == "" {
-			continue
+	result := projectDescriptor{formatVersion: *config.FormatVersion, packagePath: config.Project.Package}
+	if pkg := config.Project.Runserver; pkg != nil {
+		if !validProjectPackage(*pkg) || *pkg == result.packagePath {
+			return projectDescriptor{}, &invalid
 		}
-		if strings.HasPrefix(trimmed, "#") {
-			if !validComment(trimmed[1:]) {
-				return invalid()
-			}
-			continue
+		result.runserverPackagePath = *pkg
+	}
+	if pkg := config.Project.Commands; pkg != nil {
+		if !validProjectPackage(*pkg) || *pkg == result.packagePath {
+			return projectDescriptor{}, &invalid
 		}
-		semantic = append(semantic, line)
+		result.commandsPackagePath = *pkg
 	}
-	if len(semantic) < 3 || len(semantic) > 5 || strings.Trim(semantic[1], " \t") != "[project]" {
-		return invalid()
-	}
-	versionText, ok := descriptorAssignment(semantic[0], "format_version")
-	if !ok || !canonicalDecimal(versionText) {
-		return invalid()
-	}
-	version, err := strconv.ParseUint(versionText, 10, 16)
-	if err != nil {
-		return invalid()
-	}
-	packageText, ok := descriptorAssignment(semantic[2], "package")
-	if !ok || len(packageText) < 2 || packageText[0] != '"' || packageText[len(packageText)-1] != '"' {
-		return invalid()
-	}
-	packageValue := packageText[1 : len(packageText)-1]
-	if !validProjectPackage(packageValue) {
-		return invalid()
-	}
-	capabilities := make(map[string]string)
-	for _, line := range semantic[3:] {
-		found := false
-		for _, key := range []string{"runserver_package", "commands_package"} {
-			value, ok := descriptorAssignment(line, key)
-			if !ok {
-				continue
-			}
-			if found || capabilities[key] != "" || len(value) < 2 || value[0] != '"' || value[len(value)-1] != '"' {
-				return invalid()
-			}
-			value = value[1 : len(value)-1]
-			if !validProjectPackage(value) || value == packageValue {
-				return invalid()
-			}
-			capabilities[key] = value
-			found = true
-		}
-		if !found {
-			return invalid()
-		}
-	}
-	if version != 1 {
+	if result.formatVersion != 1 {
 		primary := failure("migration_project_selection_error", "project_descriptor_incompatible")
 		return projectDescriptor{}, &primary
 	}
-	return projectDescriptor{
-		formatVersion:        uint16(version),
-		packagePath:          packageValue,
-		runserverPackagePath: capabilities["runserver_package"],
-		commandsPackagePath:  capabilities["commands_package"],
-	}, nil
+	return result, nil
 }
 
-func descriptorLines(document []byte) ([]string, bool) {
-	if document[len(document)-1] != '\n' {
-		return nil, false
-	}
-	crlf := bytes.Contains(document, []byte("\r\n"))
-	if crlf {
-		for i := 0; i < len(document); i++ {
-			switch document[i] {
-			case '\r':
-				if i+1 >= len(document) || document[i+1] != '\n' {
-					return nil, false
-				}
-			case '\n':
-				if i == 0 || document[i-1] != '\r' {
-					return nil, false
-				}
-			}
-		}
-		document = bytes.ReplaceAll(document, []byte("\r\n"), []byte("\n"))
-	} else if bytes.IndexByte(document, '\r') >= 0 {
-		return nil, false
-	}
-	parts := strings.Split(string(document), "\n")
-	return parts[:len(parts)-1], true
-}
-
-func validComment(comment string) bool {
-	for i := 0; i < len(comment); i++ {
-		if comment[i] != '\t' && (comment[i] < 0x20 || comment[i] > 0x7e) {
-			return false
-		}
-	}
-	return true
-}
-
-func descriptorAssignment(line, key string) (string, bool) {
-	line = strings.Trim(line, " \t")
-	if !strings.HasPrefix(line, key) {
-		return "", false
-	}
-	rest := line[len(key):]
-	if rest != "" && rest[0] != ' ' && rest[0] != '\t' && rest[0] != '=' {
-		return "", false
-	}
-	rest = strings.TrimLeft(rest, " \t")
-	if rest == "" || rest[0] != '=' {
-		return "", false
-	}
-	rest = strings.TrimLeft(rest[1:], " \t")
-	if rest == "" || rest != strings.TrimRight(rest, " \t") {
-		return "", false
-	}
-	return rest, true
-}
-
-func canonicalDecimal(value string) bool {
-	if value == "0" {
-		return true
-	}
-	if value == "" || value[0] < '1' || value[0] > '9' {
+// go-toml also matches tagged struct fields case-insensitively. Inspect
+// decoded TOML keys to enforce the descriptor's case-sensitive schema.
+func exactDescriptorKeys(document []byte) bool {
+	var root map[string]any
+	if err := toml.Unmarshal(document, &root); err != nil || len(root) != 2 || root["format_version"] == nil {
 		return false
 	}
-	for i := 1; i < len(value); i++ {
-		if value[i] < '0' || value[i] > '9' {
+	project, ok := root["project"].(map[string]any)
+	if !ok {
+		return false
+	}
+	for key := range project {
+		switch key {
+		case "package", "runserver_package", "commands_package":
+		default:
 			return false
 		}
 	}

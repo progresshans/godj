@@ -8,15 +8,13 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/internal/temporal"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
 
 type DeadlinePreview struct {
-	app    *Application
-	auth   *sessionauth.Runtime
-	engine *templates.Engine
+	app  *Application
+	auth *sessionauth.Runtime
 }
 
 func (a *Application) DeadlinePreview(authentication *sessionauth.Runtime) (*DeadlinePreview, error) {
@@ -26,11 +24,7 @@ func (a *Application) DeadlinePreview(authentication *sessionauth.Runtime) (*Dea
 	if !authentication.CookiesApplyTo(DeadlinePreviewPath) || !authentication.AllowsNext(DeadlinePreviewPath) {
 		return nil, errors.New("helpdesk: deadline preview requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := a.pages.standard.load()
-	if err != nil {
-		return nil, err
-	}
-	return &DeadlinePreview{app: a, auth: authentication, engine: engine}, nil
+	return &DeadlinePreview{app: a, auth: authentication}, nil
 }
 
 func (page *DeadlinePreview) Routes() []web.Route {
@@ -58,7 +52,7 @@ func (page *DeadlinePreview) get(request *web.Request, actor auth.Principal) (we
 }
 
 func (page *DeadlinePreview) render(request *web.Request, result *deadlinePreviewPage) (web.Response, error) {
-	rows := []templates.Value{}
+	var rows []deadlinePreviewRowView
 	category, asOf, minimum, previous, next, clear := "", "", "", "", "", ""
 	input := deadlinePreviewQuery{page: 1}
 	total := int64(0)
@@ -79,12 +73,12 @@ func (page *DeadlinePreview) render(request *web.Request, result *deadlinePrevie
 			if value, present := row.remaining.Get(); present {
 				remaining = value.String()
 			}
-			value, err := templates.Object(map[string]templates.Value{
-				"id": templates.Integer(row.id), "subject": templates.String(ticketEditorDisplay(row.subject)),
-				"original": templates.String(original), "adjusted": templates.String(adjusted), "remaining": templates.String(remaining),
-			})
-			if err != nil {
-				return web.Response{}, err
+			value := deadlinePreviewRowView{
+				ID:        strconv.FormatInt(row.id, 10),
+				Subject:   ticketEditorDisplay(row.subject),
+				Original:  original,
+				Adjusted:  adjusted,
+				Remaining: remaining,
 			}
 			rows = append(rows, value)
 		}
@@ -103,18 +97,42 @@ func (page *DeadlinePreview) render(request *web.Request, result *deadlinePrevie
 			next = link(input.page+1, true)
 		}
 	}
-	values, err := templates.NewContext(map[string]templates.Value{
-		"has_preview": templates.Bool(result != nil), "category": templates.String(category), "rows": templates.List(rows...),
-		"as_of": templates.String(asOf), "shift": templates.String(input.shift.String()), "minimum": templates.String(minimum),
-		"has_minimum": templates.Bool(input.minimum != nil), "clear_minimum": templates.String(clear),
-		"total": templates.Integer(total), "page": templates.Integer(int64(input.page)), "previous": templates.String(previous), "next": templates.String(next),
-	})
-	if err != nil {
-		return web.Response{}, err
+	values := deadlinePreviewView{
+		HasPreview:   result != nil,
+		Category:     category,
+		Rows:         rows,
+		AsOf:         asOf,
+		Shift:        input.shift.String(),
+		Minimum:      minimum,
+		HasMinimum:   input.minimum != nil,
+		ClearMinimum: clear,
+		Total:        strconv.FormatInt(total, 10),
+		Page:         strconv.FormatInt(int64(input.page), 10),
+		Previous:     previous,
+		Next:         next,
 	}
-	body, err := page.engine.Render(request.Context(), "deadline_preview.html", values, templates.Capabilities{})
-	if err != nil {
-		return web.Response{}, err
-	}
-	return web.NewResponse(http.StatusOK, ticketEditorHeaders("text/html; charset=utf-8"), body)
+	return renderHelpdeskPage(request, standardPageBytes, deadlinePreviewPageComponent(values))
+}
+
+type deadlinePreviewRowView struct {
+	ID        string
+	Subject   string
+	Original  string
+	Adjusted  string
+	Remaining string
+}
+
+type deadlinePreviewView struct {
+	HasPreview   bool
+	Category     string
+	Rows         []deadlinePreviewRowView
+	AsOf         string
+	Shift        string
+	Minimum      string
+	HasMinimum   bool
+	ClearMinimum string
+	Total        string
+	Page         string
+	Previous     string
+	Next         string
 }

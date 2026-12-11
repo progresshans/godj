@@ -1,0 +1,34 @@
+package main
+
+import "github.com/progresshans/godj/admin"
+
+templ assetCode(f admin.FieldView) {
+	<input
+		data-asset-code
+		name={ f.Name }
+		id={ f.ControlID }
+		value={ f.Value }
+		disabled?={ f.ReadOnly }
+		required?={ f.Required }
+		if f.Invalid {
+			aria-invalid="true"
+			aria-describedby={ f.ErrorID }
+		}
+	/>
+	<span>Code is normalized when saved.</span>
+}
+
+templ assetFile(f admin.FieldView) {
+	<input
+		type="file"
+		data-asset-file
+		name={ f.Name }
+		id={ f.ControlID }
+		disabled?={ f.ReadOnly }
+		required?={ f.Required }
+		if f.Invalid {
+			aria-invalid="true"
+			aria-describedby={ f.ErrorID }
+		}
+	/>
+}

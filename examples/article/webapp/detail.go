@@ -1,9 +1,7 @@
 package webapp
 
 import (
-	"bytes"
 	"fmt"
-	"html/template"
 	"net/http"
 
 	"github.com/progresshans/godj/examples/article/articleapp"
@@ -22,7 +20,6 @@ const (
 
 type articleDetailHandler struct {
 	backend       articleproject.Backend
-	template      *template.Template
 	listRouteName string
 }
 
@@ -64,11 +61,7 @@ func (h articleDetailHandler) serve(request *web.Request, match orm.Predicate[ar
 	if err != nil {
 		return web.Response{}, err
 	}
-	var body bytes.Buffer
-	if err := h.template.ExecuteTemplate(&body, "article_detail.html", articleDetailPage{ProjectName: request.Settings().ProjectName(), ListURL: listURL, Article: view}); err != nil {
-		return web.Response{}, fmt.Errorf("article public detail render: %w", err)
-	}
-	response, err := web.HTML(http.StatusOK, body.Bytes())
+	response, err := request.RenderHTML(http.StatusOK, articleDetail(articleDetailPage{ProjectName: request.Settings().ProjectName(), ListURL: listURL, Article: view}).Render)
 	return articlePublicBody(request, response, err)
 }
 

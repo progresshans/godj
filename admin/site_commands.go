@@ -7,7 +7,6 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
@@ -16,15 +15,12 @@ func (site *Site) commandPath(model registeredModel, command registeredCommand, 
 	return site.modelPath(model) + "command/" + command.name + "/?id=" + strconv.FormatInt(id, 10)
 }
 
-func (site *Site) commandContext(model registeredModel, command registeredCommand, record registeredRecord, form forms.Form, raw url.Values, revision int64) (map[string]templates.Value, error) {
+func (site *Site) commandContext(model registeredModel, command registeredCommand, record registeredRecord, form forms.Form, raw url.Values, revision int64) *formView {
 	commandModel := model
 	commandModel.form = command.form
-	values, err := site.formContext(commandModel, command.label+": "+record.object.label, site.commandPath(model, command, record.object.id), command.label, form, raw)
-	if err != nil {
-		return nil, err
-	}
-	revisionContext(values, revision)
-	return values, nil
+	values := site.formContext(commandModel, command.label+": "+record.object.label, site.commandPath(model, command, record.object.id), command.label, form, raw)
+	values.setRevision(revision)
+	return values
 }
 
 func (site *Site) commandAllowed(ctx context.Context, principal auth.Principal, model registeredModel, command registeredCommand) (bool, error) {
@@ -64,11 +60,8 @@ func (site *Site) modelCommandGet(model registeredModel, command registeredComma
 		if err != nil {
 			return operationResponse(err)
 		}
-		values, err := site.commandContext(model, command, record, form, nil, revision)
-		if err != nil {
-			return operationResponse(err)
-		}
-		return site.render(request, "form.html", values)
+		values := site.commandContext(model, command, record, form, nil, revision)
+		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
 
@@ -129,30 +122,27 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 					return operationResponse(err)
 				}
 			}
-			context, err := site.commandContext(model, command, record, form, values, mutation.Revision)
-			if err != nil {
-				return operationResponse(err)
-			}
-			return site.render(request, "form.html", context)
+			context := site.commandContext(model, command, record, form, values, mutation.Revision)
+			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}
 }
 
-func (site *Site) commandLinks(ctx context.Context, principal auth.Principal, model registeredModel, id int64) (templates.Value, error) {
-	links := make([]templates.Value, 0, len(model.commands))
+func (site *Site) commandLinks(ctx context.Context, principal auth.Principal, model registeredModel, id int64) ([]actionView, error) {
+	links := make([]actionView, 0, len(model.commands))
 	for _, command := range model.commands {
 		allowed, err := site.commandAllowed(ctx, principal, model, command)
 		if err != nil {
-			return templates.Value{}, err
+			return nil, err
 		}
 		if !allowed {
 			continue
 		}
-		link, err := templates.Object(map[string]templates.Value{"label": templates.String(command.label), "path": templates.String(site.commandPath(model, command, id))})
-		if err != nil {
-			return templates.Value{}, err
+		link := actionView{
+			Label: command.label,
+			Path:  site.commandPath(model, command, id),
 		}
 		links = append(links, link)
 	}
-	return templates.List(links...), nil
+	return links, nil
 }

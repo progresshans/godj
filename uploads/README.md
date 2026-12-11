@@ -87,7 +87,7 @@ Field/Cross/Model clean callback은 계속 pure이고 DB·storage 쓰기를 하�
 
 ```go
 photo, err := forms.ImageField("photo", forms.WithImageLimits(uploads.ImageLimits{
-    MaxBytes: 8 << 20, MaxPixels: 4 << 20, MaxFrames: 32, MaxTotalPixels: 8 << 20,
+    MaxBytes: 8 << 20, MaxPixels: 4 << 20,
 }))
 if err != nil { return err }
 spec, err := forms.NewSpec([]forms.Field{photo})
@@ -104,84 +104,17 @@ if verified {
 }
 ```
 
-PNG/APNG·GIF·WebP의 모든 프레임, 정적 JPEG·Windows BMP/DIB와 classic TIFF/BigTIFF의 주 IFD 목록에 있는 모든 페이지를 디코딩한다.
-PNG/WebP의 container와 애니메이션 표식을 검사하며 TIFF SubIFD와 지원하지 않는 codec
-특성은 명시적으로 거부한다. 표준 decoder의 전역 등록 목록에 따라 허용 형식이 바뀌지 않는다. 잘린 내용·손상은 `invalid_image`,
-파일/픽셀/프레임 한도는 `image_bytes`/`image_pixels`/`image_frames` 진단이다. 내용 검증 뒤 확장자를 검사하며 허용 목록은
-`.png`, `.apng`, `.jpg`, `.jpeg`, `.jpe`, `.gif`, `.webp`, `.bmp`, `.dib`, `.tif`, `.tiff`(대소문자 무관)다. 검증된 PNG의
-이름이 `.jpg`인 경우처럼 허용 확장자와 실제 format이 달라도 허용하지만 `ImageInfo.ContentType()`은 실제 내용에서 얻는다.
-클라이언트가 보낸 `uploads.File.ContentType()`은 계속 신뢰하지 않은 원래 선언이다.
+| 입력 | 기본 정책 | 내용 검증 |
+|---|---|---|
+| JPEG | 지원 | Go 표준 image/jpeg로 헤더 치수와 실제 디코딩을 확인한다. |
+| 정적 PNG | 지원 | pngn v0.1.3의 Animated로 APNG를 거부한 뒤 표준 image/png로 치수와 픽셀을 확인한다. IEND 뒤에 남은 바이트도 거부한다. |
+| APNG·GIF·정적 및 애니메이션 WebP·BMP/DIB·classic TIFF/BigTIFF | 미지원 | 인식한 형식에는 unsupported_image를 반환한다. 선택 코덱은 제공하지 않는다. |
 
-APNG는 IEND까지의 chunk CRC·공유 sequence·선언/실제 frame 수·canvas 안의 frame 영역과 disposal/blend 값을 먼저 검사한다.
-별도 기본 이미지와 모든 animation frame의 pixels를 디코딩한다. `Width()`/`Height()`는 canvas 치수이며 `Frames()`는
-기본 이미지가 애니메이션에 포함되지 않아도 그 이미지 한 개를 합산한다. 단일 프레임 APNG도 허용한다. 고정 Django ImageField와
-같이 `FormatName()`은 `png`, `ContentType()`은 `image/png`다. `.apng` 확장자가 별도 MIME이나 추가 쓰기 권한을 만들지 않는다.
+이미지에 허용하는 확장자는 .png, .jpg, .jpeg, .jpe이며 대소문자를 구분하지 않는다. 허용 확장자들 사이에서는 내용에서 판별한 MIME을 사용한다. 일반 FileField는 자기 파일 정책을 사용한다. 알 수 없는 입력이나 손상된 지원 형식은 invalid_image다. 읽기·닫기·요청 취소 실패는 호출자에게 전달한다. 검증한 원본을 그대로 저장한다.
 
-각 frame은 PNG의 bit depth·color type·Adam7·palette/transparency를 상속한다. 고정 header와 데이터 chunk view만 구성하고
-원문이나 전체 canvas를 매번 복사하지 않는다. 입력에 있는 빈/분할 data chunk와 frame data 사이의 ancillary chunk도 처리한다.
-알 수 없는 critical chunk는 `unsupported_image`이며 손상된 후속 frame을 기본 이미지의 성공으로 대체하지 않는다. 검사는 표시
-시간을 기다리거나 반복 재생·화면용 합성·재인코딩을 하지 않고, 반환값에 pixels를 보관하지 않는다.
+기본 입력 한도는 16 MiB, 너비·높이 각각 16,384, 이미지 하나는 8,388,608픽셀이다. 지원 이미지의 Frames()는 1이다. MaxTotalPixels도 한 장의 면적에 적용한다. 64 MiB 입력 상한 안에서 동일한 원본에 DecodeConfig와 Decode를 적용한다. pngn의 Animated는 IDAT 전의 acTL에서 멈추므로 잘림·CRC·픽셀의 유효성은 표준 디코더가 판단한다. go.mod의 순수 Go 의존성은 Linux와 Darwin용 CGO=0 빌드에도 들어간다. [pngn 판별 코드와 라이선스](https://github.com/gen2brain/pngn/tree/v0.1.3)
 
-WebP는 RIFF의 전체 길이·chunk 범위/zero padding, VP8X canvas·ANIM·모든 ANMF 영역과 프레임별 ALPH/VP8/VP8L을
-검사한다. 각 프레임의 실제 bitstream header를 별도로 읽어 선언된 크기와 대조하고 모든 크기/합산 예산을 pixel 할당 전에
-확인한다. 작은 ANMF가 큰 pixel header를 숨길 수 없다. Lossy/lossless·raw/compressed alpha·프레임별 혼합을 처리하며,
-30-byte header와 원본 chunk view를 사용한다. 프레임마다 파일이나 canvas를 복사하거나 표시용 합성을 하지 않는다.
-`Width()`/`Height()`는 canvas, `Frames()`는 ANMF 수(정적 파일은 1), format/MIME은 `webp`/`image/webp`다.
-
-BMP/DIB는 40·108·124-byte Windows header와 고정 Go decoder가 지원하는 palette/RGB/alpha 표현을 사용한다. BMP 16-bit,
-RLE·다른 header/mask 등 지원하지 않는 특성은 `unsupported_image`다. DIB는 검사 중에만 14-byte BMP header를 앞에 붙여
-읽고 원본을 바꾸지 않는다. `FormatName()`은 `dib`, `ContentType()`은 `image/bmp`다.
-
-TIFF는 little/big endian의 주 페이지 목록을 먼저 읽어 IFD 순환·겹침·범위 밖 offset/값, 모든 페이지 크기와 합산 예산을 검사한다.
-Strip/tile 개수와 각 데이터 범위를 확인하고 파일 header(classic 8-byte, BigTIFF 16-byte)를 pixel 데이터로 참조하는 입력은 거부한다. 모든 페이지가 참조하는
-압축/비압축 블록의 byte 합에도 `MaxBytes`를 적용한다. 같은 블록을 여러 번 사용하면 매번 합산하므로 작은 파일의 반복 참조로
-디코딩 작업을 증폭할 수 없다. 공유 블록 자체는 이 예산 안에서 허용한다.
-그 뒤 같은 immutable bytes 위에 페이지별 header view를 만들고 전체 pixel을 디코딩한다. 페이지마다 파일 전체를 복사하지 않는다.
-표시 크기는 첫 페이지이며 `Frames()`는 페이지 수다. Uncompressed·LZW·Deflate·PackBits·Group 3/4와 gray/palette/RGB/alpha의
-지원 범위는 고정 decoder를 따른다. TIFF JPEG/CMYK·분리 plane·volume·SubIFD는 현재 명시적 미지원이다. 원본 방향의 치수를
-사용하며 EXIF 회전이나 재인코딩은 하지 않는다.
-
-BigTIFF의 64-bit IFD·값 개수·offset과 LONG8 strip/tile 배열은 곱셈이나 정수 축소 전에 범위를 검사한다. 검사할 때만 작은
-classic IFD와 header를 제공하며 LONG8 배열은 읽는 부분만 변환한다. 픽셀 bytes와 저장 파일은 원문 그대로다. `FormatName()`은
-`tiff`, MIME은 `image/tiff`, 확장자는 `.tif`/`.tiff`다. 64-bit 컨테이너도 아래 파일/픽셀 한도를 따른다.
-[고정 LibTIFF 관찰](testdata/bigtiff-libtiff471.json)은 모든 페이지의 디코딩된 픽셀과 Django/Pillow의 폼 승인을 구분한다.
-LibTIFF가 읽는 big-endian BigTIFF를 Pillow 12.3.0 폼이 거부하는 차이를 그대로 재현하지 않는다.
-
-| 한도 | 기본값 | 설정 상한 |
-| --- | --- | --- |
-| 입력 bytes와 TIFF 블록 참조 bytes 각각 | 16 MiB | 64 MiB |
-| 폭·높이 각각 | 16,384 | 65,535 |
-| 단일 raster/frame/canvas 픽셀 | 8,388,608 | 33,554,432 |
-| GIF/APNG/WebP frame / TIFF page 수 | 128 | 1,024 |
-| 전체 frame/page 픽셀 합 | 33,554,432 | 67,108,864 |
-
-0인 항목은 기본값을 적용하고 음수/설정 상한 초과는 시작 시 거부한다. Header 크기와 GIF/APNG/WebP의 모든 frame descriptor·TIFF의
-모든 페이지를 실제 pixel 할당 전에 제한한다. APNG 합계는 기본 이미지와 각 후속 frame 영역의 pixel 수다. 예를 들어
-3×2 기본 이미지와 2×1 후속 frame은 합계 8픽셀이다. WebP는 모든 ANMF 영역을 합산하며 canvas도 개별/합산 한도 안에 있어야 한다.
-TIFF의 개별/합산 픽셀 예산에는 tile padding도 포함한다. 표시 영역이 3×2여도
-16×16 tile이면 256픽셀로 센다. 한도는 검사 하나의 입력·raster 예산이며 전체 heap의 정확한 byte 한도가 아니다. 동시 요청 수와
-Formset의 행 수·HTTP 업로드 한도는 application의 admission이 함께 제한한다. 취소는 읽기/단계 경계에서 전달하며 decoder의
-한 pixel 계산 도중 강제 중단하는 goroutine을 만들지 않는다. 검사 결과에는 pixels나 복사한 원문 buffer를 보관하지 않는다.
-
-직접 업로드를 검사할 때는 `uploads.InspectImage(ctx, file, limits)`가 독립 reader를 열고 닫는다.
-`InspectImageReader(ctx, reader, limits)`는 caller가 소유한 reader의 **현재 cursor부터 EOF까지** 읽으며 seek/Close/보관을
-하지 않는다. 읽기는 최대 32 KiB씩, 전체는 byte 한도와 한 개의 초과 확인 byte로 제한한다. Reader는 막힌 Read의 취소에
-협조해야 한다. 잘못된 읽기 길이·반복되는 무진행·원래 I/O 오류를 성공으로 바꾸지 않는다. 저장된 파일의 독립 handle·길이
-검사·정리는 [storage.InspectImage](../storage/README.md#저장된-이미지-검사)가 소유한다.
-
-`FileValue.Image()`는 **이번 바인딩에서 검증한 새 업로드 또는 명시적으로 검사한 이미지 선택**의 metadata를 반환한다. 단순히 유지한 저장 이름·clear·일반 FileField는
-검증 결과를 만들지 않는다. 검증은 재인코딩·metadata 제거·저장·접근 인가를 수행하지 않으며 원본 bytes를 그대로 보존한다.
-요청 수명이 끝나기 전에 `storage.SaveUpload` 등 명시적인 저장을 완료해야 한다. 고정 Django/Pillow가 받아들이는 손상된
-GIF 후속 frame은 GoDj가 전체 frame을 디코딩해 거부한다. [관찰](../forms/testdata/image-django61.json)의 차이를 별도로 검증한다.
-잘린 BMP/DIB·TIFF와 손상된 후속 TIFF 페이지도 내용 오류다. Django 폼의 첫 페이지 검증 성공과 이후 페이지 열거 실패를
-[추가 codec 관찰](testdata/image-codecs-django61.json)에 구분한다.
-[APNG 관찰](testdata/apng-django61.json)은 폼 검증과 별도의 전체 frame 열기를 구분한다. 폼이 허용하는 순서/개수/CRC와
-pixel 손상도 GoDj는 거부한다. 고정 Pillow의 frame player가 일부 Adam7/ancillary 배치에서 실패하는 결과도 별도로 보존한다.
-[WebP 관찰](testdata/webp-animation-django61.json)은 libwebp 버전과 폼/전체 frame 결과를 나눈다. GoDj는 고정 폼이 허용하는
-누락/중복 control·실제 크기 불일치·후속 pixel/alpha 손상과 잘못된 padding 등을 거부한다. 반대로 공개 형식이 무시하도록
-정한 VP8X의 reserved/future field는 허용하며 native의 header 거부와 구분한다. ALPH reserved bits에서 native player만
-실패하는 경우도 기록한다. 애니메이션의 alpha는 각 frame의 실제 ALPH로 판단한다. 정적 lossy WebP의 alpha flag와 ALPH가
-모순되는 두 native 허용 입력은 고정 Go decoder가 거부한다. 전체 Pillow 재생 동등성이나 원문 정화를 뜻하지 않는다.
+golang.org/x/image/webp는 VP8X의 캔버스 크기를 먼저 반환하고 첫 래스터의 디코딩을 마치면 뒤의 전체 컨테이너를 검사하지 않는다. 새 자체 RIFF 해석기 없이 정적 전용임을 입증하지 못해 WebP를 제외했다. [상류 디코더](https://github.com/golang/image/blob/v0.46.0/webp/decode.go) · [당시 Pillow와 libwebp 관측](testdata/webp-animation-django61.json) · [APNG 관측](testdata/apng-django61.json) · [TIFF 관측](testdata/bigtiff-libtiff471.json)
 
 모델 폼의 ExtraFields/파일 명령과 `schema.ImageField`는 같은 검사기를 사용한다. 모델 이미지의 IR·크기 참조·생성 descriptor·
 migration·typed 저장은 [모델 이미지](../forms/model/README.md#모델-이미지와-크기-필드)를 따른다. 일반 FileField의 입력 종류만
@@ -208,7 +141,7 @@ stale session을 정리하지 않는다. 본문을 파싱한 뒤에도 CSRF와 �
 최종 쓰기 권한을 확인한다. Hidden inline의 파일-only 위조도 거부하고 readonly 기존 행은 업로드를 채택하지 않는다.
 파일은 동기 callback 안에서만 읽을 수 있다. 입력 한도/형식 오류와 취소·읽기/임시 저장/정리 오류를 구분한다.
 
-Admin ImageField는 `accept="image/*"`와 검증 오류·재선택 안내를 표시한다. 실제 허용 여부는 서버 내용 검증이 판단한다.
+Admin ImageField는 `accept="image/jpeg,image/png"`와 검증 오류·재선택 안내를 표시한다. 실제 허용 여부는 서버 내용 검증이 판단한다.
 
 현재 구현은 파일/이미지 입력·context 기반 바인딩·수명과 Admin 전송이다. [storage.SaveUpload](../storage/README.md)는 명시적으로 선택한 로컬
 저장소로 내용을 옮기며 요청 종료 뒤에도 유지한다. [모델 FileField](../forms/model/README.md#모델-파일의-준비와-저장)는

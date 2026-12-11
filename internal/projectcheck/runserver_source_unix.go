@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -26,17 +27,20 @@ import (
 // Immutable module versions and the selected toolchain retain Go's ownership;
 // local replacements, including a development framework, are watched inputs.
 type runserverSource struct {
-	root     string
-	identity unix.Stat_t
-	packages []runserverSourcePackage
-	static   []string
-	graph    []byte
-	digest   [sha256.Size]byte
-	complete bool
+	root       string
+	identity   unix.Stat_t
+	packages   []runserverSourcePackage
+	static     []string
+	graph      []byte
+	digest     [sha256.Size]byte
+	complete   bool
+	components map[string][]byte
+	coreDigest [sha256.Size]byte
 }
 
 type runserverSourcePackage struct {
 	directory     string
+	projectFiles  bool
 	embedPatterns []string
 	embedFiles    []string
 }
@@ -54,6 +58,9 @@ func captureRunserverSource(input RunServerInvocation, command *projectCommand[R
 	}
 	invocation := Command{Dir: selected.rootPath, Env: environment,
 		Argv: []string{"go", "list", "-deps", "-e", "-json", "-mod=readonly", selected.descriptor.packagePath, selected.descriptor.runserverPackagePath}}
+	if workspace.overlay != "" {
+		invocation.Argv = slices.Insert(invocation.Argv, 2, "-overlay="+workspace.overlay)
+	}
 	report.SourceInventoryCalls++
 	process := input.Backend.Execute(input.Context, input.Interrupt, RunserverInventoryStage, cloneCommand(invocation))
 	recordProcess(&report.Report, RunserverInventoryStage, process)
@@ -176,7 +183,7 @@ func planRunserverSource(selected retainedProject, document []byte) (*runserverS
 				return nil, errRunserverSource
 			}
 		}
-		source.packages = append(source.packages, runserverSourcePackage{directory: directory, embedPatterns: listed.EmbedPatterns, embedFiles: listed.EmbedFiles})
+		source.packages = append(source.packages, runserverSourcePackage{directory: directory, projectFiles: sameOrDescendant(directory, selected.rootPath), embedPatterns: listed.EmbedPatterns, embedFiles: listed.EmbedFiles})
 	}
 	if len(source.packages) == 0 || !declarationSeen || !runtimeSeen {
 		return nil, errRunserverSource
@@ -242,7 +249,9 @@ func (source *runserverSource) observePreparation(ctx context.Context, beforeBun
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	hash := sha256.New()
+	core, views := sha256.New(), sha256.New()
+	hash := core
+	components := map[string][]byte{}
 	_, _ = hash.Write([]byte("godj/development-source/v1\x00"))
 	frame := func(value []byte) {
 		var length [8]byte
@@ -274,6 +283,11 @@ func (source *runserverSource) observePreparation(ctx context.Context, beforeBun
 	for _, name := range names {
 		if ctx.Err() != nil {
 			return zero, ctx.Err()
+		}
+		hash = core
+		component := strings.HasSuffix(name, ".templ") && sameOrDescendant(filepath.Dir(name), source.root)
+		if component {
+			hash = views
 		}
 		frame([]byte(name))
 		parentName := filepath.Dir(name)
@@ -308,6 +322,9 @@ func (source *runserverSource) observePreparation(ctx context.Context, beforeBun
 		}
 		frame([]byte(fmt.Sprint(mode)))
 		frame(contents)
+		if component {
+			components[name] = contents
+		}
 	}
 	for name, directory := range parents {
 		if directory != nil && !verifyRetainedDirectory(name, directory, identities[name]) {
@@ -317,7 +334,12 @@ func (source *runserverSource) observePreparation(ctx context.Context, beforeBun
 	if !verifyRetainedDirectory(source.root, root, source.identity) {
 		return zero, errRunserverSource
 	}
-	copy(zero[:], hash.Sum(nil))
+	copy(source.coreDigest[:], core.Sum(nil))
+	source.components = components
+	if len(components) > 0 {
+		core.Write(views.Sum(nil))
+	}
+	copy(zero[:], core.Sum(nil))
 	return zero, nil
 }
 
@@ -349,7 +371,7 @@ func (pkg runserverSourcePackage) collect(ctx context.Context, files map[string]
 	}
 	*entriesLeft -= len(entries)
 	for _, entry := range entries {
-		if compilerSourceName(entry.Name()) {
+		if compilerSourceName(entry.Name()) || (pkg.projectFiles && strings.HasSuffix(entry.Name(), ".templ") && !strings.HasPrefix(entry.Name(), ".") && !strings.HasPrefix(entry.Name(), "_")) {
 			files[filepath.Join(pkg.directory, entry.Name())] = true
 		}
 	}

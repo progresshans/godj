@@ -27,7 +27,6 @@ import (
 	"github.com/progresshans/godj/orm"
 	"github.com/progresshans/godj/schema/ir"
 	"github.com/progresshans/godj/settings"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 	"golang.org/x/net/html"
@@ -606,11 +605,7 @@ func (native *adminChoiceNative) client(t *testing.T, c adminChoiceCase) (*siteH
 			return row, err == nil, err
 		},
 		Snapshot: func(row adminChoiceRow) (Object, error) {
-			many := make([]templates.Value, len(row.Many))
-			for i, key := range row.Many {
-				many[i] = templates.Integer(key)
-			}
-			return NewObject(row.Source.ID, "Source", map[string]templates.Value{"id": templates.Integer(row.Source.ID), "tenant": templates.Integer(row.Source.Tenant), "foreign_key": templates.Integer(row.Source.ForeignKey), "one_to_one": templates.Integer(row.Source.OneToOne), "many": templates.List(many...)})
+			return NewObject(row.Source.ID, "Source", map[string]forms.Value{"id": forms.Integer(row.Source.ID), "tenant": forms.Integer(row.Source.Tenant), "foreign_key": forms.Integer(row.Source.ForeignKey), "one_to_one": forms.Integer(row.Source.OneToOne), "many": forms.Integers(row.Many...)})
 		},
 		Initial: func(row adminChoiceRow) (map[string]forms.Value, error) { return adminChoiceInitial(row), nil },
 		Create: func(context.Context, auth.Principal, formmodel.BoundForm, InlineSubmission) (MutationResult, error) {

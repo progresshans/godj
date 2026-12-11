@@ -1,0 +1,138 @@
+package admin
+
+import "strconv"
+
+templ adminField(field FieldView, widgets widgetRegistry) {
+	if field.Hidden {
+		<input type="hidden" name={ field.Name } value={ field.Value }/>
+		for _, error := range field.Errors {
+			<p data-error-field={ field.Name } data-error-code={ error.Code }>{ error.Message }</p>
+		}
+	} else {
+		<div
+			data-field-name={ field.Name }
+			if field.ChoiceSearch {
+				data-choice-url={ field.ChoiceURL }
+				data-choice-offset={ field.ChoiceOffset }
+				data-choice-limit={ field.ChoiceLimit }
+				data-choice-more={ strconv.FormatBool(field.ChoiceMore) }
+				data-choice-disabled?={ field.ChoiceDisabled }
+			}
+		>
+			<label>
+				{ field.Label }
+				@widgets.control(field)
+			</label>
+			if field.ChoiceSearch {
+				<div data-choice-controls hidden>
+					<label>Search { field.Label } <input type="search" data-choice-query id={ field.Name + "-choice-query" } maxlength="256" autocomplete="off" aria-controls={ field.Name + "-choices" } aria-describedby={ field.Name + "-choice-status" } disabled?={ field.ChoiceDisabled }/></label>
+					<button type="button" data-choice-search aria-controls={ field.Name + "-choices" } disabled?={ field.ChoiceDisabled }>Search</button>
+					<button type="button" data-choice-previous aria-controls={ field.Name + "-choices" } disabled>Previous choices</button>
+					<button type="button" data-choice-next aria-controls={ field.Name + "-choices" } disabled>Next choices</button>
+					if field.Multiple {
+						<button type="button" data-choice-clear aria-controls={ field.Name + "-choices" } disabled?={ field.ChoiceDisabled }>Clear selection</button>
+					}
+				</div>
+				<p data-choice-status id={ field.Name + "-choice-status" } role="status" aria-live="polite" aria-atomic="true">
+					if field.ChoiceDisabled {
+						Search unavailable.
+					} else {
+						Showing the current selection and first page of choices.
+					}
+				</p>
+			}
+			if field.FileInitial {
+				<span>Currently: { field.FileName }</span>
+			}
+			if field.FileClear {
+				<label><input type="checkbox" name={ field.ClearName } value="on" checked?={ field.ClearChecked }/>Clear { field.Label }</label>
+			}
+			if field.FileReselect {
+				<p data-file-reselect={ field.Name }>Select the file again before submitting.</p>
+			}
+			if len(field.Errors) > 0 {
+				<div id={ field.ErrorID }>
+					for _, error := range field.Errors {
+						<p data-error-field={ field.Name } data-error-code={ error.Code }>{ error.Message }</p>
+					}
+				</div>
+			}
+		</div>
+	}
+}
+
+// DefaultControl renders the native input for a typed field.
+templ DefaultControl(field FieldView) {
+	if field.Char {
+		<input
+			name={ field.Name }
+			value={ field.Value }
+			if field.BinaryMaxLength > 0 {
+				maxlength={ strconv.Itoa(field.BinaryMaxLength) }
+			}
+			required?={ field.Required }
+		/>
+	}
+	if field.Email {
+		<input type="email" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+	}
+	if field.URL {
+		<input type="url" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+	}
+	if field.Password {
+		<input type="password" name={ field.Name } autocomplete="new-password" required?={ field.Required }/>
+	}
+	if field.File {
+		<input
+			type="file"
+			name={ field.Name }
+			if field.Image {
+				accept="image/jpeg,image/png"
+			}
+			required?={ field.Required }
+		/>
+	}
+	if field.Textarea {
+		<textarea name={ field.Name } required?={ field.Required }>{ "\n" + field.Value }</textarea>
+	}
+	if field.Time {
+		<input type="text" name={ field.Name } value={ field.Value } placeholder="HH:MM:SS" required?={ field.Required }/>
+	}
+	if field.Number {
+		<input type="number" step={ field.NumberStep } name={ field.Name } value={ field.Value } required?={ field.Required }/>
+	}
+	if field.NumberText {
+		<input type="text" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+	}
+	if field.Duration {
+		<input type="text" name={ field.Name } value={ field.Value } placeholder="[days] HH:MM:SS" required?={ field.Required }/>
+	}
+	if field.Date {
+		<input type="text" name={ field.Name } value={ field.Value } placeholder="YYYY-MM-DD" required?={ field.Required }/>
+	}
+	if field.DateTime {
+		<input type="text" name={ field.Name } value={ field.Value } placeholder="YYYY-MM-DDTHH:MM:SSZ" required?={ field.Required }/><span>UTC if no offset is provided.</span>
+	}
+	if field.Integer {
+		<input type="text" inputmode="numeric" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+	}
+	if field.Select {
+		<select
+			name={ field.Name }
+			if field.ChoiceSearch {
+				id={ field.Name + "-choices" }
+				aria-describedby={ field.Name + "-choice-status" }
+				disabled?={ field.ChoiceDisabled }
+			}
+			multiple?={ field.Multiple }
+			required?={ field.Required }
+		>
+			for _, option := range field.Options {
+				<option value={ option.Value } data-choice-page?={ field.ChoiceSearch && option.Page } selected?={ option.Selected }>{ option.Label }</option>
+			}
+		</select>
+	}
+	if field.Boolean {
+		<input type="checkbox" name={ field.Name } value="on" checked?={ field.Checked }/>
+	}
+}
