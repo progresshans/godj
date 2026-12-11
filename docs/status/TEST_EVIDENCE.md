@@ -6,6 +6,10 @@ CPython 3.14.10·Django 6.1의 실제 필드와 폼셋에서 오류 코드와 �
 
 독립 도서관 앱은 네 언어에서 빈 값·`book`·`-1`·`22`를 실제로 제출한다. Chromium은 입력값·오류·오류 요소와 입력칸의 연결·문구의 언어를 검사하고, 수량을 고치면 같은 시간대로 책 수를 표시하는지 확인한다. Helpdesk는 일반 Admin 폼과 일괄 편집 폼의 오류, 유효한 수정 이후의 API와 SQLite를 확인한다. [도서관 실행](../../examples/localized/README.md#수량-입력과-오류-수정) · [Helpdesk 브라우저 제출](../../examples/helpdesk/testdata/browser/localized_form_probe.js)
 
+Apple Silicon·Go 1.26.5의 [제품·예제 커밋](https://github.com/progresshans/godj/commit/a21764e087f313e171183510c3db09d68afd0a59)을 깨끗한 체크아웃에서 실행했다. 독립 도서관 앱은 오프라인 CGO=0 빌드 후 소스를 삭제하고 HTTP와 Chromium 155.0.8059.12에서 각각 기존 표시 36건과 오류·수정 제출 16건을 통과했다. 프랑스어 캐나다의 빈 값에는 프랑스어 `Indiquez le nombre de livres.`, 글자 입력에는 캐나다 프랑스어 `Saisissez un nombre entier de livres.`가 표시됐다. GoDj 기본 필드·폼셋과 Admin 명령 폼의 오류 검사는 로컬 normal·race·CGO=0에서 통과했다. [제품 비교와 실행 절차](../../scripts/ci/project_messages.py)
+
+같은 커밋의 실제 Helpdesk Admin에서 영어·프랑스어 세션에 잘못된 금액과 날짜를 동시에 제출했다. 프랑스어 일괄 편집 행의 `31/02/2026`은 `invalid`, `Saisissez une date valide.`와 연결됐다. 수정 후 API 값과 서버를 종료한 뒤 다시 연 SQLite에서 금액 `1234.50`, 날짜 `2026-12-11`, UTC 순간 `2026-12-11T15:04:05.123456Z`가 일치했다. [브라우저·DB 검증](../../scripts/ci/helpdesk_browser.py)
+
 ## L1 읽기 화면의 날짜와 시간
 
 CPython 3.14.10·Django 6.1에서 날짜 네 형식, 시계 한 형식, 순간 두 형식의 출력을 독립적으로 관측했다. 107개 언어·지역과 대체 태그 5개에서 달력 날짜 16개, 시계 18개, 시간대를 지정한 순간 9개를 사용해 결과 11,200건을 비교했다. 윤일·연도 경계, 월 이름의 격, 정오·자정, 뉴욕의 두 01:30과 가나의 과거 오프셋 `-00:00:52`를 포함한다. Apple Silicon·Go 1.26.5에서 표시 API·폼·Admin 검사를 일반·race·CGO=0로 실행했다. [Django 관측과 데이터 생성](../../conformance/runners/django/locale_display_reference.py) · [Go 비교](../../i18n/display_test.go) · [표시 구현](https://github.com/progresshans/godj/commit/4259647bec4604b78cee9b541216fe488932b5d6)
