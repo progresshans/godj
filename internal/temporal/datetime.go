@@ -4,6 +4,7 @@ package temporal
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -29,6 +30,21 @@ func Canonical(value time.Time) (time.Time, error) {
 }
 
 func Format(value time.Time) string { return value.Format(WireLayout) }
+
+// NumericOffset prints the signed offset, including historic sub-minute
+// offsets. time.Format determines the sign from truncated minutes.
+func NumericOffset(value time.Time) string {
+	_, seconds := value.Zone()
+	if seconds%60 == 0 {
+		return value.Format("-07:00")
+	}
+	sign := '+'
+	if seconds < 0 {
+		seconds = -seconds
+		sign = '-'
+	}
+	return fmt.Sprintf("%c%02d:%02d:%02d", sign, seconds/3600, seconds/60%60, seconds%60)
+}
 
 var wirePattern = regexp.MustCompile(`^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?([Zz]|[+-][0-9]{2}:[0-9]{2})$`)
 var formPattern = regexp.MustCompile(`^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:[T ]([0-9]{1,2}):([0-9]{2})(?::([0-9]{2})(?:[.,]([0-9]+))?)?(Z|[+-][0-9]{2}(?::[0-9]{2}:[0-9]{2}|:?[0-9]{2})?)?)?$`)

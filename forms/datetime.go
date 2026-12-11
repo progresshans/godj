@@ -2,7 +2,6 @@ package forms
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -125,15 +124,7 @@ func (f Field) DateTimeText(value Value) (string, bool) {
 		if local.Year() >= 1 && local.Year() <= 9999 {
 			_, offset := local.Zone()
 			if offset%60 != 0 {
-				// time.Format chooses the sign from truncated minutes. A
-				// historical offset such as Accra's -00:00:52 needs the
-				// sign of the original offset in seconds.
-				sign := '+'
-				if offset < 0 {
-					sign, offset = '-', -offset
-				}
-				return fmt.Sprintf("%s%c%02d:%02d:%02d", local.Format("2006-01-02T15:04:05.000000"),
-					sign, offset/3600, offset/60%60, offset%60), true
+				return local.Format("2006-01-02T15:04:05.000000") + temporal.NumericOffset(local), true
 			}
 			return local.Format("2006-01-02T15:04:05.000000Z07:00"), true
 		}

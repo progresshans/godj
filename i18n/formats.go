@@ -12,6 +12,7 @@ import (
 	"github.com/progresshans/godj/calendar"
 	"github.com/progresshans/godj/clock"
 	"github.com/progresshans/godj/internal/dateinput"
+	"github.com/progresshans/godj/timezone"
 	"golang.org/x/text/language"
 )
 
@@ -21,15 +22,21 @@ type formatRules struct {
 	date, clock, dateTime []string
 }
 
-// FormatOptions controls numeric grouping for both editable output and input.
-// The zero value uses the locale's decimal separator without grouping.
-type FormatOptions struct{ GroupThousands bool }
+// FormatOptions selects numeric grouping and the zone for read-only instants.
+// The default is ungrouped numbers and UTC. A form owns its editable time zone.
+type FormatOptions struct {
+	GroupThousands bool
+	DisplayZone    timezone.Zone
+}
 
-// Formats is an immutable snapshot of Django-compatible form formats. The
-// zero value keeps ordinary form inputs and opt-in grouping disabled.
+// Formats is an immutable snapshot for one request. Its zero value uses
+// the global reader presets and leaves automatic form localization disabled.
 type Formats struct {
-	rules   *formatRules
-	grouped bool
+	rules           *formatRules
+	grouped         bool
+	display         *displayRules
+	zone            timezone.Zone
+	displayLanguage string
 }
 
 // FormatsFor resolves a BCP 47 tag through its regional and language settings.
@@ -37,7 +44,7 @@ type Formats struct {
 func FormatsFor(tag language.Tag, options FormatOptions) Formats {
 	for key := strings.ToLower(tag.String()); ; {
 		if rules := rulesForTag(key); rules != nil {
-			return Formats{rules, options.GroupThousands}
+			return Formats{rules: rules, grouped: options.GroupThousands, display: displayForTag(key), zone: options.DisplayZone, displayLanguage: key}
 		}
 		n := strings.LastIndexByte(key, '-')
 		if n < 0 {
@@ -45,7 +52,7 @@ func FormatsFor(tag language.Tag, options FormatOptions) Formats {
 		}
 		key = key[:n]
 	}
-	return Formats{&regionalRules[0], options.GroupThousands}
+	return Formats{rules: &regionalRules[0], grouped: options.GroupThousands, display: &readerRules[0], zone: options.DisplayZone}
 }
 
 type formatsContextKey struct{}
