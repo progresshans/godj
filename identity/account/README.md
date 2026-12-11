@@ -11,6 +11,22 @@ It does not own identity storage or choose password strength policy. Article's `
 An Admin sharing the runtime declares the account paths in `admin.SiteConfig.AdditionalNextPaths`.
 Admin staff/model admission remains independent of ordinary account access. Startup performs no account reads or password work.
 
+## 개인 표시 설정
+
+`godj startproject`로 만든 프로젝트는 `/account/preferences/`에서 로그인한 사용자의 언어와 시간대를 함께 저장한다. 기본 User의 `preferred_language`와 `preferred_timezone`은 마이그레이션 뒤 기존 행에서 빈 문자열이다. custom user에서는 프로젝트가 선택한 두 개의 편집 가능한 문자열 필드에 연결한다. 다음은 사용자 모델에 `ui_language`, `home_zone`을 선언한 프로젝트의 설정이다. [실행되는 custom user 예제](../../conformance/runserverproduct/testdata/starteraccount/internal/accounts/policy.go)
+
+```go
+config.Locale = &accountmodel.LocaleFields{
+    Language: "ui_language",
+    TimeZone: "home_zone",
+    Languages: languages,
+}
+```
+
+웹 런타임과 Admin의 리디렉션 허용 경로에 `basePath + "/preferences/"`를 추가한다. `runtime.LocalePreferences()`를 `identityaccount.Config.Preferences`로 전달하고 계정 라우트와 `account.Middleware()`를 설치한다. 선호값을 적용할 HTML 경로는 `account.Localize(application)`에 연결한다. startproject의 `/account/`와 `/admin/`에서 전체 조립을 볼 수 있다. 프로젝트의 HTML도 같은 요청 context에서 형식을 읽을 수 있다. [생성 앱 HTTP 구성](../../internal/projectscaffold/templates/internal/site/application.go.tmpl)
+
+개인 설정의 읽기·쓰기는 서버 세션에서 현재 계정을 확인한다. POST는 CSRF, 세션 상태, 입력값과 계정 수정 버전을 확인하고 두 필드와 감사 기록을 한 트랜잭션에 저장한다. 같은 설정을 다시 제출하면 추가 쓰기 없이 성공한다. 오래된 폼에서 다른 설정을 제출하면 HTTP 409와 현재 값을 보여준다. 감사 이벤트에는 변경된 필드 이름이 들어간다. [저장 정책](../model/locale_preferences.go)
+
 ## 화면 언어
 
 내장 계정 화면은 영어와 한국어를 제공한다. 기본 언어는 영어다. `godj_language=ko` 쿠키를 설정하거나 브라우저에서 한국어를 우선하면 로그인·비밀번호 변경·재설정 화면의 문구, 등록된 모델 필드 라벨과 입력 오류를 한국어로 표시한다. 앱이 정의한 라벨에 번역이 없으면 원문을 표시한다. 언어 선택은 HTML 응답에 적용되며 폼 필드 이름과 JSON API 오류 코드는 공통 계약을 사용한다. [요청 언어 API](../../i18n/README.md)

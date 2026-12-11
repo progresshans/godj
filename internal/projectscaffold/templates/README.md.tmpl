@@ -78,6 +78,12 @@ separate production entrypoint.
   models. `count-groups` uses the selected catalog. Set `OpenAPIAccess` in
   `internal/accounts/policy.go` to choose who may read the management schema.
 - Add Admin resources and authenticated API routes in `internal/site/models.go`.
+  A signed-in user can follow the link on `/account/password/` to select their
+  language and IANA time zone at `/account/preferences/`. The starter maps
+  `preferred_language` and `preferred_timezone` in `internal/accounts/policy.go`.
+  A custom user can map its own pair of blank, writable string fields there.
+  Read the resulting formats from the request context on personalized HTML
+  routes. Setting either option to empty restores that project or browser default.
   Choose exposed fields and permissions explicitly; adding a model does not
   automatically publish its fields as HTTP input.
 - Keep generated Go source, `go.mod`, `go.sum`, migrations and

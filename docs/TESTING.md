@@ -48,6 +48,8 @@ Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래�
 
 ## 원격 CI 실행 범위
 
+계정에 저장한 언어·시간대는 기존 Linux 생성 앱 Chromium 작업이 SQLite와 PostgreSQL에서 검증한다. 기본 User, 다른 필드명을 쓰는 custom user, 파일이 필수인 custom user를 각각 만들고 첫 프로세스와 재시작한 프로세스에서 확인한다. 독립 SQL 연결로 계정 설정·감사 이벤트와 UTC 저장값을 읽는다. Python 기준 작업에서는 실제 Django 폼의 DST 거부와 세 가지 표시 결과를 다시 생성한다. [브라우저와 DB 담당](../conformance/runserverproduct/starter_browser_linux_test.go) · [Django 관측기](../conformance/runners/django/account_locale_reference.py)
+
 일반 PR과 Draft PR은 생성·갱신·재개할 때 Linux amd64·arm64의 기존 제품 검사를 모두 실행한다. SQLite·PostgreSQL, 생성물 drift, race·CGO=0, 격리된 cold build, 브라우저와 독립 Django 대조가 여기에 포함된다.
 일반 PR은 Apple Silicon 일반 모드의 프로젝트·reload·명령, Apple Silicon race·CGO=0의 네이티브 필수 검사, Intel 일반 호환성, 고정 Darwin 참조를 실행한다. 공용 `*_unix.go` 변경은 Apple Silicon 제품을 세 모드로 확대하고 Intel CGO=0 호환성을 추가한다. 이때 필수 네이티브 검사는 같은 모드의 Apple Silicon project-check와 reload가 나누어 실행한다.
 

@@ -17,6 +17,12 @@ GoDj 화면에서는 `languages.Select(request.HTTP())` 또는 `languages.Select
 
 `Headers`는 기존 헤더를 복사해 `Content-Language`와 `Vary: Accept-Language`를 설정한다. 기존 응답 언어와 다른 Vary 항목, `Vary: *`를 보존한다. 언어 쿠키를 설정한 사이트는 쿠키 없는 첫 방문도 `Vary: Cookie`를 보낸다. `SelectForUser`는 익명 방문자와 선호값 없는 사용자에게도 `no-store`를 적용해 이 응답이 다음 사용자의 언어 선택을 가로막지 않게 한다. 사용자 시간대는 앱이 따로 선택해 모델 폼에 적용한다. [시간대 폼](../forms/model/README.md#사용자-시간대로-날짜와-시간-입력)
 
+## 계정에 저장한 언어와 시간대
+
+새 프로젝트에서는 로그인한 사용자가 `/account/password/`의 **Language and time zone** 링크에서 두 설정을 바꿀 수 있다. 저장한 언어가 우선하며, 빈 값이면 언어 쿠키·브라우저·프로젝트 기본값 순서로 선택한다. 시간대에는 고정 IANA 목록의 이름을 쓴다. 빈 값이면 프로젝트가 정한 표시 시간대와 폼의 기존 입력 시간대를 따른다. [생성 프로젝트의 정책](../internal/projectscaffold/templates/internal/accounts/policy.go.tmpl) · [계정 설정 조립](../identity/account/README.md#개인-표시-설정)
+
+같은 일정 `2026-12-11T15:04:05.123456Z`를 영어·뉴욕 계정은 12월 11일 오전 10시 4분, 한국어·서울 계정은 12월 12일 오전 12시 4분으로 읽는다. typed 화면에서 `i18n.FormatsFromContext(r.Context()).DisplayDateTime(...)`으로 표시하고, 편집할 때는 `spec.ForRequest(r.Context())`로 만든 폼에 바인딩한다. Admin은 같은 요청의 설정을 쓴다. 다른 탭에서 해석 설정을 바꾼 후 이미 열린 Admin 편집 폼을 제출하면 HTTP 409로 새로고침을 안내한다. JSON 시각은 UTC와 마이크로초를 유지한다. [일정 모델과 뷰](../conformance/runserverproduct/testdata/starteraccount/internal/site/appointments.go) · [Django 관측값](testdata/django61-account-preferences.json)
+
 ## 프로젝트 번역 카탈로그
 
 앱은 번역할 원문을 Go나 `.templ`에서 표시한다. `Gettext`는 단수, `Pgettext`는 문맥이 있는 단수, `Ngettext`와 `Npgettext`는 수량에 따른 복수 문구를 선택한다. 문맥은 같은 원문을 쓰는 버튼과 상태를 구별할 때 쓴다. 아래 코드는 실제 도서관 예제에서 사용하는 호출이다. [Go 화면 데이터](../examples/localized/main.go) · [templ 원본](../examples/localized/desk.templ)

@@ -6,4 +6,4 @@
 
 [지역별 모델 폼](https://github.com/progresshans/godj/pull/60), [읽기 화면](https://github.com/progresshans/godj/pull/61), [필드별 검증 오류](https://github.com/progresshans/godj/pull/62)는 각각 [#60 CI](https://github.com/progresshans/godj/actions/runs/48758310183), [#61 CI](https://github.com/progresshans/godj/actions/runs/48773431366), [#62 CI](https://github.com/progresshans/godj/actions/runs/48792352958)를 통과했다.
 
-현재 내장 Admin의 로그인·모델 화면과 브라우저 안내를 영어·한국어·프랑스어·폴란드어로 제공하는 변경을 검토한다. 다음 L1 작업은 계정에 저장된 언어·시간대를 로그인 후 실제 요청에 적용하는 것이다. [실행 근거](TEST_EVIDENCE.md#l1-내장-admin-화면-번역) · [검토 브랜치](https://github.com/progresshans/godj/tree/feature/localized-admin-interface)
+내장 Admin의 네 언어는 [PR #63](https://github.com/progresshans/godj/pull/63)의 [CI](https://github.com/progresshans/godj/actions/runs/48829142205)를 통과했다. 현재 계정에 저장한 언어·시간대를 생성 앱의 Admin, typed 화면과 모델 폼에 적용하는 변경을 검토한다. 다음 단계는 기본·custom 계정의 두 DB 실행과 L1의 나머지 사용 경로를 통합할 소스에서 대조하는 것이다. [실행 근거](TEST_EVIDENCE.md#l1-계정에-저장한-언어와-시간대) · [검토 브랜치](https://github.com/progresshans/godj/tree/feature/account-locale-preferences)
