@@ -4,6 +4,6 @@
 
 [L1 지역화](../../work/0142-request-localization.md)의 [시간대 폼](https://github.com/progresshans/godj/pull/57), [계정 요청 언어](https://github.com/progresshans/godj/pull/58)와 [프로젝트 번역 카탈로그](https://github.com/progresshans/godj/pull/59)는 각각 [PR CI](https://github.com/progresshans/godj/actions/runs/48708387378), [full CI](https://github.com/progresshans/godj/actions/runs/48723577341), [full CI](https://github.com/progresshans/godj/actions/runs/48739095004)를 통과했다.
 
-[지역별 모델 폼 PR #60](https://github.com/progresshans/godj/pull/60)과 [읽기 화면 PR #61](https://github.com/progresshans/godj/pull/61)은 각각 [모델 폼 CI](https://github.com/progresshans/godj/actions/runs/48758310183), [읽기 화면 CI](https://github.com/progresshans/godj/actions/runs/48773431366)를 통과했다. 현재 일반 폼과 Admin에서 요청 언어로 검증 오류를 표시하고, 잘못된 값을 고쳐 다시 제출하는 경로를 검토한다. [실행 근거](TEST_EVIDENCE.md#l1-폼-검증-오류-표시) · [작업 브랜치](https://github.com/progresshans/godj/tree/feature/localized-validation-messages)
+[지역별 모델 폼](https://github.com/progresshans/godj/pull/60), [읽기 화면](https://github.com/progresshans/godj/pull/61), [필드별 검증 오류](https://github.com/progresshans/godj/pull/62)는 각각 [#60 CI](https://github.com/progresshans/godj/actions/runs/48758310183), [#61 CI](https://github.com/progresshans/godj/actions/runs/48773431366), [#62 CI](https://github.com/progresshans/godj/actions/runs/48792352958)를 통과했다.
 
-다음은 내장 Admin의 로그인·목록·버튼과 안내 문구 번역이다. 계정에 저장된 언어와 시간대를 실제 요청에 적용하는 작업도 L1에 남아 있다.
+현재 내장 Admin의 로그인·모델 화면과 브라우저 안내를 영어·한국어·프랑스어·폴란드어로 제공하는 변경을 검토한다. 다음 L1 작업은 계정에 저장된 언어·시간대를 로그인 후 실제 요청에 적용하는 것이다. [실행 근거](TEST_EVIDENCE.md#l1-내장-admin-화면-번역) · [검토 브랜치](https://github.com/progresshans/godj/tree/feature/localized-admin-interface)

@@ -1,5 +1,15 @@
 # 테스트 증거
 
+## L1 내장 Admin 화면 번역
+
+CPython 3.14.10과 Django 6.1의 Admin에 로그인한 뒤 영어·한국어·프랑스어·폴란드어로 실제 그룹 목록·편집 화면 여덟 개를 열고 응답 언어와 컨트롤을 읽었다. 모델 폼의 참·거짓·미정 옵션을 포함한 공통 문구 17개를 GoDj와 비교했다. Apple Silicon의 Go 1.26.5에서 Admin 일반·race·CGO=0 검사, web·i18n 검사와 vet를 실행했다. 같은 언어를 미들웨어와 Admin이 각각 헤더에 추가하는 오류를 실제로 재현하고, 수정 후 두 경로를 조합했을 때 `Content-Language`가 한 번만 전달되는지 확인했다. [Django 관측기](../../conformance/runners/django/admin_interface_reference.py) · [공개 경로 비교](../../admin/locale_test.go) · [수정 커밋](https://github.com/progresshans/godj/commit/8dcf699634250795dd7a08a049a044493419a2f1)
+
+같은 커밋의 Chromium 155.0.8059.12에서 SQLite에 저장된 `Choice owner` 레코드 하나를 같은 로그인 세션으로 열었다. 캐나다 프랑스어의 프로젝트 번역 `Enregistrer la fiche`, 한국어 `저장`, 영어 `Save`를 각각 읽었다. 관계 검색의 두 번째 페이지, 통신 실패와 재검색, 자바스크립트가 꺼진 화면에서 선택 키 `9007199254740993`가 유지됐다. 한국어 인라인에서 행을 추가하고 중간 행을 지우자 세 번째 행의 범례와 제거 버튼 이름이 각각 `2번 항목`, `2번 항목 제거`로 바뀌었다. 프로젝트 위젯의 프랑스어 안내와 앱이 지정한 업무 액션 이름도 대조했다. 별도 Helpdesk 예제에서 `Enregistrer`로 저장한 금액 `1234.50`과 순간 `2026-12-11T15:04:05.123456Z`를 API와 서버 종료 후 다시 연 SQLite에서 확인했다. [Admin 브라우저](../../admin/testdata/browser/interface_probe.js) · [Helpdesk 제출과 저장값 대조](../../scripts/ci/helpdesk_browser.py)
+
+네 언어의 카탈로그에 원문 77개가 각각 있고 번역된 이름 매개변수들이 일치했다. GNU gettext 0.26과 실제 `godj makemessages --check`, `compilemessages --check`로 원문·내장 MO 네 개·프로젝트 MO 한 개를 재현했다. 독립 도서관 앱을 CGO=0로 빌드한 뒤 HTTP와 Chromium 각각에서 표시 36건, 제출 16건을 실행했다. [카탈로그와 오프라인 예제 검증](../../scripts/ci/project_messages.py) · [프로젝트 번역 사용법](../../i18n/README.md#admin-화면의-언어)
+
+같은 소스로 빌드한 CLI의 `godj startproject example.com/localized-desk`로 독립 프로젝트를 생성했다. `generate --check`에서 파일 13개가 일치했다. `migrate` 후 첫 계정이 없는 SQLite에서는 홈이 200, Admin이 404였다. `createsuperuser`로 임시 운영자 한 명을 만든 뒤 같은 독립 바이너리를 재기동했다. Chromium에서 `/admin/login/`의 한국어·영어·프랑스어·폴란드어 요청 네 건이 모두 200이었다. 각 응답에 언어 헤더가 하나였고 문서 언어와 일치했다. 제목·사용자 이름·암호·제출 버튼과 실제 숨은 CSRF 입력도 확인했다. [생성 앱 실행 명령](../DEVELOPER_EXPERIENCE.md#새-프로젝트) · [SQLite·PostgreSQL 생성 앱의 브라우저 검사](../../conformance/runserverproduct/testdata/starteraccount/browser.cjs)
+
 ## L1 폼 검증 오류 표시
 
 CPython 3.14.10·Django 6.1의 실제 필드와 폼셋에서 오류 코드와 문구를 관측했다. 언어 태그 112개에서 필수값·잘못된 타입·자릿수·수량 한도·복수형 등 54개 사례가 GoDj와 일치했다. GNU gettext로 Django 카탈로그를 다시 생성한 결과는 98개 파일, 428,582바이트, SHA-256 `d53adf260a56c4ddab18e9b5fd4061bcb829f750859bb517f438063c0f42bc10`이었다. [실제 Django 실행](../../conformance/runners/django/validation_message_reference.py) · [고정된 관측값](../../forms/testdata/validation-messages-django61.json) · [공개 Go 폼의 비교](../../forms/messages_test.go)

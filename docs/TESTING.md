@@ -59,6 +59,8 @@ Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래�
 
 일반 폼 오류는 기존 Linux 공통 Go 검사에서 normal·race·CGO=0별로 Django의 필드·폼셋 결과 54건을 언어 태그 112개에서 대조한다. Python 3.12·3.13·3.14 작업은 설치한 Django로 기준 결과를 재현하고 Linux 일반 기준 작업은 GNU gettext로 내장 카탈로그 98개의 바이트까지 재생성한다. 도서관 앱의 네 언어별 오류·복구 제출 16건은 Linux amd64 HTTP·Chromium과 Apple Silicon 일반 HTTP가 담당한다. Helpdesk 브라우저는 같은 오류 코드의 영어·프랑스어 문구, 일괄 편집 행의 오류 연결, 재제출 후 API와 SQLite를 대조한다. [Django 관측](../conformance/runners/django/validation_message_reference.py) · [공통 Go 검사](../forms/messages_test.go) · [Helpdesk 검증](../scripts/ci/helpdesk_browser.py)
 
+Admin 화면은 Linux 공통 Go의 normal·race·CGO=0에서 네 언어의 로그인·모델 화면, 프로젝트별 대체 문구와 동작 결과의 복수형을 확인한다. Python 기준 작업은 설치한 Django 6.1의 Admin 목록과 편집 화면을 실제로 연다. Linux amd64와 Apple Silicon의 번역 명령 검사는 내장 네 언어와 프로젝트 지역 번역을 다시 컴파일하고 MO 해시를 기록한다. Linux의 Admin Chromium은 세 언어로 같은 레코드를 열어 동적 행·관계 검색과 자바스크립트가 꺼진 화면을 검사한다. Helpdesk에서는 번역한 버튼으로 저장한 값을 API와 다시 연 SQLite에서 읽는다. 생성 앱의 Chromium 작업은 기본·사용자 정의·파일 필수 계정의 SQLite와 PostgreSQL에서 기동·재기동 후 한국어 로그인 화면을 확인한다. [Django 기준](../conformance/runners/django/admin_interface_reference.py) · [Admin 브라우저 검사](../admin/testdata/browser/interface_probe.js) · [생성 앱 검사](../conformance/runserverproduct/starter_browser_linux_test.go)
+
 `platform-obligations-v5`의 full은 다음 실행을 요구한다. [실행 계획](../scripts/ci/workflow.py) · [네이티브 선택 목록](../scripts/ci/native_suites.py)
 
 | 기존 검사와 책임 | full에서 실제 실행하는 곳 |
