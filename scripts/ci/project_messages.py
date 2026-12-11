@@ -419,11 +419,16 @@ def exercise(output, tools):
         )
         run([cli, "makemessages", "--check", "--project", ROOT / "forms", "--domain", "validation"])
         run([cli, "makemessages", "--check", "--project", ROOT / "admin", "--domain", "admin"])
+        directory = ROOT / "admin/locale"
+        admin_template = directory / "admin.pot"
+        admin_catalogs = {}
         for tag in ("en", "ko", "fr", "pl"):
-            directory = ROOT / "admin/locale"
-            run(["msgcmp", "--no-fuzzy-matching", directory / tag / "LC_MESSAGES/admin.po", directory / "admin.pot"])
+            po = directory / tag / "LC_MESSAGES/admin.po"
+            run(["msgcmp", "--no-fuzzy-matching", po, admin_template])
             run([cli, "compilemessages", "--check", "--project", ROOT / "admin", "--domain", "admin", "--locale", tag])
+            admin_catalogs[tag] = checksum(po.with_suffix(".mo").read_bytes())
         run([cli, "compilemessages", "--check", "--project", ROOT / "admin/testdata/browser", "--domain", "admin", "--locale", "fr-CA"])
+        regional_mo = ROOT / "admin/testdata/browser/locale/fr_CA/LC_MESSAGES/admin.mo"
         for tag in ("fr", "fr-CA", "pl"):
             run([cli, "compilemessages", "--check", "--project", app, "--domain", "validation", "--locale", tag])
         edits = exercise_authoring(cli, app)
@@ -474,6 +479,9 @@ def exercise(output, tools):
             "reference_sha256": checksum(REFERENCE.read_bytes()),
             "display_reference_sha256": checksum(DISPLAY_REFERENCE.read_bytes()),
             "validation_reference_sha256": checksum(VALIDATION_REFERENCE.read_bytes()),
+            "admin_template_sha256": checksum(admin_template.read_bytes()),
+            "admin_catalogs_sha256": admin_catalogs,
+            "admin_project_override_sha256": checksum(regional_mo.read_bytes()),
             "browser_probe_sha256": checksum(PROBE.read_bytes()),
             "edits": edits,
             "http": rows,

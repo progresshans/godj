@@ -66,7 +66,8 @@ def execute(tools, output, fixture):
         scratch = Path(temporary)
         config = scratch / "cli.json"
         config.write_text(json.dumps({"browser": {"browserName": "chromium", "isolated": True,
-            "launchOptions": {"executablePath": chromium, "headless": True}, "contextOptions": {"viewport": {"width": 1440, "height": 1000}}},
+            "launchOptions": {"executablePath": chromium, "headless": True},
+            "contextOptions": {"extraHTTPHeaders": {"Accept-Language": "en-US"}, "viewport": {"width": 1440, "height": 1000}}},
             "outputDir": str(scratch), "outputMode": "stdout", "timeouts": {"action": 10000, "navigation": 20000}}))
 
         def browser(*args):

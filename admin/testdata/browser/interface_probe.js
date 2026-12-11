@@ -4,7 +4,7 @@ async (page) => {
     const origin = new URL(page.url()).origin;
     if (!origin.startsWith("http://127.0.0.1:")) throw new Error("expected local Admin fixture");
     const browser = page.context().browser();
-    const context = await browser.newContext({locale: "fr-CA"});
+    const context = await browser.newContext({extraHTTPHeaders: {"Accept-Language": "fr-CA"}});
     context.setDefaultTimeout(10000);
     context.setDefaultNavigationTimeout(20000);
     const formButton = p => p.locator("main form > button[type=submit]");

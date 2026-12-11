@@ -340,7 +340,8 @@ def run_flow(flow, binary, cli, browser_path, browser_version, environment, outp
         config = temporary / 'cli.json'
         config.write_text(json.dumps({'browser': {'browserName': 'chromium', 'isolated': True,
                                                    'launchOptions': {'executablePath': browser_path, 'headless': True},
-                                                   'contextOptions': {'viewport': {'width': 1440, 'height': 1100}}},
+                                                   'contextOptions': {'extraHTTPHeaders': {'Accept-Language': 'en-US'},
+                                                                      'viewport': {'width': 1440, 'height': 1100}}},
                                       'outputDir': str(output), 'outputMode': 'stdout',
                                       'timeouts': {'action': 10000, 'navigation': 20000}}))
         stdout, stderr = output / 'fixture.stdout', output / 'fixture.stderr'

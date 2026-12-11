@@ -46,7 +46,7 @@ async function api(page, method, route, expected, data, revision) {
 }
 
 async function login(browser, name, password, accepted = true) {
-    const page = await browser.newPage();
+    const page = await browser.newPage({locale: "en-US"});
     await page.goto(origin + "/admin/login/");
     await page.getByLabel(custom ? "Contact" : "Username", {exact: true}).fill(name);
     await page.getByLabel("Password", {exact: true}).fill(password);
@@ -57,6 +57,29 @@ async function login(browser, name, password, accepted = true) {
         await page.locator('[data-login-error="invalid_credentials"]').waitFor();
     }
     return page;
+}
+
+async function koreanAdminLogin(browser) {
+    const page = await browser.newPage({locale: "ko-KR"});
+    try {
+        const response = await page.goto(origin + "/admin/login/");
+        assert.equal(response.status(), 200);
+        const form = page.locator("main form");
+        const user = form.locator('input[autocomplete="username"]');
+        const password = form.locator('input[type="password"]');
+        assert.equal(await password.inputValue(), "");
+        assert.ok(await form.locator('input[type="hidden"][name="csrfmiddlewaretoken"]').inputValue());
+        return {
+            language: response.headers()["content-language"],
+            html: await page.locator("html").getAttribute("lang"),
+            heading: await page.getByRole("heading", {level: 1}).innerText(),
+            username: await user.evaluate(input => input.labels[0].textContent.trim()),
+            password: await password.evaluate(input => input.labels[0].textContent.trim()),
+            submit: await form.getByRole("button").innerText(),
+        };
+    } finally {
+        await page.close();
+    }
 }
 
 async function checkColumns(page, slug, fields) {
@@ -364,16 +387,19 @@ async function main() {
     stage = "Chromium launch";
     const browser = await chromium.launch({executablePath, headless: true});
     const version = browser.version();
+    let adminLocale;
     try {
         stage = "Chromium version";
         launchDiagnostic = "expected " + expectedVersion + " observed " + version;
         assert.equal(version, expectedVersion);
         launchDiagnostic = "";
+        stage = "Korean Admin login on the generated project";
+        adminLocale = await koreanAdminLogin(browser);
         await exercise(browser);
     } finally {
         await browser.close();
     }
-    process.stdout.write(JSON.stringify({variant, phase, browser_version: version}) + "\n");
+    process.stdout.write(JSON.stringify({variant, phase, browser_version: version, admin_locale: adminLocale}) + "\n");
 }
 
 main().catch(error => {

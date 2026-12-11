@@ -204,15 +204,25 @@ func (app starterBrowserProject) probe(t *testing.T, address, variant, phase, ma
 	environment := testenv.With(app.env, map[string]string{"TMPDIR": browserTemp})
 	probe := testprocess.Run(t, testprocess.CommandLimits{Timeout: 3 * time.Minute, Output: 8192}, app.fixture, environment,
 		"node", "browser.cjs", app.tools, "http://"+address, variant, phase, mailbox)
+	type loginLabels struct{ Language, HTML, Heading, Username, Password, Submit string }
 	var receipt struct {
-		BrowserVersion string `json:"browser_version"`
-		Variant        string `json:"variant"`
-		Phase          string `json:"phase"`
+		BrowserVersion string      `json:"browser_version"`
+		Variant        string      `json:"variant"`
+		Phase          string      `json:"phase"`
+		Locale         loginLabels `json:"admin_locale"`
 	}
 	if probe.ExitCode != 0 || json.Unmarshal([]byte(probe.Stdout), &receipt) != nil || receipt.Variant != variant || receipt.Phase != phase || receipt.BrowserVersion == "" {
 		return fmt.Errorf("Chromium %s/%s exit=%d: %s", variant, phase, probe.ExitCode, probe.Stderr)
 	}
-	t.Logf("Chromium %s", receipt.BrowserVersion)
+	username := "사용자 이름"
+	if variant != "default" {
+		username = "Contact"
+	}
+	locale := receipt.Locale
+	if locale.Language != "ko" || locale.HTML != "ko" || locale.Heading != "로그인" || locale.Username != username || locale.Password != "비밀번호" || locale.Submit != "로그인" {
+		return fmt.Errorf("generated Admin login translation differs: %+v", locale)
+	}
+	t.Logf("Chromium %s: Korean Admin login %+v", receipt.BrowserVersion, locale)
 	return nil
 }
 
