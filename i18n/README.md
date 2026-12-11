@@ -68,6 +68,8 @@ mux.Handle("/admin/", languages.FormHandler(i18n.FormatOptions{GroupThousands: t
 mux.Handle("/", app)
 ```
 
+브라우저가 프랑스어를 요청해도 특정 경로가 한국어 독자를 위한 응답을 반환할 수 있다. 그 화면이 `Content-Language: ko`를 지정하면 GoDj는 미들웨어의 임시 기본값을 교체한다. 응답이 여러 독자 언어를 명시했으면 모두 보낸다. `Vary`는 언어와 쿠키 외에 사이트가 지정한 항목도 포함한다. [실제 HTTP 예제](../web/http_handler_test.go) · [HTTP의 Content-Language](https://www.rfc-editor.org/rfc/rfc9110.html#section-8.5)
+
 숫자·날짜·시간 형식은 고정 Django 6.1의 언어와 지역 설정에서 생성한다. 지역별 항목이 없으면 상위 언어, 등록된 언어가 없으면 Django 전역 형식을 사용한다. 언어별 날짜와 시간의 입력 순서를 따르고 C locale의 월·요일 이름을 해석한다. 입력 위젯은 초와 마이크로초를 복원할 수 있는 형식을 선택한다. 시계가 반복되는 시간대에서는 ISO 오프셋으로 두 순간을 구별한다. Admin 읽기 화면의 기본 시간대는 UTC다. JSON API와 DB는 정규 숫자·날짜·UTC 순간을 사용한다. [지원 형식의 출처](../NOTICE.md#form-locale-data) · [실제 브라우저 제출](../examples/helpdesk/testdata/browser/localized_form_probe.js)
 
 ## 읽기 화면의 날짜와 시간

@@ -13,5 +13,14 @@
 | 폼과 Admin 오류 | 요청 언어와 필드 종류로 코드의 표시 문구를 고른다. 독립 도서관 앱의 프로젝트별 문구와 Helpdesk의 일반 Admin 편집·일괄 편집에서 잘못된 값 재표시와 수정 후 저장까지 확인한다. [공개 API](../i18n/README.md#폼-검증-오류-표시) · [실행 근거](../docs/status/TEST_EVIDENCE.md#l1-폼-검증-오류-표시) |
 | 내장 Admin 화면 | 생성 앱의 로그인, 모델 CRUD·이력, 브라우저의 관계 선택·인라인 행 안내를 요청별로 번역한다. 프로젝트는 지역별 버튼과 typed 위젯 문구를 교체한다. 같은 로그인 세션에서 업무 이름, 선택 키, 저장값을 대조한다. [사용법](../i18n/README.md#admin-화면의-언어) · [실행 근거](../docs/status/TEST_EVIDENCE.md#l1-내장-admin-화면-번역) |
 | 로그인한 계정의 언어와 시간대 | 기본 User 또는 프로젝트가 선택한 두 필드에 설정을 저장한다. 생성 프로젝트의 일반 모델을 Admin에서 등록·편집하고, 두 계정의 화면·API 및 재시작 후 SQLite/PostgreSQL의 같은 일정을 대조한다. [구성 방법](../identity/account/README.md#개인-표시-설정) · [브라우저 검사](../conformance/runserverproduct/testdata/starteraccount/preferences.cjs) · [실행 근거](../docs/status/TEST_EVIDENCE.md#l1-계정에-저장한-언어와-시간대) |
+| 표준 HTTP 핸들러와 GoDj 화면의 조합 | 프랑스어 요청에 한국어 화면을 반환하면 응답은 한국어 독자 하나를 선언한다. 생성 앱의 같은 일정에 로그인한 두 사용자로 접근해 일반 화면·표준 핸들러의 인쇄 화면·JSON과 DB를 대조한다. [웹 검사](../web/http_handler_test.go) · [표준 핸들러의 사용자 설정](../identity/account/preferences_http_test.go) |
 
-시간대 폼은 [PR #57](https://github.com/progresshans/godj/pull/57)의 [원격 CI](https://github.com/progresshans/godj/actions/runs/48708387378)에서 통과했다. 요청 언어와 계정 화면은 [PR #58의 full CI](https://github.com/progresshans/godj/actions/runs/48723577341), 프로젝트 카탈로그는 [PR #59의 full CI](https://github.com/progresshans/godj/actions/runs/48739095004)를 통과했다. 지역별 모델 폼은 [PR #60의 CI](https://github.com/progresshans/godj/actions/runs/48758310183), 날짜·시간 읽기 화면은 [PR #61의 CI](https://github.com/progresshans/godj/actions/runs/48773431366), 필드별 검증 오류는 [PR #62의 CI](https://github.com/progresshans/godj/actions/runs/48792352958)를 통과했다.
+## 통합 검토
+
+| 변경 묶음 | 해당 소스에서 확인한 원격 실행 |
+|---|---|
+| 시간대 폼·계정 언어·프로젝트 카탈로그 | [#57](https://github.com/progresshans/godj/actions/runs/48708387378), [#58 full](https://github.com/progresshans/godj/actions/runs/48723577341), [#59 full](https://github.com/progresshans/godj/actions/runs/48739095004) |
+| 모델 폼·읽기 화면·검증 오류·Admin | [#60](https://github.com/progresshans/godj/actions/runs/48758310183), [#61](https://github.com/progresshans/godj/actions/runs/48773431366), [#62](https://github.com/progresshans/godj/actions/runs/48792352958), [#63](https://github.com/progresshans/godj/actions/runs/48829142205) |
+| 선호 설정 저장·재시작·두 DB | [#64 CI](https://github.com/progresshans/godj/actions/runs/48854911263) · [Chromium 실행 원본](https://github.com/progresshans/godj/actions/runs/48854911263/artifacts/16561437133) |
+
+통합 브랜치는 화면 전환 #55 위에서 L1 전체를 검토한다. 같은 CI checkout에서 독립 앱의 카탈로그 추출·병합·배포, 생성 앱의 3가지 계정 구성과 2개 DB, 한국어·영어 세션의 인쇄 화면과 설정 해제, Linux·Darwin 원본과 집계를 연결한다. 구현과 로컬 관측은 [테스트 증거](../docs/status/TEST_EVIDENCE.md#l1-통합-검토와-표준-http-응답)에 기록하고, Hosted 실행 식별자와 최종 판정은 [검토 브랜치](https://github.com/progresshans/godj/tree/feature/locale-integration)의 PR에 기록한다.

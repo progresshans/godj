@@ -1,5 +1,13 @@
 # 테스트 증거
 
+## L1 통합 검토와 표준 HTTP 응답
+
+macOS arm64, Go 1.26.5에서 독립 도서관 HTTP 서버에 `Accept-Language: fr`로 요청했다. #64의 `8f159d64`는 한국어 HTML에 응답 언어 두 개 `["fr", "ko"]`를 보냈다. `11f18563`에서 같은 요청은 HTTP 200, `["ko"]`, 본문 `<html lang=ko>대출 현황</html>`을 반환했다. GET·HEAD·유한 스트림, 두 독자 언어를 명시한 응답, 외부 미들웨어가 지정한 언어와 반복 쿠키를 실제 HTTP 연결에서 각각 검사했다. [재현 경로와 검사](../../web/http_handler_test.go) · [수정 커밋](https://github.com/progresshans/godj/commit/11f185635b6fca6f09679cd4a726150629eb93d2)
+
+계정·언어 미들웨어의 순서를 바꿔도 표준 핸들러에서 서울 시간대, 한국어와 `12,345`를 읽었다. 영어 전용 경로에서는 영어와 서울 시간대를, 익명 방문에서는 프랑스어와 사이트의 파리 시간대를 읽었다. 같은 계정 미들웨어를 중첩한 요청에서 선호 설정을 한 번 조회했고 표준 writer의 flush가 성공했다. i18n·web·계정과 두 실행 원본 해시 패키지의 집중 검사가 통과했다. [표준 HTTP 사용자 설정 검사](../../identity/account/preferences_http_test.go)
+
+선행 #64의 PR CI에서는 같은 트리의 기본·사용자 정의·파일 필수 계정으로 초기/재시작과 SQLite/PostgreSQL을 확인했다. 인쇄 화면은 후속 통합 소스에 추가했다. 통합 CI의 Chromium 검증기는 일반 화면과 인쇄 화면에서 언어·날짜 문구·시간대·오프셋·UTC를 각각 읽어 비교하고, 별도 API 요청과 SQL로 같은 일정을 확인한다. [#64 실행](https://github.com/progresshans/godj/actions/runs/48854911263) · [#64 브라우저 원본](https://github.com/progresshans/godj/actions/runs/48854911263/artifacts/16561437133) · [통합 검사](../../conformance/runserverproduct/testdata/starteraccount/preferences.cjs)
+
 ## L1 계정에 저장한 언어와 시간대
 
 12월 12일 macOS arm64의 Go 1.26.5로 `godj startproject example.com/started-site`를 실행하고 독립 모듈에서 `generate`, `makemigrations`, `generate --check`, `check`, `migrations check`, `migrate`, `createsuperuser`를 실행했다. `Appointment`의 제목과 시각을 한 번 등록한 후 프로젝트 서버를 빌드했다. SQLite와 CI가 고정한 Linux arm64 PostgreSQL 17.10 서비스에 각각 연결해 같은 바이너리를 재시작했다. [등록과 읽기 경로](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointments.go) · [HTML 화면](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointment.templ)

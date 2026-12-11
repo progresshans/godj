@@ -25,6 +25,16 @@ config.Locale = &accountmodel.LocaleFields{
 
 웹 런타임과 Admin의 리디렉션 허용 경로에 `basePath + "/preferences/"`를 추가한다. `runtime.LocalePreferences()`를 `identityaccount.Config.Preferences`로 전달하고 계정 라우트와 `account.Middleware()`를 설치한다. 선호값을 적용할 HTML 경로는 `account.Localize(application)`에 연결한다. startproject의 `/account/`와 `/admin/`에서 전체 조립을 볼 수 있다. 프로젝트의 HTML도 같은 요청 context에서 형식을 읽을 수 있다. [생성 앱 HTTP 구성](../../internal/projectscaffold/templates/internal/site/application.go.tmpl)
 
+표준 `http.Handler`가 직접 쓰는 개인화 HTML 경로에는 `LocalizeHTML`을 사용한다. 다음 코드는 사용자가 저장한 언어와 시간대를 인쇄 화면에 적용한다. 저장된 시간대가 비어 있으면 사이트의 `DisplayZone`이 적용된다. 핸들러는 원래 HTTP writer로 응답하고, 첫 flush에도 선택한 언어와 `Cache-Control: no-store`가 전달된다.
+
+```go
+mux.Handle("/schedule/print/", account.LocalizeHTML(
+    i18n.FormatOptions{GroupThousands: true, DisplayZone: siteZone}, printHandler,
+))
+```
+
+이미 `Localize`로 감싼 생성 앱에서는 특정 표준 경로에 `Languages.FormHandler`를 장착해 같은 효과를 얻는다. 그 경로의 지원 언어 목록에서 사용자 설정을 적용할 수 있으면 우선한다. JSON 경로는 자체 응답 정책을 사용한다. [생성 앱의 예약·인쇄·API](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointments.go) · [양쪽 미들웨어 순서와 실제 flush 검사](preferences_http_test.go)
+
 개인 설정의 읽기·쓰기는 서버 세션에서 현재 계정을 확인한다. POST는 CSRF, 세션 상태, 입력값과 계정 수정 버전을 확인하고 두 필드와 감사 기록을 한 트랜잭션에 저장한다. 같은 설정을 다시 제출하면 추가 쓰기 없이 성공한다. 오래된 폼에서 다른 설정을 제출하면 HTTP 409와 현재 값을 보여준다. 감사 이벤트에는 변경된 필드 이름이 들어간다. [저장 정책](../model/locale_preferences.go)
 
 ## 화면 언어

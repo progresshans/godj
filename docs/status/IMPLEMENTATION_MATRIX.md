@@ -337,5 +337,7 @@ Django와 다른 결과는 [DEVIATIONS](../DEVIATIONS.md)에 제한된 차이로
 GDJ-0057의 `0b8235c`는 전체 통합, GDJ-0058의 `aca9115`는 관련 ORM scope를 검증했다.
 과거 결과와 합쳐 PASS로 표시하지 않으며 Quick feedback, 관련 backend 검증과 전체 platform 검증은 각각 자신의 범위만 증명한다.
 
-Realtime, MySQL/MariaDB/Oracle, GIS/i18n/contrib와 넓은 ORM/Form/Admin/API는 [장기 범위](../CAPABILITY_CATALOG.md)이며
+L1 검토 브랜치는 프로젝트 gettext, 모델 폼 입력·읽기 표시, 계정 선호 설정과 Admin 번역을 제공한다. 생성 앱의 예약을 같은 사용자로 열어 HTML·표준 HTTP 인쇄 경로와 JSON의 UTC 값을 비교한다. 지원 언어와 화면별 경로, DB·브라우저·플랫폼별 실행 근거는 [L1 대응표](../../work/0142-request-localization.md)에 있다.
+
+Realtime, MySQL/MariaDB/Oracle, GIS/contrib와 넓은 ORM/Form/Admin/API는 [장기 범위](../CAPABILITY_CATALOG.md)이며
 현재 지원 항목이 아니다.
