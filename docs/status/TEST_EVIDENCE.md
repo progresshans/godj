@@ -765,6 +765,12 @@ Apple Silicon에서 제품 커밋 `60569a3d`, 트리 `97d661a3e6cd`를 Go 1.26.5
 
 이 커밋의 Hosted 검증은 남아 있다. 기존 Linux normal·race·CGO=0 통합 작업이 각각 v2 서버 원본과 외부 소비자 결과를 검사하고, normal이 설치한 모듈과 실행 파일을 함께 검증한다. PostgreSQL의 기존 네이티브 버전 검사는 각 모드의 DB 작업이 담당한다. 위의 PostgreSQL SDK 직접 실행은 Apple Silicon의 로컬 결과다.
 
+## Article을 fetch로 호출
+
+Apple Silicon의 Go 1.26.5에서 제품 커밋 `a39b71d94`로 CLI를 빌드했다. 임시 SQLite에 `godj migrate`로 정의 11개를 적용하고 `createsuperuser`로 첫 계정을 만든 뒤 `runserver`에서 Article을 열었다. Chromium 155.0.8059.12에서 Admin에 로그인하고 README의 JavaScript를 그대로 실행했다. [시작 명령과 예제](../../README.md#sdk-없이-글-쓰고-읽기)
+
+같은 세션에서 v2 OpenAPI는 200을 반환했고 목록 경로에 GET·HEAD·OPTIONS·POST가 있었다. 예제의 세 요청은 목록 HEAD 200, 생성 POST 201, `Location`의 `/api/v2/articles/1/` GET 200이었다. 서버를 종료한 뒤 SQLite를 읽기 전용으로 다시 열어 제목이 `HTTP로 만든 초안`이고 `published`가 거짓인 행 한 건을 확인했다. CSRF 헤더를 생략한 별도 POST는 403 `csrf_rejected`였고 행을 추가하지 않았다. 로그인하지 않은 클라이언트가 v2 문서를 요청했을 때는 403 `not_authenticated`였다.
+
 ## A2의 버전 의존성으로 설치한 Go SDK
 
 Apple Silicon의 Go 1.26.5에서 커밋 `2b7f120b`, 트리 `52b401625b42`를 검증했다. 일곱 실제 API 문서와 고정 ogen 생성물을 대조하고, 생성 라이브러리·문서·고정 설정·의존성·라이선스를 담은 344,267바이트의 ZIP을 만들었다. ZIP의 SHA-256은 `72aaaf8e56fca773bf4b16241210c260261f30ca1b8b8faa4680305810152276`이다. 외부 앱은 새 모듈 캐시에서 `example.com/godj-openapi-client@v0.0.0`을 설치했다. Go가 기록한 모듈 체크섬 `h1:kRBn/AAHO4iM2t4D3kTM9p3cfNzbbrA+y+EHoStX1Uk=`이 소스와 일치했다. 이 버전은 로컬 프록시에서 사용했다. [배포 모듈의 출처](../../api/openapi/consumertest/testdata/client/NOTICE.md) · [설치와 검증](../../scripts/ci/go_sdk_module.py)

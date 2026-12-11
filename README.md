@@ -30,11 +30,41 @@ export GODJ_ARTICLE_SQLITE_DATABASE="$godj_demo_dir/article.sqlite3"
 결과 JSON은 operation ID·생성 상태·오류 코드·정리 실패를 구분한다. 결과 유실이나 정리 실패 뒤 같은 입력을 자동 재시도하지 않는다.
 기존 `godj_system` 계정이 있는 DB는 명시적으로 이행해야 한다. 기동 시 첫 선택 계정 domain의 이행 기록과 역사 저장소의 퇴역 표시를 확인한다. [채운 DB의 계정 전환](docs/DEVELOPER_EXPERIENCE.md#기존-operator-이전)
 
-Admin에 로그인한 같은 브라우저에서 [Article OpenAPI](http://127.0.0.1:8000/api/openapi.json)를 조회할 수 있다.
-기존 API의 모델 기반 요청·응답, route와 Session/CSRF 조건을 제공한다. [코드에서 사용하는 방법](docs/DEVELOPER_EXPERIENCE.md#openapi와-client)은 개발 흐름을 따른다.
+Admin에 로그인한 브라우저에서 모델의 요청·응답과 인증 조건을 확인하고 일반 HTTP로 API를 호출할 수 있다. [Article OpenAPI](http://127.0.0.1:8000/api/v2/openapi.json) · [SDK 없이 글 쓰고 읽기](#sdk-없이-글-쓰고-읽기) · [생성 클라이언트 사용법](docs/DEVELOPER_EXPERIENCE.md#openapi와-client)
 
 SQLite 선택과 PostgreSQL 환경변수를 동시에 설정하지 않는다. PostgreSQL 사용법과 명령별 흐름은
 [개발 흐름](docs/DEVELOPER_EXPERIENCE.md)에 있다. 예제는 loopback 개발 서버이며 배포 설정을 대신하지 않는다.
+
+### SDK 없이 글 쓰고 읽기
+
+위에서 만든 계정으로 Article의 `/admin/`에 로그인하고 같은 탭의 개발자 콘솔에서 실행한다. Article 조회·추가 권한이 필요하며 실행할 때마다 SQLite에 초안 한 건을 만든다.
+
+```js
+async function createArticle(title) {
+  const articles = "/api/v2/articles/";
+  const head = await fetch(articles, { method: "HEAD" });
+  if (!head.ok) throw new Error(`Article 조회 실패 (${head.status})`);
+  const csrf = head.headers.get("X-GoDj-CSRFToken");
+  if (!csrf) throw new Error("현재 세션의 CSRF 토큰이 없습니다.");
+
+  const created = await fetch(articles, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-GoDj-CSRFToken": csrf },
+    body: JSON.stringify({ title }),
+  });
+  if (created.status !== 201) throw new Error(`Article 작성 실패 (${created.status})`);
+  const location = created.headers.get("Location");
+  if (!location) throw new Error("생성된 글의 URL이 없습니다.");
+
+  const detail = await fetch(location, { mode: "same-origin" });
+  if (!detail.ok) throw new Error(`작성한 글 조회 실패 (${detail.status})`);
+  return detail.text();
+}
+
+console.log(await createArticle("HTTP로 만든 초안"));
+```
+
+브라우저가 같은 사이트의 세션 쿠키를 보낸다. `HEAD` 응답에서 받은 CSRF 토큰을 쓰기 요청에 전달하고, `201 Created`의 `Location`으로 저장된 글을 읽는다. 콘솔에 표시되는 JSON 원문에는 제목과 `"published":false`가 들어 있다.
 
 ## 코드 탐색
 

@@ -27,6 +27,8 @@ Helpdesk의 레이블 사용량 API는 조회한 페이지와 현재 권한으�
 
 ## 클라이언트별 배포와 사용 경로
 
+앱이 게시한 HTTP 엔드포인트는 호출자가 선택한 HTTP 클라이언트로 사용할 수 있다. Article의 시작 예제는 같은 사이트에 로그인한 브라우저에서 `fetch`로 글을 작성한 뒤 `Location`으로 조회한다. 아래 표는 타입을 갖춘 호출 코드를 생성해서 설치하려는 앱의 선택지다. [직접 호출 예제](../README.md#sdk-없이-글-쓰고-읽기) · [실행 결과](../docs/status/TEST_EVIDENCE.md#article을-fetch로-호출)
+
 | 대상 | 생성·설치 방법 | 인증과 실제 사용 경로 |
 |---|---|---|
 | Go 서비스 | ogen v1.24.0으로 일곱 문서의 SDK를 생성한다. 별도 앱이 모듈 ZIP을 버전 의존성으로 설치하고 필요한 패키지를 import한다. | Article·Identity의 세션과 Bearer, Helpdesk·Account의 세션, Article v2의 페이지·요청 제한을 실제 HTTP로 검사한다. [설치 방법](../api/openapi/consumertest/README.md#다른-go-애플리케이션에서-sdk-사용) · [체크섬과 실행 결과](../docs/status/TEST_EVIDENCE.md#a2의-버전-의존성으로-설치한-go-sdk) |
