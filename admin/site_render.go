@@ -358,6 +358,7 @@ func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Value
 			ChoiceMore:      view.More,
 			ChoiceDisabled:  view.Disabled || form.ReadOnly(),
 			DateTime:        field.Kind() == forms.FieldDateTime,
+			DateTimeZone:    field.DateTimeZoneName(),
 			Time:            field.Kind() == forms.FieldTime,
 			Duration:        field.Kind() == forms.FieldDuration,
 			Number:          (field.Kind() == forms.FieldFloat || field.Kind() == forms.FieldDecimal) && field.Widget() == forms.NumberInput,

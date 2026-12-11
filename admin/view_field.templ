@@ -1,6 +1,9 @@
 package admin
 
-import "strconv"
+import (
+	"cmp"
+	"strconv"
+)
 
 templ adminField(field FieldView, widgets widgetRegistry) {
 	if field.Hidden {
@@ -111,7 +114,7 @@ templ DefaultControl(field FieldView) {
 		<input type="text" name={ field.Name } value={ field.Value } placeholder="YYYY-MM-DD" required?={ field.Required }/>
 	}
 	if field.DateTime {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder="YYYY-MM-DDTHH:MM:SSZ" required?={ field.Required }/><span>UTC if no offset is provided.</span>
+		<input type="text" name={ field.Name } value={ field.Value } placeholder="YYYY-MM-DD HH:MM:SS" required?={ field.Required }/><span>{ cmp.Or(field.DateTimeZone, "UTC") + " if no offset is provided." }</span>
 	}
 	if field.Integer {
 		<input type="text" inputmode="numeric" name={ field.Name } value={ field.Value } required?={ field.Required }/>

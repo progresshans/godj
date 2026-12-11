@@ -78,6 +78,18 @@ type formTimeZone struct {
 	rules    zonerules.Rules
 }
 
+// DateTimeZoneName is the zone used for an offset-free entry. It is empty
+// for other field kinds.
+func (f Field) DateTimeZoneName() string {
+	if f.kind != FieldDateTime {
+		return ""
+	}
+	if f.timeZone == nil {
+		return "UTC"
+	}
+	return f.timeZone.location.String()
+}
+
 func (z *formTimeZone) resolveCivil(clock time.Time) (time.Time, error) {
 	offset, err := z.rules.UniqueOffsetForCivil(clock.Unix())
 	if err != nil {
