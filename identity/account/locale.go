@@ -10,7 +10,7 @@ import (
 	"golang.org/x/text/language"
 )
 
-//go:generate python3 ../../scripts/compile_catalog.py locale/ko/LC_MESSAGES/account.po
+//go:generate go run ../../cmd/godj compilemessages --domain account --locale ko
 
 //go:embed locale/ko/LC_MESSAGES/account.mo
 var accountLocales embed.FS

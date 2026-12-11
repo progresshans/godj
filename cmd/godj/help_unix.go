@@ -17,6 +17,8 @@ func runHelp(ctx context.Context, args []string, stdout, stderr io.Writer, inter
 		"startapp LABEL [DIRECTORY]",
 		"version [--json]",
 		"generate [--check] [--project PATH]",
+		"makemessages [--locale TAG] [--domain NAME] [--project PATH] [--check]",
+		"compilemessages --locale TAG [--domain NAME] [--project PATH] [--check]",
 		"migrations check [--project PATH]",
 		"makemigrations [--project PATH]",
 		"migrate [--plan] [--project PATH]",

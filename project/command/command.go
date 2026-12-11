@@ -379,7 +379,7 @@ func validName(value string) bool {
 
 func Reserved(name string) bool {
 	switch name {
-	case "startproject", "startapp", "version", "help", "check", "generate", "migrations", "makemigrations", "migrate", "showmigrations", "sqlmigrate", "createsuperuser", "runserver", "command", "commands", "serve":
+	case "startproject", "startapp", "version", "help", "check", "generate", "migrations", "makemigrations", "makemessages", "compilemessages", "migrate", "showmigrations", "sqlmigrate", "createsuperuser", "runserver", "command", "commands", "serve":
 		return true
 	}
 	return false
