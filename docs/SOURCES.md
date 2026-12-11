@@ -6,6 +6,8 @@
 
 ## Django와 DRF
 
+[요청 언어 관측기](../conformance/runners/django/request_language_reference.py)는 고정 Django 6.1의 LocaleMiddleware와 번역 언어 선택을 실행하고, Python gettext가 같은 GoDj 카탈로그에서 읽은 문구를 기록한다. 언어 쿠키가 구성된 응답의 Cookie Vary와 계정 선호값의 no-store는 GoDj 정책이다. [Django 미들웨어](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/middleware/locale.py) · [Django 언어 선택](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/utils/translation/trans_real.py) · [카탈로그 라이선스](../LICENSE.gotext)
+
 - [Django 6.1 source](https://github.com/django/django/tree/fe0a859f537d4238cf49fca39073513206f83122)
 - [QuerySet API](https://docs.djangoproject.com/en/6.1/ref/models/querysets/), [Model fields](https://docs.djangoproject.com/en/6.1/ref/models/fields/)
 - [Model save와 relation descriptor](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/db/models/base.py),

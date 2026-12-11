@@ -46,6 +46,7 @@ func (Config) MarshalJSON() ([]byte, error) { return []byte(`"identityaccount.Co
 
 type Application struct {
 	basePath, apiBasePath, namespace  string
+	catalogs                          *accountCatalogs
 	auth                              *sessionauth.Runtime
 	apiAuth                           *apisession.Runtime
 	login, password                   forms.Spec
@@ -122,6 +123,10 @@ func New(config Config) (*Application, error) {
 		return nil, err
 	}
 	a := &Application{basePath: base, apiBasePath: apiBase, namespace: config.Namespace, auth: config.Auth, apiAuth: apiAuth, policy: policy, parser: parser}
+	a.catalogs, err = loadAccountCatalogs()
+	if err != nil {
+		return nil, err
+	}
 	if err := a.prepareReset(config.PasswordReset); err != nil {
 		return nil, err
 	}

@@ -4,6 +4,10 @@
 
 GoDj imports the MIT-licensed [templ v0.3.1118](https://github.com/a-h/templ/tree/v0.3.1118) runtime for generated views and the same version of its generator for development. The CLI reads descriptors using [go-toml/v2 v2.4.3](https://github.com/pelletier/go-toml/tree/v2.4.3). ImageField uses the pure-Go PNG animation classifier from [pngn v0.1.3](https://github.com/gen2brain/pngn/tree/v0.1.3) alongside the Go standard library JPEG and PNG decoders. go-toml and pngn also use the MIT license.
 
+## Account translations
+
+The account runtime reads its embedded GNU MO catalog with [gotext v1.7.2](https://github.com/leonelquinteros/gotext/tree/v1.7.2). Its MIT license and the BSD license for the plural-form compiler are preserved in [LICENSE.gotext](LICENSE.gotext). The Korean translations were written for GoDj. GNU msgfmt compiles them during development.
+
 ## IANA time zone data
 
 `internal/zonerules/zoneinfo.zip` contains the public-domain IANA Time Zone

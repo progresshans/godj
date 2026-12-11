@@ -2,7 +2,7 @@ package identityaccount
 
 templ accountPage(p accountPageData) {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ p.Language }>
 		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>{ p.Title }</title></head>
 		<body data-account-view={ p.Kind }>
 			<main>
@@ -10,9 +10,9 @@ templ accountPage(p accountPageData) {
 				if p.Done {
 					<p>{ p.Message }</p>
 					if p.SignedIn {
-						<p><a href={ p.PasswordPath }>Change password</a></p>
+						<p><a href={ p.PasswordPath }>{ p.ChangePassword }</a></p>
 					} else {
-						<p><a href={ p.LoginPath }>Sign in</a></p>
+						<p><a href={ p.LoginPath }>{ p.SignIn }</a></p>
 					}
 				} else {
 					for _, e := range p.Errors {
@@ -44,11 +44,11 @@ templ accountPage(p accountPageData) {
 				if p.SignedIn {
 					<form method="post" action={ p.LogoutPath }>
 						@csrfInput(p.Token)
-						<button type="submit">Sign out</button>
+						<button type="submit">{ p.SignOut }</button>
 					</form>
 				}
 				if p.ResetEnabled {
-					<p><a href={ p.ResetPath }>Request a password reset</a></p>
+					<p><a href={ p.ResetPath }>{ p.RequestReset }</a></p>
 				}
 			</main>
 		</body>

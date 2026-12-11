@@ -345,6 +345,16 @@ jobs:
         if: matrix.mode == 'normal' && matrix.shard == 'core-vet'
         run: make ci-tools-test
 
+      - name: Verify the compiled account catalog
+        if: matrix.mode == 'normal' && matrix.shard == 'core-vet'
+        run: |
+          if ! command -v msgfmt >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y gettext
+          fi
+          python3 scripts/compile_catalog.py --check identity/account/locale/ko/LC_MESSAGES/account.po
+          python3 -B -m unittest scripts.test_compile_catalog
+
       - name: Run portable Go mode
         id: portable-go
         env:
