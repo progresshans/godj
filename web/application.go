@@ -6,7 +6,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/progresshans/godj/settings"
 )
@@ -196,6 +198,11 @@ func (a *Application) dispatch(request *Request) (Response, error) {
 
 func copyResponseHeaders(header http.Header, source http.Header) {
 	for name, values := range source {
+		// Locale middleware may already have declared the same audience on
+		// the real writer. Keep distinct languages and repeatable fields.
+		if strings.EqualFold(name, "Content-Language") && slices.Equal(header.Values(name), values) {
+			continue
+		}
 		for _, value := range values {
 			header.Add(name, value)
 		}

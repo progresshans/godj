@@ -35,7 +35,7 @@ async (page, id) => {
         const [frenchPage, englishPage] = await Promise.all([fr.goto(change), en.goto(change)]);
         const languages = [frenchPage.headers()["content-language"], englishPage.headers()["content-language"]];
         if (languages.join() !== "fr,en" || !frenchPage.headers().vary.toLowerCase().includes("accept-language")) {
-            throw new Error("negotiated form headers missing");
+            throw new Error("unexpected form languages or Vary: " + JSON.stringify([languages, frenchPage.headers().vary]));
         }
         if (await field(fr,"expected_cost").getAttribute("type") !== "text" ||
             await field(fr,"service_on").getAttribute("placeholder") !== "DD/MM/YYYY") {

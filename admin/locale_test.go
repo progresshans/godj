@@ -247,7 +247,11 @@ func TestAdminInterfaceProjectOverridesAndSelectedLanguage(t *testing.T) {
 		if r.Code != 200 {
 			t.Fatalf("%s: HTTP %d", path, r.Code)
 		}
-		return r.Header().Get("Content-Language"), observeAdminPage(t, r.Body.String())
+		values := r.Header().Values("Content-Language")
+		if len(values) != 1 {
+			t.Fatalf("%s: expected one Content-Language value, got %v", path, values)
+		}
+		return values[0], observeAdminPage(t, r.Body.String())
 	}
 	tag, home := get(languageHeader(app, "ko"), "/admin/")
 	if tag != "fr-CA" || home.language != "fr-CA" || !slices.Contains(home.controls, "Déconnexion") || !slices.Contains(home.headings, config.Title) {
@@ -264,6 +268,11 @@ func TestAdminInterfaceProjectOverridesAndSelectedLanguage(t *testing.T) {
 	tag, korean := get(outer, "/admin/articles/change/?id=1")
 	if tag != "ko" || korean.language != "ko" || !slices.Contains(korean.controls, "저장") {
 		t.Fatal("input and interface language diverged", tag, korean)
+	}
+	wrapped := languages.FormHandler(i18n.FormatOptions{}, app)
+	tag, regional := get(languageHeader(wrapped, "ko"), "/admin/articles/change/?id=1")
+	if tag != "fr-CA" || regional.language != "fr-CA" || !slices.Contains(regional.controls, "Enregistrer la fiche") {
+		t.Fatal("form middleware and Admin published different languages", tag, regional)
 	}
 	delete(client.cookies, "desk_language")
 	tag, german := get(languageHeader(app, "de"), "/admin/articles/change/?id=1")
