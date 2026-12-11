@@ -218,9 +218,25 @@ func prepareScaffoldProject(ctx context.Context, candidate string, input StartPr
 		}
 		return nil
 	}
-	// Generated app packages do not exist yet. Resolve the declaration runner
-	// and its UI runtime before checking the complete candidate read-only.
-	if err := run("list", "-mod=mod", "-deps", "./cmd/projectrunner", "github.com/a-h/templ/runtime"); err != nil {
+	// Let Go resolve all real starter sources as packages of the new module.
+	// Only its generated project facade is missing at this point. An empty
+	// package supplies its import name to go list, which does not type-check.
+	// Generation and both readonly compiles below see the real facade only.
+	stub := filepath.Join(command.workspace.root, "scaffold-project.go")
+	if err := os.WriteFile(stub, []byte("package project\n"), 0o600); err != nil {
+		return failure("build_workspace_failed")
+	}
+	overlay, err := json.Marshal(map[string]map[string]string{
+		"Replace": {filepath.Join(candidate, "project", "godj_scaffold_bootstrap.go"): stub},
+	})
+	if err != nil {
+		return failure("build_workspace_failed")
+	}
+	overlayPath := filepath.Join(command.workspace.root, "scaffold-imports.json")
+	if err := os.WriteFile(overlayPath, overlay, 0o600); err != nil {
+		return failure("build_workspace_failed")
+	}
+	if err := run("list", "-mod=mod", "-deps", "-overlay="+overlayPath, "./..."); err != nil {
 		return err
 	}
 	generate := func(check bool) error {
