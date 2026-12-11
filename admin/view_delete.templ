@@ -1,29 +1,32 @@
 package admin
 
+import "github.com/progresshans/godj/i18n"
+
 templ adminDeletePage(p *deleteView, n siteNavigation) {
+	{{ m := InterfaceMessages(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en">
-		<head><meta charset="utf-8"/><title>Delete { p.ModelName }</title></head>
+	<html lang={ localeFrom(ctx).htmlLanguage() }>
+		<head><meta charset="utf-8"/><title>{ replaceText(i18n.Gettext(m, "Delete {model}"), "{model}", p.ModelName) }</title></head>
 		<body data-admin-view="delete">
 			<header>
-				<a href={ n.IndexPath }>Administration</a>
+				<a href={ n.IndexPath }>{ i18n.Gettext(m, "Administration") }</a>
 				@logoutForm(n.LogoutPath, n.Token)
 			</header>
 			<main>
-				<h1>Delete { p.ModelName }</h1>
+				<h1>{ replaceText(i18n.Gettext(m, "Delete {model}"), "{model}", p.ModelName) }</h1>
 				if p.Protected {
-					<p role="alert">This object cannot be deleted while protected related objects exist.</p>
+					<p role="alert">{ i18n.Gettext(m, "This object cannot be deleted while protected related objects exist.") }</p>
 				} else {
-					<p>Delete { p.Label }?</p>
+					<p>{ replaceText(i18n.Gettext(m, "Delete {object}?"), "{object}", p.Label) }</p>
 					<form method="post" action={ p.Action }>
 						@csrfInput(n.Token)
 						if p.HasRevision {
 							<input type="hidden" name="expected_revision" value={ p.Revision }/>
 						}
-						<input type="hidden" name="confirm" value="yes"/><button type="submit">Yes, delete</button>
+						<input type="hidden" name="confirm" value="yes"/><button type="submit">{ i18n.Gettext(m, "Yes, delete") }</button>
 					</form>
 				}
-				<a href={ p.ListPath }>Cancel</a>
+				<a href={ p.ListPath }>{ i18n.Gettext(m, "Cancel") }</a>
 			</main>
 		</body>
 	</html>

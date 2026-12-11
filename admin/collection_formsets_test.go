@@ -12,7 +12,6 @@ import (
 	"github.com/progresshans/godj/examples/helpdesk/models"
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
-	"github.com/progresshans/godj/i18n"
 	identitymodels "github.com/progresshans/godj/identity/models"
 	"github.com/progresshans/godj/orm"
 	"github.com/progresshans/godj/schema/ir"
@@ -157,7 +156,7 @@ func TestCollectionFormSetOwnsTypedCandidatesPermissionsAndResult(t *testing.T) 
 	if _, err := bound.run(ctx); !errors.Is(err, context.Canceled) || writes != 1 {
 		t.Fatal("canceled request reached writer", err)
 	}
-	row := formSetRowContext(i18n.Messages{}, *bound.empty, definition.View().primary, forms.Null(), false, 0, true)
+	row := formSetRowContext(pageLocale{}, *bound.empty, definition.View().primary, forms.Null(), false, 0, true)
 	if row.Identity != "" {
 		t.Fatal("new-row prototype copied a current identity")
 	}

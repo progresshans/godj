@@ -1,6 +1,9 @@
 package admin
 
-import "strconv"
+import (
+	"github.com/progresshans/godj/i18n"
+	"strconv"
+)
 
 templ DefaultHeading(title string) {
 	<h1>{ title }</h1>
@@ -11,26 +14,28 @@ templ csrfInput(token string) {
 }
 
 templ logoutForm(path, token string) {
+	{{ m := InterfaceMessages(ctx) }}
 	<form method="post" action={ path } data-admin-logout>
 		@csrfInput(token)
-		<button type="submit">Log out</button>
+		<button type="submit">{ i18n.Gettext(m, "Log out") }</button>
 	</form>
 }
 
 templ adminHome(title string, heading templ.Component, principal, logout, token string, models []modelLink) {
+	{{ m := InterfaceMessages(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ localeFrom(ctx).htmlLanguage() }>
 		<head><meta charset="utf-8"/><title>{ title }</title></head>
 		<body data-admin-view="index">
 			<header>
 				@heading
-				<p>Signed in as { principal }</p>
+				<p>{ replaceText(i18n.Gettext(m, "Signed in as {principal}"), "{principal}", principal) }</p>
 				@logoutForm(logout, token)
 			</header>
 			<main>
 				<ul>
 					if len(models)==0 {
-						<li>No permitted models.</li>
+						<li>{ i18n.Gettext(m, "No permitted models.") }</li>
 					}
 					for _, model := range models {
 						<li><a href={ model.Path }>{ model.Name }</a></li>
@@ -42,21 +47,22 @@ templ adminHome(title string, heading templ.Component, principal, logout, token 
 }
 
 templ adminLogin(title, path, token, next, label string, maximum int, username string, invalid bool) {
+	{{ m := InterfaceMessages(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en">
-		<head><meta charset="utf-8"/><title>{ title } login</title></head>
+	<html lang={ localeFrom(ctx).htmlLanguage() }>
+		<head><meta charset="utf-8"/><title>{ replaceText(i18n.Gettext(m, "{site} login"), "{site}", title) }</title></head>
 		<body data-admin-view="login">
 			<main>
-				<h1>Sign in</h1>
+				<h1>{ i18n.Gettext(m, "Sign in") }</h1>
 				if invalid {
-					<p data-login-error="invalid_credentials">Invalid credentials.</p>
+					<p data-login-error="invalid_credentials">{ i18n.Gettext(m, "Invalid credentials.") }</p>
 				}
 				<form method="post" action={ path }>
 					@csrfInput(token)
 					<input type="hidden" name="next" value={ next }/>
-					<label>{ label } <input name="username" value={ username } maxlength={ strconv.Itoa(maximum) } autocomplete="username" required/></label>
-					<label>Password <input type="password" name="password" autocomplete="current-password" required/></label>
-					<button type="submit">Sign in</button>
+					<label>{ loginFieldLabel(m, label) } <input name="username" value={ username } maxlength={ strconv.Itoa(maximum) } autocomplete="username" required/></label>
+					<label>{ i18n.Gettext(m, "Password") } <input type="password" name="password" autocomplete="current-password" required/></label>
+					<button type="submit">{ i18n.Gettext(m, "Sign in") }</button>
 				</form>
 			</main>
 		</body>

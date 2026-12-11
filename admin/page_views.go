@@ -13,7 +13,7 @@ type siteNavigation struct {
 }
 
 func renderSitePage[P any](site *Site, request *web.Request, view P, screen func(P, siteNavigation) templ.Component) (web.Response, error) {
-	return site.componentPage(request, func(token string) templ.Component {
+	return site.componentPage(request, func(token string, _ pageLocale) templ.Component {
 		return screen(view, siteNavigation{IndexPath: site.basePath + "/", LogoutPath: site.basePath + "/logout/",
 			InlineScriptURL: site.inlineScriptPath(), ChoiceScriptURL: site.choiceScriptPath(), Token: token, HasChoiceSearch: site.hasChoiceSearch(), Widgets: site.widgets})
 	})

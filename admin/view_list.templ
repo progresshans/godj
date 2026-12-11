@@ -1,12 +1,15 @@
 package admin
 
+import "github.com/progresshans/godj/i18n"
+
 templ adminListPage(p *listView, n siteNavigation) {
+	{{ m := InterfaceMessages(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en">
-		<head><meta charset="utf-8"/><title>{ p.ModelName } administration</title></head>
+	<html lang={ localeFrom(ctx).htmlLanguage() }>
+		<head><meta charset="utf-8"/><title>{ replaceText(i18n.Gettext(m, "{model} administration"), "{model}", p.ModelName) }</title></head>
 		<body data-admin-view="list" data-result-count={ p.Total } data-page={ p.Page } data-page-count={ p.PageCount }>
 			<header>
-				<a href={ n.IndexPath }>Administration</a>
+				<a href={ n.IndexPath }>{ i18n.Gettext(m, "Administration") }</a>
 				@logoutForm(n.LogoutPath, n.Token)
 			</header>
 			<main>
@@ -15,13 +18,13 @@ templ adminListPage(p *listView, n siteNavigation) {
 					<p data-admin-message={ p.NoticeTag } data-affected={ p.Affected }>{ p.Notice }</p>
 				}
 				if p.InvalidPage {
-					<p data-query-error="invalid_page">Invalid page; showing page 1.</p>
+					<p data-query-error="invalid_page">{ i18n.Gettext(m, "Invalid page; showing page 1.") }</p>
 				}
 				if p.HasSearch {
-					<form method="get" action={ p.ListPath }><label>Search <input name="q" value={ p.Search }/></label><button type="submit">Search</button></form>
+					<form method="get" action={ p.ListPath }><label>{ i18n.Gettext(m, "Search") } <input name="q" value={ p.Search }/></label><button type="submit">{ i18n.Gettext(m, "Search") }</button></form>
 				}
 				if p.CanAdd {
-					<p><a href={ p.AddPath }>Add { p.ModelName }</a></p>
+					<p><a href={ p.AddPath }>{ replaceText(i18n.Gettext(m, "Add {model}"), "{model}", p.ModelName) }</a></p>
 				}
 				for _, command := range p.CollectionCommands {
 					<p><a href={ command.Path }>{ command.Label }</a></p>
@@ -31,11 +34,11 @@ templ adminListPage(p *listView, n siteNavigation) {
 					<table>
 						<thead>
 							<tr>
-								<th>Select</th>
+								<th>{ i18n.Gettext(m, "Select") }</th>
 								for _, field := range p.Fields {
 									<th data-list-field={ field }>{ field }</th>
 								}
-								<th>Operations</th>
+								<th>{ i18n.Gettext(m, "Operations") }</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -48,22 +51,22 @@ templ adminListPage(p *listView, n siteNavigation) {
 										}
 										<td>
 											if object.CanChange {
-												<a href={ object.ChangeURL }>Change</a>
+												<a href={ object.ChangeURL }>{ i18n.Gettext(m, "Change") }</a>
 											}
 											if object.CanViewDetail {
-												<a href={ object.ChangeURL }>View</a>
+												<a href={ object.ChangeURL }>{ i18n.Gettext(m, "View") }</a>
 											}
 											if object.CanDelete {
-												<a href={ object.DeleteURL }>Delete</a>
+												<a href={ object.DeleteURL }>{ i18n.Gettext(m, "Delete") }</a>
 											}
 											if object.HasHistory {
-												<a href={ object.HistoryURL }>History</a>
+												<a href={ object.HistoryURL }>{ i18n.Gettext(m, "History") }</a>
 											}
 										</td>
 									</tr>
 								}
 							} else {
-								<tr><td>No results.</td></tr>
+								<tr><td>{ i18n.Gettext(m, "No results.") }</td></tr>
 							}
 						</tbody>
 					</table>
@@ -75,11 +78,11 @@ templ adminListPage(p *listView, n siteNavigation) {
 				</form>
 				<nav>
 					if p.HasPrevious {
-						<a href={ p.PreviousURL }>Previous</a>
+						<a href={ p.PreviousURL }>{ i18n.Gettext(m, "Previous") }</a>
 					}
-					<span>Page { p.Page } of { p.PageCount }</span>
+					<span>{ replaceText(i18n.Gettext(m, "Page {page} of {pages}"), "{page}", p.Page, "{pages}", p.PageCount) }</span>
 					if p.HasNext {
-						<a href={ p.NextURL }>Next</a>
+						<a href={ p.NextURL }>{ i18n.Gettext(m, "Next") }</a>
 					}
 				</nav>
 			</main>

@@ -22,6 +22,16 @@ type Catalog struct {
 // Messages is the lookup chain for one request. Its zero value uses source text.
 type Messages struct{ catalogs []*gettextcatalog.Catalog }
 
+// Language identifies the most specific loaded catalog in this lookup chain.
+// A source-only domain has language.Und. Translate identifies the language
+// of an individual message when it comes from a parent or a fallback.
+func (m Messages) Language() language.Tag {
+	if len(m.catalogs) == 0 {
+		return language.Und
+	}
+	return m.catalogs[0].Language()
+}
+
 // LoadCatalog eagerly loads available language, parent and project-default
 // catalogs from filesystems rooted at locale/. At each language the first
 // root with a translation wins, before trying parent or default languages.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
@@ -18,7 +19,9 @@ func (site *Site) commandPath(model registeredModel, command registeredCommand, 
 func (site *Site) commandContext(ctx context.Context, model registeredModel, command registeredCommand, record registeredRecord, form forms.Form, raw url.Values, revision int64) *formView {
 	commandModel := model
 	commandModel.form = command.form
-	values := site.formContext(site.messagesFor(ctx), commandModel, command.label+": "+record.object.label, site.commandPath(model, command, record.object.id), command.label, form, raw)
+	locale := localeFrom(ctx)
+	title := replaceText(i18n.Gettext(locale.messages, "{command}: {object}"), "{command}", command.label, "{object}", record.object.label)
+	values := site.formContext(locale, commandModel, title, site.commandPath(model, command, record.object.id), command.label, form, raw)
 	values.setRevision(revision)
 	return values
 }
@@ -62,7 +65,7 @@ func (site *Site) modelCommandGet(model registeredModel, command registeredComma
 		if err != nil {
 			return operationResponse(err)
 		}
-		values := site.commandContext(request.Context(), model, requestCommand, record, form, nil, revision)
+		values := site.commandContext(site.presentationContext(request), model, requestCommand, record, form, nil, revision)
 		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
@@ -126,7 +129,7 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 					return operationResponse(err)
 				}
 			}
-			context := site.commandContext(request.Context(), model, requestCommand, record, form, values, mutation.Revision)
+			context := site.commandContext(site.presentationContext(request), model, requestCommand, record, form, values, mutation.Revision)
 			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}

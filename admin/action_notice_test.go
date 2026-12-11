@@ -88,7 +88,7 @@ func TestActionNoticeUsesOwnedConfigurationAndConfirmedCount(t *testing.T) {
 	generic := client.do("POST", "/admin/accounts/action/generic/", url.Values{"csrfmiddlewaretoken": {token}, "selected": {"1"}})
 	notice := client.do("GET", generic.Header().Get("Location"), nil)
 	if generic.Code != 302 || notice.Code != 200 || !strings.Contains(notice.Body.String(), `data-admin-message="action" data-affected="1"`) ||
-		!strings.Contains(notice.Body.String(), "1 object(s) changed by the action.") {
+		!strings.Contains(notice.Body.String(), "1 object changed by the action.") {
 		t.Fatal("default action notice unavailable", generic.Code, notice.Code)
 	}
 }

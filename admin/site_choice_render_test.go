@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/validation"
 	"golang.org/x/net/html"
 )
@@ -61,7 +60,7 @@ func TestChoiceSearchRenderingKeepsSelectionSeparateFromSearchMembership(t *test
 		{Value: forms.Integer(0), Label: "Zero"},
 		{Value: forms.Integer(-4), Label: `<img src=x onerror="alert(1)">`},
 	}}
-	fields := formFieldContext(i18n.Messages{}, spec.Fields(), form, nil, "rows-2-", false, map[string]choiceFieldView{"members": view})
+	fields := formFieldContext(pageLocale{}, spec.Fields(), form, nil, "rows-2-", false, map[string]choiceFieldView{"members": view})
 	site := newSiteApplicationHarness(t, 2).site
 	var rendered strings.Builder
 	if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
@@ -127,7 +126,7 @@ func TestChoiceSearchRenderingRetainsRejectedValuesAndReadOnlyIdentifiers(t *tes
 			if !readonly {
 				view.URL = "/admin/team/add/choices/owner/"
 			}
-			fields := formFieldContext(i18n.Messages{}, spec.Fields(), form, raw, "", true, map[string]choiceFieldView{"owner": view})
+			fields := formFieldContext(pageLocale{}, spec.Fields(), form, raw, "", true, map[string]choiceFieldView{"owner": view})
 			var rendered strings.Builder
 			if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)
@@ -180,7 +179,7 @@ func TestChoiceSearchRenderingDiscardsLabelsAfterLateMembershipRejection(t *test
 			if searchable {
 				views = map[string]choiceFieldView{"target": {URL: "/admin/target/add/choices/target/", Limit: 20, More: true, Items: []forms.Choice{{Value: forms.Integer(7), Label: "Revoked page label"}, {Value: forms.Integer(9), Label: "Prior page row"}}}}
 			}
-			fields := formFieldContext(i18n.Messages{}, spec.Fields(), form, raw, "", true, views)
+			fields := formFieldContext(pageLocale{}, spec.Fields(), form, raw, "", true, views)
 			var rendered strings.Builder
 			if err := adminField(fields[0], newSiteApplicationHarness(t, 2).site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)

@@ -32,7 +32,7 @@ func modelChoiceLabels(model ir.Model, selected []string) map[string]map[ir.Scal
 
 // Snapshots have already been validated in their model wire representation.
 // Keep keys, choice labels, and application-provided display text intact.
-func (model registeredModel) displayValue(formats i18n.Formats, name string, value forms.Value) (displayCell, error) {
+func (model registeredModel) displayValue(formats i18n.Formats, m i18n.Messages, name string, value forms.Value) (displayCell, error) {
 	field := model.storedFields[name]
 	if formats.Enabled() && !value.IsNull() && !field.PrimaryKey && len(field.Choices) == 0 {
 		text, _ := value.AsString()
@@ -72,10 +72,10 @@ func (model registeredModel) displayValue(formats i18n.Formats, name string, val
 			}
 		}
 	}
-	return displayCell{Text: choiceDisplayValue(model.choiceLabels[name], value)}, nil
+	return displayCell{Text: choiceDisplayValue(m, model.choiceLabels[name], value)}, nil
 }
 
-func choiceDisplayValue(labels map[ir.Scalar]string, value forms.Value) string {
+func choiceDisplayValue(m i18n.Messages, labels map[ir.Scalar]string, value forms.Value) string {
 	if text, ok := value.AsString(); ok {
 		if label, ok := labels[ir.Scalar{Kind: ir.ScalarString, String: text}]; ok {
 			return label
@@ -90,9 +90,9 @@ func choiceDisplayValue(labels map[ir.Scalar]string, value forms.Value) string {
 	}
 	if b, ok := value.AsBoolean(); ok {
 		if b {
-			return "True"
+			return i18n.Gettext(m, "True")
 		}
-		return "False"
+		return i18n.Gettext(m, "False")
 	}
 	if ids, ok := value.AsIntegers(); ok {
 		keys := make([]string, len(ids))
@@ -104,9 +104,9 @@ func choiceDisplayValue(labels map[ir.Scalar]string, value forms.Value) string {
 	return ""
 }
 
-func choiceOptionValues(field forms.Field, selections ...string) []FieldOption {
+func choiceOptionValues(m i18n.Messages, field forms.Field, selections ...string) []FieldOption {
 	if field.Widget() == forms.SelectMultiple {
-		return multipleChoiceOptionValues(field, selections)
+		return multipleChoiceOptionValues(m, field, selections)
 	}
 	selected := ""
 	if len(selections) > 0 {
@@ -125,9 +125,9 @@ func choiceOptionValues(field forms.Field, selections ...string) []FieldOption {
 		})
 	}
 	if field.Widget() == forms.NullBooleanSelect {
-		for _, option := range [][2]string{{"unknown", "Unknown"}, {"true", "Yes"}, {"false", "No"}} {
-			appendOption(option[0], option[1])
-		}
+		appendOption("unknown", i18n.Gettext(m, "Unknown"))
+		appendOption("true", i18n.Gettext(m, "Yes"))
+		appendOption("false", i18n.Gettext(m, "No"))
 		return options
 	}
 	hasEmpty, hasSelected := false, selected == ""
@@ -141,7 +141,7 @@ func choiceOptionValues(field forms.Field, selections ...string) []FieldOption {
 	// Preserve an old or rejected value visibly. Opening a change form must not
 	// silently select the first allowed value; normal binding still rejects it.
 	if !hasSelected {
-		appendOption(selected, selected+" (not a current choice)")
+		appendOption(selected, obsoleteChoice(m, selected))
 	}
 	for _, choice := range choices {
 		appendOption(choice.InputValue(), choice.Label)
@@ -149,7 +149,7 @@ func choiceOptionValues(field forms.Field, selections ...string) []FieldOption {
 	return options
 }
 
-func multipleChoiceOptionValues(field forms.Field, selected []string) []FieldOption {
+func multipleChoiceOptionValues(m i18n.Messages, field forms.Field, selected []string) []FieldOption {
 	chosen := make(map[string]bool, len(selected))
 	for _, value := range selected {
 		chosen[value] = true
@@ -169,7 +169,7 @@ func multipleChoiceOptionValues(field forms.Field, selected []string) []FieldOpt
 	}
 	for _, value := range selected {
 		if !known[value] {
-			appendOption(value, value+" (not a current choice)", true)
+			appendOption(value, obsoleteChoice(m, value), true)
 			known[value] = true
 		}
 	}
@@ -177,4 +177,8 @@ func multipleChoiceOptionValues(field forms.Field, selected []string) []FieldOpt
 		appendOption(choice.InputValue(), choice.Label, chosen[choice.InputValue()])
 	}
 	return result
+}
+
+func obsoleteChoice(m i18n.Messages, value string) string {
+	return replaceText(i18n.Gettext(m, "{value} (not a current choice)"), "{value}", value)
 }

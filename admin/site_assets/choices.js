@@ -3,6 +3,7 @@
 // Search pages only change what the native select displays. Its string values
 // remain the submitted values; the server resolves and authorizes them on save.
 (() => {
+    const messages = document.body.dataset;
     const states = new Map();
     const encoder = new TextEncoder();
     const integer = (value) => /^(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
@@ -54,8 +55,9 @@
         buttons(state);
     };
     const describe = (state) => {
-        const count = selectedItems(state).length;
-        state.status.textContent = "Page " + (Math.floor(state.offset / state.limit) + 1) + ": " + state.page.length + " choices. " + count + " selected." + (state.more ? " More choices available." : "");
+        const pattern = state.more ? messages.choiceSummaryMore : messages.choiceSummary;
+        const numbers = {page: Math.floor(state.offset / state.limit) + 1, choices: state.page.length, selected: selectedItems(state).length};
+        state.status.textContent = pattern.replace(/\{(page|choices|selected)\}/g, (_, name) => String(numbers[name]));
     };
     const validPage = (page, offset, limit) => {
         if (!page || page.offset !== offset || page.limit !== limit || typeof page.more !== "boolean" || !Array.isArray(page.items) || page.items.length > limit) return false;
@@ -73,7 +75,7 @@
         if (!enabled(state)) return;
         const term = state.query.value;
         if (encoder.encode(term).length > 256 || term.includes("\0")) {
-            state.status.textContent = "Search text is too long or contains an unsupported character.";
+            state.status.textContent = messages.choiceInvalidQuery;
             return;
         }
         if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) return;
@@ -94,7 +96,7 @@
         state.controller = controller;
         state.busy = true;
         state.element.setAttribute("aria-busy", "true");
-        state.status.textContent = "Loading choices…";
+        state.status.textContent = messages.choiceLoading;
         buttons(state);
         try {
             const response = await fetch(url, {method: "GET", credentials: "same-origin", headers: {Accept: "application/json"}, cache: "no-store", signal: controller.signal});
@@ -110,7 +112,7 @@
             describe(state);
         } catch (error) {
             if (sequence === state.sequence && enabled(state) && identity === contextKey(state) && error.name !== "AbortError") {
-                state.status.textContent = "Could not load choices. Your selection is unchanged. Try Search again.";
+                state.status.textContent = messages.choiceError;
             }
         } finally {
             if (sequence === state.sequence) {
@@ -146,7 +148,7 @@
             next.addEventListener("click", () => search(state, state.offset + state.limit));
             query.addEventListener("input", () => {
                 cancel(state);
-                state.status.textContent = "Waiting to search…";
+                state.status.textContent = messages.choiceWaiting;
                 state.timer = setTimeout(() => search(state, 0), 250);
             });
             query.addEventListener("keydown", (event) => {

@@ -51,7 +51,7 @@ func (site *Site) listContext(
 			if !ok {
 				return nil, &ConfigError{Path: "site.list." + field, Code: "missing_snapshot_value"}
 			}
-			cell, err := model.displayValue(formats, field, value)
+			cell, err := model.displayValue(formats, localeFrom(ctx).messages, field, value)
 			if err != nil {
 				return nil, err
 			}
@@ -95,10 +95,17 @@ func (site *Site) listContext(
 	if pageNumber < int(^uint(0)>>1) && int64(page.offset)+int64(len(page.objects)) < page.total {
 		nextURL = listPageURL(site.modelPath(model), search, pageNumber+1)
 	}
-	notice := noticeText(query.Get("notice"))
+	messages := localeFrom(ctx).messages
+	notice := noticeText(messages, query.Get("notice"))
 	noticeTag := query.Get("notice")
 	if action, ok := model.actionNotice(noticeTag); ok {
-		notice = strings.Replace(action.Text, "{count}", query.Get("count"), 1)
+		count := query.Get("count")
+		if action.Text == "" {
+			n, _ := strconv.ParseInt(count, 10, 64) // validateNotice checked the signed, canonical count.
+			notice = replaceText(i18n.Ngettext(messages, "{count} object changed by the action.", "{count} objects changed by the action.", n), "{count}", count)
+		} else {
+			notice = strings.Replace(action.Text, "{count}", count, 1)
+		}
 		noticeTag = action.Tag
 	}
 	collectionCommands, err := site.collectionCommandLinks(ctx, principal, model)
@@ -219,16 +226,16 @@ func (site *Site) noticeSignature(model registeredModel, notice, count string) [
 	return mac.Sum(nil)
 }
 
-func noticeText(notice string) string {
+func noticeText(m i18n.Messages, notice string) string {
 	switch notice {
 	case "added":
-		return "Object added."
+		return i18n.Gettext(m, "Object added.")
 	case "existing":
-		return "Existing object reused."
+		return i18n.Gettext(m, "Existing object reused.")
 	case "changed":
-		return "Object changed."
+		return i18n.Gettext(m, "Object changed.")
 	case "deleted":
-		return "Object deleted."
+		return i18n.Gettext(m, "Object deleted.")
 	default:
 		return ""
 	}
@@ -248,19 +255,28 @@ func listPageURL(base, search string, page int) string {
 	return base + "?" + query.Encode()
 }
 
-func (site *Site) messagesFor(ctx context.Context) i18n.Messages {
-	return site.validationMessages.For(i18n.FormatsFromContext(ctx).Language())
+func (site *Site) addFormContext(locale pageLocale, model registeredModel, form forms.Form, raw url.Values) *formView {
+	m := locale.messages
+	title := replaceText(i18n.Gettext(m, "Add {model}"), "{model}", model.model.GoName)
+	return site.formContext(locale, model, title, site.modelPath(model)+"add/", i18n.Gettext(m, "Add"), form, raw)
+}
+
+func (site *Site) changeFormContext(locale pageLocale, model registeredModel, object Object, form forms.Form, raw url.Values) *formView {
+	m := locale.messages
+	title := replaceText(i18n.Gettext(m, "Change {object}"), "{object}", object.label)
+	path := site.modelPath(model) + "change/?id=" + strconv.FormatInt(object.id, 10)
+	return site.formContext(locale, model, title, path, i18n.Gettext(m, "Save"), form, raw)
 }
 
 func (site *Site) formContext(
-	messages i18n.Messages,
+	locale pageLocale,
 	model registeredModel,
 	title, action, submit string,
 	form forms.Form,
 	submitted url.Values,
 ) *formView {
-	fieldValues := formFieldContext(messages, model.form.Fields(), form, submitted, "", true, model.choiceViews)
-	nonField := violationValues(messages, forms.Field{}, form.Errors().ByField(validation.NonField))
+	fieldValues := formFieldContext(locale, model.form.Fields(), form, submitted, "", true, model.choiceViews)
+	nonField := violationValues(locale.validation, forms.Field{}, form.Errors().ByField(validation.NonField))
 	return &formView{
 		Title:          title,
 		Action:         action,
@@ -273,7 +289,7 @@ func (site *Site) formContext(
 	}
 }
 
-func formFieldContext(messages i18n.Messages, fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) []FieldView {
+func formFieldContext(locale pageLocale, fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) []FieldView {
 	fieldValues := make([]FieldView, len(fields))
 	for index, field := range fields {
 		value, checked := renderedFieldValue(field, form, submitted)
@@ -331,9 +347,9 @@ func formFieldContext(messages i18n.Messages, fields []forms.Field, form forms.F
 		if searchable || discardLabels {
 			options = searchedChoiceOptionValues(field, view, selected, discardLabels)
 		} else {
-			options = choiceOptionValues(field, selected...)
+			options = choiceOptionValues(locale.messages, field, selected...)
 		}
-		errors := violationValues(messages, field, form.Errors().ByField(validation.Field(field.Name())))
+		errors := violationValues(locale.validation, field, form.Errors().ByField(validation.Field(field.Name())))
 		item := FieldView{
 			Name:            prefix + field.Name(),
 			WidgetControl:   field.WidgetControl(),
@@ -548,7 +564,7 @@ func (site *Site) detailContext(ctx context.Context, model registeredModel, obje
 		if !ok {
 			return nil, &ConfigError{Path: "site.detail." + field.Name(), Code: "missing_snapshot_value"}
 		}
-		cell, err := model.displayValue(formats, field.Name(), value)
+		cell, err := model.displayValue(formats, localeFrom(ctx).messages, field.Name(), value)
 		if err != nil {
 			return nil, err
 		}
@@ -562,7 +578,7 @@ func (site *Site) detailContext(ctx context.Context, model registeredModel, obje
 	readOnly := object.readOnlyValues
 	fields = append(fields, readOnly...)
 	return &detailView{
-		Title:          "View " + object.label,
+		Title:          replaceText(i18n.Gettext(localeFrom(ctx).messages, "View {object}"), "{object}", object.label),
 		ReadOnlyFields: fields,
 		ListPath:       site.modelPath(model),
 	}, nil

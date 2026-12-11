@@ -22,7 +22,6 @@ import (
 	"github.com/progresshans/godj/examples/helpdesk/models"
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
-	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/settings"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/validation"
@@ -406,7 +405,7 @@ func TestAdminFileWidgetRetainsInitialClearAndNeverPopulatesFileValue(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			fields := formFieldContext(i18n.Messages{}, spec.Fields(), form, raw, "rows-0-", true)
+			fields := formFieldContext(pageLocale{}, spec.Fields(), form, raw, "rows-0-", true)
 			var rendered strings.Builder
 			if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)

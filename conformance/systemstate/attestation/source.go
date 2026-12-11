@@ -210,6 +210,11 @@ func sourcePathOwned(path string) bool {
 	if _, exact := exactSourcePaths[path]; exact {
 		return true
 	}
+	// The Admin embeds every shipped language and the editable GNU source
+	// identifies the catalog from which its runtime bytes were produced.
+	if strings.HasPrefix(path, "admin/locale/") && (strings.HasSuffix(path, "/LC_MESSAGES/admin.mo") || strings.HasSuffix(path, "/LC_MESSAGES/admin.po")) {
+		return true
+	}
 	for _, prefix := range componentSourcePrefixes {
 		if strings.HasPrefix(path, prefix) && strings.HasSuffix(path, ".templ") && !strings.Contains(path, "/testdata/") {
 			return true

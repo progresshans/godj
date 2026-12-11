@@ -1,0 +1,327 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: admin\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: GoDj contributors\n"
+"Language-Team: GoDj\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: site_render.go:261
+msgid "Add"
+msgstr "Ajouter"
+
+#: view_inlines.templ:33
+msgid "Add another item"
+msgstr "Ajouter un autre élément"
+
+#: site_render.go:260 view_list.templ:27
+msgid "Add {model}"
+msgstr "Ajouter {model}"
+
+#: view_delete.templ:12 view_detail.templ:12 view_form.templ:21 view_history.templ:12 view_list.templ:12
+msgid "Administration"
+msgstr "Administration"
+
+#: view_detail.templ:24 view_form.templ:56 view_history.templ:25
+msgid "Back to list"
+msgstr "Retour à la liste"
+
+#: view_delete.templ:29
+msgid "Cancel"
+msgstr "Annuler"
+
+#: view_list.templ:54
+msgid "Change"
+msgstr "Modification"
+
+#: site_render.go:266
+msgid "Change {object}"
+msgstr "Modifier {object}"
+
+#: view_field.templ:38
+msgid "Clear selection"
+msgstr "Effacer la sélection"
+
+#: view_field.templ:53
+msgid "Clear {field}"
+msgstr "Effacer {field}"
+
+#: locale.go:142
+msgid "Could not load choices. Your selection is unchanged. Try Search again."
+msgstr "Impossible de charger les options. Votre sélection est conservée. Relancez la recherche."
+
+#: view_field.templ:50
+msgid "Currently: {name}"
+msgstr "Fichier actuel : {name}"
+
+#: view_inline_row.templ:24 view_list.templ:60
+msgid "Delete"
+msgstr "Supprimer"
+
+#: view_delete.templ:9 view_delete.templ:16
+msgid "Delete {model}"
+msgstr "Supprimer {model}"
+
+#: view_delete.templ:20
+msgid "Delete {object}?"
+msgstr "Supprimer {object} ?"
+
+#: locale.go:104
+msgid "Email"
+msgstr "Courriel"
+
+#: locale.go:106
+msgid "Email address"
+msgstr "Adresse électronique"
+
+#: site_render.go:234
+msgid "Existing object reused."
+msgstr "L’élément existant a été réutilisé."
+
+#: choices.go:95
+msgid "False"
+msgstr "Faux"
+
+#: locale.go:96
+msgid "GoDj administration"
+msgstr "Administration de GoDj"
+
+#: view_list.templ:63
+msgid "History"
+msgstr "Historique"
+
+#: pages.templ:58
+msgid "Invalid credentials."
+msgstr "Identifiants incorrects."
+
+#: view_list.templ:21
+msgid "Invalid page; showing page 1."
+msgstr "Numéro de page incorrect. La première page est affichée."
+
+#: view_inline_row.templ:8 view_inlines.templ:13
+msgid "Item {number}"
+msgstr "Élément {number}"
+
+#: locale.go:139
+msgid "Loading choices…"
+msgstr "Chargement des options…"
+
+#: pages.templ:20
+msgid "Log out"
+msgstr "Déconnexion"
+
+#: view_list.templ:85
+msgid "Next"
+msgstr "Suivant"
+
+#: view_field.templ:36
+msgid "Next choices"
+msgstr "Options suivantes"
+
+#: choices.go:130
+msgid "No"
+msgstr "Non"
+
+#: view_history.templ:23
+msgid "No history."
+msgstr "Aucun historique."
+
+#: pages.templ:38
+msgid "No permitted models."
+msgstr "Aucun modèle accessible."
+
+#: view_list.templ:69
+msgid "No results."
+msgstr "Aucun résultat."
+
+#: site_render.go:232
+msgid "Object added."
+msgstr "L’élément a été ajouté."
+
+#: site_render.go:236
+msgid "Object changed."
+msgstr "L’élément a été modifié."
+
+#: site_render.go:238
+msgid "Object deleted."
+msgstr "L’élément a été supprimé."
+
+#: view_list.templ:41
+msgid "Operations"
+msgstr "Opérations"
+
+#: view_inline_row.templ:21
+msgid "Order"
+msgstr "Ordre"
+
+#: view_list.templ:83
+msgid "Page {page} of {pages}"
+msgstr "Page {page} sur {pages}"
+
+#: locale.go:137
+msgid "Page {page}. Choices shown: {choices}. Selected: {selected}."
+msgstr "Page {page}. Options affichées : {choices}. Options sélectionnées : {selected}."
+
+#: locale.go:138
+msgid "Page {page}. Choices shown: {choices}. Selected: {selected}. More choices available."
+msgstr "Page {page}. Options affichées : {choices}. Options sélectionnées : {selected}. D’autres options sont disponibles."
+
+#: pages.templ:64
+msgid "Password"
+msgstr "Mot de passe"
+
+#: view_list.templ:81
+msgid "Previous"
+msgstr "Précédent"
+
+#: view_field.templ:35
+msgid "Previous choices"
+msgstr "Options précédentes"
+
+#: view_inline_row.templ:30
+msgid "Remove item"
+msgstr "Retirer l’élément"
+
+#: view_inline_row.templ:30 view_inlines.templ:14
+msgid "Remove item {number}"
+msgstr "Retirer l’élément {number}"
+
+#: site_render.go:268
+msgid "Save"
+msgstr "Enregistrer"
+
+#: view_field.templ:34 view_list.templ:24
+msgid "Search"
+msgstr "Rechercher"
+
+#: locale.go:141
+msgid "Search text is too long or contains an unsupported character."
+msgstr "La recherche est trop longue ou contient un caractère non pris en charge."
+
+#: view_field.templ:43
+msgid "Search unavailable."
+msgstr "Recherche indisponible."
+
+#: view_field.templ:33
+msgid "Search {field}"
+msgstr "Rechercher dans {field}"
+
+#: view_list.templ:37
+msgid "Select"
+msgstr "Sélectionner"
+
+#: view_field.templ:56
+msgid "Select the file again before submitting."
+msgstr "Sélectionnez à nouveau le fichier avant d’envoyer le formulaire."
+
+#: view_field.templ:45
+msgid "Showing the current selection and first page of choices."
+msgstr "La sélection actuelle et la première page d’options sont affichées."
+
+#: pages.templ:56 pages.templ:65
+msgid "Sign in"
+msgstr "Se connecter"
+
+#: pages.templ:32
+msgid "Signed in as {principal}"
+msgstr "Connexion en tant que {principal}"
+
+#: view_delete.templ:18
+msgid "This object cannot be deleted while protected related objects exist."
+msgstr "Cet élément ne peut pas être supprimé tant que des éléments associés sont protégés."
+
+#: choices.go:93
+msgid "True"
+msgstr "Vrai"
+
+#: choices.go:128
+msgid "Unknown"
+msgstr "Inconnu"
+
+#: locale.go:102
+msgid "Username"
+msgstr "Nom d’utilisateur"
+
+#: view_list.templ:57
+msgid "View"
+msgstr "Afficher"
+
+#: site_render.go:581
+msgid "View {object}"
+msgstr "Afficher {object}"
+
+#: locale.go:140
+msgid "Waiting to search…"
+msgstr "En attente de la recherche…"
+
+#: choices.go:129
+msgid "Yes"
+msgstr "Oui"
+
+#: view_delete.templ:26
+msgid "Yes, delete"
+msgstr "Oui, supprimer"
+
+#: view_field.templ:116
+msgid "[days] HH:MM:SS"
+msgstr "[jours] HH:MM:SS"
+
+#: view_history.templ:20
+msgid "{action} by {actor}: {label} [{fields}]"
+msgstr "{action} par {actor} : {label} [{fields}]"
+
+#: site_commands.go:23
+msgid "{command}: {object}"
+msgstr "{command} : {object}"
+
+#: site_render.go:105
+msgid "{count} object changed by the action."
+msgid_plural "{count} objects changed by the action."
+msgstr[0] "L’action a modifié {count} objet."
+msgstr[1] "L’action a modifié {count} objets."
+
+#: view_list.templ:9
+msgid "{model} administration"
+msgstr "Administration de {model}"
+
+#: view_history.templ:9 view_history.templ:16
+msgid "{model} history"
+msgstr "Historique de {model}"
+
+#: pages.templ:53
+msgid "{site} login"
+msgstr "Connexion à {site}"
+
+#: choices.go:183
+msgid "{value} (not a current choice)"
+msgstr "{value} (option indisponible)"
+
+#: view_field.templ:122
+msgid "{zone} if no offset is provided."
+msgstr "Fuseau utilisé sans décalage explicite : {zone}."
+
+#: locale.go:120
+msgctxt "audit operation"
+msgid "add"
+msgstr "ajout"
+
+#: locale.go:122
+msgctxt "audit operation"
+msgid "change"
+msgstr "modification"
+
+#: locale.go:124
+msgctxt "audit operation"
+msgid "delete"
+msgstr "suppression"
+
+#: locale.go:126
+msgctxt "audit operation"
+msgid "publish"
+msgstr "publication"

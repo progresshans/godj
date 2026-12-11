@@ -21,7 +21,7 @@ func collectionCommandModel(model registeredModel, command registeredCollectionC
 }
 
 func (site *Site) collectionCommandContext(ctx context.Context, model registeredModel, command registeredCollectionCommand, form forms.Form, raw url.Values) *formView {
-	return site.formContext(site.messagesFor(ctx), model, command.label, site.collectionCommandPath(model, command), command.label, form, raw)
+	return site.formContext(localeFrom(ctx), model, command.label, site.collectionCommandPath(model, command), command.label, form, raw)
 }
 
 func (site *Site) collectionCommandAllowed(ctx context.Context, principal auth.Principal, model registeredModel, command registeredCollectionCommand) (bool, error) {
@@ -53,7 +53,7 @@ func (site *Site) collectionCommandGet(model registeredModel, command registered
 		if err != nil {
 			return operationResponse(err)
 		}
-		values := site.collectionCommandContext(request.Context(), requestModel, command, form, nil)
+		values := site.collectionCommandContext(site.presentationContext(request), requestModel, command, form, nil)
 		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
@@ -107,7 +107,7 @@ func (site *Site) collectionCommandPost(model registeredModel, command registere
 					return operationResponse(err)
 				}
 			}
-			values := site.collectionCommandContext(request.Context(), requestModel, command, form, input.values)
+			values := site.collectionCommandContext(site.presentationContext(request), requestModel, command, form, input.values)
 			return renderSitePage(site, request, values, adminFormPage)
 		})
 	}

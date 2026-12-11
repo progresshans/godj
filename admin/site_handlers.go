@@ -30,8 +30,9 @@ func (site *Site) indexGet(request *web.Request, principal auth.Principal) (web.
 			links = append(links, modelLink{Name: model.model.GoName, Path: site.modelPath(model)})
 		}
 	}
-	return site.componentPage(request, func(token string) templ.Component {
-		return adminHome(site.title, site.heading(site.title), principal.ID(), site.basePath+"/logout/", token, links)
+	return site.componentPage(request, func(token string, locale pageLocale) templ.Component {
+		title := locale.title(site.title)
+		return adminHome(title, site.heading(title), principal.ID(), site.basePath+"/logout/", token, links)
 	})
 }
 
@@ -154,7 +155,7 @@ func (site *Site) modelList(model registeredModel) sessionauth.AuthenticatedHand
 				return operationResponse(err)
 			}
 		}
-		context, err := site.listContext(request.Context(), model, principal, page, pageNumber, search, query, invalidPage)
+		context, err := site.listContext(site.presentationContext(request), model, principal, page, pageNumber, search, query, invalidPage)
 		if err != nil {
 			return operationResponse(err)
 		}
@@ -188,12 +189,13 @@ func (site *Site) modelAddGet(model registeredModel) sessionauth.AuthenticatedHa
 		if err != nil {
 			return operationResponse(err)
 		}
-		context := site.formContext(site.messagesFor(request.Context()), requestModel, "Add "+model.model.GoName, site.modelPath(model)+"add/", "Add", form, nil)
+		locale := site.locale(request)
+		context := site.addFormContext(locale, requestModel, form, nil)
 		inlines, err := site.loadInlines(request, principal, model, 0, nil, true)
 		if err != nil {
 			return operationResponse(err)
 		}
-		context.addInlines(site.messagesFor(request.Context()), inlines)
+		context.addInlines(locale, inlines)
 		return renderSitePage(site, request, context, adminFormPage)
 	}
 }
@@ -260,8 +262,9 @@ func (site *Site) modelAddPost(model registeredModel) web.Handler {
 					return operationResponse(err)
 				}
 			}
-			context := site.formContext(site.messagesFor(request.Context()), requestModel, "Add "+model.model.GoName, site.modelPath(model)+"add/", "Add", form, values)
-			context.addInlines(site.messagesFor(request.Context()), inlines)
+			locale := site.locale(request)
+			context := site.addFormContext(locale, requestModel, form, values)
+			context.addInlines(locale, inlines)
 			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}
@@ -294,7 +297,7 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 			if !found {
 				return siteNotFound()
 			}
-			values, err := site.detailContext(request.Context(), model, record.object)
+			values, err := site.detailContext(site.presentationContext(request), model, record.object)
 			if err != nil {
 				return operationResponse(err)
 			}
@@ -302,7 +305,7 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 			if err != nil {
 				return operationResponse(err)
 			}
-			values.addInlines(site.messagesFor(request.Context()), inlines)
+			values.addInlines(site.locale(request), inlines)
 			return renderSitePage(site, request, values, adminDetailPage)
 		}
 		if allowed, err := site.relatedChoicesAllowed(request, principal, model); err != nil {
@@ -326,7 +329,8 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 		if err != nil {
 			return operationResponse(err)
 		}
-		context := site.formContext(site.messagesFor(request.Context()), requestModel, "Change "+record.object.label, site.modelPath(model)+"change/?id="+strconv.FormatInt(id, 10), "Save", form, nil)
+		locale := site.locale(request)
+		context := site.changeFormContext(locale, requestModel, record.object, form, nil)
 		revision, err := model.revision(record.object)
 		if err != nil {
 			return operationResponse(err)
@@ -341,7 +345,7 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 		if err != nil {
 			return operationResponse(err)
 		}
-		context.addInlines(site.messagesFor(request.Context()), inlines)
+		context.addInlines(locale, inlines)
 		return renderSitePage(site, request, context, adminFormPage)
 	}
 }
@@ -429,14 +433,15 @@ func (site *Site) modelChangePost(model registeredModel) web.Handler {
 					return operationResponse(err)
 				}
 			}
-			context := site.formContext(site.messagesFor(request.Context()), requestModel, "Change "+record.object.label, site.modelPath(model)+"change/?id="+strconv.FormatInt(id, 10), "Save", form, values)
+			locale := site.locale(request)
+			context := site.changeFormContext(locale, requestModel, record.object, form, values)
 			context.setRevision(mutation.Revision)
 			context.ReadOnlyFields = record.object.readOnlyValues
 			context.Commands, err = site.commandLinks(request.Context(), principal, model, id)
 			if err != nil {
 				return operationResponse(err)
 			}
-			context.addInlines(site.messagesFor(request.Context()), inlines)
+			context.addInlines(locale, inlines)
 			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}
