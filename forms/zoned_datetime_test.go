@@ -10,6 +10,7 @@ import (
 
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/timezone"
+	"github.com/progresshans/godj/validation"
 )
 
 func TestZonedDateTimeFormsAgainstDjango(t *testing.T) {
@@ -134,5 +135,33 @@ func TestZonedDateTimeRetainsOriginalSpecAndModelYearBounds(t *testing.T) {
 	text, ok := base.Fields()[0].DateTimeText(v)
 	if err != nil || !form.Valid() || !ok || text != "2024-11-03T01:30:00.000000Z" {
 		t.Fatal("derived forms changed the reusable UTC spec", form.Errors(), err)
+	}
+}
+
+func TestZonedDateTimeChangeDetectionAfterFieldValidation(t *testing.T) {
+	field, err := forms.DateTimeField("at", forms.WithValidators(forms.FieldValidatorFunc(func(forms.Value) validation.Errors {
+		return validation.NewErrors(validation.New("at", "closed_for_editing"))
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := forms.NewSpec([]forms.Field{field})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seoul, err := timezone.Parse("Asia/Seoul")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec, err := base.InTimeZone(seoul)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial := map[string]forms.Value{"at": forms.DateTime(time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC))}
+	for raw, changed := range map[string]bool{"2024-01-01 09:00": false, "2024-01-01 09:01": true} {
+		form, err := spec.Bind(t.Context(), forms.NewData(map[string][]string{"at": {raw}}), initial)
+		if err != nil || form.Valid() || (len(form.Changed()) != 0) != changed {
+			t.Fatalf("rejected field %q reported changes %v, error %v", raw, form.Changed(), err)
+		}
 	}
 }
