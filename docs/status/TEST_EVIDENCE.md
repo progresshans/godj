@@ -1,5 +1,13 @@
 # 테스트 증거
 
+## L1 읽기 화면의 날짜와 시간
+
+CPython 3.14.10·Django 6.1에서 날짜 네 형식, 시계 한 형식, 순간 두 형식의 출력을 독립적으로 관측했다. 107개 언어·지역과 대체 태그 5개에서 달력 날짜 16개, 시계 18개, 시간대를 지정한 순간 9개를 사용해 결과 11,200건을 비교했다. 윤일·연도 경계, 월 이름의 격, 정오·자정, 뉴욕의 두 01:30과 가나의 과거 오프셋 `-00:00:52`를 포함한다. Apple Silicon·Go 1.26.5에서 표시 API·폼·Admin 검사를 일반·race·CGO=0로 실행했다. [Django 관측과 데이터 생성](../../conformance/runners/django/locale_display_reference.py) · [Go 비교](../../i18n/display_test.go) · [표시 구현](https://github.com/progresshans/godj/commit/4259647bec4604b78cee9b541216fe488932b5d6)
+
+[제품·예제 커밋](https://github.com/progresshans/godj/commit/0efa98496b73844d6ddee0aff836d85b63cad8dc)에서 독립 도서관 모듈을 오프라인·CGO=0로 빌드하고 소스 디렉터리를 지운 뒤 바이너리를 실행했다. 실제 HTTP 36건과 Chromium 155.0.8059.12의 36개 화면에서 네 언어·세 시간대의 반환 기한, 페이지 언어와 기존 문맥·복수형을 함께 대조했다. UTC `2026-12-12T04:30:05.123456Z`가 프랑스어 캐나다에서 뉴욕 `11 décembre 2026, 23 h 30`, 서울 `12 décembre 2026, 13 h 30`으로 보였다. [도서관 실행](../../examples/localized/README.md) · [정규 값과 브라우저 증거 검증](../../scripts/ci/project_messages.py)
+
+같은 커밋의 Helpdesk 브라우저에서 프랑스어로 제출한 날짜는 프랑스어 목록의 `11 décembre 2026`, 영어 목록의 `Dec. 11, 2026`이었다. 두 목록의 원래 날짜와 UTC 마이크로초를 편집 폼·API·서버 종료 후 다시 연 SQLite와 대조했다. 조회 권한 계정의 Admin 상세에서는 같은 시간대와 저장값을 표시하고 NULL 필드는 비어 있었다. 지역 연도가 범위를 벗어나는 순간은 원래 UTC로 읽혔다. [실제 Admin 브라우저](../../examples/helpdesk/testdata/browser/localized_form_probe.js) · [조회 권한 HTTP 검사](../../admin/calendar_display_test.go)
+
 ## L1 지역별 폼 입력과 모델 저장
 
 Django 6.1과 CPython 3.14.10을 사용해 107개 언어·지역 설정에서 입력 형식을 추출했다. 다섯 개 지역 대체·미등록 언어 사례를 더해 태그 112개를 다뤘다. 여섯 필드의 입력 36,400건과 기본 위젯 표시 2,464건을 실제 Django로 관측했다. Go 폼에서 입력 결과, 위젯 값, 바뀌지 않은 값의 재제출을 비교했다. CPython 3.12.13·3.13.15는 날짜·시각의 `24:00`과 `15.04`에서 3.14.10과 달랐다. 각 버전의 예상 결과로 두 차이도 검증한다. [기준 생성](../../conformance/runners/django/locale_format_reference.py) · [폼 결과](../../forms/localized_test.go)

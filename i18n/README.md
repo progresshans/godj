@@ -62,4 +62,24 @@ mux.Handle("/admin/", languages.FormHandler(i18n.FormatOptions{GroupThousands: t
 mux.Handle("/", app)
 ```
 
-숫자·날짜·시간 형식은 고정 Django 6.1의 언어와 지역 설정에서 생성한다. 지역별 항목이 없으면 상위 언어, 등록된 언어가 없으면 Django 전역 형식을 사용한다. 언어별 날짜와 시간의 입력 순서를 따르고 C locale의 월·요일 이름을 해석한다. 입력 위젯은 초와 마이크로초를 복원할 수 있는 형식을 선택한다. 시계가 반복되는 시간대에서는 ISO 오프셋으로 두 순간을 구별한다. Admin 목록의 저장 시각은 UTC를 표시한다. JSON API와 DB는 정규 숫자·날짜·UTC 순간을 사용한다. [지원 형식의 출처](../NOTICE.md#form-locale-data) · [실제 브라우저 제출](../examples/helpdesk/testdata/browser/localized_form_probe.js)
+숫자·날짜·시간 형식은 고정 Django 6.1의 언어와 지역 설정에서 생성한다. 지역별 항목이 없으면 상위 언어, 등록된 언어가 없으면 Django 전역 형식을 사용한다. 언어별 날짜와 시간의 입력 순서를 따르고 C locale의 월·요일 이름을 해석한다. 입력 위젯은 초와 마이크로초를 복원할 수 있는 형식을 선택한다. 시계가 반복되는 시간대에서는 ISO 오프셋으로 두 순간을 구별한다. Admin 읽기 화면의 기본 시간대는 UTC다. JSON API와 DB는 정규 숫자·날짜·UTC 순간을 사용한다. [지원 형식의 출처](../NOTICE.md#form-locale-data) · [실제 브라우저 제출](../examples/helpdesk/testdata/browser/localized_form_probe.js)
+
+## 읽기 화면의 날짜와 시간
+
+독자가 보는 날짜는 `DisplayDate`의 `LongDate`, `ShortDate`, `YearMonth`, `MonthDay` 중에서 고른다. `DisplayTime`은 시간대가 없는 시계값에 적용한다. 폴란드어의 2026년 12월 11일은 `11 grudnia 2026`이고, 같은 날의 연월 표시는 `Grudzień 2026`이다.
+
+```go
+zone, err := timezone.Parse("America/New_York")
+if err != nil {
+    return err
+}
+formats := i18n.FormatsFor(selection.Tag(), i18n.FormatOptions{DisplayZone: zone})
+due, err := formats.DisplayDateTime(deadline, i18n.LongDateTime)
+if err != nil {
+    return err
+}
+```
+
+`DisplayDateTime`은 순간을 지정한 IANA 시간대로 옮긴 뒤 해당 언어의 긴 형식 또는 `ShortDateTime`으로 표시한다. `due.Text`는 독자가 읽을 문자열, `due.Zone`과 `due.Offset`은 적용한 지역과 UTC 오프셋이다. `due.HTMLDateTime`은 HTML의 밀리초 정밀도에 맞고 `due.UTC`는 모델의 마이크로초를 보존한다. 도서관 예제는 두 값을 각각 `<time datetime>`과 `data-value`에 넣는다. [실행 가능한 도서관 창구](../examples/localized/README.md) · [HTML 시간 속성](https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#times)
+
+Admin의 `FormHandler`에 같은 `DisplayZone`을 넘기면 목록과 조회 권한으로 연 상세 화면에 적용된다. 폼 입력 시간대는 모델 폼의 `InTimeZone`으로 지정한다. UTC 연도 1~9999에 들어가는 값이 지역 시간에서 이 경계를 넘으면 공개 표시 API는 `ErrDisplayRange`를 반환하고 Admin은 저장된 UTC를 명시해 보여준다. [Admin 조회 검사](../admin/calendar_display_test.go) · [Django의 지역 형식](https://docs.djangoproject.com/en/6.1/topics/i18n/formatting/)

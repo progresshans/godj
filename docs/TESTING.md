@@ -55,6 +55,8 @@ Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래�
 
 지역별 폼의 공통 의미는 Linux 일반·race·CGO=0에서 실제 Django 입력 결과, 위젯 표시와 변경 감지를 확인한다. 고정 Python의 날짜·시계 동작은 Linux와 Darwin의 Python 기준 작업이 맡는다. 두 이전 Python의 호환성 작업은 해당 인터프리터에서 실제로 다른 ISO 입력 두 건을 포함해 비교한다. PostgreSQL core의 SQLite·PostgreSQL Helpdesk 소비자는 각각 모델 폼 저장 뒤 두 번째 DB 연결과 JSON API를 조회한다. 기존 Helpdesk Chromium 쓰기 세션에서 프랑스어 오류·수정, 영어 재조회, 지역별 폼셋과 종료 뒤 SQLite 값을 `helpdesk-summary-browser-<attempt>`에 남긴다. [Django 관측](../conformance/runners/django/locale_format_reference.py) · [브라우저 검증](../scripts/ci/helpdesk_browser.py)
 
+읽기 화면의 날짜·시간도 기존 작업에서 검증한다. Linux 공통 Go 검사는 언어 태그 112개의 결과를 Django 관측과 비교하고 조회 권한의 Admin 상세·목록을 연다. 도서관 앱은 Linux amd64에서 HTTP와 Chromium으로, Apple Silicon의 project-check 일반 모드에서 HTTP로 같은 네 언어·세 시간대의 반납 기한을 대조한다. Helpdesk 쓰기 세션은 프랑스어·영어 목록의 날짜·시각·정규 값을 폼 입력과 별도로 읽는다. [기준값 생성](../conformance/runners/django/locale_display_reference.py) · [도서관 실행과 증거 검증](../scripts/ci/project_messages.py)
+
 `platform-obligations-v5`의 full은 다음 실행을 요구한다. [실행 계획](../scripts/ci/workflow.py) · [네이티브 선택 목록](../scripts/ci/native_suites.py)
 
 | 기존 검사와 책임 | full에서 실제 실행하는 곳 |

@@ -12,6 +12,8 @@ The account and application runtimes decode GNU MO catalogs with gettext-go v1.0
 
 The generated Go form-format table records the public input layouts, decimal separators and grouping settings of Django 6.1. The reference runner exercises Django with Python's C locale for month and weekday names. GoDj parses inputs and renders editable values in Go. [Django 6.1 locale data](https://github.com/django/django/tree/6.1/django/conf/locale) · [Django license](LICENSE.django) · [Reproduction](conformance/runners/django/locale_format_reference.py)
 
+The read-only calendar table records the seven named date and time presets and their translated vocabulary from the same Django 6.1 distribution. The runner independently records `date_format` and `time_format` results with the pinned IANA archive. [Display data and reproduction](conformance/runners/django/locale_display_reference.py) · [Django BSD-3-Clause license](LICENSE.django)
+
 ## IANA time zone data
 
 `internal/zonerules/zoneinfo.zip` contains the public-domain IANA Time Zone
