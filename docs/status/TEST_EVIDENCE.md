@@ -1,6 +1,18 @@
 # 테스트 증거
 
+## L1 요청 언어와 계정 화면
+
+제품·브라우저 커밋 `dc1821cb`의 Apple Silicon에서 Go 1.26.5 일반·race·CGO=0로 요청 언어와 계정 패키지를 확인했다. CPython 3.14.10·Django 6.1의 실제 LocaleMiddleware로 얻은 24개 요청의 언어·응답 헤더를 대조했다. 같은 한국어 MO를 Python gettext와 Go에서 열어 로그인·필수 오류·누락 메시지 결과를 확인했다. 한 HTTP 서버에 영어·뉴욕과 한국어·서울 요청을 동시에 진입시켜 같은 UTC 순간의 두 표시값을 확인했다. [Django 관측](../../i18n/testdata/django61-language.json) · [두 시간대의 HTTP 검사](../../i18n/languages_test.go) · [Go 카탈로그 대조](../../identity/account/locale_test.go)
+
+Chromium 155.0.8059.12에서 실제 Article 앱의 계정 화면을 두 브라우저 세션으로 열었다. 한국어 화면의 “사용자 이름”, “비밀번호”, “로그인”과 영어 라벨을 읽었다. 빈 비밀번호를 실제 폼으로 제출해 언어별 오류 문구와 공통 코드 `required`, 원래 입력, `no-store`를 확인했다. CSRF 없는 POST는 양쪽에서 403이었다. 같은 브라우저가 직접 연 JSON 엔드포인트는 두 언어 모두 `403 not_authenticated`를 반환했다. 각 쿠키를 반대 언어로 바꾸자 화면 제목, HTML lang, Content-Language가 함께 바뀌었다. [브라우저 시나리오](../../examples/article/testdata/browser/account_locale_probe.js) · [원본 검증기](../../scripts/ci/article_browser.py)
+
+GNU gettext 0.26로 소스 PO를 다시 컴파일해 포함된 MO와 바이트가 일치했다. 번역 변경을 검사 모드에서 발견하고 정상 갱신을 읽었으며, 문법 오류가 난 다음 갱신에서는 이전 MO가 보존됐다. [컴파일 회귀 검사](../../scripts/test_compile_catalog.py)
+
+새 앱 `example.com/requestlocale`의 첫 생성은 번역 모듈 체크섬이 없어서 실패했다. 빈 프로젝트의 모든 실제 패키지에서 의존성을 준비한 `c603c3eb` 코드로 생성이 성공했고 `generate --check`에서 13개 일치를 확인했다. `migrate`와 터미널 `createsuperuser`로 SQLite를 준비한 뒤 `CGO_ENABLED=0 GOPROXY=off go build -mod=readonly -trimpath`로 서버를 빌드했다. 바이너리와 DB만 복사한 별도 디렉터리에서 실행 도구 없는 PATH로 기동했다. 영어·한국어 브라우저 헤더와 영어 헤더+한국어 쿠키 조합에서 각 로그인 HTML과 Content-Language가 모두 200으로 일치했다. [새 프로젝트 명령과 기동 기준](../DEVELOPER_EXPERIENCE.md#새-프로젝트)
+
 ## L1 지역 시각 폼과 UTC 저장
+
+[PR #57의 원격 CI](https://github.com/progresshans/godj/actions/runs/48708387378)는 제출 `56f492f4`·체크아웃 `b79e632c`의 pr 프로필로 131개 작업을 1시간 10분 24초에 통과했다. Linux의 일반·race·CGO=0에서 필수 폼·Admin 36개와 각 모드의 실제 SQLite·PostgreSQL 티켓 저장·조회를 확인했다. [검증 원본과 DB별 링크](https://github.com/progresshans/godj/pull/57)
 
 제품 커밋 `2db50fce`의 Apple Silicon·Go 1.26.5에서 모델 폼을 확인했다. [시간대 폼](../../forms/zoned_datetime_test.go)과 공통 시각·IANA 규칙·직렬화 검사가 통과했다. 고정 CPython 3.14.10·Django 6.1의 모델 폼에 IANA 2025c 데이터를 주어 얻은 9개 시간대의 32건을 Go 결과와 대조했다. 정상 18건, 건너뛰거나 겹친 지역 시각 13건, 일반 형식 오류 1건이다. 각 정상값은 UTC와 현지 시계·오프셋을 확인한 뒤 표시값으로 재입력했다. [관측 원본](../../forms/testdata/zoned-datetime-django61.json) · [독립 관측기](../../conformance/runners/django/zoned_datetime_form_reference.py)
 

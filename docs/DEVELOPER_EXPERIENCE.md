@@ -32,6 +32,8 @@ cd ../my-site
 위 명시적 명령으로 만든다. `/admin/`과 `/api/identity/`는 같은 저장된 identity·권한·Session/CSRF를 사용한다.
 기본 runtime은 literal loopback만 허용하며 local HTTP cookie 정책을 쓴다. 운영 network/TLS 설정은 별도 entrypoint의 책임이다.
 
+`startproject`는 새 모듈의 선언·서버·관리 명령 소스가 가져오는 패키지를 함께 해석해 `go.mod`와 `go.sum`을 준비한다. 아직 생성 전인 `project` 패키지 이름은 이 의존성 조회에만 제공한다. 이어서 실제 모델을 생성하고 읽기 전용 모듈 설정으로 검사한다. 초기 계정을 만든 프로젝트의 `/account/login/`에서는 브라우저 언어 또는 `godj_language` 쿠키로 영어·한국어를 사용한다. [계정 화면 언어](../identity/account/README.md#화면-언어)
+
 생성된 `README.md`가 모델 선언·Admin/API 노출·DB 설정과 변경 후 명령을 설명한다. 업무 모델을 추가해도 모든 field를
 자동으로 HTTP에 공개하지 않는다. `published_...` 오류는 이미 생성된 디렉터리를 의미하므로 이를 미게시로 보고 반복하지 않는다.
 Source 게시와 실패 시 소유권은 [ADR-0004](adr/0004-cli-and-project-binary.md#현재-startproject-게시)를 따른다.
