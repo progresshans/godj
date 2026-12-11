@@ -1,11 +1,14 @@
 package site
 
 import (
+	"context"
+	"io"
 	"net/http"
 
 	"example.com/started-site/apps/site/models"
 	"example.com/started-site/internal/accounts"
 	"example.com/started-site/project"
+	"github.com/a-h/templ"
 	"github.com/progresshans/godj/admin"
 	"github.com/progresshans/godj/api"
 	apisessionauth "github.com/progresshans/godj/api/sessionauth"
@@ -28,7 +31,7 @@ func registerProjectModels(builder *admin.Builder, _ *accounts.Runtime, backend 
 	return admin.RegisterGenerated(registry, "site", models.AppointmentDescriptor{}, "title", "starts_at")
 }
 
-func projectRoutes(_ *accounts.Runtime, authentication *apisessionauth.Runtime, reader db.Queryer) ([]web.Route, []web.Middleware, error) {
+func projectRoutes(runtime *accounts.Runtime, authentication *apisessionauth.Runtime, reader db.Queryer) ([]web.Route, []web.Middleware, error) {
 	read := func(r *web.Request, _ auth.Principal) (web.Response, error) {
 		row, found, err := models.AppointmentObjects.Using(reader).OrderBy(models.AppointmentFields.ID.Asc()).First(r.Context())
 		if err != nil {
@@ -40,12 +43,19 @@ func projectRoutes(_ *accounts.Runtime, authentication *apisessionauth.Runtime, 
 		if r.Path() == "/api/appointment/" {
 			return api.JSON(http.StatusOK, serializers.DateTime(row.StartsAt))
 		}
-		formats := i18n.FormatsFromContext(r.Context())
-		shown, err := formats.DisplayDateTime(row.StartsAt, i18n.LongDateTime)
-		if err != nil {
-			return web.Response{}, err
+		page := templ.ComponentFunc(func(ctx context.Context, out io.Writer) error {
+			formats := i18n.FormatsFromContext(ctx)
+			shown, err := formats.DisplayDateTime(row.StartsAt, i18n.LongDateTime)
+			if err != nil {
+				return err
+			}
+			return appointmentPage(row.Title, formats.DisplayLanguage(), shown).Render(ctx, out)
+		})
+		if r.Path() == "/account/appointment/print/" {
+			languages := runtime.LocalePreferences().Languages()
+			return web.HTTPHandler(languages.FormHandler(i18n.FormatOptions{}, templ.Handler(page)))(r)
 		}
-		return r.RenderHTML(http.StatusOK, appointmentPage(row.Title, formats.DisplayLanguage(), shown).Render)
+		return r.RenderHTML(http.StatusOK, page.Render)
 	}
 	authenticated, err := authentication.RequireAuthenticated(read)
 	if err != nil {
@@ -53,6 +63,7 @@ func projectRoutes(_ *accounts.Runtime, authentication *apisessionauth.Runtime, 
 	}
 	return []web.Route{
 		{Name: "site:appointment", Method: http.MethodGet, Path: "/account/appointment/", Handler: authenticated},
+		{Name: "site:appointment-print", Method: http.MethodGet, Path: "/account/appointment/print/", Handler: authenticated},
 		{Name: "site:appointment-api", Method: http.MethodGet, Path: "/api/appointment/", Handler: authenticated},
 	}, nil, nil
 }

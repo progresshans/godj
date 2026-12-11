@@ -78,6 +78,10 @@ func (a *Application) Localize(next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if prior, ok := r.Context().Value(preferenceKey{}).(preferenceRequest); ok && prior.owner == a {
+			next.ServeHTTP(w, r)
+			return
+		}
 		selected, err := a.readPreferences(r)
 		ctx := r.Context()
 		if err == nil {
@@ -85,13 +89,11 @@ func (a *Application) Localize(next http.Handler) http.Handler {
 			if selected.settings.Language == "" && formats.Enabled() {
 				selected.selection = a.preferences.Languages().SelectForUser(r, formats.Language().String())
 			}
-			options := formats.Options()
+			var zone timezone.Zone
 			if name := selected.settings.TimeZone; name != "" {
-				var zone timezone.Zone
 				zone, err = timezone.Parse(name)
 				if err == nil {
 					ctx, err = forms.WithTimeZone(ctx, zone)
-					options.DisplayZone = zone
 				} else if errors.Is(err, timezone.ErrInvalid) && r.URL.Path == a.basePath+"/preferences/" {
 					// The installed zone list may have changed since the selection.
 					// Keep the saved value editable on the settings page.
@@ -99,7 +101,7 @@ func (a *Application) Localize(next http.Handler) http.Handler {
 				}
 			}
 			if err == nil {
-				ctx = i18n.WithFormats(ctx, i18n.FormatsFor(selected.selection.Tag(), options))
+				ctx = selected.selection.WithUserFormats(ctx, w.Header(), zone)
 			}
 		}
 		if err != nil {
@@ -109,6 +111,16 @@ func (a *Application) Localize(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, preferenceKey{}, selected)))
 	})
+}
+
+// LocalizeHTML mounts a dedicated personalized HTML handler, including a
+// standard handler that writes or flushes its response directly. Formats
+// follow site options when the account has no corresponding preference.
+func (a *Application) LocalizeHTML(options i18n.FormatOptions, next http.Handler) http.Handler {
+	if a.preferences == nil {
+		return next
+	}
+	return a.preferences.Languages().FormHandler(options, a.Localize(next))
 }
 
 func (a *Application) localeHeaders(next web.Handler) web.Handler {
@@ -122,6 +134,9 @@ func (a *Application) localeHeaders(next web.Handler) web.Handler {
 		contentType, _, _ := mime.ParseMediaType(header.Get("Content-Type"))
 		if contentType != "text/html" {
 			return response, nil
+		}
+		if formats := i18n.FormatsFromContext(r.Context()); formats.Enabled() && header.Get("Content-Language") == "" {
+			header.Set("Content-Language", formats.Language().String())
 		}
 		return response.WithHeaders(selected.selection.Headers(header))
 	}

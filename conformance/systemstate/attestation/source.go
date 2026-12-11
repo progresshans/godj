@@ -96,6 +96,7 @@ var productSourcePrefixes = []string{
 	"timezone/",
 	"i18n/",
 	"internal/gettextcatalog/",
+	"internal/httplanguage/",
 	"internal/messagecatalog/",
 	"internal/zonerules/",
 	"uploads/",

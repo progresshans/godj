@@ -108,6 +108,7 @@ func TestComputeSourceBindingStalesOnMigrationQueryAndSchemaMutation(t *testing.
 		"identity/account/locale/ko/LC_MESSAGES/account.mo",
 		"internal/projectcheck/messages_unix.go",
 		"internal/gettextcatalog/mo.go",
+		"internal/httplanguage/headers.go",
 		"internal/messagecatalog/command_unix.go",
 		"internal/zonerules/catalog.go",
 		"internal/zonerules/zoneinfo.zip",

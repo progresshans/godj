@@ -12,6 +12,7 @@ import (
 	"github.com/progresshans/godj/calendar"
 	"github.com/progresshans/godj/clock"
 	"github.com/progresshans/godj/internal/dateinput"
+	"github.com/progresshans/godj/internal/httplanguage"
 	"github.com/progresshans/godj/timezone"
 	"golang.org/x/text/language"
 )
@@ -79,16 +80,80 @@ func WithFormats(ctx context.Context, formats Formats) context.Context {
 	return context.WithValue(ctx, formatsContextKey{}, formats)
 }
 
-// FormHandler negotiates formats on the routes mounted under next. For an
-// account-specific preference, use SelectForUser, Headers and WithFormats
-// with the same selection in the application's authenticated middleware.
+type userFormatsKey struct{}
+type formRouteKey struct{}
+
+type formRoute struct {
+	languages *Languages
+	public    Selection
+}
+
+// A mounted route can serve fewer languages than the account supports.
+func (route formRoute) selectUser(preferred Selection) Selection {
+	s := route.public
+	if route.languages != nil {
+		if tag, ok := route.languages.match(preferred.tag.String()); ok {
+			s.tag = tag
+		}
+	}
+	s.personalized = true
+	s.varyCookie = s.varyCookie || preferred.varyCookie
+	return s
+}
+
+type userFormats struct {
+	selection Selection
+	zone      timezone.Zone
+}
+
+func (user userFormats) formats(options FormatOptions) Formats {
+	if user.zone.Name() != "" {
+		options.DisplayZone = user.zone
+	}
+	return FormatsFor(user.selection.Tag(), options)
+}
+
+func (s Selection) applyHTTP(ctx context.Context, h http.Header) context.Context {
+	tag := ""
+	if s.tag != language.Und {
+		tag = s.tag.String()
+	}
+	ctx = httplanguage.Begin(ctx, h, tag)
+	s.addHeaders(h)
+	return ctx
+}
+
+// WithUserFormats applies a user selection to request-local formats. An empty
+// zone inherits the site's display zone. A surrounding FormHandler already
+// owns the response defaults for this route, so update them before it serves
+// the page. On mixed mounts, leave the headers to the actual representation.
+func (s Selection) WithUserFormats(ctx context.Context, h http.Header, zone timezone.Zone) context.Context {
+	s.personalized = true
+	user := userFormats{selection: s, zone: zone}
+	ctx = context.WithValue(ctx, userFormatsKey{}, user)
+	if route, ok := ctx.Value(formRouteKey{}).(formRoute); ok {
+		user.selection = route.selectUser(s)
+		ctx = user.selection.applyHTTP(ctx, h)
+	}
+	return WithFormats(ctx, user.formats(FormatsFromContext(ctx).Options()))
+}
+
+// FormHandler declares a language-negotiated representation. An authenticated
+// selection, in either middleware order, takes precedence over public defaults.
+// The downstream handler receives the original response writer.
 func (p *Languages) FormHandler(options FormatOptions, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s := p.Select(r)
-		for key, values := range s.Headers(w.Header()) {
-			w.Header()[key] = values
+		ctx := r.Context()
+		route := formRoute{p, p.Select(r)}
+		user, personalized := ctx.Value(userFormatsKey{}).(userFormats)
+		if personalized {
+			user.selection = route.selectUser(user.selection)
+		} else {
+			user.selection = route.public
 		}
-		ctx := WithFormats(r.Context(), FormatsFor(s.Tag(), options))
+		ctx = context.WithValue(ctx, formRouteKey{}, route)
+		ctx = user.selection.applyHTTP(ctx, w.Header())
+		ctx = WithFormats(ctx, user.formats(options))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

@@ -4943,3 +4943,9 @@ github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/rename
 github.com/progresshans/godj/db/sqlite|TestSQLiteHistoricalDataMigrations/rename_model_with_fixed_table/separated_owned_links
 github.com/progresshans/godj/db/sqlite|TestSQLiteFixedTableOwnershipFollowsModelLifetimes
 github.com/progresshans/godj/conformance/runners/godj|TestHistoricalTemplateScopeRetainsFormContracts
+github.com/progresshans/godj/identity/account|TestAccountLocaleOnStandardHandlers
+github.com/progresshans/godj/identity/account|TestAccountLocaleOnStandardHandlers/outer_account
+github.com/progresshans/godj/identity/account|TestAccountLocaleOnStandardHandlers/outer_language
+github.com/progresshans/godj/identity/account|TestAccountLocaleOnStandardHandlers/narrow_inside
+github.com/progresshans/godj/identity/account|TestAccountLocaleOnStandardHandlers/narrow_outside
+github.com/progresshans/godj/identity/account|TestAccountLocaleOnStandardHandlers/guest

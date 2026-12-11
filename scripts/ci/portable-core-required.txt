@@ -665,3 +665,10 @@ github.com/progresshans/godj/internal/gettextcatalog|TestPluralRulesMatchDjangoC
 github.com/progresshans/godj/internal/gettextcatalog|TestPluralRulesRejectInvalidForms
 github.com/progresshans/godj/internal/messagecatalog|TestExtractAuthoredGoAndTempl
 github.com/progresshans/godj/internal/messagecatalog|TestExtractReportsConflictingOrDynamicMessages
+github.com/progresshans/godj/web|TestNegotiatedHTTPRepresentations
+github.com/progresshans/godj/web|TestNegotiatedHTTPRepresentations/GET_book
+github.com/progresshans/godj/web|TestNegotiatedHTTPRepresentations/HEAD_book
+github.com/progresshans/godj/web|TestNegotiatedHTTPRepresentations/GET_stream
+github.com/progresshans/godj/web|TestNegotiatedHTTPRepresentations/GET_multilingual
+github.com/progresshans/godj/web|TestNegotiatedHTTPRepresentations/GET_fallback
+github.com/progresshans/godj/web|TestNegotiatedHTTPRepresentations/GET_authored

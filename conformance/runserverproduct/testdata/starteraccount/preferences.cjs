@@ -27,12 +27,14 @@ async function setValues(page, form, language, zone, status) {
     await post(page, form, status);
 }
 
-async function view(page, origin, lang) {
-    const response = await page.goto(origin + "/account/appointment/");
+async function appointment(page, url, lang) {
+    const response = await page.goto(url);
     assert.equal(response.status(), 200);
     assert.match(response.headers()["cache-control"], /no-store/);
-    assert.match(response.headers().vary, /Accept-Language/i);
-    assert.match(response.headers().vary, /Cookie/i);
+    const varies = response.headers().vary.split(",").map(v => v.trim().toLowerCase());
+    for (const name of ["accept-language", "cookie"]) {
+        assert.equal(varies.filter(value => value === name).length, 1);
+    }
     const headers = (await response.headersArray()).filter(x => x.name.toLowerCase() === "content-language");
     assert.deepEqual(headers.map(x => x.value), [lang]);
     const field = page.locator("main time");
@@ -42,11 +44,20 @@ async function view(page, origin, lang) {
         text: await field.innerText(), utc: await field.getAttribute("data-value"),
     };
     assert.deepEqual(observed, {language: lang, ...reference.read[lang], utc: reference.utc});
+    return observed;
+}
+
+async function view(page, origin, lang) {
+    const url = origin + "/account/appointment/";
+    const observed = await appointment(page, url, lang);
+    const print = await appointment(page, url + "print/", lang);
+    assert.deepEqual(print, observed);
     const api = await page.request.get(origin + "/api/appointment/");
     assert.equal(api.status(), 200);
     assert.equal(api.headers()["content-language"], undefined);
     observed.wire = await api.json();
     assert.equal(observed.wire, reference.utc);
+    observed.print = print;
     return observed;
 }
 

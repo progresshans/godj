@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/progresshans/godj/internal/httplanguage"
 	"golang.org/x/text/language"
 )
 
@@ -250,33 +251,23 @@ func (s Selection) Headers(existing http.Header) http.Header {
 		key = http.CanonicalHeaderKey(key)
 		h[key] = append(h[key], values...)
 	}
-	if s.personalized && !strings.EqualFold(h.Get("Cache-Control"), "no-store") {
-		h.Add("Cache-Control", "no-store")
+	s.addHeaders(h)
+	return h
+}
+
+func (s Selection) addHeaders(h http.Header) {
+	if s.personalized {
+		httplanguage.AddNoStore(h)
 	}
 	if s.tag == language.Und {
-		return h
+		return
 	}
 	if h.Get("Content-Language") == "" {
 		h.Set("Content-Language", s.tag.String())
 	}
-	if !hasToken(h.Values("Vary"), "*") {
-		if !hasToken(h.Values("Vary"), "Accept-Language") {
-			h.Add("Vary", "Accept-Language")
-		}
-		if s.varyCookie && !hasToken(h.Values("Vary"), "Cookie") {
-			h.Add("Vary", "Cookie")
-		}
+	if s.varyCookie {
+		httplanguage.AddVary(h, "Accept-Language", "Cookie")
+	} else {
+		httplanguage.AddVary(h, "Accept-Language")
 	}
-	return h
-}
-
-func hasToken(values []string, want string) bool {
-	for _, line := range values {
-		for token := range strings.SplitSeq(line, ",") {
-			if strings.EqualFold(strings.TrimSpace(token), want) {
-				return true
-			}
-		}
-	}
-	return false
 }

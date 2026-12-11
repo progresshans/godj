@@ -210,7 +210,12 @@ func (app starterBrowserProject) probe(t *testing.T, address, variant, phase, ma
 	probe := testprocess.Run(t, testprocess.CommandLimits{Timeout: 3 * time.Minute, Output: 8192}, app.fixture, environment,
 		"node", "browser.cjs", app.tools, "http://"+address, variant, phase, mailbox)
 	type loginLabels struct{ Language, HTML, Heading, Username, Password, Submit string }
-	type appointmentView struct{ Language, Zone, Offset, Text, UTC, Wire string }
+	type display struct{ Language, Zone, Offset, Text, UTC string }
+	type appointmentView struct {
+		display
+		Print display
+		Wire  string
+	}
 	var receipt struct {
 		BrowserVersion string      `json:"browser_version"`
 		Variant        string      `json:"variant"`
@@ -239,15 +244,15 @@ func (app starterBrowserProject) probe(t *testing.T, address, variant, phase, ma
 		return errors.New("missing the two authenticated readers of the appointment")
 	}
 	for _, view := range preferences.Views {
-		if view.UTC != "2026-12-11T15:04:05.123456Z" || view.Wire != view.UTC || view.Text == "" {
-			return errors.New("displayed appointment and API instant differ")
+		if view.UTC != "2026-12-11T15:04:05.123456Z" || view.Wire != view.UTC || view.Text == "" || view.Print != view.display {
+			return errors.New("typed page, standard print handler or API returned a different appointment")
 		}
-		t.Logf("Chromium %s: %s %s (%s) %q, API %s", receipt.BrowserVersion, view.Language, view.Zone, view.Offset, view.Text, view.Wire)
+		t.Logf("Chromium %s: typed and print %s %s (%s) %q, API %s", receipt.BrowserVersion, view.Language, view.Zone, view.Offset, view.Text, view.Wire)
 	}
 	if phase == "initial" && !slices.Equal(preferences.Rejected, []string{"2026-03-08 02:30:00", "2026-11-01 01:30:00"}) {
 		return errors.New("missing rejected gap or overlap from the editable Admin form")
 	}
-	if phase == "restart" && (preferences.Cleared == nil || preferences.Cleared.Language != "fr" || preferences.Cleared.Zone != "UTC" || preferences.Cleared.Wire != preferences.Views[0].Wire) {
+	if phase == "restart" && (preferences.Cleared == nil || preferences.Cleared.Language != "fr" || preferences.Cleared.Zone != "UTC" || preferences.Cleared.Print != preferences.Cleared.display || preferences.Cleared.Wire != preferences.Views[0].Wire) {
 		return errors.New("missing the cleared account's negotiated display after restart")
 	}
 	return nil

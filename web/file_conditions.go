@@ -55,7 +55,7 @@ func prepareFileStream(ctx context.Context, request *http.Request, response *Res
 	// Canonicalize a fresh header map: middleware may use lower-case keys, and
 	// range/conditional selection must not mutate a reusable Response snapshot.
 	header := make(http.Header, len(response.header)+3)
-	copyResponseHeaders(header, response.header)
+	copyResponseHeaders(ctx, header, response.header)
 	response.header = header
 	if header.Get("Content-Type") == "" {
 		header.Set("Content-Type", "application/octet-stream")
