@@ -605,4 +605,3 @@ github.com/progresshans/godj/i18n|TestRequestLanguagesAgainstDjango/oversized_fi
 github.com/progresshans/godj/i18n|TestRequestLanguagesAgainstDjango/explicit_response
 github.com/progresshans/godj/i18n|TestRequestLanguagePreferenceAndHeaders
 github.com/progresshans/godj/i18n|TestOverlappingRequestsKeepLanguageAndTimeZone
-github.com/progresshans/godj/identity/account|TestAccountMessagesMatchGettextReference
