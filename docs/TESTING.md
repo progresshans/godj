@@ -53,6 +53,8 @@ Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래�
 
 프로젝트 번역 명령은 일반 Linux AMD64 integration과 Apple Silicon 일반 project-check에서 독립 앱으로 실행한다. 내장 계정 MO 재현, 추출·기존 번역 병합, 실패 후 기존 출력 보존, CGO=0 오프라인 빌드와 실제 HTTP 결과를 같은 CLI로 확인한다. Linux는 기존 integration 작업에 설치한 Chromium도 재사용한다. 각 담당이 `project-messages-<OS>-<아키텍처>-<attempt>` 원본을 게시한다. 디렉터리 잠금과 취소는 공용 Unix 검사 및 [Darwin 필수 목록](../scripts/ci/darwin-native-required.txt)에서 확인한다. [검증기](../scripts/ci/project_messages.py)
 
+지역별 폼의 공통 의미는 Linux 일반·race·CGO=0에서 실제 Django 입력 결과, 위젯 표시와 변경 감지를 확인한다. 고정 Python의 날짜·시계 동작은 Linux와 Darwin의 Python 기준 작업이 맡는다. 두 이전 Python의 호환성 작업은 해당 인터프리터에서 실제로 다른 ISO 입력 두 건을 포함해 비교한다. PostgreSQL core의 SQLite·PostgreSQL Helpdesk 소비자는 각각 모델 폼 저장 뒤 두 번째 DB 연결과 JSON API를 조회한다. 기존 Helpdesk Chromium 쓰기 세션에서 프랑스어 오류·수정, 영어 재조회, 지역별 폼셋과 종료 뒤 SQLite 값을 `helpdesk-summary-browser-<attempt>`에 남긴다. [Django 관측](../conformance/runners/django/locale_format_reference.py) · [브라우저 검증](../scripts/ci/helpdesk_browser.py)
+
 `platform-obligations-v5`의 full은 다음 실행을 요구한다. [실행 계획](../scripts/ci/workflow.py) · [네이티브 선택 목록](../scripts/ci/native_suites.py)
 
 | 기존 검사와 책임 | full에서 실제 실행하는 곳 |

@@ -1,6 +1,14 @@
 # 테스트 증거
 
+## L1 지역별 폼 입력과 모델 저장
+
+Django 6.1과 CPython 3.14.10을 사용해 107개 언어·지역 설정에서 입력 형식을 추출했다. 다섯 개 지역 대체·미등록 언어 사례를 더해 태그 112개를 다뤘다. 여섯 필드의 입력 36,400건과 기본 위젯 표시 2,464건을 실제 Django로 관측했다. Go 폼에서 입력 결과, 위젯 값, 바뀌지 않은 값의 재제출을 비교했다. CPython 3.12.13·3.13.15는 날짜·시각의 `24:00`과 `15.04`에서 3.14.10과 달랐다. 각 버전의 예상 결과로 두 차이도 검증한다. [기준 생성](../../conformance/runners/django/locale_format_reference.py) · [폼 결과](../../forms/localized_test.go)
+
+Apple Silicon·Go 1.26.5에서 일반·race·CGO=0 폼 검사를 실행했다. Chromium 155.0.8059.12에서 프랑스어 Admin에 `1 234,50`과 `11/12/2026`을 제출했다. 먼저 잘못된 금액과 존재하지 않는 날짜를 넣어 오류와 원문 재표시, 저장 전 값을 확인했다. 정상 입력 후 같은 세션의 영어 편집 페이지, API와 서버 종료 후 별도 SQLite 연결의 금액·날짜·시간·UTC 순간을 비교했다. 시간대 모델 폼은 뉴욕의 12월 11일 15:04:05.123456을 UTC 20:04:05.123456, 서울의 다음 날 05:04:05.123456으로 확인했다. [제품 커밋](https://github.com/progresshans/godj/commit/e8e8340ede17ad2dfdcfd6cf9cd42f964d5ee14a) · [브라우저 제출](../../examples/helpdesk/testdata/browser/localized_form_probe.js) · [저장과 재조회](../../examples/helpdesk/localized_form_test.go)
+
 ## L1 프로젝트 번역 카탈로그
+
+[PR #59](https://github.com/progresshans/godj/pull/59)의 제출 `fe1d2ba0e`와 체크아웃 `5ad1a542b`에서 [full 140개 작업](https://github.com/progresshans/godj/actions/runs/48739095004)이 1시간 34분 3초에 통과했다. 독립 앱은 Linux amd64와 Apple Silicon에서 각각 36개 HTTP 결과를, Linux Chromium에서 36개 화면을 대조했다. [Linux 앱 실행](https://github.com/progresshans/godj/actions/runs/48739095004/artifacts/16497823839) · [Apple Silicon 앱 실행](https://github.com/progresshans/godj/actions/runs/48739095004/artifacts/16498561292) · [플랫폼 집계](https://github.com/progresshans/godj/actions/runs/48739095004/artifacts/16503203277)
 
 제품과 예제 커밋 `ed76bca1`의 동작을 Apple Silicon·Go 1.26.5에서 확인했다. 실제 `godj makemessages`로 독립 모듈 `example.com/librarydesk`의 Go·templ 메시지를 추출했다. 이전 생성 Go에 없는 `New shelf`를 폴란드어로 번역해 `compilemessages`로 게시했다. 기존 번역과 번역자 메모가 남고, 삭제한 항목은 PO에서 obsolete로 보존되며, fuzzy 번역은 MO에서 빠지는 것을 확인했다. 틀린 PO와 templ, 동시 쓰기와 `--check` 실패 뒤 이전 게시 파일이 보존됐다. [실행 경로](../../scripts/ci/project_messages.py)
 
