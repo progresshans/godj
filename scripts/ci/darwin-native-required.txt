@@ -21,3 +21,4 @@ github.com/progresshans/godj/internal/projectscaffold|TestProjectPublicationReje
 github.com/progresshans/godj/internal/projectscaffold|TestProjectPublicationRejectsParentAndStagingReplacement/stage
 github.com/progresshans/godj/internal/projectscaffold|TestProjectPublicationRejectsParentAndStagingReplacement/target
 github.com/progresshans/godj/internal/projectcheck|TestDevelopmentComponentTextReplacement
+github.com/progresshans/godj/internal/projectcheck|TestMessageCatalogDirectoryPublication

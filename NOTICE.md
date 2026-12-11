@@ -6,7 +6,7 @@ GoDj imports the MIT-licensed [templ v0.3.1118](https://github.com/a-h/templ/tre
 
 ## Account translations
 
-The account runtime reads its embedded GNU MO catalog with [gotext v1.7.2](https://github.com/leonelquinteros/gotext/tree/v1.7.2). Its MIT license and the BSD license for the plural-form compiler are preserved in [LICENSE.gotext](LICENSE.gotext). The Korean translations were written for GoDj. GNU msgfmt compiles them during development.
+The account and application runtimes decode GNU MO catalogs with gettext-go v1.0.3 (BSD-3-Clause). The authoring CLI writes PO templates with spreak v1.0.0 (MIT). GoDj supplies its Korean account messages and the library-desk example translations. GNU msginit, msgmerge and msgfmt run during development. [gettext-go source](https://github.com/chai2010/gettext-go/tree/v1.0.3) · [gettext-go license](LICENSE.gettext-go) · [spreak source](https://github.com/vorlif/spreak/tree/v1.0.0) · [spreak license](LICENSE.spreak)
 
 ## IANA time zone data
 

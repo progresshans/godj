@@ -15,7 +15,7 @@ Admin staff/model admission remains independent of ordinary account access. Star
 
 내장 계정 화면은 영어와 한국어를 제공한다. 기본 언어는 영어다. `godj_language=ko` 쿠키를 설정하거나 브라우저에서 한국어를 우선하면 로그인·비밀번호 변경·재설정 화면의 문구, 등록된 모델 필드 라벨과 입력 오류를 한국어로 표시한다. 앱이 정의한 라벨에 번역이 없으면 원문을 표시한다. 언어 선택은 HTML 응답에 적용되며 폼 필드 이름과 JSON API 오류 코드는 공통 계약을 사용한다. [요청 언어 API](../../i18n/README.md)
 
-번역은 [GNU PO 파일](locale/ko/LC_MESSAGES/account.po)에서 편집한다. Python 3과 GNU gettext 도구가 있는 개발 환경에서 저장소 루트의 `go generate ./identity/account`를 실행하고 생성한 MO 파일을 함께 커밋한다. 서버의 표준 Go 빌드에 컴파일된 카탈로그가 들어간다. [카탈로그 컴파일·검사](../../scripts/compile_catalog.py)
+번역은 [GNU PO 파일](locale/ko/LC_MESSAGES/account.po)에서 편집한다. Go와 GNU gettext 도구가 있는 개발 환경에서 저장소 루트의 `go generate ./identity/account`를 실행하고 생성한 MO 파일을 함께 커밋한다. 서버의 표준 Go 빌드에 컴파일된 카탈로그가 들어간다. [프로젝트 공통 카탈로그 컴파일·검사](../../i18n/README.md#프로젝트-번역-카탈로그)
 
 For explicit composition, construct the project's `NewAccountSessionStore`, create its session manager and obtain the verifier through `store.Authenticator(ctx, hasher)`. Bind `store.LoginPersistence(manager)` and `store.PasswordChangePersistence(manager, verifier, typedConfig)` into the same Web runtime. The password policy receives the actual selected model type. The historical `systemstate.Runtime` does not provide self-service password change or reset; existing data enters the selected runtime through the explicit account handoff.
 

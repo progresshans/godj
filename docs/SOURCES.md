@@ -6,7 +6,10 @@
 
 ## Django와 DRF
 
-[요청 언어 관측기](../conformance/runners/django/request_language_reference.py)는 고정 Django 6.1의 LocaleMiddleware와 번역 언어 선택을 실행하고, Python gettext가 같은 GoDj 카탈로그에서 읽은 문구를 기록한다. 언어 쿠키가 구성된 응답의 Cookie Vary와 계정 선호값의 no-store는 GoDj 정책이다. [Django 미들웨어](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/middleware/locale.py) · [Django 언어 선택](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/utils/translation/trans_real.py) · [카탈로그 라이선스](../LICENSE.gotext)
+[요청 언어 관측기](../conformance/runners/django/request_language_reference.py)는 고정 Django 6.1의 LocaleMiddleware와 번역 언어 선택을 실행하고, Python gettext가 같은 GoDj 카탈로그에서 읽은 문구를 기록한다. 언어 쿠키가 구성된 응답의 Cookie Vary와 계정 선호값의 no-store는 GoDj 정책이다. [Django 미들웨어](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/middleware/locale.py) · [Django 언어 선택](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/utils/translation/trans_real.py) · [카탈로그 라이선스](../NOTICE.md#account-translations)
+
+[프로젝트 번역 관측기](../conformance/runners/django/project_gettext_reference.py)는 GoDj 예제의 MO 바이트를 Django 6.1의 표준 `django` 도메인 이름으로 제공해 공개 `gettext`·`pgettext`·`ngettext`·`npgettext` 결과를 기록한다. 별도 관측은 같은 배포본의 전체 `django.mo`에서 복수 규칙을 읽어 CPython gettext로 계산한다. GoDj는 `go/constant`로 큰 수량과 음수의 나눗셈·나머지를 계산한다. 예를 들어 CPython의 폴란드어 `-8`은 `książki`이며, 수량을 양수로 바꾸거나 32비트·부동소수점으로 변환하면 같은 규칙을 보존하지 못한다. [Django 번역 구현](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/utils/translation/trans_real.py) · [CPython 3.14.10 gettext](https://github.com/python/cpython/blob/v3.14.10/Lib/gettext.py) · [GNU gettext 형식·도구](https://www.gnu.org/software/gettext/manual/gettext.html)
+
 
 - [Django 6.1 source](https://github.com/django/django/tree/fe0a859f537d4238cf49fca39073513206f83122)
 - [QuerySet API](https://docs.djangoproject.com/en/6.1/ref/models/querysets/), [Model fields](https://docs.djangoproject.com/en/6.1/ref/models/fields/)

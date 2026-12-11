@@ -345,16 +345,6 @@ jobs:
         if: matrix.mode == 'normal' && matrix.shard == 'core-vet'
         run: make ci-tools-test
 
-      - name: Verify the compiled account catalog
-        if: matrix.mode == 'normal' && matrix.shard == 'core-vet'
-        run: |
-          if ! command -v msgfmt >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y gettext
-          fi
-          python3 scripts/compile_catalog.py --check identity/account/locale/ko/LC_MESSAGES/account.po
-          python3 -B -m unittest scripts.test_compile_catalog
-
       - name: Run portable Go mode
         id: portable-go
         env:
@@ -439,6 +429,27 @@ jobs:
           npm ci --prefix "$typescript_tools" --ignore-scripts --no-audit --no-fund
           npm test --prefix "$typescript_tools"
           node "$browser_tools/node_modules/playwright/cli.js" install --with-deps chromium
+
+      - name: Verify project gettext commands and translated Chromium pages
+        if: matrix.mode == 'normal' && matrix.shard == 'integration'
+        env:
+          GODJ_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if ! command -v msginit >/dev/null || ! command -v msgmerge >/dev/null || ! command -v msgfmt >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y gettext
+          fi
+          python3 scripts/ci/project_messages.py --node-tools "$RUNNER_TEMP/helpdesk-browser-tools" \
+            --output "$RUNNER_TEMP/project-messages/project-catalog.json"
+
+      - name: Publish Linux project catalog observations
+        if: success() && matrix.mode == 'normal' && matrix.shard == 'integration'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: project-messages-linux-amd64-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/project-messages/project-catalog.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Run isolated Helpdesk summary browser
         id: helpdesk-browser
@@ -1008,6 +1019,26 @@ jobs:
       - name: Prewarm project scaffold dependencies
         timeout-minutes: 3
         run: make project-command-dependencies
+
+      - name: Verify project gettext commands on Apple Silicon
+        if: matrix.platform.expected_goos == 'darwin' && matrix.mode == 'normal'
+        env:
+          GODJ_SOURCE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if ! command -v msginit >/dev/null || ! command -v msgmerge >/dev/null || ! command -v msgfmt >/dev/null; then
+            if ! brew list --versions gettext >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install gettext; fi
+            export PATH="$(brew --prefix gettext)/bin:$PATH"
+          fi
+          python3 scripts/ci/project_messages.py --output "$RUNNER_TEMP/project-messages/project-catalog.json"
+
+      - name: Publish Apple Silicon project catalog observations
+        if: success() && matrix.platform.expected_goos == 'darwin' && matrix.mode == 'normal'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: project-messages-darwin-arm64-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/project-messages/project-catalog.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Run and inventory product project-check mode
         env:

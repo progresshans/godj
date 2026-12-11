@@ -242,7 +242,8 @@ class NativeObligationsTests(unittest.TestCase):
         self.assertCountEqual(check+reload, complete)
         self.assertFalse(set(check)&set(reload))
         self.assertEqual({v.split('|')[0] for v in reload}, boundary.RELOAD_PACKAGES)
-        self.assertEqual((len(check),len(reload)), (17,6))
+        self.assertEqual((len(check),len(reload)), (18,6))
+        self.assertIn(boundary.MODULE + "internal/projectcheck|TestMessageCatalogDirectoryPublication", check)
         self.assertIn('github.com/progresshans/godj/internal/projectcheck|TestDevelopmentComponentTextReplacement', check)
         self.assertIn(
             boundary.MODULE + "internal/projectcheck|TestDevelopmentViewsDropUnreferencedComponentsAfterDiscovery",

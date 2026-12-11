@@ -1,0 +1,399 @@
+"""Exercise installed gettext commands and an independent, offline GoDj app."""
+
+import argparse
+import fcntl
+from concurrent.futures import ThreadPoolExecutor
+import gettext
+import hashlib
+import io
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import selectors
+import shutil
+import subprocess
+import tempfile
+from urllib.request import Request, urlopen
+
+from helpdesk_browser import result_document
+from project_reference import source_identity
+
+ROOT = Path(__file__).resolve().parents[2]
+EXAMPLE = ROOT / "examples/localized"
+REFERENCE = EXAMPLE / "testdata/django61-catalog.json"
+PROBE = EXAMPLE / "testdata/browser.js"
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def checksum(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def run(args, *, cwd=ROOT, env=None, failure=None, timeout=360):
+    proc = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True, timeout=timeout)
+    if failure is None:
+        require(
+            proc.returncode == 0,
+            f"{Path(args[0]).name} {args[1]} exited {proc.returncode}: {proc.stderr[-1600:]}",
+        )
+    else:
+        require(
+            proc.returncode != 0 and failure in proc.stderr, f"expected {failure!r}: {proc.stderr[-800:]}"
+        )
+    return proc.stdout.strip()
+
+
+def exercise_authoring(cli, app):
+    def command(name, *args, failure=None):
+        return run([cli, name, "--project", app, "--domain", "library", *args], failure=failure)
+
+    command("makemessages", "--check")
+    for locale in ("fr", "fr-CA", "pl"):
+        command("compilemessages", "--check", "--locale", locale)
+    command("makemessages", "--locale", "de")
+    german = app / "locale/de/LC_MESSAGES/library.po"
+    require(
+        "Language: de" in german.read_text() and 'msgid_plural "books"' in german.read_text(),
+        "new locale was not initialized",
+    )
+    command("compilemessages", "--check", "--locale", "de", failure="stale")
+    require(not german.with_suffix(".mo").exists(), "check created a missing MO")
+    # Use the generated Go from the previous source. Only the authored template
+    # contains the new message when makemessages runs.
+    view = app / "desk.templ"
+    view.write_text(
+        view.read_text().replace(
+            "</main>", '<p id="added">{ loc.Gettext(messages, "New shelf") }</p>\n\t\t</main>'
+        )
+    )
+    require("New shelf" not in (app / "desk_templ.go").read_text(), "test needs stale generated Go")
+    po = app / "locale/pl/LC_MESSAGES/library.po"
+    mo = po.with_suffix(".mo")
+    original = po.read_bytes()
+    command("makemessages", "--check", "--locale", "pl", failure="stale")
+    require(po.read_bytes() == original, "check mode changed the translator file")
+    command("makemessages", "--locale", "pl")
+    updated = po.read_text()
+    require(
+        'msgstr "Wypożyczalnia"' in updated
+        and 'msgstr[2] "książek"' in updated
+        and "Last-Translator: GoDj contributors" in updated,
+        "merge lost an existing translation, plural or header",
+    )
+    blank = 'msgid "New shelf"\nmsgstr ""'
+    require(updated.count(blank) == 1, "authored template message was not extracted")
+    po.write_text(updated.replace(blank, 'msgid "New shelf"\nmsgstr "Nowa półka"'))
+    command("makemessages", "--check", "--locale", "pl")
+    old_mo = mo.read_bytes()
+    command("compilemessages", "--check", "--locale", "pl", failure="stale")
+    require(mo.read_bytes() == old_mo, "stale compile check changed the last compiled file")
+    command("compilemessages", "--locale", "pl")
+    # A retired string keeps its translator note and obsolete PO entry, while
+    # GNU msgfmt leaves obsolete and unreviewed fuzzy translations out of MO.
+    retired = app / "retired.go"
+    retired.write_text(
+        'package main\nimport l "github.com/progresshans/godj/i18n"\nfunc old(m l.Messages) string { return l.Gettext(m, "Discarded stamp") }\n'
+    )
+    command("makemessages", "--locale", "pl")
+    old_entry = 'msgid "Discarded stamp"\nmsgstr ""'
+    require(po.read_text().count(old_entry) == 1, "missing temporary message")
+    po.write_text(
+        po.read_text().replace(
+            old_entry, '# Keep this translator note.\nmsgid "Discarded stamp"\nmsgstr "Stara pieczęć"'
+        )
+    )
+    retired.unlink()
+    command("makemessages", "--locale", "pl")
+    normal = po.read_text()
+    require(
+        '#~ msgid "Discarded stamp"' in normal and "Keep this translator note." in normal,
+        "removed translation or note was lost",
+    )
+    po.write_text(normal.replace('msgid "New shelf"', '#, fuzzy\nmsgid "New shelf"'))
+    command("compilemessages", "--locale", "pl")
+    interim = gettext.GNUTranslations(io.BytesIO(mo.read_bytes()))
+    require(
+        interim.gettext("New shelf") == "New shelf"
+        and interim.gettext("Discarded stamp") == "Discarded stamp",
+        "unreviewed translation entered the compiled app",
+    )
+    po.write_text(normal)
+    command("compilemessages", "--locale", "pl")
+    saved_mo, saved_po = mo.read_bytes(), po.read_bytes()
+    require(
+        old_mo != saved_mo
+        and gettext.GNUTranslations(io.BytesIO(saved_mo)).gettext("New shelf") == "Nowa półka",
+        "new translation was not published in GNU format",
+    )
+    lock = os.open(po.parent, os.O_RDONLY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        command("makemessages", "--locale", "pl", failure="busy")
+        require(po.read_bytes() == saved_po, "concurrent writer changed the PO")
+    finally:
+        os.close(lock)
+    po.write_text("not a gettext catalog\n")
+    command("compilemessages", "--locale", "pl", failure="msgfmt")
+    require(mo.read_bytes() == saved_mo, "bad PO replaced the last good MO")
+    po.write_bytes(saved_po)
+    saved_view = view.read_bytes()
+    view.write_text("package main\ntempl invalid( {\n")
+    command("makemessages", "--locale", "pl", failure="desk.templ")
+    require(po.read_bytes() == saved_po, "bad template replaced the translator file")
+    view.write_bytes(saved_view)
+    command("compilemessages", "--check", "--locale", "pl")
+    command("makemessages", "--check", "--locale", "pl")
+    return {
+        "initial_po": checksum(original),
+        "merged_po": checksum(saved_po),
+        "initial_mo": checksum(old_mo),
+        "translated_mo": checksum(saved_mo),
+        "bad_po_preserved_mo": True,
+        "bad_template_preserved_po": True,
+        "new_locale": "de",
+        "obsolete_retained": True,
+        "fuzzy_excluded": True,
+        "writer_locked": True,
+    }
+
+
+class DeskHTML(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.field = None
+        self.values = {}
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "html":
+            self.values["lang"] = attrs["lang"]
+        self.field = "title" if tag == "title" else attrs.get("id")
+
+    def handle_data(self, value):
+        if self.field:
+            self.values[self.field] = self.values.get(self.field, "") + value
+
+    def handle_endtag(self, tag):
+        self.field = None
+
+
+def http_row(base, case):
+    req = Request(base + "/?count=" + case["count"], headers={"Accept-Language": case["locale"]})
+    with urlopen(req, timeout=12) as response:
+        parsed = DeskHTML()
+        parsed.feed(response.read().decode("utf-8"))
+        return dict(
+            parsed.values,
+            locale=case["locale"],
+            status=response.status,
+            header=response.headers["Content-Language"],
+        )
+
+
+def verify_rows(rows, cases):
+    require(len(cases) == len(rows) == 36, "wrong number of locale observations")
+    expected = {(c["locale"], c["count"]): c for c in cases}
+    require(len(expected) == 36, "duplicate reference observation")
+    for row in rows:
+        c = expected.pop((row["locale"], row["count"]))
+        require(
+            all(row[k] == c[k] for k in ("title", "action", "state", "books", "reserved")),
+            f"wrong page for {c['locale']}/{c['count']}: {row}",
+        )
+        require(
+            row["status"] == 200 and row["lang"].lower() == row["header"].lower() == c["locale"],
+            "wrong HTTP language",
+        )
+        require(
+            row["added"] == ("Nowa półka" if c["locale"] == "pl" else "New shelf"),
+            "new translation did not reach the page",
+        )
+    require(not expected, "missing locale execution")
+
+
+def chromium(base, cases, tools, work):
+    modules = tools.resolve(strict=True) / "node_modules"
+    cli = modules / "@playwright/cli/playwright-cli.js"
+    expected = next(
+        r["browserVersion"]
+        for r in json.loads((modules / "playwright-core/browsers.json").read_bytes())["browsers"]
+        if r["name"] == "chromium"
+    )
+    binary = run(
+        [
+            "node",
+            "-e",
+            "process.stdout.write(require(process.argv[1]).chromium.executablePath())",
+            str(modules / "playwright"),
+        ]
+    )
+    session = "godj-gettext-" + secrets.token_hex(5)
+    config = work / "browser.json"
+    config.write_text(
+        json.dumps(
+            {
+                "browser": {
+                    "browserName": "chromium",
+                    "isolated": True,
+                    "launchOptions": {"executablePath": binary, "headless": True},
+                },
+                "outputDir": str(work),
+                "outputMode": "stdout",
+            }
+        )
+    )
+    args = ["node", str(cli), "-s=" + session]
+    probe = work / "probe.js"
+    probe.write_text(
+        "async (page) => ("
+        + PROBE.read_text()
+        + ")(page,"
+        + json.dumps({"base": base, "cases": [{"locale": c["locale"], "count": c["count"]} for c in cases]})
+        + ")"
+    )
+    try:
+        run([*args, "open", base, "--config=" + str(config)], cwd=work, timeout=100)
+        answer = result_document(run([*args, "run-code", "--filename", str(probe)], cwd=work, timeout=150))
+        require(answer["chromium"] == expected, "different Chromium build")
+        verify_rows(answer["rows"], cases)
+        return answer
+    finally:
+        run([*args, "close"], cwd=work, timeout=60)
+
+
+def serve(binary, cases, tools, work):
+    with subprocess.Popen(
+        [binary, "-listen", "127.0.0.1:0"],
+        cwd=binary.parent,
+        env={"PATH": "/no-runtime-tools", "LANG": "C"},
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as process:
+        try:
+            with selectors.DefaultSelector() as ready:
+                ready.register(process.stdout, selectors.EVENT_READ)
+                require(ready.select(20), "server readiness timeout")
+            line = process.stdout.readline().strip()
+            match = re.fullmatch(r"Library desk at (http://127\.0\.0\.1:[1-9][0-9]*)", line)
+            if match is None:
+                detail = process.stderr.read(600) if process.poll() is not None else line
+                raise ValueError("library did not start: " + detail)
+            base = match[1]
+            with ThreadPoolExecutor(4) as pool:
+                rows = list(pool.map(lambda c: http_row(base, c), cases))
+            verify_rows(rows, cases)
+            return rows, chromium(base, cases, tools, work) if tools else None
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                raise
+
+
+def exercise(output, tools):
+    cases = json.loads(REFERENCE.read_bytes())["cases"]
+    source = (
+        source_identity()
+        if os.environ.get("GITHUB_ACTIONS")
+        else {
+            "checkout": run(["git", "rev-parse", "HEAD"]),
+            "tree": run(["git", "rev-parse", "HEAD^{tree}"]),
+            "status": run(["git", "status", "--porcelain=v1"]),
+        }
+    )
+    require(not output.exists(), "project message evidence already exists")
+    with tempfile.TemporaryDirectory(prefix="godj-project-messages-") as temp:
+        work = Path(temp)
+        app = work / "independent library"
+        shutil.copytree(EXAMPLE, app)
+        cli = work / "godj"
+        run(["go", "build", "-mod=readonly", "-trimpath", "-o", cli, "./cmd/godj"])
+        run(
+            [
+                cli,
+                "compilemessages",
+                "--check",
+                "--project",
+                ROOT / "identity/account",
+                "--locale",
+                "ko",
+                "--domain",
+                "account",
+            ]
+        )
+        edits = exercise_authoring(cli, app)
+        # A translator can also supply a big-endian GNU MO. Exercise a real
+        # French parent fallback through it in the standalone deployed app.
+        french = app / "locale/fr/LC_MESSAGES/library.po"
+        big = subprocess.check_output(
+            ["msgfmt", "--check", "--no-hash", "--endianness=big", "-o", "-", french]
+        )
+        require(big[:4] == bytes.fromhex("950412de"), "expected an independently compiled big-endian MO")
+        french.with_suffix(".mo").write_bytes(big)
+        edits["french_big_endian_mo"] = checksum(big)
+
+        run(["go", "tool", "templ", "generate", "-path", app])
+        env = os.environ | {
+            "GOWORK": "off",
+            "GOTOOLCHAIN": "local",
+            "CGO_ENABLED": "0",
+            "GOPROXY": "off",
+            "GOSUMDB": "off",
+        }
+        run(["go", "mod", "init", "example.com/librarydesk"], cwd=app, env=env)
+        run(
+            [
+                "go",
+                "mod",
+                "edit",
+                "-require=github.com/progresshans/godj@v0.0.0",
+                "-replace=github.com/progresshans/godj=" + str(ROOT),
+            ],
+            cwd=app,
+            env=env,
+        )
+        run(["go", "list", "-mod=mod", "-deps", "."], cwd=app, env=env)
+        binary = work / "deploy/library"
+        binary.parent.mkdir()
+        run(["go", "build", "-mod=readonly", "-trimpath", "-o", binary, "."], cwd=app, env=env)
+        shutil.rmtree(app)
+        rows, browser = serve(binary, cases, tools, work)
+        data = {
+            "source": source,
+            "go": json.loads(
+                run(["go", "env", "-json", "GOVERSION", "GOOS", "GOARCH", "CGO_ENABLED"], env=env)
+            ),
+            "gettext": {
+                tool: run([tool, "--version"]).splitlines()[0] for tool in ("msgfmt", "msgmerge", "msginit")
+            },
+            "reference_sha256": checksum(REFERENCE.read_bytes()),
+            "browser_probe_sha256": checksum(PROBE.read_bytes()),
+            "edits": edits,
+            "http": rows,
+            "browser": browser,
+        }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    print(
+        f"Verified project gettext commands, offline site and {len(rows)} HTTP cases"
+        + (f", {len(browser['rows'])} Chromium cases." if browser else ".")
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--node-tools", type=Path)
+    args = parser.parse_args()
+    exercise(args.output, args.node_tools)

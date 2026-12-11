@@ -582,3 +582,7 @@ return admin.RegisterGenerated(models, "inventory", inventory.NoteDescriptor{}, 
 ```
 
 등록한 필드 이름은 목록·폼에서 공개할 허용 목록이다. 레이블·타입·기본값·폼 검증은 모델 정보를 사용한다. PK는 표시 전용이며, 예제의 private_memo는 화면과 입력에서 제외된다. 사이트 인증에 모델별 inventory.view_note, add_note, change_note, delete_note 권한을 연결한다. 각 쓰기는 하나의 DB 트랜잭션에서 실행한다. 객체별 접근 범위, 관계 삭제, 파일 게시와 도메인 감사가 있는 모델은 기존 명시적 RegisterModel 어댑터를 사용한다. [소비자의 등록과 실제 CRUD](../codegen/consumertest/testdata/modelresource/admin_test.go)
+
+## 프로젝트 메시지 번역
+
+`godj makemessages`로 앱의 Go와 `.templ` 원문을 추출하고 `--locale pl`로 번역 PO를 준비한다. `godj compilemessages --locale pl`은 배포할 MO를 만든다. 두 명령은 `--project`, `--domain`, `--check`를 지원한다. 생성 앱의 화면은 기동 시 읽은 카탈로그를 요청 언어로 선택한다. [도서관 앱 재현 명령](../examples/localized/README.md) · [공개 API](../i18n/README.md#프로젝트-번역-카탈로그)

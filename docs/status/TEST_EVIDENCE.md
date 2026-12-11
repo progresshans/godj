@@ -1,12 +1,22 @@
 # 테스트 증거
 
+## L1 프로젝트 번역 카탈로그
+
+제품과 예제 커밋 `ed76bca1`의 동작을 Apple Silicon·Go 1.26.5에서 확인했다. 실제 `godj makemessages`로 독립 모듈 `example.com/librarydesk`의 Go·templ 메시지를 추출했다. 이전 생성 Go에 없는 `New shelf`를 폴란드어로 번역해 `compilemessages`로 게시했다. 기존 번역과 번역자 메모가 남고, 삭제한 항목은 PO에서 obsolete로 보존되며, fuzzy 번역은 MO에서 빠지는 것을 확인했다. 틀린 PO와 templ, 동시 쓰기와 `--check` 실패 뒤 이전 게시 파일이 보존됐다. [실행 경로](../../scripts/ci/project_messages.py)
+
+`CGO_ENABLED=0 GOPROXY=off go build -mod=readonly -trimpath` 후 독립 모듈 소스를 삭제하고 도구 없는 PATH에서 바이너리를 실행했다. 실제 HTTP 36건과 Chromium 155.0.8059.12의 36개 화면에서 영어·스페인어·프랑스어 캐나다·폴란드어의 문맥별 동작/상태, 수량과 예약 도서의 복수형, 응답 언어와 새 번역을 확인했다. 폴란드어 `9,007,199,254,740,993`권은 `książki`였고 프랑스어 캐나다 0권은 부모 카탈로그의 `livre`였다. [도서관 앱](../../examples/localized/README.md) · [Django 6.1 화면 대조](../../examples/localized/testdata/django61-catalog.json)
+
+고정 CPython 3.14.10·Django 6.1에 설치된 `django.mo` 98개의 서로 다른 25개 복수 규칙 및 산술·조건식 4개를 정수 23개에서 대조했다. 음수·int64 양 끝값을 포함한 667개 결과가 일치했다. 카탈로그·추출·계정 회귀는 로컬 일반·race·CGO=0에서 통과했다. 별도로 `godj startproject`로 만든 `example.com/accountcatalog`는 생성 파일 13개가 일치했고 오프라인·CGO=0 읽기 전용 빌드에 성공했다. [독립 관측기](../../conformance/runners/django/project_gettext_reference.py) · [규칙별 원본](../../internal/gettextcatalog/testdata/django61-plurals.json)
+
 ## L1 요청 언어와 계정 화면
+
+[PR #58](https://github.com/progresshans/godj/pull/58)의 제출 `3a171d4e`와 체크아웃 `73134846`에서 [full CI 140개](https://github.com/progresshans/godj/actions/runs/48723577341)가 1시간 17분 31초에 통과했다. [플랫폼 집계](https://github.com/progresshans/godj/actions/runs/48723577341/artifacts/16495567326) · [실제 브라우저](https://github.com/progresshans/godj/actions/runs/48723577341/artifacts/16492401342)
 
 제품·브라우저 커밋 `dc1821cb`의 Apple Silicon에서 Go 1.26.5 일반·race·CGO=0로 요청 언어와 계정 패키지를 확인했다. CPython 3.14.10·Django 6.1의 실제 LocaleMiddleware로 얻은 24개 요청의 언어·응답 헤더를 대조했다. 같은 한국어 MO를 Python gettext와 Go에서 열어 로그인·필수 오류·누락 메시지 결과를 확인했다. 한 HTTP 서버에 영어·뉴욕과 한국어·서울 요청을 동시에 진입시켜 같은 UTC 순간의 두 표시값을 확인했다. [Django 관측](../../i18n/testdata/django61-language.json) · [두 시간대의 HTTP 검사](../../i18n/languages_test.go) · [Go 카탈로그 대조](../../identity/account/locale_test.go)
 
 Chromium 155.0.8059.12에서 실제 Article 앱의 계정 화면을 두 브라우저 세션으로 열었다. 한국어 화면의 “사용자 이름”, “비밀번호”, “로그인”과 영어 라벨을 읽었다. 빈 비밀번호를 실제 폼으로 제출해 언어별 오류 문구와 공통 코드 `required`, 원래 입력, `no-store`를 확인했다. CSRF 없는 POST는 양쪽에서 403이었다. 같은 브라우저가 직접 연 JSON 엔드포인트는 두 언어 모두 `403 not_authenticated`를 반환했다. 각 쿠키를 반대 언어로 바꾸자 화면 제목, HTML lang, Content-Language가 함께 바뀌었다. [브라우저 시나리오](../../examples/article/testdata/browser/account_locale_probe.js) · [원본 검증기](../../scripts/ci/article_browser.py)
 
-GNU gettext 0.26로 소스 PO를 다시 컴파일해 포함된 MO와 바이트가 일치했다. 번역 변경을 검사 모드에서 발견하고 정상 갱신을 읽었으며, 문법 오류가 난 다음 갱신에서는 이전 MO가 보존됐다. [컴파일 회귀 검사](../../scripts/test_compile_catalog.py)
+GNU gettext 0.26로 소스 PO를 다시 컴파일해 포함된 MO와 바이트가 일치했다. 번역 변경을 검사 모드에서 발견하고 정상 갱신을 읽었으며, 문법 오류가 난 다음 갱신에서는 이전 MO가 보존됐다. [컴파일 회귀 검사](https://github.com/progresshans/godj/blob/3a171d4e8118eef0b3e57e34c737034d70adf9f6/scripts/test_compile_catalog.py)
 
 [첫 full CI](https://github.com/progresshans/godj/actions/runs/48722334245)에서 Intel 일반·CGO=0 작업은 실행 증거를 만들기 전에 소스 변경을 감지했다. 같은 커밋의 모듈 파일을 복사해 CI 준비 명령을 실행하니 `go.sum`에 `golang.org/x/lint` 체크섬 두 줄이 추가됐다. 그 값을 기록한 뒤 Go 1.26.5로 준비 명령을 두 번 실행해 `go.mod`와 `go.sum`이 모두 유지되는 것을 확인했다. [Intel 작업 로그](https://github.com/progresshans/godj/actions/runs/48722334245/job/149771588056)
 

@@ -16,3 +16,24 @@ GoDj 화면에서는 `languages.Select(request.HTTP())` 또는 `languages.Select
 같은 가중치에서는 먼저 요청한 언어를 쓴다. 정확한 태그, 중국어 지역 태그의 간체·번체, 일반 태그와 지원 지역 변형을 순서대로 확인한다. 와일드카드에서는 기본 언어를 선택한다. 고정 Django 6.1과 같이 `q=0`도 마지막 순위로 고려하므로 `ko;q=0`만 있으면 지원 중인 한국어를 선택한다. 형식이 잘못된 목록은 기본 언어를 쓴다. 여러 헤더 줄을 합쳐 500바이트를 넘으면 그 안에 끝난 항목까지만 읽는다. [Django 관측 원본](testdata/django61-language.json)
 
 `Headers`는 기존 헤더를 복사해 `Content-Language`와 `Vary: Accept-Language`를 설정한다. 기존 응답 언어와 다른 Vary 항목, `Vary: *`를 보존한다. 언어 쿠키를 설정한 사이트는 쿠키 없는 첫 방문도 `Vary: Cookie`를 보낸다. `SelectForUser`는 익명 방문자와 선호값 없는 사용자에게도 `no-store`를 적용해 이 응답이 다음 사용자의 언어 선택을 가로막지 않게 한다. 사용자 시간대는 앱이 따로 선택해 모델 폼에 적용한다. [시간대 폼](../forms/model/README.md#사용자-시간대로-날짜와-시간-입력)
+
+## 프로젝트 번역 카탈로그
+
+앱은 번역할 원문을 Go나 `.templ`에서 표시한다. `Gettext`는 단수, `Pgettext`는 문맥이 있는 단수, `Ngettext`와 `Npgettext`는 수량에 따른 복수 문구를 선택한다. 문맥은 같은 원문을 쓰는 버튼과 상태를 구별할 때 쓴다. 아래 코드는 실제 도서관 예제에서 사용하는 호출이다. [Go 화면 데이터](../examples/localized/main.go) · [templ 원본](../examples/localized/desk.templ)
+
+```go
+locale := languages.Select(request.HTTP())
+messages := catalog.For(locale.Tag())
+action := i18n.Pgettext(messages, "catalog action", "Open")
+books := i18n.Ngettext(messages, "book", "books", count)
+```
+
+`godj makemessages --project DIR --domain library`가 `DIR/locale/library.pot`를 만든다. `--locale pl`을 주면 같은 소스를 읽어 `locale/pl/LC_MESSAGES/library.po`를 초기화하거나 기존 번역·번역자 주석에 병합한다. 번역을 편집한 뒤 `godj compilemessages --project DIR --domain library --locale pl`로 MO를 만든다. 두 명령의 `--check`는 현재 파일과 비교하고 오래되거나 없으면 실패한다. 개발 환경에는 Go와 GNU gettext의 `msginit`, `msgmerge`, `msgfmt`가 필요하다. [독립 앱 실행 예제](../examples/localized/README.md) · [GNU gettext 도구](https://www.gnu.org/software/gettext/manual/gettext.html)
+
+기본 도메인은 `messages`, 기본 소스 위치는 현재 디렉터리다. `--project`에는 앱 디렉터리나 `godj.toml` 경로를 준다. 한 앱 트리의 호출을 지정한 도메인으로 추출하므로 독립 번역을 소유하는 앱은 각 앱 디렉터리에서 실행한다. 추출기는 Go import와 별칭을 확인하고 `.templ`은 작성한 원본에서 읽는다. 원문·문맥·복수 원문은 문자열 리터럴 또는 그 연결로 작성한다. 바로 앞 줄의 `// Translators:` 주석과 원본 파일의 줄 번호가 번역자에게 전달된다. 테스트·생성 Go, `testdata`, 숨김 디렉터리, `vendor`, `node_modules`, 중첩 Go 모듈은 해당 트리의 추출 대상에서 제외한다.
+
+앱 기동 시 `languages.LoadCatalog(ctx, localeFS, "library")`를 호출한다. `localeFS`의 루트는 `locale/`이며 `fs.Sub`로 `embed.FS`를 연결할 수 있다. 경로에는 `fr_CA`처럼 지역·문자 하위 태그를 밑줄로 연결한다. 파일을 여는 중의 오류, 잘리거나 언어가 잘못된 파일은 구성 오류로 돌려준다. 성공한 카탈로그는 읽기 전용이며, 요청마다 디스크에 접근하지 않는다. 파일을 바이너리에 포함하면 배포 환경에서 gettext나 Python을 설치할 필요가 없다.
+
+요청 언어의 파일과 상위 언어 파일, 프로젝트 기본 언어와 그 상위 파일 순서로 메시지를 찾는다. 각 파일은 자신의 `Plural-Forms`를 사용한다. `Npgettext`에서 해당 문맥이 모두 빠지면 Django처럼 문맥 없는 복수 번역도 찾는다. `Pgettext`에서 문맥이 빠지면 원문을 표시한다. 마지막에는 수량 1에서 단수 원문, 그 밖에는 복수 원문을 반환한다. `%`는 원문 그대로 전달하며 숫자·날짜 표시와 HTML 이스케이프는 호출 지점에서 담당한다. [Django 실제 관측](../examples/localized/testdata/django61-catalog.json)
+
+지원 파일은 UTF-8 GNU MO revision 0이다. 카탈로그 한 파일은 16 MiB, 항목은 65,536개, 복수 형태는 64개, 복수 수식은 1,000바이트까지 읽는다. 카탈로그에 선언한 정수 비교·논리·산술·조건 수식을 정확한 정수로 평가한다. 정의할 수 없는 결과나 범위 밖의 번역 슬롯은 다음 카탈로그로 넘긴다. [고정 Django 전체 언어의 복수 규칙 관측](../internal/gettextcatalog/testdata/django61-plurals.json)
