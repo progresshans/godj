@@ -32,6 +32,7 @@ type FormatOptions struct {
 // Formats is an immutable snapshot for one request. Its zero value uses
 // the global reader presets and leaves automatic form localization disabled.
 type Formats struct {
+	selected        language.Tag
 	rules           *formatRules
 	grouped         bool
 	display         *displayRules
@@ -44,7 +45,7 @@ type Formats struct {
 func FormatsFor(tag language.Tag, options FormatOptions) Formats {
 	for key := strings.ToLower(tag.String()); ; {
 		if rules := rulesForTag(key); rules != nil {
-			return Formats{rules: rules, grouped: options.GroupThousands, display: displayForTag(key), zone: options.DisplayZone, displayLanguage: key}
+			return Formats{selected: tag, rules: rules, grouped: options.GroupThousands, display: displayForTag(key), zone: options.DisplayZone, displayLanguage: key}
 		}
 		n := strings.LastIndexByte(key, '-')
 		if n < 0 {
@@ -52,10 +53,19 @@ func FormatsFor(tag language.Tag, options FormatOptions) Formats {
 		}
 		key = key[:n]
 	}
-	return Formats{rules: &regionalRules[0], grouped: options.GroupThousands, display: &readerRules[0], zone: options.DisplayZone}
+	return Formats{selected: tag, rules: &regionalRules[0], grouped: options.GroupThousands, display: &readerRules[0], zone: options.DisplayZone}
 }
 
 type formatsContextKey struct{}
+
+// Language is the requested language. It can have a project message catalog
+// even when its calendar uses global settings. The zero value selects English.
+func (f Formats) Language() language.Tag {
+	if f.selected == language.Und {
+		return language.English
+	}
+	return f.selected
+}
 
 // WithFormats attaches the selected form formats to a single request.
 // Admin uses them for presentation and for its final authorized rebind.

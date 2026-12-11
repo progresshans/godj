@@ -265,6 +265,7 @@ func WithValidators(validators ...FieldValidator) FieldOption {
 }
 
 type fieldConfig struct {
+	errorMessages       map[validation.Code]func(i18n.Messages) i18n.Translation
 	allowUnicode        bool
 	hasAllowUnicode     bool
 	assumeScheme        string
@@ -302,6 +303,7 @@ type fieldConfig struct {
 
 // Field is an immutable form field definition.
 type Field struct {
+	errorMessages      map[validation.Code]func(i18n.Messages) i18n.Translation
 	formats            i18n.Formats
 	timeZone           *formTimeZone
 	allowUnicode       bool
@@ -383,6 +385,11 @@ func IntegerField(name string, options ...FieldOption) (Field, error) {
 }
 
 func makeField(name string, kind FieldKind, config fieldConfig) (Field, error) {
+	for code, message := range config.errorMessages {
+		if code == "" || message == nil {
+			return Field{}, &ConfigError{Path: "fields." + name + ".error_messages", Code: "invalid"}
+		}
+	}
 	if config.hasAllowUnicode && kind != FieldSlug {
 		return Field{}, &ConfigError{Path: "fields." + name + ".allow_unicode", Code: "unsupported"}
 	}
@@ -637,9 +644,10 @@ func makeField(name string, kind FieldKind, config fieldConfig) (Field, error) {
 		nullable:           config.nullable,
 		maxLength:          config.maxLength,
 		decimalDigits:      config.decimalDigits, decimalPlaces: config.decimalPlaces,
-		defaultValue: config.defaultValue,
-		hasDefault:   config.hasDefault,
-		validators:   append([]FieldValidator(nil), config.validators...),
+		defaultValue:  config.defaultValue,
+		hasDefault:    config.hasDefault,
+		errorMessages: config.errorMessages,
+		validators:    append([]FieldValidator(nil), config.validators...),
 	}, nil
 }
 

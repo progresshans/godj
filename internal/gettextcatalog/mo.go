@@ -35,6 +35,7 @@ type entry struct {
 }
 type Catalog struct {
 	entries map[key]entry
+	tag     language.Tag
 	rule    pluralRule
 }
 
@@ -63,7 +64,7 @@ func Parse(data []byte, tag language.Tag) (*Catalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("plural rule: %w", err)
 	}
-	c := &Catalog{entries: make(map[key]entry, len(file.Messages)), rule: rule}
+	c := &Catalog{entries: make(map[key]entry, len(file.Messages)), rule: rule, tag: tag}
 	for _, m := range file.Messages {
 		k := key{m.MsgContext, m.MsgId}
 		if _, exists := c.entries[k]; exists || m.MsgId == "" {
@@ -119,6 +120,9 @@ func checkTables(b []byte) error {
 	}
 	return nil
 }
+
+// Language returns the validated language of this MO.
+func (c *Catalog) Language() language.Tag { return c.tag }
 
 // Lookup uses this catalog's own rule. Missing slots fall through to the next
 // catalog, even when another catalog uses a different plural rule.

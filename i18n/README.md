@@ -83,3 +83,19 @@ if err != nil {
 `DisplayDateTime`은 순간을 지정한 IANA 시간대로 옮긴 뒤 해당 언어의 긴 형식 또는 `ShortDateTime`으로 표시한다. `due.Text`는 독자가 읽을 문자열, `due.Zone`과 `due.Offset`은 적용한 지역과 UTC 오프셋이다. `due.HTMLDateTime`은 HTML의 밀리초 정밀도에 맞고 `due.UTC`는 모델의 마이크로초를 보존한다. 도서관 예제는 두 값을 각각 `<time datetime>`과 `data-value`에 넣는다. [실행 가능한 도서관 창구](../examples/localized/README.md) · [HTML 시간 속성](https://html.spec.whatwg.org/multipage/common-microsyntaxes.html#times)
 
 Admin의 `FormHandler`에 같은 `DisplayZone`을 넘기면 목록과 조회 권한으로 연 상세 화면에 적용된다. 폼 입력 시간대는 모델 폼의 `InTimeZone`으로 지정한다. UTC 연도 1~9999에 들어가는 값이 지역 시간에서 이 경계를 넘으면 공개 표시 API는 `ErrDisplayRange`를 반환하고 Admin은 저장된 UTC를 명시해 보여준다. [Admin 조회 검사](../admin/calendar_display_test.go) · [Django의 지역 형식](https://docs.djangoproject.com/en/6.1/topics/i18n/formatting/)
+
+## 폼 검증 오류 표시
+
+앱을 시작할 때 `forms.LoadErrorCatalog(ctx, languages, projectLocales)`로 검증 문구를 읽는다. `projectLocales`에는 프로젝트의 `locale/`를 루트로 하는 `fs.FS`를 준다. 번역을 추가하지 않는 앱은 `nil`을 쓴다. 같은 카탈로그를 `admin.SiteConfig.ValidationMessages`에도 전달할 수 있다. 일반 폼은 요청에서 고른 언어와 실제 위반을 함께 표시한다.
+
+```go
+messages := validationCatalog.For(languages.Select(request.HTTP()).Tag())
+for _, violation := range bound.Errors().All() {
+    shown := spec.ErrorMessage(messages, violation)
+    // shown.Text와 shown.Language를 화면에, violation.Code()를 오류 식별자에 사용한다.
+}
+```
+
+예를 들어 프랑스어에서 같은 `invalid` 코드라도 Decimal 필드는 `Saisissez un nombre.`, Date 필드는 `Saisissez une date valide.`를 돌려준다. 필드별로 `forms.WithErrorMessage("required", func(m i18n.Messages) i18n.Translation { return i18n.Translate(m, "Enter the number of books.") })`를 지정할 수 있다. 프로젝트의 원문으로 대체된 경우 `Language`는 `language.Und`이며 앱에서 원문 언어를 지정할 수 있다.
+
+프로젝트 번역은 `fr_CA/LC_MESSAGES/validation.po`처럼 언어별로 작성해 `godj compilemessages --project DIR --domain validation --locale fr-CA`로 컴파일한다. 기본 오류의 원문과 복수 매개변수는 [검증 문구 목록](../forms/locale/validation.pot)에서 찾을 수 있다. 캐나다 프랑스어를 요청하면 그 지역의 프로젝트 번역, 내장 번역 순서로 확인하고 프랑스어와 앱 기본 언어에서도 같은 순서를 적용한다. 정수 한도·자릿수·폼 개수는 해당 메시지에 지정된 이름으로만 표시한다. 비밀번호나 임의의 진단 매개변수는 문장에 넣지 않는다. [독립 앱의 필드 정의](../examples/localized/main.go) · [Django 비교 검사](../forms/messages_test.go)

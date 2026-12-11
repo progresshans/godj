@@ -1,0 +1,88 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: GoDj validation\n"
+"Language: pl\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && (n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);\n"
+
+msgid "A record with these values already exists. Review the unique fields and try again."
+msgstr "Istnieje już rekord z takimi wartościami. Sprawdź pola, które muszą być unikatowe."
+
+msgid "A record with this value already exists."
+msgstr "Istnieje już rekord o tej wartości."
+
+msgid "Choose a JPEG or a static PNG image."
+msgstr "Wybierz obraz JPEG lub statyczny PNG."
+
+msgid "Enter a larger number."
+msgstr "Podaj większą liczbę."
+
+msgid "Enter a smaller number."
+msgstr "Podaj mniejszą liczbę."
+
+msgid "Enter valid Base64 data."
+msgstr "Wprowadź poprawne dane Base64."
+
+msgid "Enter valid UTF-8 text."
+msgstr "Wprowadź poprawny tekst UTF-8."
+
+msgid "Reload the form and review the selected rows."
+msgstr "Wczytaj formularz ponownie i sprawdź wybrane wiersze."
+
+msgid "Review the form and try again."
+msgstr "Sprawdź formularz i spróbuj ponownie."
+
+msgid "Select an undamaged JPEG or static PNG image."
+msgstr "Wybierz nieuszkodzony obraz JPEG lub statyczny PNG."
+
+msgid "Submit this field once."
+msgstr "Prześlij to pole tylko raz."
+
+msgid "The image dimensions or total pixels exceed the allowed limit."
+msgstr "Wymiary obrazu lub liczba pikseli przekraczają dozwolony limit."
+
+msgid "The image file is too large."
+msgstr "Plik obrazu jest za duży."
+
+msgid "The image has too many frames."
+msgstr "Obraz zawiera zbyt wiele klatek."
+
+msgid "The two passwords do not match."
+msgstr "Hasła nie są takie same."
+
+msgid "This local time is skipped or repeated. Enter the time with an explicit UTC offset."
+msgstr "Ta godzina lokalna jest pomijana lub powtarzana. Podaj przesunięcie względem UTC."
+
+msgid "This password is entirely numeric."
+msgstr "Hasło składa się wyłącznie z cyfr."
+
+msgid "This password is too common."
+msgstr "To hasło jest zbyt popularne."
+
+msgid "This password is too short."
+msgstr "Hasło jest zbyt krótkie."
+
+msgid "This password is too similar to your account information."
+msgstr "Hasło jest zbyt podobne do danych konta."
+
+msgid "This value is too large."
+msgstr "Ta wartość jest zbyt duża."
+
+msgid "This value is too long."
+msgstr "Ta wartość jest zbyt długa."
+
+msgid "This value is too short."
+msgstr "Ta wartość jest zbyt krótka."
+
+msgid "Use a .jpg, .jpeg, .jpe or .png filename."
+msgstr "Użyj pliku z rozszerzeniem .jpg, .jpeg, .jpe lub .png."
+
+msgid "Use a shorter filename."
+msgstr "Użyj krótszej nazwy pliku."
+
+msgid "Use at most %(max)d byte."
+msgid_plural "Use at most %(max)d bytes."
+msgstr[0] "Użyj najwyżej %(max)d bajtu."
+msgstr[1] "Użyj najwyżej %(max)d bajtów."
+msgstr[2] "Użyj najwyżej %(max)d bajtów."
+msgstr[3] "Użyj najwyżej %(max)d bajtu."

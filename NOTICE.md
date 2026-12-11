@@ -14,6 +14,8 @@ The generated Go form-format table records the public input layouts, decimal sep
 
 The read-only calendar table records the seven named date and time presets and their translated vocabulary from the same Django 6.1 distribution. The runner independently records `date_format` and `time_format` results with the pinned IANA archive. [Display data and reproduction](conformance/runners/django/locale_display_reference.py) · [Django BSD-3-Clause license](LICENSE.django)
 
+The validation archive bundles the form, field and formset messages selected from the 98 compiled Django 6.1 locale catalogs. The archive retains each locale’s plural rule. GoDj supplies English source messages and additional Korean, French, Polish and Spanish translations for its own validation behavior. GNU gettext filters and compiles the archive at development time. Go programs embed the compiled data. [Django source catalogs](https://github.com/django/django/tree/6.1/django/conf/locale) · [BSD-3-Clause license](LICENSE.django) · [Reproducible archive builder](conformance/runners/django/validation_catalog.py)
+
 ## IANA time zone data
 
 `internal/zonerules/zoneinfo.zip` contains the public-domain IANA Time Zone

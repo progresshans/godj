@@ -80,6 +80,7 @@ func TestComputeSourceBindingStalesOnRequiredFamilyMutation(t *testing.T) {
 		"scripts/ci/project_reference.py",
 		"timezone/zone.go",
 		"i18n/languages.go",
+		"forms/locale/validation-django61.zip",
 		"identity/account/locale/ko/LC_MESSAGES/account.po",
 		"identity/account/locale/ko/LC_MESSAGES/account.mo",
 		"internal/projectcheck/messages_unix.go",

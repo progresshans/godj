@@ -18,6 +18,7 @@ var exactSourcePaths = map[string]struct{}{
 	"examples/article/webapp/articles.templ":                                   {},
 	"admin/pages.templ":                                                        {},
 	"examples/article/internal/siteapp/heading.templ":                          {},
+	"forms/locale/validation-django61.zip":                                     {},
 	"identity/account/locale/ko/LC_MESSAGES/account.po":                        {},
 	"identity/account/locale/ko/LC_MESSAGES/account.mo":                        {},
 	"internal/projectcheck/messages_unix.go":                                   {},

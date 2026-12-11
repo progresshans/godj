@@ -1,0 +1,8 @@
+msgid ""
+msgstr ""
+"Language: qaa\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "This field is required."
+msgstr "Project wording."

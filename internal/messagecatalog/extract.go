@@ -87,10 +87,12 @@ type keyword struct{ ctx, one, many, arity int }
 
 // Argument zero is the selected Messages value. Negative indexes are absent.
 var keywords = map[string]keyword{
-	"Gettext":   {-1, 1, -1, 2},
-	"Pgettext":  {1, 2, -1, 3},
-	"Ngettext":  {-1, 1, 2, 4},
-	"Npgettext": {1, 2, 3, 5},
+	"Gettext":         {-1, 1, -1, 2},
+	"Translate":       {-1, 1, -1, 2},
+	"TranslatePlural": {-1, 1, 2, 4},
+	"Pgettext":        {1, 2, -1, 3},
+	"Ngettext":        {-1, 1, 2, 4},
+	"Npgettext":       {1, 2, 3, 5},
 }
 
 func extractFile(name string, data []byte, catalog *po.File) error {

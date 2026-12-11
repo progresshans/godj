@@ -101,6 +101,7 @@ func TestComputeSourceBindingStalesOnMigrationQueryAndSchemaMutation(t *testing.
 		"account/domain/models/zz_godj_relation_projection.go",
 		"timezone/zone.go",
 		"i18n/languages.go",
+		"forms/locale/validation-django61.zip",
 		"identity/account/locale/ko/LC_MESSAGES/account.po",
 		"identity/account/locale/ko/LC_MESSAGES/account.mo",
 		"internal/projectcheck/messages_unix.go",
