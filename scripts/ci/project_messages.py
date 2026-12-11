@@ -16,6 +16,8 @@ import selectors
 import shutil
 import subprocess
 import tempfile
+from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from helpdesk_browser import result_document
@@ -24,6 +26,7 @@ from project_reference import source_identity
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / "examples/localized"
 REFERENCE = EXAMPLE / "testdata/django61-catalog.json"
+DISPLAY_REFERENCE = ROOT / "i18n/testdata/django61-display.json"
 PROBE = EXAMPLE / "testdata/browser.js"
 
 
@@ -175,6 +178,8 @@ class DeskHTML(HTMLParser):
         if tag == "html":
             self.values["lang"] = attrs["lang"]
         self.field = "title" if tag == "title" else attrs.get("id")
+        if tag == "time" and self.field == "due":
+            self.values.update(utc=attrs["data-value"], html_time=attrs["datetime"], zone=attrs["data-time-zone"], offset=attrs["data-utc-offset"])
 
     def handle_data(self, value):
         if self.field:
@@ -185,7 +190,10 @@ class DeskHTML(HTMLParser):
 
 
 def http_row(base, case):
-    req = Request(base + "/?count=" + case["count"], headers={"Accept-Language": case["locale"]})
+    params = {"count": case["count"]}
+    if case["zone"] != "UTC":
+        params["tz"] = case["zone"]
+    req = Request(base + "/?" + urlencode(params), headers={"Accept-Language": case["locale"]})
     with urlopen(req, timeout=12) as response:
         parsed = DeskHTML()
         parsed.feed(response.read().decode("utf-8"))
@@ -202,10 +210,17 @@ def verify_rows(rows, cases):
     expected = {(c["locale"], c["count"]): c for c in cases}
     require(len(expected) == 36, "duplicate reference observation")
     for row in rows:
-        c = expected.pop((row["locale"], row["count"]))
+        key = (row["locale"], row["count"])
+        c = expected.pop(key, None)
+        require(c is not None, f"unexpected or duplicate project page {key}")
         require(
             all(row[k] == c[k] for k in ("title", "action", "state", "books", "reserved")),
             f"wrong page for {c['locale']}/{c['count']}: {row}",
+        )
+        require(
+            (row["due-label"], row["due"], row["utc"], row["html_time"], row["zone"], row["offset"])
+            == (c["due_label"], c["text"], c["utc"], c["html_time"], c["zone"], c["offset"]),
+            f"wrong deadline for {c['locale']}/{c['zone']}: {row}",
         )
         require(
             row["status"] == 200 and row["lang"].lower() == row["header"].lower() == c["locale"],
@@ -255,7 +270,7 @@ def chromium(base, cases, tools, work):
         "async (page) => ("
         + PROBE.read_text()
         + ")(page,"
-        + json.dumps({"base": base, "cases": [{"locale": c["locale"], "count": c["count"]} for c in cases]})
+        + json.dumps({"base": base, "cases": [{k: c[k] for k in ("locale", "count", "zone")} for c in cases]})
         + ")"
     )
     try:
@@ -287,6 +302,12 @@ def serve(binary, cases, tools, work):
                 detail = process.stderr.read(600) if process.poll() is not None else line
                 raise ValueError("library did not start: " + detail)
             base = match[1]
+            try:
+                with urlopen(base + "/?tz=unknown", timeout=12):
+                    raise ValueError("unknown display zone accepted")
+            except HTTPError as error:
+                require(error.code == 400, f"invalid display zone returned {error.code}")
+                error.close()
             with ThreadPoolExecutor(4) as pool:
                 rows = list(pool.map(lambda c: http_row(base, c), cases))
             verify_rows(rows, cases)
@@ -301,8 +322,20 @@ def serve(binary, cases, tools, work):
                 raise
 
 
-def exercise(output, tools):
+def example_cases():
     cases = json.loads(REFERENCE.read_bytes())["cases"]
+    deadlines = {(d["locale"], d["zone"]): d for d in json.loads(DISPLAY_REFERENCE.read_bytes())["desk"]}
+    zones = ("UTC", "America/New_York", "Asia/Seoul")
+    expected = {(locale, zone) for locale in ("en", "es", "fr-ca", "pl") for zone in zones}
+    require(set(deadlines) == expected, "incomplete Django calendar reference")
+    # Cover every language and zone in the existing 36 navigations.
+    expanded = [c | deadlines[(c["locale"], zones[i % len(zones)])] for i, c in enumerate(cases)]
+    require({(c["locale"], c["zone"]) for c in expanded} == expected, "incomplete app calendar coverage")
+    return expanded
+
+
+def exercise(output, tools):
+    cases = example_cases()
     source = (
         source_identity()
         if os.environ.get("GITHUB_ACTIONS")
@@ -378,6 +411,7 @@ def exercise(output, tools):
                 tool: run([tool, "--version"]).splitlines()[0] for tool in ("msgfmt", "msgmerge", "msginit")
             },
             "reference_sha256": checksum(REFERENCE.read_bytes()),
+            "display_reference_sha256": checksum(DISPLAY_REFERENCE.read_bytes()),
             "browser_probe_sha256": checksum(PROBE.read_bytes()),
             "edits": edits,
             "http": rows,

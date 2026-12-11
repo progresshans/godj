@@ -666,6 +666,12 @@ def verify_localized_form(result, native):
         "french": ["1\u00a0234,50", "11/12/2026", clock, "11/12/2026 " + clock],
         "english": ["1,234.50", "2026-12-11", clock, "2026-12-11 " + clock],
         "wire": wire,
+        "read": [
+            [["fr", "11 décembre 2026", wire[1], wire[1], "", ""], ["fr", "15:04", "15:04:05.123", clock, "", ""],
+             ["fr", "11 décembre 2026 15:04", "2026-12-11T15:04:05.123Z", wire[3], "UTC", "+00:00"]],
+            [["en", "Dec. 11, 2026", wire[1], wire[1], "", ""], ["en", "3:04 p.m.", "15:04:05.123", clock, "", ""],
+             ["en", "Dec. 11, 2026, 3:04 p.m.", "2026-12-11T15:04:05.123Z", wire[3], "UTC", "+00:00"]],
+        ],
         "formset": ["1\u00a0234,50", "11/12/2026", "1"],
     }
     if result != expected or native.get("localized_form") != wire:

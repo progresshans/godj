@@ -61,7 +61,7 @@ func prepareReadOnlyFields[M any](configured []ReadOnlyField[M], form, create fo
 			entry := readOnlyFieldView{
 				Name:  field.Name,
 				Label: field.Label,
-				Value: value,
+				Value: displayCell{Text: value},
 			}
 			values = append(values, entry)
 		}

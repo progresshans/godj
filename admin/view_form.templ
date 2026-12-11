@@ -23,7 +23,7 @@ templ adminFormPage(p *formView, n siteNavigation) {
 				<dl>
 					for _, field := range p.ReadOnlyFields {
 						<dt>{ field.Label }</dt>
-						<dd data-field-name={ field.Name }>{ field.Value }</dd>
+						<dd data-field-name={ field.Name }>@adminDisplayCell(field.Value)</dd>
 					}
 				</dl>
 				for _, command := range p.Commands {

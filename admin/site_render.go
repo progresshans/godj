@@ -45,13 +45,17 @@ func (site *Site) listContext(
 	fields := model.listFields
 	objects := make([]listRowView, len(page.objects))
 	for index, object := range page.objects {
-		cells := make([]string, len(model.listFields))
+		cells := make([]displayCell, len(model.listFields))
 		for fieldIndex, field := range model.listFields {
 			value, ok := object.Value(field)
 			if !ok {
 				return nil, &ConfigError{Path: "site.list." + field, Code: "missing_snapshot_value"}
 			}
-			cells[fieldIndex] = model.displayValue(formats, field, value)
+			cell, err := model.displayValue(formats, field, value)
+			if err != nil {
+				return nil, err
+			}
+			cells[fieldIndex] = cell
 		}
 		item := listRowView{
 			ID:            strconv.FormatInt(object.id, 10),
@@ -577,10 +581,14 @@ func (site *Site) detailContext(ctx context.Context, model registeredModel, obje
 		if !ok {
 			return nil, &ConfigError{Path: "site.detail." + field.Name(), Code: "missing_snapshot_value"}
 		}
+		cell, err := model.displayValue(formats, field.Name(), value)
+		if err != nil {
+			return nil, err
+		}
 		entry := readOnlyFieldView{
 			Name:  field.Name(),
 			Label: field.Label(),
-			Value: model.displayValue(formats, field.Name(), value),
+			Value: cell,
 		}
 		fields = append(fields, entry)
 	}

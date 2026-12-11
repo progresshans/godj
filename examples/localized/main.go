@@ -16,6 +16,7 @@ import (
 	"github.com/progresshans/godj/apps"
 	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/settings"
+	"github.com/progresshans/godj/timezone"
 	"github.com/progresshans/godj/web"
 )
 
@@ -39,6 +40,7 @@ func application(ctx context.Context) (*web.Application, error) {
 	if err != nil {
 		return nil, err
 	}
+	returnDeadline := time.Date(2026, time.December, 12, 4, 30, 5, 123456000, time.UTC)
 	desk := func(request *web.Request) (web.Response, error) {
 		count := int64(1)
 		if v := request.HTTP().URL.Query().Get("count"); v != "" {
@@ -49,9 +51,23 @@ func application(ctx context.Context) (*web.Application, error) {
 			count = n
 		}
 		locale := languages.Select(request.HTTP())
+		zone := timezone.UTC()
+		if name := request.HTTP().URL.Query().Get("tz"); name != "" {
+			selected, err := timezone.Parse(name)
+			if err != nil {
+				return web.HTML(http.StatusBadRequest, []byte("Invalid time zone"))
+			}
+			zone = selected
+		}
+		formats := i18n.FormatsFor(locale.Tag(), i18n.FormatOptions{DisplayZone: zone})
+		due, err := formats.DisplayDateTime(returnDeadline, i18n.LongDateTime)
+		if err != nil {
+			return web.Response{}, err
+		}
 		msgs := catalog.For(locale.Tag())
 		shown := deskView{
 			Language: locale.Tag().String(),
+			Due:      due,
 			Action:   i18n.Pgettext(msgs, "catalog action", "Open"),
 			State:    i18n.Pgettext(msgs, "catalog state", "Open"),
 			Count:    strconv.FormatInt(count, 10),
@@ -67,7 +83,10 @@ func application(ctx context.Context) (*web.Application, error) {
 	return web.NewApplication(web.Config{Settings: configured, Routes: []web.Route{{Name: "library:desk", Method: http.MethodGet, Path: "/", Handler: desk}}})
 }
 
-type deskView struct{ Language, Action, State, Count, Books, Reserved string }
+type deskView struct {
+	Language, Action, State, Count, Books, Reserved string
+	Due                                             i18n.InstantDisplay
+}
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:8000", "HTTP listen address")

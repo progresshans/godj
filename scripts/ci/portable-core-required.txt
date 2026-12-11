@@ -1,3 +1,4 @@
+github.com/progresshans/godj/admin|TestAdminReaderProjectsAuthorizedListAndDetail
 github.com/progresshans/godj/admin|TestLocalizedAdminCommandRevalidatesTheRequestFormat
 github.com/progresshans/godj/admin|TestAdminZonedDateTimeCommand
 github.com/progresshans/godj/admin|TestRegisteredMutationResultValidatesIdentityRevisionAndChangedFields
@@ -583,6 +584,8 @@ github.com/progresshans/godj/internal/unicode16|TestNFKCUnicode16OfficialNormali
 github.com/progresshans/godj/internal/unicode16|TestUnicode16EveryScalarAndCasingContextMatchesPinnedPython
 github.com/progresshans/godj/internal/unicode16|TestUnicode16SequencesDoNotInsertCharactersOrRepairMalformedUTF8
 github.com/progresshans/godj/project/server|TestOfficialServerComposesStandardHandlersAndBufferedPages
+github.com/progresshans/godj/i18n|TestReaderFormatsAgainstDjango
+github.com/progresshans/godj/i18n|TestReaderCalendarBoundsAndRepeatedClock
 github.com/progresshans/godj/i18n|TestRequestLanguagesAgainstDjango
 github.com/progresshans/godj/i18n|TestRequestLanguagesAgainstDjango/default
 github.com/progresshans/godj/i18n|TestRequestLanguagesAgainstDjango/regional

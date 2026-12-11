@@ -27,6 +27,7 @@ func TestProjectCatalogMatchesDjango(t *testing.T) {
 		Files          map[string]string `json:"mo_sha256"`
 		Cases          []struct {
 			Locale, Count, Title, Action, State, Books, Reserved string
+			DueLabel                                             string `json:"due_label"`
 			MissingContext                                       string `json:"missing_context"`
 			MissingPluralContext                                 string `json:"missing_plural_context"`
 			MissingPlural                                        string `json:"missing_plural"`
@@ -66,9 +67,9 @@ func TestProjectCatalogMatchesDjango(t *testing.T) {
 			}
 			m := catalog.For(language.MustParse(c.Locale))
 			got := [...]string{
-				i18n.Gettext(m, "Library desk"), i18n.Pgettext(m, "catalog action", "Open"), i18n.Pgettext(m, "catalog state", "Open"), i18n.Ngettext(m, "book", "books", count), i18n.Npgettext(m, "reserved", "book", "books", count), i18n.Pgettext(m, "absent context", "Open"), i18n.Npgettext(m, "absent context", "book", "books", count), i18n.Ngettext(m, "spare copy", "spare copies", count),
+				i18n.Gettext(m, "Library desk"), i18n.Gettext(m, "Return by"), i18n.Pgettext(m, "catalog action", "Open"), i18n.Pgettext(m, "catalog state", "Open"), i18n.Ngettext(m, "book", "books", count), i18n.Npgettext(m, "reserved", "book", "books", count), i18n.Pgettext(m, "absent context", "Open"), i18n.Npgettext(m, "absent context", "book", "books", count), i18n.Ngettext(m, "spare copy", "spare copies", count),
 			}
-			want := [...]string{c.Title, c.Action, c.State, c.Books, c.Reserved, c.MissingContext, c.MissingPluralContext, c.MissingPlural}
+			want := [...]string{c.Title, c.DueLabel, c.Action, c.State, c.Books, c.Reserved, c.MissingContext, c.MissingPluralContext, c.MissingPlural}
 			if got != want {
 				t.Fatalf("got %q, want %q", got, want)
 			}

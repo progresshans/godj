@@ -53,14 +53,24 @@ async (page, id) => {
             throw new Error("localized edit did not save: " + await fr.locator("main [data-error-code]").allTextContents());
         }
         const listText = await fr.locator("main").innerText();
-        if (!listText.includes("1\u00a0234,50") || !listText.includes("11/12/2026")) {
+        if (!listText.includes("1\u00a0234,50") || !listText.includes("11 décembre 2026")) {
             throw new Error("the Admin list did not render the saved values in French");
         }
+        const readCells = p => p.locator('tr[data-object-id="' + id + '"]').evaluate(row => {
+            const headers = Array.from(row.closest("table").tHead.rows[0].cells);
+            return ["service_on", "service_at", "due_at"].map(name => {
+                const index = headers.findIndex(h => h.dataset.listField === name);
+                const value = row.cells[index].querySelector("time");
+                return [value.lang, value.textContent, value.dateTime, value.dataset.value, value.dataset.timeZone || "", value.dataset.utcOffset || ""];
+            });
+        });
+        await en.goto(origin + "/admin/tickets/");
+        const read = await Promise.all([readCells(fr), readCells(en)]);
         await fr.getByRole("link", {name:"Edit multiple tickets", exact:true}).click();
         const formset = await Promise.all(["tickets-0-expected_cost","tickets-0-service_on","tickets-INITIAL_FORMS"]
             .map(name => field(fr,name).inputValue()));
         await Promise.all([fr.goto(change), en.goto(change)]);
-        return {languages, rejected, errors, formset, french:await controls(fr), english:await controls(en), wire:await record(en)};
+        return {languages, rejected, errors, formset, read, french:await controls(fr), english:await controls(en), wire:await record(en)};
     } finally {
         await Promise.all([fr.close(), en.close()]);
     }

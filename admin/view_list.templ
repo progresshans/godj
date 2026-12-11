@@ -44,7 +44,7 @@ templ adminListPage(p *listView, n siteNavigation) {
 									<tr data-object-id={ object.ID }>
 										<td><input type="checkbox" name="selected" value={ object.ID }/></td>
 										for _, cell := range object.Cells {
-											<td>{ cell }</td>
+											<td>@adminDisplayCell(cell)</td>
 										}
 										<td>
 											if object.CanChange {

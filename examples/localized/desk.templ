@@ -6,14 +6,21 @@ templ deskPage(messages loc.Messages, desk deskView) {
 	<!DOCTYPE html>
 	<html lang={ desk.Language }>
 		<head><meta charset="utf-8"/><title>{ loc.Gettext(messages, "Library desk") }</title></head>
-		<body><main>
-			<h1>{ loc.Gettext(messages, "Library desk") }</h1>
-			<a id="action" href="#inventory">{ desk.Action }</a>
-			<p id="state">{ desk.State }</p>
-			<section id="inventory">
-				<p><span id="count">{ desk.Count }</span> <span id="books">{ desk.Books }</span></p>
-				<p>{ desk.Count } <span id="reserved">{ desk.Reserved }</span></p>
-			</section>
-		</main></body>
+		<body>
+			<main>
+				<h1>{ loc.Gettext(messages, "Library desk") }</h1>
+				<a id="action" href="#inventory">{ desk.Action }</a>
+				<p id="state">{ desk.State }</p>
+				<section id="inventory">
+					<p><span id="count">{ desk.Count }</span> <span id="books">{ desk.Books }</span></p>
+					<p>{ desk.Count } <span id="reserved">{ desk.Reserved }</span></p>
+					<p>
+						<span id="due-label">{ loc.Gettext(messages, "Return by") }</span>
+						<time id="due" datetime={ desk.Due.HTMLDateTime } data-value={ desk.Due.UTC } data-time-zone={ desk.Due.Zone } data-utc-offset={ desk.Due.Offset }>{ desk.Due.Text }</time>
+						{ " " + desk.Due.Zone + " (" + desk.Due.Offset + ")" }
+					</p>
+				</section>
+			</main>
+		</body>
 	</html>
 }

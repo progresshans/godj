@@ -14,7 +14,7 @@ templ adminDetailPage(p *detailView, n siteNavigation) {
 				<dl>
 					for _, field := range p.ReadOnlyFields {
 						<dt>{ field.Label }</dt>
-						<dd data-field-name={ field.Name }>{ field.Value }</dd>
+						<dd data-field-name={ field.Name }>@adminDisplayCell(field.Value)</dd>
 					}
 				</dl>
 				@adminInlines(p.Inlines, n.Widgets)
@@ -22,4 +22,15 @@ templ adminDetailPage(p *detailView, n siteNavigation) {
 			</main>
 		</body>
 	</html>
+}
+
+templ adminDisplayCell(cell displayCell) {
+	if cell.DateTime == "" {
+		{ cell.Text }
+	} else if cell.Zone == "" {
+		<time lang={ cell.Language } datetime={ cell.DateTime } data-value={ cell.Canonical }>{ cell.Text }</time>
+	} else {
+		<time lang={ cell.Language } datetime={ cell.DateTime } data-value={ cell.Canonical } data-time-zone={ cell.Zone } data-utc-offset={ cell.Offset }>{ cell.Text }</time>
+		{ " " + cell.Zone + " (" + cell.Offset + ")" }
+	}
 }

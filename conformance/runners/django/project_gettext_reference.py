@@ -47,6 +47,7 @@ def observe():
                             "locale": tag,
                             "count": str(count),
                             "title": translation.gettext("Library desk"),
+                            "due_label": translation.gettext("Return by"),
                             "action": translation.pgettext("catalog action", "Open"),
                             "state": translation.pgettext("catalog state", "Open"),
                             "books": translation.ngettext("book", "books", count),

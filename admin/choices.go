@@ -1,14 +1,16 @@
 package admin
 
 import (
+	"errors"
+	"strconv"
+	"strings"
+
 	"github.com/progresshans/godj/calendar"
 	"github.com/progresshans/godj/clock"
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/internal/temporal"
 	"github.com/progresshans/godj/schema/ir"
-	"strconv"
-	"strings"
 )
 
 func modelChoiceLabels(model ir.Model, selected []string) map[string]map[ir.Scalar]string {
@@ -30,38 +32,47 @@ func modelChoiceLabels(model ir.Model, selected []string) map[string]map[ir.Scal
 
 // Snapshots have already been validated in their model wire representation.
 // Keep keys, choice labels, and application-provided display text intact.
-func (model registeredModel) displayValue(formats i18n.Formats, name string, value forms.Value) string {
+func (model registeredModel) displayValue(formats i18n.Formats, name string, value forms.Value) (displayCell, error) {
 	field := model.storedFields[name]
 	if formats.Enabled() && !value.IsNull() && !field.PrimaryKey && len(field.Choices) == 0 {
 		text, _ := value.AsString()
 		switch field.Kind {
 		case ir.FieldInteger:
 			if n, ok := value.AsInteger(); ok {
-				return formats.Number(strconv.FormatInt(n, 10))
+				return displayCell{Text: formats.Number(strconv.FormatInt(n, 10))}, nil
 			}
 		case ir.FieldFloat:
 			if n, err := strconv.ParseFloat(text, 64); err == nil {
 				if formatted, ok := formats.Float(n); ok {
-					return formatted
+					return displayCell{Text: formatted}, nil
 				}
 			}
 		case ir.FieldDecimal:
-			return formats.Number(text)
+			return displayCell{Text: formats.Number(text)}, nil
 		case ir.FieldDate:
 			if d, err := calendar.Parse(text); err == nil {
-				return formats.Date(d)
+				label, err := formats.DisplayDate(d, i18n.LongDate)
+				return displayCell{Text: label, DateTime: text, Canonical: text, Language: formats.DisplayLanguage()}, err
 			}
 		case ir.FieldTime:
 			if c, err := clock.Parse(text); err == nil {
-				return formats.Time(c)
+				label, err := formats.DisplayTime(c)
+				// HTML time fractions have at most three digits.
+				htmlClock := text[:min(len(text), len("15:04:05.000"))]
+				return displayCell{Text: label, DateTime: htmlClock, Canonical: text, Language: formats.DisplayLanguage()}, err
 			}
 		case ir.FieldDateTime:
 			if t, err := temporal.ParseCanonical(text); err == nil {
-				return formats.Civil(t) + " UTC"
+				shown, err := formats.DisplayDateTime(t, i18n.LongDateTime)
+				if errors.Is(err, i18n.ErrDisplayRange) {
+					// The original UTC instant is still a valid model value.
+					return displayCell{Text: text, DateTime: t.Format("2006-01-02T15:04:05.000Z"), Canonical: text, Language: "en", Zone: "UTC", Offset: "+00:00"}, nil
+				}
+				return displayCell{Text: shown.Text, DateTime: shown.HTMLDateTime, Canonical: shown.UTC, Language: formats.DisplayLanguage(), Zone: shown.Zone, Offset: shown.Offset}, err
 			}
 		}
 	}
-	return choiceDisplayValue(model.choiceLabels[name], value)
+	return displayCell{Text: choiceDisplayValue(model.choiceLabels[name], value)}, nil
 }
 
 func choiceDisplayValue(labels map[ir.Scalar]string, value forms.Value) string {

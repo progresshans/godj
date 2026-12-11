@@ -11,27 +11,31 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: desk.templ:8 desk.templ:10
+#: desk.templ:8 desk.templ:11
 msgid "Library desk"
 msgstr ""
 
-#: main.go:58
+#: desk.templ:18
+msgid "Return by"
+msgstr ""
+
+#: main.go:74
 msgid "book"
 msgid_plural "books"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main.go:55
+#: main.go:71
 msgctxt "catalog action"
 msgid "Open"
 msgstr ""
 
-#: main.go:56
+#: main.go:72
 msgctxt "catalog state"
 msgid "Open"
 msgstr ""
 
-#: main.go:59
+#: main.go:75
 msgctxt "reserved"
 msgid "book"
 msgid_plural "books"

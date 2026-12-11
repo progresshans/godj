@@ -12,27 +12,31 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: desk.templ:8 desk.templ:10
+#: desk.templ:8 desk.templ:11
 msgid "Library desk"
 msgstr "Accueil de la bibliothèque"
 
-#: main.go:58
+#: desk.templ:18
+msgid "Return by"
+msgstr "À rendre avant le"
+
+#: main.go:74
 msgid "book"
 msgid_plural "books"
 msgstr[0] "livre"
 msgstr[1] "livres"
 
-#: main.go:55
+#: main.go:71
 msgctxt "catalog action"
 msgid "Open"
 msgstr "Ouvrir"
 
-#: main.go:56
+#: main.go:72
 msgctxt "catalog state"
 msgid "Open"
 msgstr "Ouvert"
 
-#: main.go:59
+#: main.go:75
 msgctxt "reserved"
 msgid "book"
 msgid_plural "books"
