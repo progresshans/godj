@@ -662,6 +662,7 @@ def verify_localized_form(result, native):
     wire = ["1234.50", "2026-12-11", clock, "2026-12-11T15:04:05.123456Z"]
     samples = json.loads(VALIDATION_REFERENCE.read_bytes())["samples"]
     expected = {
+        "chrome": [["fr", "Administration", "Déconnexion", "Enregistrer"], ["en", "Administration", "Log out", "Save"]],
         "validation": [
             [["expected_cost", "invalid", samples[tag]["decimal"], tag, True],
              ["service_on", "invalid", samples[tag]["date"], tag, True]] for tag in ("fr", "en")

@@ -8,6 +8,10 @@ GoDj imports the MIT-licensed [templ v0.3.1118](https://github.com/a-h/templ/tre
 
 The account and application runtimes decode GNU MO catalogs with gettext-go v1.0.3 (BSD-3-Clause). The authoring CLI writes PO templates with spreak v1.0.0 (MIT). GoDj supplies its Korean account messages and the library-desk example translations. GNU msginit, msgmerge and msgfmt run during development. [gettext-go source](https://github.com/chai2010/gettext-go/tree/v1.0.3) · [gettext-go license](LICENSE.gettext-go) · [spreak source](https://github.com/vorlif/spreak/tree/v1.0.0) · [spreak license](LICENSE.spreak)
 
+## Admin interface translations
+
+The Admin ships English, Korean, French and Polish GNU catalogs. Seventeen common captions use the translations from the pinned Django 6.1 distribution, including the labels of its nullable Boolean widget. GoDj supplies the other interface sentences. The independent Django observer opens authenticated Admin pages and records their visible controls. GNU gettext is used when authoring the catalogs. The Go application embeds the compiled MO files. [GoDj catalogs](admin/locale/admin.pot) · [Django Admin translations](https://github.com/django/django/tree/6.1/django/contrib/admin/locale) · [Django license](LICENSE.django) · [Observer](conformance/runners/django/admin_interface_reference.py)
+
 ## Form locale data
 
 The generated Go form-format table records the public input layouts, decimal separators and grouping settings of Django 6.1. The reference runner exercises Django with Python's C locale for month and weekday names. GoDj parses inputs and renders editable values in Go. [Django 6.1 locale data](https://github.com/django/django/tree/6.1/django/conf/locale) · [Django license](LICENSE.django) · [Reproduction](conformance/runners/django/locale_format_reference.py)

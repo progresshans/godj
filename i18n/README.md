@@ -99,3 +99,21 @@ for _, violation := range bound.Errors().All() {
 예를 들어 프랑스어에서 같은 `invalid` 코드라도 Decimal 필드는 `Saisissez un nombre.`, Date 필드는 `Saisissez une date valide.`를 돌려준다. 필드별로 `forms.WithErrorMessage("required", func(m i18n.Messages) i18n.Translation { return i18n.Translate(m, "Enter the number of books.") })`를 지정할 수 있다. 프로젝트의 원문으로 대체된 경우 `Language`는 `language.Und`이며 앱에서 원문 언어를 지정할 수 있다.
 
 프로젝트 번역은 `fr_CA/LC_MESSAGES/validation.po`처럼 언어별로 작성해 `godj compilemessages --project DIR --domain validation --locale fr-CA`로 컴파일한다. 기본 오류의 원문과 복수 매개변수는 [검증 문구 목록](../forms/locale/validation.pot)에서 찾을 수 있다. 캐나다 프랑스어를 요청하면 그 지역의 프로젝트 번역, 내장 번역 순서로 확인하고 프랑스어와 앱 기본 언어에서도 같은 순서를 적용한다. 정수 한도·자릿수·폼 개수는 해당 메시지에 지정된 이름으로만 표시한다. 비밀번호나 임의의 진단 매개변수는 문장에 넣지 않는다. [독립 앱의 필드 정의](../examples/localized/main.go) · [Django 비교 검사](../forms/messages_test.go)
+
+## Admin 화면의 언어
+
+내장 Admin은 로그인·목록·추가·편집·조회·삭제·이력 화면과 검색·인라인의 브라우저 안내를 영어, 한국어, 프랑스어, 폴란드어로 제공한다. 기본 사이트는 `godj_language` 쿠키, `Accept-Language`, 영어 순서로 언어를 선택한다. 이미 `Languages.FormHandler`나 `i18n.WithFormats`로 요청의 언어와 형식을 설정한 경우에는 그 언어를 사용한다. 기동 시 읽은 카탈로그를 요청 간에 공유하며 활성 언어는 요청마다 선택한다.
+
+프로젝트는 `admin.SiteConfig.Languages`에 언어 정책을, `LocaleFS`에 프로젝트의 `locale/` 파일시스템을 넘길 수 있다. 같은 지역에서는 프로젝트 번역을 먼저 확인한 뒤 내장 번역, 상위 언어, 프로젝트 기본 언어를 차례로 확인한다. 예를 들어 `fr_CA/LC_MESSAGES/admin.po`에서 `Save`를 `Enregistrer la fiche`로 지정하면 다른 버튼은 내장 프랑스어를 쓴다. `godj compilemessages --project DIR --domain admin --locale fr-CA`로 컴파일한다. 모델·필드·업무 액션에 프로젝트가 붙인 이름과 실제 레코드 값은 프로젝트가 소유한다. 자체 templ 컴포넌트는 `i18n.Gettext(admin.InterfaceMessages(ctx), "Code is normalized when saved.")`처럼 같은 요청의 번역을 사용할 수 있다. [독립적인 프로젝트 번역](../admin/testdata/browser/locale/fr_CA/LC_MESSAGES/admin.po) · [기본 문구와 이름 있는 매개변수](../admin/locale/admin.pot)
+
+```go
+locales, err := fs.Sub(embedded, "locale")
+if err != nil {
+    return err
+}
+config.Languages = languages
+config.LocaleFS = locales
+site, err := admin.NewSite(config)
+```
+
+문서의 `lang`는 실제 Admin 카탈로그의 언어다. 요청 언어용 카탈로그가 없으면 대체 언어를 표시한다. 폼 오류와 달력 값은 각자의 카탈로그와 표시 형식을 따른다. 숫자·날짜 입력 형식과 사용자 시간대도 바꾸려면 [폼의 지역별 형식](#폼의-지역별-숫자와-날짜)을 구성한다. Admin의 언어 선택은 API의 키·값, 폼 제출 이름, 저장값, 권한 판정에 쓰는 식별자를 바꾸지 않는다. [브라우저에서 검색·행 추가·언어 전환](../admin/testdata/browser/interface_probe.js)

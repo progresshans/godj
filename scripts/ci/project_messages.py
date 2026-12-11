@@ -418,6 +418,12 @@ def exercise(output, tools):
             ]
         )
         run([cli, "makemessages", "--check", "--project", ROOT / "forms", "--domain", "validation"])
+        run([cli, "makemessages", "--check", "--project", ROOT / "admin", "--domain", "admin"])
+        for tag in ("en", "ko", "fr", "pl"):
+            directory = ROOT / "admin/locale"
+            run(["msgcmp", "--no-fuzzy-matching", directory / tag / "LC_MESSAGES/admin.po", directory / "admin.pot"])
+            run([cli, "compilemessages", "--check", "--project", ROOT / "admin", "--domain", "admin", "--locale", tag])
+        run([cli, "compilemessages", "--check", "--project", ROOT / "admin/testdata/browser", "--domain", "admin", "--locale", "fr-CA"])
         for tag in ("fr", "fr-CA", "pl"):
             run([cli, "compilemessages", "--check", "--project", app, "--domain", "validation", "--locale", tag])
         edits = exercise_authoring(cli, app)

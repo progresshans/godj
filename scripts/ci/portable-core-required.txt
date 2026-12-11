@@ -1,3 +1,7 @@
+github.com/progresshans/godj/admin|TestAdminInterfaceCatalogsPreserveNamedValues
+github.com/progresshans/godj/admin|TestAdminInterfaceMatchesMountedDjangoControls
+github.com/progresshans/godj/admin|TestAdminInterfaceProjectOverridesAndSelectedLanguage
+github.com/progresshans/godj/admin|TestAdminInterfacePluralNoticesOnRealAction
 github.com/progresshans/godj/admin|TestAdminReaderProjectsAuthorizedListAndDetail
 github.com/progresshans/godj/admin|TestLocalizedAdminCommandRevalidatesTheRequestFormat
 github.com/progresshans/godj/admin|TestAdminZonedDateTimeCommand

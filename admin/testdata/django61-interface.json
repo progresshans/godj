@@ -1,0 +1,193 @@
+{
+  "django": "6.1",
+  "languages": {
+    "en": {
+      "stock": {
+        "Add": "Add",
+        "Administration": "Administration",
+        "Change": "Change",
+        "Clear selection": "Clear selection",
+        "Delete": "Delete",
+        "Email": "Email",
+        "Email address": "Email address",
+        "History": "History",
+        "Log out": "Log out",
+        "Order": "Order",
+        "Password": "Password",
+        "Save": "Save",
+        "Search": "Search",
+        "View": "View",
+        "Yes": "Yes",
+        "No": "No",
+        "Unknown": "Unknown"
+      },
+      "controls": {
+        "list": {
+          "Log out": "Log out",
+          "Search": "Search"
+        },
+        "change": {
+          "Log out": "Log out",
+          "Save": "Save",
+          "History": "History",
+          "Delete": "Delete"
+        }
+      },
+      "boolean_options": [
+        [
+          "unknown",
+          "Unknown"
+        ],
+        [
+          "true",
+          "Yes"
+        ],
+        [
+          "false",
+          "No"
+        ]
+      ]
+    },
+    "ko": {
+      "stock": {
+        "Add": "추가",
+        "Administration": "관리",
+        "Change": "변경",
+        "Clear selection": "선택 해제",
+        "Delete": "삭제",
+        "Email": "이메일",
+        "Email address": "이메일 주소",
+        "History": "이력",
+        "Log out": "로그아웃",
+        "Order": "순서",
+        "Password": "비밀번호",
+        "Save": "저장",
+        "Search": "검색",
+        "View": "보기",
+        "Yes": "예",
+        "No": "아니오",
+        "Unknown": "알 수 없음"
+      },
+      "controls": {
+        "list": {
+          "Log out": "로그아웃",
+          "Search": "검색"
+        },
+        "change": {
+          "Log out": "로그아웃",
+          "Save": "저장",
+          "History": "이력",
+          "Delete": "삭제"
+        }
+      },
+      "boolean_options": [
+        [
+          "unknown",
+          "알 수 없음"
+        ],
+        [
+          "true",
+          "예"
+        ],
+        [
+          "false",
+          "아니오"
+        ]
+      ]
+    },
+    "fr": {
+      "stock": {
+        "Add": "Ajouter",
+        "Administration": "Administration",
+        "Change": "Modification",
+        "Clear selection": "Effacer la sélection",
+        "Delete": "Supprimer",
+        "Email": "Courriel",
+        "Email address": "Adresse électronique",
+        "History": "Historique",
+        "Log out": "Déconnexion",
+        "Order": "Ordre",
+        "Password": "Mot de passe",
+        "Save": "Enregistrer",
+        "Search": "Rechercher",
+        "View": "Afficher",
+        "Yes": "Oui",
+        "No": "Non",
+        "Unknown": "Inconnu"
+      },
+      "controls": {
+        "list": {
+          "Log out": "Déconnexion",
+          "Search": "Rechercher"
+        },
+        "change": {
+          "Log out": "Déconnexion",
+          "Save": "Enregistrer",
+          "History": "Historique",
+          "Delete": "Supprimer"
+        }
+      },
+      "boolean_options": [
+        [
+          "unknown",
+          "Inconnu"
+        ],
+        [
+          "true",
+          "Oui"
+        ],
+        [
+          "false",
+          "Non"
+        ]
+      ]
+    },
+    "pl": {
+      "stock": {
+        "Add": "Dodaj",
+        "Administration": "Administracja",
+        "Change": "Zmień",
+        "Clear selection": "Wyczyść wybór",
+        "Delete": "Usuń",
+        "Email": "Adres e-mail",
+        "Email address": "Adres e-mail",
+        "History": "Historia",
+        "Log out": "Wyloguj się",
+        "Order": "Kolejność",
+        "Password": "Hasło",
+        "Save": "Zapisz",
+        "Search": "Szukaj",
+        "View": "Zobacz",
+        "Yes": "Tak",
+        "No": "Nie",
+        "Unknown": "Nieznany"
+      },
+      "controls": {
+        "list": {
+          "Log out": "Wyloguj się",
+          "Search": "Szukaj"
+        },
+        "change": {
+          "Log out": "Wyloguj się",
+          "Save": "Zapisz",
+          "History": "Historia",
+          "Delete": "Usuń"
+        }
+      },
+      "boolean_options": [
+        [
+          "unknown",
+          "Nieznany"
+        ],
+        [
+          "true",
+          "Tak"
+        ],
+        [
+          "false",
+          "Nie"
+        ]
+      ]
+    }
+  }
+}

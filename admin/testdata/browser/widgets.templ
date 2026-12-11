@@ -1,6 +1,9 @@
 package main
 
-import "github.com/progresshans/godj/admin"
+import (
+	"github.com/progresshans/godj/admin"
+	"github.com/progresshans/godj/i18n"
+)
 
 templ assetCode(f admin.FieldView) {
 	<input
@@ -15,7 +18,7 @@ templ assetCode(f admin.FieldView) {
 			aria-describedby={ f.ErrorID }
 		}
 	/>
-	<span>Code is normalized when saved.</span>
+	<span>{ i18n.Gettext(admin.InterfaceMessages(ctx), "Code is normalized when saved.") }</span>
 }
 
 templ assetFile(f admin.FieldView) {

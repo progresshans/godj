@@ -26,7 +26,7 @@ async (page, id) => {
                 refs.some(ref => document.getElementById(ref)?.contains(n));
             return [n.dataset.errorField, n.dataset.errorCode, n.textContent, n.lang, associated];
         }).sort((a,b) => a[0].localeCompare(b[0])));
-    const submit = (p, name = "Save") => Promise.all([
+    const submit = (p, name = p === fr ? "Enregistrer" : "Save") => Promise.all([
         p.waitForNavigation(),
         p.locator("main form").getByRole("button", {name, exact: true}).click(),
     ]);
@@ -41,6 +41,11 @@ async (page, id) => {
             await field(fr,"service_on").getAttribute("placeholder") !== "DD/MM/YYYY") {
             throw new Error("a browser control would reject or mislabel localized input");
         }
+        const chrome = await Promise.all([fr, en].map(p => p.evaluate(() => [
+            document.documentElement.lang, document.querySelector("header > a").textContent,
+            document.querySelector("[data-admin-logout] button").textContent,
+            document.querySelector('main form > button[type="submit"]').textContent,
+        ])));
         const before = await record(fr);
         await field(fr,"expected_cost").fill("1\u202f234,50");
         await field(fr,"service_on").fill("31/02/2026");
@@ -87,7 +92,7 @@ async (page, id) => {
         const rowValidation = await messages(fr);
         const rowInput = await field(fr,"tickets-0-service_on").inputValue();
         await Promise.all([fr.goto(change), en.goto(change)]);
-        return {languages, rejected, englishRejected, errors, validation, formset, rowValidation, rowInput, read, french:await controls(fr), english:await controls(en), wire:await record(en)};
+        return {languages, chrome, rejected, englishRejected, errors, validation, formset, rowValidation, rowInput, read, french:await controls(fr), english:await controls(en), wire:await record(en)};
     } finally {
         await Promise.all([fr.close(), en.close()]);
     }

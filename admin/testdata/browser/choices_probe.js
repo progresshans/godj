@@ -68,10 +68,10 @@ async (page) => {
         await check(response !== null && response.status() === 200 && same(await selected("labels", plain), [large]) && await field("labels", plain).locator("[data-choice-controls]").isHidden() && await input("labels", plain).locator("option[data-choice-page]").count() === 20, "no JavaScript retains selection and the initial native choices");
     } finally { await plainContext.close(); }
     await field("labels").locator("[data-choice-next]").click();
-    await page.waitForFunction(() => document.querySelector('[data-field-name="labels"] [data-choice-status]').textContent.startsWith("Page 2:"), null, {timeout: 10000});
+    await page.waitForFunction(() => document.querySelector('[data-field-name="labels"] [data-choice-status]').textContent.startsWith("Page 2."), null, {timeout: 10000});
     await check(await input("labels").locator("option[data-choice-page]").count() === 15 && same(await selected("labels"), [large]) && await field("labels").locator("[data-choice-next]").isDisabled(), "next page replaces prior results while retaining selected keys");
     await field("labels").locator("[data-choice-previous]").click();
-    await page.waitForFunction(() => document.querySelector('[data-field-name="labels"] [data-choice-status]').textContent.startsWith("Page 1:"), null, {timeout: 10000});
+    await page.waitForFunction(() => document.querySelector('[data-field-name="labels"] [data-choice-status]').textContent.startsWith("Page 1."), null, {timeout: 10000});
     await check(await input("labels").locator("option[data-choice-page]").count() === 20 && await field("labels").locator("[data-choice-previous]").isDisabled(), "previous page restores a bounded first page");
     const unsafe = await search("labels", "<img");
     await check(unsafe.items.length === 1 && unsafe.items[0].value === "32" && await input("labels").locator('option[value="32"]').textContent() === 'Choice <img src=x onerror="window.choiceInjected=true">' && await field("labels").locator("img").count() === 0 && await page.evaluate(() => window.choiceInjected !== true), "search labels remain escaped text in JSON and native options");

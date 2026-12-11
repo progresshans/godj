@@ -66,6 +66,16 @@ async (page) => {
         } finally { await fresh.close(); }
     };
     await login("editor");
+    const regional = await page.context().newPage();
+    try {
+        await regional.setExtraHTTPHeaders({"Accept-Language": "fr-CA"});
+        const response = await regional.goto(edit);
+        const hint = regional.locator('[data-field-name="assets-0-code"] span');
+        await check(response?.headers()["content-language"] === "fr-CA" &&
+            await hint.first().innerText() === "Le code est normalisé à l’enregistrement." &&
+            await regional.getByRole("button", {name:"Edit inventory",exact:true}).isVisible(),
+            "typed project widget uses the regional catalog and preserves its app action");
+    } finally { await regional.close(); }
     await ready("assets-0-labels");
     await check(await page.locator('form[action="/admin/assets/collection-set/edit/"]').getAttribute("enctype") === "multipart/form-data" && await input("assets-INITIAL_FORMS").inputValue() === "2" && await input("assets-TOTAL_FORMS").inputValue() === "2", "existing collection renders a multipart cohort without a parent identity");
     await check(await input("assets-0-id").inputValue() === "1" && await input("assets-1-id").inputValue() === "2" && await input("assets-0-expected_revision").inputValue() === "1" && await page.locator('input[name$="-category"]').count() === 0, "stored identities revisions and server scope are separate from editable fields");
