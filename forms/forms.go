@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/progresshans/godj/decimal"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/internal/booleaninput"
 	"github.com/progresshans/godj/internal/emailinput"
 	"github.com/progresshans/godj/internal/jsoninput"
@@ -301,6 +302,7 @@ type fieldConfig struct {
 
 // Field is an immutable form field definition.
 type Field struct {
+	formats            i18n.Formats
 	timeZone           *formTimeZone
 	allowUnicode       bool
 	assumeScheme       string
@@ -664,10 +666,15 @@ func validValueForField(value Value, kind FieldKind, nullable bool) bool {
 		kind == FieldInteger && value.kind == ValueInteger || kind == FieldDateTime && value.kind == ValueDateTime || kind == FieldDate && value.kind == ValueDate || kind == FieldTime && value.kind == ValueTime || kind == FieldDuration && value.kind == ValueDuration || kind == FieldFloat && value.kind == ValueFloat || kind == FieldDecimal && value.kind == ValueDecimal || kind == FieldUUID && value.kind == ValueUUID
 }
 
-func (f Field) Name() string              { return f.name }
-func (f Field) Label() string             { return f.label }
-func (f Field) Kind() FieldKind           { return f.kind }
-func (f Field) Widget() Widget            { return f.widget }
+func (f Field) Name() string    { return f.name }
+func (f Field) Label() string   { return f.label }
+func (f Field) Kind() FieldKind { return f.kind }
+func (f Field) Widget() Widget {
+	if f.formats.Enabled() && f.widget == NumberInput {
+		return TextInput
+	}
+	return f.widget
+}
 func (f Field) WidgetControl() string     { return f.widgetControl }
 func (f Field) EmptyValue() (Value, bool) { return f.emptyValue, stringFieldKind(f.kind) }
 func (f Field) Required() bool            { return f.required }
@@ -1072,13 +1079,13 @@ func cleanField(field Field, data Data) (Value, validation.Errors) {
 			if code != "" {
 				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
 			}
-		case FieldDecimal:
+		case FieldDecimal, FieldFloat, FieldInteger, FieldDate, FieldTime, FieldDateTime:
 			raw := ""
-			if present && len(submitted) == 1 {
+			if len(submitted) == 1 {
 				raw = submitted[0]
 			}
 			var code validation.Code
-			value, code = cleanDecimal(field, raw)
+			value, code = field.cleanScalar(raw)
 			if code == "" && value.IsNull() && field.required {
 				code = "required"
 			}
@@ -1114,19 +1121,6 @@ func cleanField(field Field, data Data) (Value, validation.Errors) {
 			if code != "" {
 				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
 			}
-		case FieldFloat:
-			raw := ""
-			if present && len(submitted) == 1 {
-				raw = submitted[0]
-			}
-			var code validation.Code
-			value, code = cleanFloat(raw)
-			if code == "" && value.IsNull() && field.required {
-				code = "required"
-			}
-			if code != "" {
-				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
-			}
 		case FieldDuration:
 			raw := ""
 			if present && len(submitted) == 1 {
@@ -1139,58 +1133,6 @@ func cleanField(field Field, data Data) (Value, validation.Errors) {
 			}
 			if code != "" {
 				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
-			}
-		case FieldTime:
-			raw := ""
-			if present && len(submitted) == 1 {
-				raw = submitted[0]
-			}
-			var code validation.Code
-			value, code = cleanTime(raw)
-			if code == "" && value.IsNull() && field.required {
-				code = "required"
-			}
-			if code != "" {
-				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
-			}
-		case FieldDate:
-			raw := ""
-			if present && len(submitted) == 1 {
-				raw = submitted[0]
-			}
-			var code validation.Code
-			value, code = cleanDate(raw)
-			if code == "" && value.IsNull() && field.required {
-				code = "required"
-			}
-			if code != "" {
-				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
-			}
-		case FieldDateTime:
-			raw := ""
-			if present && len(submitted) == 1 {
-				raw = submitted[0]
-			}
-			var code validation.Code
-			value, code = field.cleanDateTime(raw)
-			if code == "" && value.IsNull() && field.required {
-				code = "required"
-			}
-			if code != "" {
-				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
-			}
-		case FieldInteger:
-			raw := ""
-			if present && len(submitted) == 1 {
-				raw = submitted[0]
-			}
-			var code validation.Code
-			value, code = cleanInteger(raw)
-			if code != "" {
-				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), code))
-			}
-			if value.IsNull() && field.required {
-				return Null(), validation.NewErrors(validation.New(validation.Field(field.name), "required"))
 			}
 		case FieldChar, FieldEmail, FieldURL, FieldSlug:
 			raw := ""
@@ -1327,12 +1269,17 @@ func fieldChanged(field Field, data Data, initial Value) bool {
 		}
 		value, code := cleanBinary(raw)
 		return code != "" || !value.Equal(initial)
-	case FieldDecimal:
+	case FieldDecimal, FieldFloat, FieldInteger, FieldDate, FieldTime, FieldDateTime:
 		raw := ""
-		if present && len(submitted) == 1 {
+		if len(submitted) == 1 {
 			raw = submitted[0]
 		}
-		return changedDecimal(raw, initial)
+		if field.kind == FieldDecimal {
+			normalized := field.formats.NormalizeNumber(raw)
+			return raw != "" && normalized == "" || changedDecimal(normalized, initial)
+		}
+		value, code := field.cleanScalar(raw)
+		return code != "" || !value.Equal(initial)
 	case FieldJSON:
 		raw := ""
 		if present && len(submitted) == 1 {
@@ -1346,47 +1293,12 @@ func fieldChanged(field Field, data Data, initial Value) bool {
 		}
 		value, code := cleanUUID(raw)
 		return code != "" || !value.Equal(initial)
-	case FieldFloat:
-		raw := ""
-		if present && len(submitted) == 1 {
-			raw = submitted[0]
-		}
-		value, code := cleanFloat(raw)
-		return code != "" || !value.Equal(initial)
 	case FieldDuration:
 		raw := ""
 		if present && len(submitted) == 1 {
 			raw = submitted[0]
 		}
 		value, code := cleanDuration(raw)
-		return code != "" || !value.Equal(initial)
-	case FieldTime:
-		raw := ""
-		if present && len(submitted) == 1 {
-			raw = submitted[0]
-		}
-		value, code := cleanTime(raw)
-		return code != "" || !value.Equal(initial)
-	case FieldDate:
-		raw := ""
-		if present && len(submitted) == 1 {
-			raw = submitted[0]
-		}
-		value, code := cleanDate(raw)
-		return code != "" || !value.Equal(initial)
-	case FieldDateTime:
-		raw := ""
-		if present && len(submitted) == 1 {
-			raw = submitted[0]
-		}
-		value, code := field.cleanDateTime(raw)
-		return code != "" || !value.Equal(initial)
-	case FieldInteger:
-		raw := ""
-		if present && len(submitted) == 1 {
-			raw = submitted[0]
-		}
-		value, code := cleanInteger(raw)
 		return code != "" || !value.Equal(initial)
 	case FieldChar, FieldEmail, FieldURL, FieldSlug:
 		raw := ""

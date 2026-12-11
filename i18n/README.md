@@ -37,3 +37,29 @@ books := i18n.Ngettext(messages, "book", "books", count)
 요청 언어의 파일과 상위 언어 파일, 프로젝트 기본 언어와 그 상위 파일 순서로 메시지를 찾는다. 각 파일은 자신의 `Plural-Forms`를 사용한다. `Npgettext`에서 해당 문맥이 모두 빠지면 Django처럼 문맥 없는 복수 번역도 찾는다. `Pgettext`에서 문맥이 빠지면 원문을 표시한다. 마지막에는 수량 1에서 단수 원문, 그 밖에는 복수 원문을 반환한다. `%`는 원문 그대로 전달하며 숫자·날짜 표시와 HTML 이스케이프는 호출 지점에서 담당한다. [Django 실제 관측](../examples/localized/testdata/django61-catalog.json)
 
 지원 파일은 UTF-8 GNU MO revision 0이다. 카탈로그 한 파일은 16 MiB, 항목은 65,536개, 복수 형태는 64개, 복수 수식은 1,000바이트까지 읽는다. 카탈로그에 선언한 정수 비교·논리·산술·조건 수식을 정확한 정수로 평가한다. 정의할 수 없는 결과나 범위 밖의 번역 슬롯은 다음 카탈로그로 넘긴다. [고정 Django 전체 언어의 복수 규칙 관측](../internal/gettextcatalog/testdata/django61-plurals.json)
+
+## 폼의 지역별 숫자와 날짜
+
+요청에서 고른 언어와 표시 시간대를 모델 폼에 전달한다. `GroupThousands`의 기본값은 false다. true이면 입력과 표시가 같은 천 단위 구분 규칙을 사용한다.
+
+```go
+selection := languages.Select(request)
+formats := i18n.FormatsFor(selection.Tag(), i18n.FormatOptions{GroupThousands: true})
+spec, err := base.WithFormats(formats).InTimeZone(userZone)
+if err != nil {
+	return err
+}
+bound, err := formmodel.BindInstance(ctx, manager, spec, data, &row, formmodel.PostClean{})
+```
+
+프랑스어 폼에서 `1 234,50`과 `11/12/2026`은 금액 `1234.50`과 2026년 12월 11일이다. 프랑스어 캐나다의 기본 날짜 입력은 `2026-12-11`이다. 템플릿은 각 필드의 `InputText(initial)`로 편집할 값을 얻는다. 잘못된 제출은 사용자가 쓴 문자를 다시 표시한다. 선택값과 숨겨진 관계 키는 정규 문자열로 전달한다.
+
+Admin에 적용할 때는 표준 HTTP 핸들러를 장착한다. 이 핸들러는 `Content-Language`와 `Vary`를 설정한다. 모델 편집과 최종 쓰기 직전 재검증, 액션 폼과 formset은 같은 요청의 형식을 사용한다.
+
+```go
+mux := http.NewServeMux()
+mux.Handle("/admin/", languages.FormHandler(i18n.FormatOptions{GroupThousands: true}, app))
+mux.Handle("/", app)
+```
+
+숫자·날짜·시간 형식은 고정 Django 6.1의 언어와 지역 설정에서 생성한다. 지역별 항목이 없으면 상위 언어, 등록된 언어가 없으면 Django 전역 형식을 사용한다. 언어별 날짜와 시간의 입력 순서를 따르고 C locale의 월·요일 이름을 해석한다. 입력 위젯은 초와 마이크로초를 복원할 수 있는 형식을 선택한다. 시계가 반복되는 시간대에서는 ISO 오프셋으로 두 순간을 구별한다. Admin 목록의 저장 시각은 UTC를 표시한다. JSON API와 DB는 정규 숫자·날짜·UTC 순간을 사용한다. [지원 형식의 출처](../NOTICE.md#form-locale-data) · [실제 브라우저 제출](../examples/helpdesk/testdata/browser/localized_form_probe.js)

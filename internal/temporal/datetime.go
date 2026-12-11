@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/progresshans/godj/internal/dateinput"
 )
 
 const WireLayout = "2006-01-02T15:04:05.000000Z"
@@ -30,6 +32,27 @@ func Format(value time.Time) string { return value.Format(WireLayout) }
 
 var wirePattern = regexp.MustCompile(`^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt]([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?([Zz]|[+-][0-9]{2}:[0-9]{2})$`)
 var formPattern = regexp.MustCompile(`^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:[T ]([0-9]{1,2}):([0-9]{2})(?::([0-9]{2})(?:[.,]([0-9]+))?)?(Z|[+-][0-9]{2}(?::[0-9]{2}:[0-9]{2}|:?[0-9]{2})?)?)?$`)
+
+// CPython fromisoformat also accepts compact calendar dates, ISO weeks and
+// compact clocks. Date parsing is shared with the date transport boundary.
+var isoForm = regexp.MustCompile(`^([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{4}-W[0-9]{2}(?:-[1-7])?|[0-9]{4}W[0-9]{2}[1-7]?)(?:(?s:.)([0-9]{2}(?:[0-9]{2}(?:[0-9]{2})?|:[0-9]{2}(?::[0-9]{2})?)?)(?:[.,]([0-9]+))?(Z|[+-][0-9]{2}(?::[0-9]{2}(?::[0-9]{2})?|[0-9]{2}(?:[0-9]{2})?)?)?)?$`)
+
+func isoFormParts(raw string) []string {
+	match := isoForm.FindStringSubmatch(raw)
+	if match == nil {
+		return nil
+	}
+	d, err := dateinput.ISO(match[1])
+	if err != nil {
+		return nil
+	}
+	clock := strings.ReplaceAll(match[2], ":", "")
+	if match[3] != "" && len(clock) != 6 {
+		return nil
+	}
+	clock += "000000"
+	return []string{raw, strconv.Itoa(d.Year), strconv.Itoa(int(d.Month)), strconv.Itoa(d.Day), clock[:2], clock[2:4], clock[4:6], match[3], match[4]}
+}
 
 // ParseRFC3339 requires an explicit offset and complete clock. Fractional
 // seconds are truncated to microseconds without an intermediate float.
@@ -64,6 +87,9 @@ func ParseFormIn(raw string, resolveCivil func(time.Time) (time.Time, error)) (t
 		return value, nil
 	}
 	parts := formPattern.FindStringSubmatch(raw)
+	if parts == nil {
+		parts = isoFormParts(raw)
+	}
 	if parts == nil || resolveCivil == nil && len(parts[8]) > len("+00:00") {
 		return time.Time{}, ErrInvalid
 	}

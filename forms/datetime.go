@@ -106,6 +106,20 @@ func (f Field) DateTimeText(value Value) (string, bool) {
 	if !ok || f.kind != FieldDateTime {
 		return "", false
 	}
+	if f.formats.Enabled() {
+		local := instant
+		if f.timeZone != nil {
+			local = instant.In(f.timeZone.location)
+		}
+		if local.Year() >= 1 && local.Year() <= 9999 {
+			text := f.formats.Civil(local)
+			// Two occurrences of a repeated hour share a wall-clock spelling.
+			// In that case display the explicit ISO offset below.
+			if cleaned, code := f.cleanDateTime(text); code == "" && cleaned.Equal(value) {
+				return text, true
+			}
+		}
+	}
 	if f.timeZone != nil {
 		local := instant.In(f.timeZone.location)
 		if local.Year() >= 1 && local.Year() <= 9999 {
@@ -137,6 +151,14 @@ func (f Field) cleanDateTime(raw string) (Value, validation.Code) {
 		parsed, err = temporal.ParseFormUTC(raw)
 	} else {
 		parsed, err = temporal.ParseFormIn(raw, f.timeZone.resolveCivil)
+	}
+	if err != nil && !errors.Is(err, zonerules.ErrNonUniqueCivil) && f.formats.Enabled() {
+		if civil, ok := f.formats.ParseCivil(raw); ok {
+			parsed, err = civil, nil
+			if f.timeZone != nil {
+				parsed, err = f.timeZone.resolveCivil(civil)
+			}
+		}
 	}
 	if errors.Is(err, zonerules.ErrNonUniqueCivil) {
 		return Null(), "ambiguous_timezone"

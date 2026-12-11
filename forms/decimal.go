@@ -44,7 +44,7 @@ func (field Field) DecimalPrecision() (int, int, bool) {
 	return field.decimalDigits, field.decimalPlaces, field.kind == FieldDecimal
 }
 func (field Field) NumberStep() string {
-	if field.widget != NumberInput {
+	if field.Widget() != NumberInput {
 		return ""
 	}
 	if field.kind == FieldFloat {

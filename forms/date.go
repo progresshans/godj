@@ -2,8 +2,6 @@ package forms
 
 import (
 	"github.com/progresshans/godj/calendar"
-	"github.com/progresshans/godj/internal/dateinput"
-	"github.com/progresshans/godj/validation"
 )
 
 // Date snapshots a valid calendar date. Invalid literals are not NULL.
@@ -28,7 +26,7 @@ func (values Values) Date(name string) (calendar.Date, bool) {
 	return value.AsDate()
 }
 
-// DateField uses the pinned English Django Form date grammar. It never
+// DateField uses the selected Django form date formats. It never
 // accepts a clock or derives a time zone from the process environment.
 func DateField(name string, options ...FieldOption) (Field, error) {
 	config := fieldConfig{label: name, required: true, widget: DateInput}
@@ -39,14 +37,4 @@ func DateField(name string, options ...FieldOption) (Field, error) {
 		option.apply(&config)
 	}
 	return makeField(name, FieldDate, config)
-}
-func cleanDate(raw string) (Value, validation.Code) {
-	if raw == "" {
-		return Null(), ""
-	}
-	value, err := dateinput.FormEnglish(raw)
-	if err != nil {
-		return Null(), "invalid"
-	}
-	return Date(value), ""
 }

@@ -646,3 +646,6 @@ Binary Form은 base64 문자열을 정리·검증한 뒤 `forms.Binary(binaryval
 길이는 디코딩된 bytes로 검사하며 optional 빈 입력은 빈 바이트다. 이 값은 nullable 포인터의 SQL NULL과 다르다.
 초기값과 표시 출력은 현재 입력 길이를 넘는 기존 값을 보존한다. JSON 입력은 Form의 공백 제거를 적용하지 않는다.
 [Binary 의미](../../docs/adr/0085-binary-fields-and-model-input-policy.md)를 따른다.
+
+
+지역별 숫자와 달력 입력에는 공유 모델 폼의 `WithFormats`를 사용한다. `InTimeZone`과 함께 사용하면 언어는 입력 순서와 구분자를, 시간대는 로컬 시각이 가리키는 순간을 결정한다. [모델 폼으로 프랑스어 금액과 날짜 저장](../../examples/helpdesk/localized_form_test.go) · [Admin과 표준 HTTP에 연결](../../i18n/README.md#폼의-지역별-숫자와-날짜)
