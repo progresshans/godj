@@ -49,7 +49,7 @@ func TestRequestLanguagesAgainstDjango(t *testing.T) {
 			if c.Cookie != "" {
 				r.AddCookie(&http.Cookie{Name: cookieName, Value: c.Cookie})
 			}
-			selected := languages.Select(r, "")
+			selected := languages.Select(r)
 			existing := http.Header{"Vary": {"Origin"}}
 			if c.Name == "explicit_response" {
 				existing.Set("Content-Language", "de")
@@ -76,13 +76,13 @@ func TestRequestLanguagePreferenceAndHeaders(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.Header.Set("Accept-Language", "en")
 	r.AddCookie(&http.Cookie{Name: "chosen_language", Value: "fr"})
-	s := p.Select(r, "ko-KR")
+	s := p.SelectForUser(r, "ko-KR")
 	h := s.Headers(http.Header{"Vary": {"Origin, aCcEpT-LaNgUaGe", "COOKIE"}, "Cache-Control": {"public, max-age=60"}})
 	if s.Tag().String() != "ko" || !slices.Equal(h.Values("Cache-Control"), []string{"public, max-age=60", "no-store"}) ||
 		!slices.Equal(h.Values("Vary"), []string{"Origin, aCcEpT-LaNgUaGe", "COOKIE"}) {
 		t.Fatal(s.Tag(), h)
 	}
-	unknown := p.Select(r, "unknown")
+	unknown := p.SelectForUser(r, "unknown")
 	if unknown.Tag().String() != "fr-CA" {
 		t.Fatal("lost valid cookie after unsupported preference", unknown.Tag())
 	}
@@ -97,11 +97,14 @@ func TestRequestLanguagePreferenceAndHeaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h := single.Select(nil, "").Headers(nil); !slices.Equal(h.Values("Vary"), []string{"Accept-Language"}) || h.Get("Content-Language") != "ko" {
+	if h := single.Select(nil).Headers(nil); !slices.Equal(h.Values("Vary"), []string{"Accept-Language"}) || h.Get("Content-Language") != "ko" || h.Get("Cache-Control") != "" {
 		t.Fatal(h)
 	}
+	if guest := single.SelectForUser(nil, "").Headers(nil); guest.Get("Cache-Control") != "no-store" || guest.Get("Content-Language") != "ko" {
+		t.Fatal("the guest response on a personalized route was cacheable", guest)
+	}
 	var unconfigured i18n.Languages
-	if h := unconfigured.Select(r, "ko").Headers(nil); len(h) != 0 {
+	if h := unconfigured.Select(r).Headers(nil); len(h) != 0 {
 		t.Fatal(h)
 	}
 	for _, invalid := range []i18n.Config{
@@ -136,7 +139,7 @@ func TestOverlappingRequestsKeepLanguageAndTimeZone(t *testing.T) {
 	both := make(chan struct{})
 	var count atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		selected := p.Select(r, "")
+		selected := p.Select(r)
 		zone, err := timezone.Parse(r.Header.Get("X-Test-Timezone"))
 		if err != nil {
 			http.Error(w, "zone", 400)

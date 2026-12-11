@@ -120,20 +120,32 @@ func (p *Languages) match(name string) (language.Tag, bool) {
 
 // Selection is a value for one request. Requests share no active-language state.
 type Selection struct {
-	tag           language.Tag
-	varyCookie    bool
-	usePreference bool
+	tag          language.Tag
+	varyCookie   bool
+	personalized bool
 }
 
 func (s Selection) Tag() language.Tag { return s.tag }
 
-// Select checks an explicit account preference first, then the configured
-// cookie, Accept-Language, and the project default. Only supported tags escape.
-func (p *Languages) Select(r *http.Request, preferred string) Selection {
+// Select negotiates a public representation using the configured cookie,
+// Accept-Language, and the project default. Only supported tags escape.
+func (p *Languages) Select(r *http.Request) Selection {
+	return p.selectLanguage(r, "", false)
+}
+
+// SelectForUser first checks a preference supplied by the application.
+// Use this for every response on a personalized route, including guests and
+// users without a preference. A shared cache must not serve a guest's default
+// response before the application has a chance to resolve the next user.
+func (p *Languages) SelectForUser(r *http.Request, preferred string) Selection {
+	return p.selectLanguage(r, preferred, true)
+}
+
+func (p *Languages) selectLanguage(r *http.Request, preferred string, personalized bool) Selection {
 	if p == nil || p.fallback == language.Und {
-		return Selection{}
+		return Selection{personalized: personalized}
 	}
-	s := Selection{tag: p.fallback, varyCookie: p.cookie != "", usePreference: preferred != ""}
+	s := Selection{tag: p.fallback, varyCookie: p.cookie != "", personalized: personalized}
 	if preferred != "" {
 		if tag, ok := p.match(preferred); ok {
 			s.tag = tag
@@ -210,6 +222,9 @@ func (s Selection) Headers(existing http.Header) http.Header {
 		key = http.CanonicalHeaderKey(key)
 		h[key] = append(h[key], values...)
 	}
+	if s.personalized && !strings.EqualFold(h.Get("Cache-Control"), "no-store") {
+		h.Add("Cache-Control", "no-store")
+	}
 	if s.tag == language.Und {
 		return h
 	}
@@ -223,9 +238,6 @@ func (s Selection) Headers(existing http.Header) http.Header {
 		if s.varyCookie && !hasToken(h.Values("Vary"), "Cookie") {
 			h.Add("Vary", "Cookie")
 		}
-	}
-	if s.usePreference && !strings.EqualFold(h.Get("Cache-Control"), "no-store") {
-		h.Add("Cache-Control", "no-store")
 	}
 	return h
 }

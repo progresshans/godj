@@ -33,7 +33,7 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 	if err != nil {
 		return web.Response{}, err
 	}
-	locale := a.catalogs.languages.Select(request.HTTP(), "")
+	locale := a.catalogs.languages.Select(request.HTTP())
 	text := a.catalogs.text(locale.Tag())
 	var fields []accountField
 	for _, field := range spec.Fields() {
