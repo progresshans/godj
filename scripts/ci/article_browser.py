@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "examples/article/testdata/browser/explorer_probe.js"
 VERSION_PROBE = PROBE.with_name("version_client_probe.js")
 IDENTITY_EXPLORER = PROBE.with_name("identity_explorer_probe.js")
+ACCOUNT_LOCALE = PROBE.with_name("account_locale_probe.js")
 SCHEMA = ROOT / "api/openapi/consumertest/testdata/client/specs/articlesession.json"
 SDK = ROOT / "examples/article/browser-client"
 METHOD_REFERENCE = ROOT / "api/viewset/testdata/article-methods-drf318.json"
@@ -100,6 +101,8 @@ def execute(tools, output, fixture):
         try:
             browser("open", fixture["origin"] + "/admin/login/", "--config=" + str(config))
             browser("snapshot")
+            locales = probe(ACCOUNT_LOCALE, {"origin": fixture["origin"]})
+            (output / "account-locale.json").write_text(json.dumps(locales, ensure_ascii=False, indent=2) + "\n")
             result = probe(PROBE, {k: fixture[k] for k in ("origin", "editor", "reader")})
             require(result["browser_version"] == expected, "actual Chromium version differs")
             versions = probe(VERSION_PROBE, {"phase": "prepare"})
@@ -141,9 +144,10 @@ def execute(tools, output, fixture):
         require((output / screenshot).read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "missing screenshot")
     receipt = {"source_checkout": git("HEAD"), "source_tree": git("HEAD^{tree}"), "cli_version": cli_version, "core_version": core_version,
                "probe_sha256": digest(PROBE), "version_probe_sha256": digest(VERSION_PROBE),
-               "identity_explorer_sha256": digest(IDENTITY_EXPLORER), "browser_closed": True, "mobile_form": True,
+               "identity_explorer_sha256": digest(IDENTITY_EXPLORER), "account_locale_sha256": digest(ACCOUNT_LOCALE),
+               "browser_closed": True, "mobile_form": True,
                "files": {p: digest(output / p) for p in ("openapi.json", "openapi-v1.json", "openapi-v2.json", "openapi-identity.json",
-                                                          "identity.ts", "group-requests.json", "identity-explorer.json",
+                                                          "identity.ts", "group-requests.json", "identity-explorer.json", "account-locale.json",
                                                           "consumer.js", "client.tgz", "desktop.png", "mobile.png")}, **result}
     (output / "browser.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
@@ -233,16 +237,36 @@ def verify_identity_explorer(observation, native, access):
                 "revision in the form, HTTP request, response or displayed header differs")
 
 
+def verify_account_locales(observed):
+    reference = {c["name"]: c for c in read(ROOT / "i18n/testdata/django61-language.json")["cases"]}
+    require(set(observed) == {"en", "ko"}, "expected both account browser locales")
+    for lang, case, user, password, other in (("en", "default", "Username", "Password", "ko"),
+                                               ("ko", "regional", "사용자 이름", "비밀번호", "en")):
+        value = observed[lang]
+        want = reference[case]
+        require(value["first"] == {"status": 200, "language": lang, "header": lang,
+                "vary": ["accept-language", "cookie"], "title": want["sign_in"], "submit": want["sign_in"],
+                "username_label": user, "password_label": password, "csrf_present": True}, "wrong localized account form: " + lang)
+        require(value["rejected"] == {"status": 200, "header": lang, "language": lang, "code": "required",
+                "text": want["required"], "echoed": "Reader <example> & guest", "cache": "no-store"}
+                and value["missing_token"] == 403, "localized validation or CSRF differs: " + lang)
+        require(value["cookie"] == {"language": other, "header": other, "title": observed[other]["first"]["title"]},
+                "account language cookie did not override the browser preference")
+    require(observed["en"]["api"] == observed["ko"]["api"] == {"status": 403, "code": "not_authenticated"},
+            "canonical guest account API error differs")
+
+
 def verify(output):
     row, receipt = read(output / "native.json"), read(output / "browser.json")
     require((receipt["source_checkout"], receipt["source_tree"]) == (git("HEAD"), git("HEAD^{tree}")), "browser executed a different tree")
     require(receipt["probe_sha256"] == digest(PROBE) and receipt["version_probe_sha256"] == digest(VERSION_PROBE) and
-            receipt["identity_explorer_sha256"] == digest(IDENTITY_EXPLORER) and
+            receipt["identity_explorer_sha256"] == digest(IDENTITY_EXPLORER) and receipt["account_locale_sha256"] == digest(ACCOUNT_LOCALE) and
             receipt["browser_closed"] is True and receipt["mobile_form"] is True,
             "browser run is incomplete")
     require(set(receipt["files"]) == {"openapi.json", "openapi-v1.json", "openapi-v2.json", "openapi-identity.json", "identity.ts", "group-requests.json",
-                                     "identity-explorer.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
+                                     "identity-explorer.json", "account-locale.json", "consumer.js", "client.tgz", "desktop.png", "mobile.png"} and
             all(digest(output / p) == wanted for p, wanted in receipt["files"].items()), "browser files differ")
+    verify_account_locales(read(output / "account-locale.json"))
     require((output / "openapi.json").read_bytes() == SCHEMA.read_bytes(), "served schema differs from the SDK input")
     require((output / "openapi-v2.json").read_bytes() == SCHEMA.with_name("articlev2session.json").read_bytes() and
             read(output / "openapi-v1.json")["info"]["version"] == "v1", "wrong version document")
