@@ -21,6 +21,7 @@ import time
 from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
+VALIDATION_REFERENCE = ROOT / "forms/testdata/validation-messages-django61.json"
 FIXTURE = ROOT / 'examples/helpdesk/testdata/browser'
 TYPESCRIPT_CHECKS = {
     'session response headers', 'optional next label page', 'exact decimal and floating metric',
@@ -659,7 +660,15 @@ def exercise_explorer(browser, scope=None):
 def verify_localized_form(result, native):
     clock = "15:04:05.123456"
     wire = ["1234.50", "2026-12-11", clock, "2026-12-11T15:04:05.123456Z"]
+    samples = json.loads(VALIDATION_REFERENCE.read_bytes())["samples"]
     expected = {
+        "validation": [
+            [["expected_cost", "invalid", samples[tag]["decimal"], tag, True],
+             ["service_on", "invalid", samples[tag]["date"], tag, True]] for tag in ("fr", "en")
+        ],
+        "englishRejected": ["many", "2026-02-31"],
+        "rowValidation": [["tickets-0-service_on", "invalid", samples["fr"]["date"], "fr", True]],
+        "rowInput": "31/02/2026",
         "languages": ["fr", "en"],
         "errors": [["expected_cost", "invalid"], ["service_on", "invalid"]],
         "rejected": ["1\u202f234,50", "31/02/2026"],
@@ -741,6 +750,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                'typescript_probe_sha256': hashlib.sha256((FIXTURE / 'typescript_probe.js').read_bytes()).hexdigest(),
                'explorer_probe_sha256': hashlib.sha256((FIXTURE / 'explorer_probe.js').read_bytes()).hexdigest(),
                'explorer_reference_sha256': hashlib.sha256(reference_bytes).hexdigest(),
+               'validation_reference_sha256': hashlib.sha256(VALIDATION_REFERENCE.read_bytes()).hexdigest(),
                'localized_form_probe_sha256': hashlib.sha256((FIXTURE / 'localized_form_probe.js').read_bytes()).hexdigest(),
                'cost_preview_probe_sha256': hashlib.sha256((FIXTURE / 'cost_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_preview_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_preview_probe.js').read_bytes()).hexdigest(),

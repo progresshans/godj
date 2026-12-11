@@ -20,10 +20,28 @@ async (page, {base, cases}) => {
           offset: await deadline.getAttribute('data-utc-offset'), status: response.status(), title: await tab.title(),
           lang: await tab.locator('html').getAttribute('lang'), header: await response.headerValue('content-language')});
       }
-      return rows;
+      const validation = [];
+      await tab.goto(base + "/?tz=Asia%2FSeoul");
+      for (const input of ["", "book", "-1", "22"]) {
+        await tab.locator("form[data-book-count] [name=count]").fill(input);
+        const [response] = await Promise.all([tab.waitForNavigation(),
+          tab.locator("form[data-book-count] button[type=submit]").click()]);
+        const rendered = await tab.evaluate(() => {
+          const form = document.querySelector("form[data-book-count]");
+          const control = form.elements.namedItem("count");
+          return {input: control.value, invalid: control.getAttribute("aria-invalid"),
+            describedby: control.getAttribute("aria-describedby"), input_zone: form.elements.namedItem("tz").value,
+            error_target: !!document.getElementById("count-errors"),
+            errors: Array.from(document.querySelectorAll("[data-count-error]"),
+              e => ({code: e.dataset.countError, language: e.lang, text: e.textContent})),
+            count: document.getElementById("count")?.textContent ?? null, lang: document.documentElement.lang};
+        });
+        validation.push({...rendered, locale, status: response.status(), header: await response.headerValue("content-language")});
+      }
+      return {rows, validation};
     } finally {
       await context.close();
     }
   }));
-  return {chromium: browser.version(), rows: observed.flat()};
+  return {chromium: browser.version(), rows: observed.flatMap(g => g.rows), validation: observed.flatMap(g => g.validation)};
 }

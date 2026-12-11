@@ -139,6 +139,7 @@ func (site *Site) collectionFormSetPost(model registeredModel, definition Collec
 }
 
 func (site *Site) renderCollectionFormSet(request *web.Request, model registeredModel, definition CollectionFormSet, bound collectionFormSetBound) (web.Response, error) {
+	messages := site.messagesFor(request.Context())
 	viewsFor := func(index int) map[string]choiceFieldView {
 		views := make(map[string]choiceFieldView, len(bound.choiceViews[index]))
 		for name, view := range bound.choiceViews[index] {
@@ -151,15 +152,15 @@ func (site *Site) renderCollectionFormSet(request *web.Request, model registered
 	}
 	rows := make([]inlineRowView, 0, bound.set.TotalForms())
 	for _, row := range bound.set.Forms() {
-		value := formSetRowContext(row, definition.primary, bound.identities[row.Index()], definition.revision != "", bound.revisions[row.Index()], bound.access.Add && row.Index() >= bound.set.InitialForms(), viewsFor(row.Index()))
+		value := formSetRowContext(messages, row, definition.primary, bound.identities[row.Index()], definition.revision != "", bound.revisions[row.Index()], bound.access.Add && row.Index() >= bound.set.InitialForms(), viewsFor(row.Index()))
 		rows = append(rows, value)
 	}
 	var empty []inlineRowView
 	if bound.empty != nil {
-		prototype := formSetRowContext(*bound.empty, definition.primary, forms.Null(), definition.revision != "", 0, true, viewsFor(-1))
+		prototype := formSetRowContext(messages, *bound.empty, definition.primary, forms.Null(), definition.revision != "", 0, true, viewsFor(-1))
 		empty = []inlineRowView{prototype}
 	}
-	failures := violationValues(validation.Join(bound.set.NonFormErrors(), bound.set.Management().Errors()))
+	failures := violationValues(messages, forms.Field{}, validation.Join(bound.set.NonFormErrors(), bound.set.Management().Errors()))
 	group := inlineGroupView{
 		Prefix:  definition.config.Prefix,
 		Label:   definition.label,

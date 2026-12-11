@@ -26,6 +26,13 @@ class BrowserEvidenceTest(unittest.TestCase):
         clock = "15:04:05.123456"
         wire = ["1234.50", "2026-12-11", clock, "2026-12-11T15:04:05.123456Z"]
         browser = {
+            "validation": [
+                [["expected_cost", "invalid", "Saisissez un nombre.", "fr", True], ["service_on", "invalid", "Saisissez une date valide.", "fr", True]],
+                [["expected_cost", "invalid", "Enter a number.", "en", True], ["service_on", "invalid", "Enter a valid date.", "en", True]],
+            ],
+            "englishRejected": ["many", "2026-02-31"],
+            "rowValidation": [["tickets-0-service_on", "invalid", "Saisissez une date valide.", "fr", True]],
+            "rowInput": "31/02/2026",
             "languages": ["fr", "en"], "errors": [["expected_cost", "invalid"], ["service_on", "invalid"]],
             "rejected": ["1\u202f234,50", "31/02/2026"],
             "french": ["1\u00a0234,50", "11/12/2026", clock, "11/12/2026 " + clock],
@@ -39,7 +46,7 @@ class BrowserEvidenceTest(unittest.TestCase):
             "formset": ["1\u00a0234,50", "11/12/2026", "1"], "wire": wire,
         }
         self.assertEqual(verify_localized_form(browser, {"localized_form": wire}), browser)
-        for change in ({"read": []}, {"read": list(reversed(browser["read"]))}, {"errors": []}, {"wire": browser["french"]}, {"formset": []}, {"english": browser["french"]}):
+        for change in ({"validation": list(reversed(browser["validation"]))}, {"rowValidation": []}, {"rowInput": ""}, {"read": []}, {"read": list(reversed(browser["read"]))}, {"errors": []}, {"wire": browser["french"]}, {"formset": []}, {"english": browser["french"]}):
             with self.assertRaises(ValueError):
                 verify_localized_form(browser | change, {"localized_form": wire})
         with self.assertRaises(ValueError):

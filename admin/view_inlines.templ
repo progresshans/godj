@@ -6,7 +6,7 @@ templ adminInlines(groups []inlineGroupView, widgets widgetRegistry) {
 			<legend>{ inline.Label }</legend>
 			<input type="hidden" name={ inline.Prefix + "-TOTAL_FORMS" } value={ inline.Total }/><input type="hidden" name={ inline.Prefix + "-INITIAL_FORMS" } value={ inline.Initial }/>
 			for _, error := range inline.Errors {
-				<p data-inline-error={ inline.Prefix } data-error-code={ error.Code }>{ error.Message }</p>
+				<p lang={ error.Language } data-inline-error={ inline.Prefix } data-error-code={ error.Code }>{ error.Message }</p>
 			}
 			<div data-inline-rows>
 				for _, row := range inline.Rows {

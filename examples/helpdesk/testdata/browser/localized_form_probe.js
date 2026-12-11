@@ -17,9 +17,18 @@ async (page, id) => {
         const {ticket} = await response.json();
         return names.map(name => ticket[name]);
     };
-    const submit = p => Promise.all([
+    const messages = p => p.locator("main [data-error-field]").evaluateAll(nodes =>
+        nodes.map(n => {
+            const form = n.closest("form");
+            const input = form.elements.namedItem(n.dataset.errorField);
+            const refs = (input.getAttribute("aria-describedby") || "").split(/\s+/);
+            const associated = input.getAttribute("aria-invalid") === "true" &&
+                refs.some(ref => document.getElementById(ref)?.contains(n));
+            return [n.dataset.errorField, n.dataset.errorCode, n.textContent, n.lang, associated];
+        }).sort((a,b) => a[0].localeCompare(b[0])));
+    const submit = (p, name = "Save") => Promise.all([
         p.waitForNavigation(),
-        p.locator("main form").getByRole("button", {name: "Save", exact: true}).click(),
+        p.locator("main form").getByRole("button", {name, exact: true}).click(),
     ]);
     try {
         await Promise.all([fr.setExtraHTTPHeaders({"Accept-Language":"fr"}), en.setExtraHTTPHeaders({"Accept-Language":"en-US"})]);
@@ -35,7 +44,11 @@ async (page, id) => {
         const before = await record(fr);
         await field(fr,"expected_cost").fill("1\u202f234,50");
         await field(fr,"service_on").fill("31/02/2026");
-        await submit(fr);
+        await field(en,"expected_cost").fill("many");
+        await field(en,"service_on").fill("2026-02-31");
+        await Promise.all([submit(fr), submit(en)]);
+        const validation = await Promise.all([messages(fr), messages(en)]);
+        const englishRejected = (await controls(en)).slice(0,2);
         const errors = await fr.locator("main [data-error-field]").evaluateAll(nodes =>
             nodes.map(n => [n.dataset.errorField, n.dataset.errorCode]).sort());
         const rejected = (await controls(fr)).slice(0,2);
@@ -69,8 +82,12 @@ async (page, id) => {
         await fr.getByRole("link", {name:"Edit multiple tickets", exact:true}).click();
         const formset = await Promise.all(["tickets-0-expected_cost","tickets-0-service_on","tickets-INITIAL_FORMS"]
             .map(name => field(fr,name).inputValue()));
+        await field(fr,"tickets-0-service_on").fill("31/02/2026");
+        await submit(fr,"Edit multiple tickets");
+        const rowValidation = await messages(fr);
+        const rowInput = await field(fr,"tickets-0-service_on").inputValue();
         await Promise.all([fr.goto(change), en.goto(change)]);
-        return {languages, rejected, errors, formset, read, french:await controls(fr), english:await controls(en), wire:await record(en)};
+        return {languages, rejected, englishRejected, errors, validation, formset, rowValidation, rowInput, read, french:await controls(fr), english:await controls(en), wire:await record(en)};
     } finally {
         await Promise.all([fr.close(), en.close()]);
     }

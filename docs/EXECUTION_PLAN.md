@@ -87,7 +87,7 @@ B0는 GDJ-0133 이후 Q1을 재개할 기준을 확인한 단계다. 이후 수�
 | C14 | API | serializer/model serializer, A1의 모델 CRUD 조립, typed 입력/출력/endpoint, JSON·filter/page, Session/Bearer, OpenAPI·고정 Go client | 일반 viewset/router를 통한 CRUD 구성, 출력 optional omission, browsable API/docs UI, 배포형·다언어 client, throttling/versioning, 새 인증 profile | A1, A2, I2, L1, O1 |
 | C15 | Realtime | 유한 HTTP streaming은 존재; Realtime 완료 증거 없음 | WebSocket/SSE, consumer, groups/channel layer, presence, backpressure/cancel, 다중 process 전달 | C2, R1, R2, O1 |
 | C16 | GIS | 현재 일반 scalar/관계 기반; GIS 완료 증거 없음 | spatial fields/lookups/geometry, capability 협상, projection/distance, GeoJSON·Admin/map과 migration | S2, G1 |
-| C17 | i18n/지역화 | 고정 IANA 시간대와 모델 폼, 요청 언어·계정 번역, 프로젝트 gettext 카탈로그·문맥·복수형, 지역별 모델 폼 왕복, typed 화면·Admin 조회의 지역별 날짜와 시간대 표시 | 검증 오류·Admin 문구 번역과 저장된 계정 언어·시간대 연결 | T1, L1, I1 |
+| C17 | i18n/지역화 | 고정 IANA 시간대와 모델 폼, 요청 언어·계정 번역, 프로젝트 gettext 카탈로그·문맥·복수형, 지역별 모델 폼 왕복, typed 화면·Admin 조회의 지역별 날짜와 시간대 표시, 일반 폼·Admin의 필드별 검증 오류 번역 | Admin 기본 문구 번역과 저장된 계정 언어·시간대 연결 | T1, L1, I1 |
 | C18 | Contrib | storage·mail, query/API pagination과 일부 모델 serialization | content types·generic relation, sites/redirects/messages/cache, storage/mail 잔여, 공통 pagination, syndication/sitemaps, serialization/fixtures | K1, K2, K3, A2, O1 |
 | C19 | Django 데이터 이행 | 일부 이름·password hash·operator 이전의 명시된 단면 | table/column/relation mapping, auth/content types, inspectdb, 기존 schema/data의 전체 이행·검증·복구 도구 | M2, I1, K1, S2, G1, X1 |
 | C20 | 품질/운영 | differential/invariant/race·DB/process/security/failure 및 현재 플랫폼 CI | 확장 기능의 contract/property/fuzz, profiling/benchmark·관측·재현 가능한 packaging, 새 환경·운영 검증과 전체 조합 감사 | 모든 묶음, O1, Z1 |

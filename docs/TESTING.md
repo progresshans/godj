@@ -57,6 +57,8 @@ Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래�
 
 읽기 화면의 날짜·시간도 기존 작업에서 검증한다. Linux 공통 Go 검사는 언어 태그 112개의 결과를 Django 관측과 비교하고 조회 권한의 Admin 상세·목록을 연다. 도서관 앱은 Linux amd64에서 HTTP와 Chromium으로, Apple Silicon의 project-check 일반 모드에서 HTTP로 같은 네 언어·세 시간대의 반납 기한을 대조한다. Helpdesk 쓰기 세션은 프랑스어·영어 목록의 날짜·시각·정규 값을 폼 입력과 별도로 읽는다. [기준값 생성](../conformance/runners/django/locale_display_reference.py) · [도서관 실행과 증거 검증](../scripts/ci/project_messages.py)
 
+일반 폼 오류는 기존 Linux 공통 Go 검사에서 normal·race·CGO=0별로 Django의 필드·폼셋 결과 54건을 언어 태그 112개에서 대조한다. Python 3.12·3.13·3.14 작업은 설치한 Django로 기준 결과를 재현하고 Linux 일반 기준 작업은 GNU gettext로 내장 카탈로그 98개의 바이트까지 재생성한다. 도서관 앱의 네 언어별 오류·복구 제출 16건은 Linux amd64 HTTP·Chromium과 Apple Silicon 일반 HTTP가 담당한다. Helpdesk 브라우저는 같은 오류 코드의 영어·프랑스어 문구, 일괄 편집 행의 오류 연결, 재제출 후 API와 SQLite를 대조한다. [Django 관측](../conformance/runners/django/validation_message_reference.py) · [공통 Go 검사](../forms/messages_test.go) · [Helpdesk 검증](../scripts/ci/helpdesk_browser.py)
+
 `platform-obligations-v5`의 full은 다음 실행을 요구한다. [실행 계획](../scripts/ci/workflow.py) · [네이티브 선택 목록](../scripts/ci/native_suites.py)
 
 | 기존 검사와 책임 | full에서 실제 실행하는 곳 |

@@ -14,13 +14,15 @@ import (
 	"time"
 
 	"github.com/progresshans/godj/apps"
+	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/settings"
 	"github.com/progresshans/godj/timezone"
+	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 )
 
-//go:embed locale/*/LC_MESSAGES/library.mo
+//go:embed locale/*/LC_MESSAGES/library.mo locale/*/LC_MESSAGES/validation.mo
 var translations embed.FS
 
 func application(ctx context.Context) (*web.Application, error) {
@@ -36,21 +38,47 @@ func application(ctx context.Context) (*web.Application, error) {
 	if err != nil {
 		return nil, err
 	}
+	validationCatalog, err := forms.LoadErrorCatalog(ctx, languages, files)
+	if err != nil {
+		return nil, err
+	}
+	countSpec, err := bookCountSpec()
+	if err != nil {
+		return nil, err
+	}
 	configured, err := settings.New(settings.Definition{ProjectName: "library", InstalledApps: []apps.Config{{Name: "example.com/librarydesk", Label: "library"}}})
 	if err != nil {
 		return nil, err
 	}
 	returnDeadline := time.Date(2026, time.December, 12, 4, 30, 5, 123456000, time.UTC)
 	desk := func(request *web.Request) (web.Response, error) {
-		count := int64(1)
-		if v := request.HTTP().URL.Query().Get("count"); v != "" {
-			n, err := strconv.ParseInt(v, 10, 64)
-			if err != nil || n < 0 {
-				return web.HTML(http.StatusBadRequest, []byte("Invalid count"))
-			}
-			count = n
-		}
 		locale := languages.Select(request.HTTP())
+		messages := validationCatalog.For(locale.Tag())
+		status := http.StatusOK
+		count := int64(1)
+		rawCount := "1"
+		var failures []bookCountError
+		if input, ok := request.HTTP().URL.Query()["count"]; ok {
+			rawCount = input[0]
+			bound, err := countSpec.Bind(request.Context(), forms.NewData(map[string][]string{"count": input}), nil)
+			if err != nil {
+				return web.Response{}, err
+			}
+			if bound.Valid() {
+				count, _ = bound.Cleaned().Integer("count")
+			} else {
+				status = http.StatusBadRequest
+				for _, v := range bound.Errors().All() {
+					shown := countSpec.ErrorMessage(messages, v)
+					lang := shown.Language.String()
+					// The project writes its original messages in English.
+					if lang == "und" {
+						lang = "en"
+					}
+					failures = append(failures, bookCountError{Code: string(v.Code()), Text: shown.Text, Language: lang})
+				}
+			}
+		}
 		zone := timezone.UTC()
 		if name := request.HTTP().URL.Query().Get("tz"); name != "" {
 			selected, err := timezone.Parse(name)
@@ -67,6 +95,7 @@ func application(ctx context.Context) (*web.Application, error) {
 		msgs := catalog.For(locale.Tag())
 		shown := deskView{
 			Language: locale.Tag().String(),
+			Input:    rawCount, Errors: failures,
 			Due:      due,
 			Action:   i18n.Pgettext(msgs, "catalog action", "Open"),
 			State:    i18n.Pgettext(msgs, "catalog state", "Open"),
@@ -74,7 +103,7 @@ func application(ctx context.Context) (*web.Application, error) {
 			Books:    i18n.Ngettext(msgs, "book", "books", count),
 			Reserved: i18n.Npgettext(msgs, "reserved", "book", "books", count),
 		}
-		response, err := request.RenderHTML(http.StatusOK, deskPage(msgs, shown).Render)
+		response, err := request.RenderHTML(status, deskPage(msgs, shown).Render)
 		if err != nil {
 			return web.Response{}, err
 		}
@@ -86,6 +115,28 @@ func application(ctx context.Context) (*web.Application, error) {
 type deskView struct {
 	Language, Action, State, Count, Books, Reserved string
 	Due                                             i18n.InstantDisplay
+	Input                                           string
+	Errors                                          []bookCountError
+}
+
+type bookCountError struct{ Code, Text, Language string }
+
+func bookCountSpec() (forms.Spec, error) {
+	field, err := forms.IntegerField("count",
+		forms.WithErrorMessage("required", func(m i18n.Messages) i18n.Translation {
+			return i18n.Translate(m, "Enter the number of books.")
+		}),
+		forms.WithValidators(forms.FieldValidatorFunc(func(value forms.Value) validation.Errors {
+			n, ok := value.AsInteger()
+			if ok && n < 0 {
+				return validation.NewErrors(validation.New("count", "min_value", validation.NewParam("limit_value", "0")))
+			}
+			return validation.Errors{}
+		})))
+	if err != nil {
+		return forms.Spec{}, err
+	}
+	return forms.NewSpec([]forms.Field{field})
 }
 
 func main() {

@@ -26,6 +26,7 @@ from project_reference import source_identity
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / "examples/localized"
 REFERENCE = EXAMPLE / "testdata/django61-catalog.json"
+VALIDATION_REFERENCE = EXAMPLE / "testdata/django61-validation.json"
 DISPLAY_REFERENCE = ROOT / "i18n/testdata/django61-display.json"
 PROBE = EXAMPLE / "testdata/browser.js"
 
@@ -171,18 +172,29 @@ class DeskHTML(HTMLParser):
     def __init__(self):
         super().__init__()
         self.field = None
-        self.values = {}
+        self.values = {"errors": [], "error_target": False}
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "html":
             self.values["lang"] = attrs["lang"]
         self.field = "title" if tag == "title" else attrs.get("id")
+        if tag == "input" and attrs.get("name") == "count":
+            self.values.update(input=attrs["value"], invalid=attrs.get("aria-invalid"), describedby=attrs.get("aria-describedby"))
+        if tag == "input" and attrs.get("name") == "tz":
+            self.values["input_zone"] = attrs["value"]
+        if attrs.get("id") == "count-errors":
+            self.values["error_target"] = True
+        if "data-count-error" in attrs:
+            self.field = "count_issue"
+            self.values["errors"].append(dict(code=attrs["data-count-error"], language=attrs["lang"], text=""))
         if tag == "time" and self.field == "due":
             self.values.update(utc=attrs["data-value"], html_time=attrs["datetime"], zone=attrs["data-time-zone"], offset=attrs["data-utc-offset"])
 
     def handle_data(self, value):
-        if self.field:
+        if self.field == "count_issue":
+            self.values["errors"][-1]["text"] += value
+        elif self.field:
             self.values[self.field] = self.values.get(self.field, "") + value
 
     def handle_endtag(self, tag):
@@ -194,7 +206,11 @@ def http_row(base, case):
     if case["zone"] != "UTC":
         params["tz"] = case["zone"]
     req = Request(base + "/?" + urlencode(params), headers={"Accept-Language": case["locale"]})
-    with urlopen(req, timeout=12) as response:
+    try:
+        response = urlopen(req, timeout=12)
+    except HTTPError as error:
+        response = error
+    with response:
         parsed = DeskHTML()
         parsed.feed(response.read().decode("utf-8"))
         return dict(
@@ -231,6 +247,36 @@ def verify_rows(rows, cases):
             "new translation did not reach the page",
         )
     require(not expected, "missing locale execution")
+
+
+def validation_cases():
+    data = json.loads(VALIDATION_REFERENCE.read_bytes())
+    for name, expected in data["catalog_sha256"].items():
+        require(checksum((EXAMPLE / "locale" / name).read_bytes()) == expected, "stale project validation catalog")
+    return data["cases"]
+
+
+def verify_validation(rows, cases):
+    expected = {(c["locale"], c["input"]): c for c in cases}
+    require(len(expected) == len(rows) == 16, "incomplete validation evidence")
+    for row in rows:
+        c = expected.pop((row["locale"], row["input"]), None)
+        require(c is not None, "unexpected or duplicated validation submission")
+        locale, code = c["locale"], c.get("code")
+        lang = locale
+        if locale == "fr-ca":
+            lang = "fr-CA" if code == "invalid" else "fr"
+        if locale == "es" and code == "required":
+            lang = "en"
+        errors = [dict(code=code, text=c["message"], language=lang)] if code else []
+        require(row["errors"] == errors and row["status"] == (400 if code else 200),
+                f"wrong localized form result for {locale}/{c['input']!r}: {row}")
+        require(row["lang"].lower() == row["header"].lower() == locale and row["input_zone"] == "Asia/Seoul",
+                "form lost its negotiated language or time zone")
+        require(row.get("count") == c.get("count") and row["invalid"] == ("true" if code else None) and
+                row["describedby"] == ("count-errors" if code else None) and row["error_target"] == bool(code),
+                "field lost error association or showed an invalid result")
+    require(not expected, "missing form submission")
 
 
 def chromium(base, cases, tools, work):
@@ -278,6 +324,7 @@ def chromium(base, cases, tools, work):
         answer = result_document(run([*args, "run-code", "--filename", str(probe)], cwd=work, timeout=150))
         require(answer["chromium"] == expected, "different Chromium build")
         verify_rows(answer["rows"], cases)
+        verify_validation(answer["validation"], validation_cases())
         return answer
     finally:
         run([*args, "close"], cwd=work, timeout=60)
@@ -311,7 +358,12 @@ def serve(binary, cases, tools, work):
             with ThreadPoolExecutor(4) as pool:
                 rows = list(pool.map(lambda c: http_row(base, c), cases))
             verify_rows(rows, cases)
-            return rows, chromium(base, cases, tools, work) if tools else None
+            submissions = validation_cases()
+            with ThreadPoolExecutor(4) as pool:
+                validation_rows = list(pool.map(lambda c: http_row(base, dict(locale=c["locale"], count=c["input"],
+                                                                               zone="Asia/Seoul")), submissions))
+            verify_validation(validation_rows, submissions)
+            return rows, validation_rows, chromium(base, cases, tools, work) if tools else None
         finally:
             process.terminate()
             try:
@@ -365,6 +417,9 @@ def exercise(output, tools):
                 "account",
             ]
         )
+        run([cli, "makemessages", "--check", "--project", ROOT / "forms", "--domain", "validation"])
+        for tag in ("fr", "fr-CA", "pl"):
+            run([cli, "compilemessages", "--check", "--project", app, "--domain", "validation", "--locale", tag])
         edits = exercise_authoring(cli, app)
         # A translator can also supply a big-endian GNU MO. Exercise a real
         # French parent fallback through it in the standalone deployed app.
@@ -401,7 +456,7 @@ def exercise(output, tools):
         binary.parent.mkdir()
         run(["go", "build", "-mod=readonly", "-trimpath", "-o", binary, "."], cwd=app, env=env)
         shutil.rmtree(app)
-        rows, browser = serve(binary, cases, tools, work)
+        rows, validation_rows, browser = serve(binary, cases, tools, work)
         data = {
             "source": source,
             "go": json.loads(
@@ -412,16 +467,18 @@ def exercise(output, tools):
             },
             "reference_sha256": checksum(REFERENCE.read_bytes()),
             "display_reference_sha256": checksum(DISPLAY_REFERENCE.read_bytes()),
+            "validation_reference_sha256": checksum(VALIDATION_REFERENCE.read_bytes()),
             "browser_probe_sha256": checksum(PROBE.read_bytes()),
             "edits": edits,
             "http": rows,
+            "http_validation": validation_rows,
             "browser": browser,
         }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     print(
-        f"Verified project gettext commands, offline site and {len(rows)} HTTP cases"
-        + (f", {len(browser['rows'])} Chromium cases." if browser else ".")
+        f"Verified project gettext commands, offline site, {len(rows)} HTTP display cases and {len(validation_rows)} form submissions"
+        + (f", {len(browser['rows'])} Chromium display cases and {len(browser['validation'])} submissions." if browser else ".")
     )
 
 

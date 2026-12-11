@@ -256,7 +256,9 @@ func TestMultipleChoicesHTTPRenderingCSRFAndWholeSetRevalidation(t *testing.T) {
 	client.login(t, "admin", "secret", "/admin/articles/")
 	change := client.do(http.MethodGet, "/admin/articles/change/?id=1", nil)
 	body := change.Body.String()
-	if change.Code != http.StatusOK || !strings.Contains(body, `<select name="labels" id="labels-choices" aria-describedby="labels-choice-status" multiple>`) || !strings.Contains(body, `<option value="7" data-choice-page selected>`) || !strings.Contains(body, `<option value="99" selected>99</option>`) || strings.Contains(body, `<script>`) || !strings.Contains(body, `&lt;script&gt;`) {
+	attrs := controlAttributes(t, body, "select", "labels")
+	_, multiple := attrs["multiple"]
+	if change.Code != http.StatusOK || !multiple || attrs["id"] != "labels-choices" || attrs["aria-describedby"] != "labels-choice-status" || !strings.Contains(body, `<option value="7" data-choice-page selected>`) || !strings.Contains(body, `<option value="99" selected>99</option>`) || strings.Contains(body, `<script>`) || !strings.Contains(body, `&lt;script&gt;`) {
 		t.Fatalf("invalid multiple widget: %d %s", change.Code, body)
 	}
 	token := siteCSRFToken(t, body)

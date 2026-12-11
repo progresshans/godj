@@ -248,14 +248,19 @@ func listPageURL(base, search string, page int) string {
 	return base + "?" + query.Encode()
 }
 
+func (site *Site) messagesFor(ctx context.Context) i18n.Messages {
+	return site.validationMessages.For(i18n.FormatsFromContext(ctx).Language())
+}
+
 func (site *Site) formContext(
+	messages i18n.Messages,
 	model registeredModel,
 	title, action, submit string,
 	form forms.Form,
 	submitted url.Values,
 ) *formView {
-	fieldValues := formFieldContext(model.form.Fields(), form, submitted, "", true, model.choiceViews)
-	nonField := violationValues(form.Errors().ByField(validation.NonField))
+	fieldValues := formFieldContext(messages, model.form.Fields(), form, submitted, "", true, model.choiceViews)
+	nonField := violationValues(messages, forms.Field{}, form.Errors().ByField(validation.NonField))
 	return &formView{
 		Title:          title,
 		Action:         action,
@@ -268,7 +273,7 @@ func (site *Site) formContext(
 	}
 }
 
-func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) []FieldView {
+func formFieldContext(messages i18n.Messages, fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) []FieldView {
 	fieldValues := make([]FieldView, len(fields))
 	for index, field := range fields {
 		value, checked := renderedFieldValue(field, form, submitted)
@@ -328,7 +333,7 @@ func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Value
 		} else {
 			options = choiceOptionValues(field, selected...)
 		}
-		errors := violationValues(form.Errors().ByField(validation.Field(field.Name())))
+		errors := violationValues(messages, field, form.Errors().ByField(validation.Field(field.Name())))
 		item := FieldView{
 			Name:            prefix + field.Name(),
 			WidgetControl:   field.WidgetControl(),
@@ -519,51 +524,13 @@ func renderedFieldValue(field forms.Field, form forms.Form, submitted url.Values
 	return safeDisplayText(value), false
 }
 
-func violationValues(errors validation.Errors) []FieldError {
-	violations := errors.All()
-	result := make([]FieldError, len(violations))
-	for index, violation := range violations {
-		message := string(violation.Code())
-		switch violation.Code() {
-		case "unsupported_image":
-			message = "Choose a JPEG or a static PNG image."
-		case "invalid_image":
-			message = "Select an undamaged JPEG or static PNG image."
-		case "invalid_extension":
-			message = "Use a .jpg, .jpeg, .jpe or .png filename."
-		case "image_bytes":
-			message = "The image file is too large."
-		case "image_pixels":
-			message = "The image dimensions or total pixels exceed the allowed limit."
-		case "image_frames":
-			message = "The image has too many frames."
-		case "ambiguous_timezone":
-			message = "This local time is skipped or repeated. Enter the time with an explicit UTC offset."
-		}
-		if violation.Code() == "password_mismatch" {
-			message = "The two passwords do not match."
-		}
-		if violation.Code() == validation.CodeUnique || violation.Code() == validation.CodeUniqueTogether {
-			message = "A record with this value already exists."
-			if violation.Field() == validation.NonField {
-				message = "A record with these values already exists. Review the unique fields and try again."
-			}
-		}
-		params := violation.Params()
-		if len(params) > 0 {
-			parts := make([]string, len(params))
-			for paramIndex, param := range params {
-				parts[paramIndex] = param.Key() + "=" + param.Value()
-			}
-			message += " (" + strings.Join(parts, ", ") + ")"
-		}
-		item := FieldError{
-			Code:    string(violation.Code()),
-			Message: message,
-		}
-		result[index] = item
+func violationValues(messages i18n.Messages, field forms.Field, errors validation.Errors) []FieldError {
+	values := make([]FieldError, 0, errors.Len())
+	for _, v := range errors.All() {
+		shown := field.ErrorMessage(messages, v)
+		values = append(values, FieldError{Code: string(v.Code()), Message: shown.Text, Language: shown.Language.String()})
 	}
-	return result
+	return values
 }
 
 // detailContext projects only the configured form fields from the authorized

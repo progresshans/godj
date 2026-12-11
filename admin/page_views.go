@@ -130,6 +130,26 @@ type FieldView struct {
 	Checked         bool
 	Errors          []FieldError
 }
+
+// The searchable select already describes its choice status. Keep both references
+// when that same control also has a validation error.
+func (f FieldView) validationAttributes() templ.Attributes {
+	description := ""
+	if f.ChoiceSearch {
+		description = f.Name + "-choice-status"
+	}
+	if !f.Invalid {
+		if description == "" {
+			return nil
+		}
+		return templ.Attributes{"aria-describedby": description}
+	}
+	if description != "" {
+		description += " "
+	}
+	return templ.Attributes{"aria-invalid": "true", "aria-describedby": description + f.ErrorID}
+}
+
 type FieldOption struct {
 	Value    string
 	Label    string
@@ -137,8 +157,9 @@ type FieldOption struct {
 	Page     bool
 }
 type FieldError struct {
-	Code    string
-	Message string
+	Language string
+	Code     string
+	Message  string
 }
 type displayCell struct {
 	Text, DateTime, Canonical, Language, Zone, Offset string

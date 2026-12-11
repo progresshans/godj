@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/a-h/templ"
 	"github.com/progresshans/godj/admin/internal/widgetfixture"
+	"github.com/progresshans/godj/i18n"
 	"net/http"
 	"net/url"
 	"strings"
@@ -212,7 +213,7 @@ func TestAdminWidgetSnapshotsAndContextsRetainReadOnlyAndBoundedRendering(t *tes
 		t.Fatal(err)
 	}
 	for index, row := range rows.Forms() {
-		value := formSetRowContext(row, "id", forms.Integer(11), true, 3, false)
+		value := formSetRowContext(i18n.Messages{}, row, "id", forms.Integer(11), true, 3, false)
 		var output strings.Builder
 		if err := adminField(value.Fields[0], registry).Render(t.Context(), &output); err != nil {
 			t.Fatal(err)

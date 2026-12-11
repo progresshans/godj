@@ -13,6 +13,7 @@ import (
 	"github.com/progresshans/godj/examples/helpdesk/models"
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
+	"github.com/progresshans/godj/i18n"
 	identitymodels "github.com/progresshans/godj/identity/models"
 	"github.com/progresshans/godj/orm"
 	"github.com/progresshans/godj/query"
@@ -78,7 +79,7 @@ func TestInlineAdmissionOwnershipReadOnlyAndDiagnostics(t *testing.T) {
 	if !row.ReadOnly() || value != "Server report" {
 		t.Fatal("readonly form trusted input", value)
 	}
-	view := inlineContext(InlineSubmission{entries: []inlineBound{bound}})
+	view := inlineContext(i18n.Messages{}, InlineSubmission{entries: []inlineBound{bound}})
 	_ = view
 	// New parents and add-only rights do not read existing children.
 	before := loads

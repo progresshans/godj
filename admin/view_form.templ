@@ -42,7 +42,7 @@ templ adminFormPage(p *formView, n siteNavigation) {
 						<input type="hidden" name="expected_revision" value={ p.Revision }/>
 					}
 					for _, error := range p.NonFieldErrors {
-						<p data-error-field="__all__" data-error-code={ error.Code }>{ error.Message }</p>
+						<p lang={ error.Language } data-error-field="__all__" data-error-code={ error.Code }>{ error.Message }</p>
 					}
 					for _, field := range p.Fields {
 						@adminField(field, n.Widgets)

@@ -21,7 +21,7 @@ templ adminInlineRow(row inlineRowView, widgets widgetRegistry) {
 			<label>Delete <input type="checkbox" name={ row.Prefix + "-DELETE" } value="on" checked?={ row.Deleted }/></label>
 		}
 		for _, error := range row.Errors {
-			<p data-inline-error={ row.Prefix } data-error-code={ error.Code }>{ error.Message }</p>
+			<p lang={ error.Language } data-inline-error={ row.Prefix } data-error-code={ error.Code }>{ error.Message }</p>
 		}
 		if row.CanRemove {
 			<button type="button" data-inline-remove hidden aria-label={ "Remove item " + row.Number }>Remove item</button>

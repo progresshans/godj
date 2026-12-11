@@ -2,9 +2,9 @@
   "django": "6.1",
   "domain": "library",
   "mo_sha256": {
-    "fr/LC_MESSAGES/library.mo": "5c3eedeed99d22377173174047082e19143980e1b8c466cb5bdb283e37b438e6",
+    "fr/LC_MESSAGES/library.mo": "7a6aeaa4fef3e0dcea14f21ee560aafe6af6bc3ea0dc358a8c5ba7f24036ed2b",
     "fr_CA/LC_MESSAGES/library.mo": "1d607bc49c536a60c33baa10cbe491b684ee953fface68ef9e8f397b0b5ba0bb",
-    "pl/LC_MESSAGES/library.mo": "b8a917557391eaa9aaf434f0170fc2554bc8e140a063c535ef398f61a1c928bc"
+    "pl/LC_MESSAGES/library.mo": "ce2d3a100508938a00261934d5a4c8e4323ba209c2b432d78c6b48cdf8957720"
   },
   "cases": [
     {

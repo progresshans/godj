@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/settings"
 	"github.com/progresshans/godj/web"
 )
@@ -49,10 +50,10 @@ func TestInlineDynamicPrototypeRetainsOnlyServerParentAndDefaults(t *testing.T) 
 		if _, present := entry.empty.Form().Initial().Get("id"); present {
 			t.Fatal("prototype adopted child identity")
 		}
-		if view := inlineRowContext(entry, *entry.empty, forms.Null(), 0); view.Prefix != entry.empty.Prefix() || view.Identity != "" {
+		if view := inlineRowContext(i18n.Messages{}, entry, *entry.empty, forms.Null(), 0); view.Prefix != entry.empty.Prefix() || view.Identity != "" {
 			t.Fatal("prototype row did not preserve its empty identity and prefix")
 		}
-		view := inlineContext(InlineSubmission{entries: []inlineBound{entry}})
+		view := inlineContext(i18n.Messages{}, InlineSubmission{entries: []inlineBound{entry}})
 		if len(view) != 1 {
 			t.Fatal("missing zero-extra group")
 		}

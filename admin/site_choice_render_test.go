@@ -1,13 +1,44 @@
 package admin
 
 import (
+	"io"
 	"net/url"
 	"strings"
 	"testing"
 
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/validation"
+	"golang.org/x/net/html"
 )
+
+// controlAttributes reads the named native control without depending on the
+// order in which templ serialized its HTML attributes.
+func controlAttributes(t *testing.T, body, element, name string) map[string]string {
+	t.Helper()
+	tokens := html.NewTokenizer(strings.NewReader(body))
+	for {
+		switch tokens.Next() {
+		case html.ErrorToken:
+			if err := tokens.Err(); err != io.EOF {
+				t.Fatal(err)
+			}
+			t.Fatalf("missing %s control %q", element, name)
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tag := tokens.Token()
+			if tag.Data != element {
+				continue
+			}
+			attrs := make(map[string]string, len(tag.Attr))
+			for _, a := range tag.Attr {
+				attrs[a.Key] = a.Val
+			}
+			if attrs["name"] == name {
+				return attrs
+			}
+		}
+	}
+}
 
 func TestChoiceSearchRenderingKeepsSelectionSeparateFromSearchMembership(t *testing.T) {
 	const large = int64(9007199254740993)
@@ -30,15 +61,18 @@ func TestChoiceSearchRenderingKeepsSelectionSeparateFromSearchMembership(t *test
 		{Value: forms.Integer(0), Label: "Zero"},
 		{Value: forms.Integer(-4), Label: `<img src=x onerror="alert(1)">`},
 	}}
-	fields := formFieldContext(spec.Fields(), form, nil, "rows-2-", false, map[string]choiceFieldView{"members": view})
+	fields := formFieldContext(i18n.Messages{}, spec.Fields(), form, nil, "rows-2-", false, map[string]choiceFieldView{"members": view})
 	site := newSiteApplicationHarness(t, 2).site
 	var rendered strings.Builder
 	if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
 		t.Fatal(err)
 	}
 	body := rendered.String()
+	control := controlAttributes(t, body, "select", "rows-2-members")
+	if _, multiple := control["multiple"]; !multiple || control["id"] != "rows-2-members-choices" || control["aria-describedby"] != "rows-2-members-choice-status" {
+		t.Fatalf("searchable multiple control: %v", control)
+	}
 	for _, expected := range []string{
-		`<select name="rows-2-members" id="rows-2-members-choices" aria-describedby="rows-2-members-choice-status" multiple>`,
 		`<option value="9007199254740993" selected>Selected &lt;member&gt;</option>`,
 		`<option value="0" data-choice-page>Zero</option>`,
 		`<option value="-4" data-choice-page>&lt;img`,
@@ -93,7 +127,7 @@ func TestChoiceSearchRenderingRetainsRejectedValuesAndReadOnlyIdentifiers(t *tes
 			if !readonly {
 				view.URL = "/admin/team/add/choices/owner/"
 			}
-			fields := formFieldContext(spec.Fields(), form, raw, "", true, map[string]choiceFieldView{"owner": view})
+			fields := formFieldContext(i18n.Messages{}, spec.Fields(), form, raw, "", true, map[string]choiceFieldView{"owner": view})
 			var rendered strings.Builder
 			if err := adminField(fields[0], site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)
@@ -101,6 +135,10 @@ func TestChoiceSearchRenderingRetainsRejectedValuesAndReadOnlyIdentifiers(t *tes
 			body := rendered.String()
 			if strings.Contains(body, "<bad") {
 				t.Fatal("unescaped rejected value", body)
+			}
+			control := controlAttributes(t, body, "select", "owner")
+			if !readonly && (control["aria-invalid"] != "true" || control["aria-describedby"] != "owner-choice-status owner-errors" || !strings.Contains(body, `id="owner-errors"`)) {
+				t.Fatal("rejected choice missing error and search status", control)
 			}
 			if readonly {
 				if !strings.Contains(body, `<option value="-7" selected>-7</option>`) || !strings.Contains(body, `data-choice-disabled`) || !strings.Contains(body, `data-choice-url=""`) || strings.Contains(body, "not a current choice") {
@@ -142,7 +180,7 @@ func TestChoiceSearchRenderingDiscardsLabelsAfterLateMembershipRejection(t *test
 			if searchable {
 				views = map[string]choiceFieldView{"target": {URL: "/admin/target/add/choices/target/", Limit: 20, More: true, Items: []forms.Choice{{Value: forms.Integer(7), Label: "Revoked page label"}, {Value: forms.Integer(9), Label: "Prior page row"}}}}
 			}
-			fields := formFieldContext(spec.Fields(), form, raw, "", true, views)
+			fields := formFieldContext(i18n.Messages{}, spec.Fields(), form, raw, "", true, views)
 			var rendered strings.Builder
 			if err := adminField(fields[0], newSiteApplicationHarness(t, 2).site.widgets).Render(t.Context(), &rendered); err != nil {
 				t.Fatal(err)

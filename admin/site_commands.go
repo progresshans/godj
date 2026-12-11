@@ -15,10 +15,10 @@ func (site *Site) commandPath(model registeredModel, command registeredCommand, 
 	return site.modelPath(model) + "command/" + command.name + "/?id=" + strconv.FormatInt(id, 10)
 }
 
-func (site *Site) commandContext(model registeredModel, command registeredCommand, record registeredRecord, form forms.Form, raw url.Values, revision int64) *formView {
+func (site *Site) commandContext(ctx context.Context, model registeredModel, command registeredCommand, record registeredRecord, form forms.Form, raw url.Values, revision int64) *formView {
 	commandModel := model
 	commandModel.form = command.form
-	values := site.formContext(commandModel, command.label+": "+record.object.label, site.commandPath(model, command, record.object.id), command.label, form, raw)
+	values := site.formContext(site.messagesFor(ctx), commandModel, command.label+": "+record.object.label, site.commandPath(model, command, record.object.id), command.label, form, raw)
 	values.setRevision(revision)
 	return values
 }
@@ -62,7 +62,7 @@ func (site *Site) modelCommandGet(model registeredModel, command registeredComma
 		if err != nil {
 			return operationResponse(err)
 		}
-		values := site.commandContext(model, requestCommand, record, form, nil, revision)
+		values := site.commandContext(request.Context(), model, requestCommand, record, form, nil, revision)
 		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
@@ -126,7 +126,7 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 					return operationResponse(err)
 				}
 			}
-			context := site.commandContext(model, requestCommand, record, form, values, mutation.Revision)
+			context := site.commandContext(request.Context(), model, requestCommand, record, form, values, mutation.Revision)
 			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}

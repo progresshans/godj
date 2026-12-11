@@ -9,7 +9,7 @@ templ adminField(field FieldView, widgets widgetRegistry) {
 	if field.Hidden {
 		<input type="hidden" name={ field.Name } value={ field.Value }/>
 		for _, error := range field.Errors {
-			<p data-error-field={ field.Name } data-error-code={ error.Code }>{ error.Message }</p>
+			<p lang={ error.Language } data-error-field={ field.Name } data-error-code={ error.Code }>{ error.Message }</p>
 		}
 	} else {
 		<div
@@ -56,7 +56,7 @@ templ adminField(field FieldView, widgets widgetRegistry) {
 			if len(field.Errors) > 0 {
 				<div id={ field.ErrorID }>
 					for _, error := range field.Errors {
-						<p data-error-field={ field.Name } data-error-code={ error.Code }>{ error.Message }</p>
+						<p lang={ error.Language } data-error-field={ field.Name } data-error-code={ error.Code }>{ error.Message }</p>
 					}
 				</div>
 			}
@@ -69,6 +69,7 @@ templ DefaultControl(field FieldView) {
 	if field.Char {
 		<input
 			name={ field.Name }
+			{ field.validationAttributes()... }
 			value={ field.Value }
 			if field.BinaryMaxLength > 0 {
 				maxlength={ strconv.Itoa(field.BinaryMaxLength) }
@@ -77,18 +78,19 @@ templ DefaultControl(field FieldView) {
 		/>
 	}
 	if field.Email {
-		<input type="email" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+		<input type="email" name={ field.Name } { field.validationAttributes()... } value={ field.Value } required?={ field.Required }/>
 	}
 	if field.URL {
-		<input type="url" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+		<input type="url" name={ field.Name } { field.validationAttributes()... } value={ field.Value } required?={ field.Required }/>
 	}
 	if field.Password {
-		<input type="password" name={ field.Name } autocomplete="new-password" required?={ field.Required }/>
+		<input type="password" name={ field.Name } { field.validationAttributes()... } autocomplete="new-password" required?={ field.Required }/>
 	}
 	if field.File {
 		<input
 			type="file"
 			name={ field.Name }
+			{ field.validationAttributes()... }
 			if field.Image {
 				accept="image/jpeg,image/png"
 			}
@@ -96,35 +98,35 @@ templ DefaultControl(field FieldView) {
 		/>
 	}
 	if field.Textarea {
-		<textarea name={ field.Name } required?={ field.Required }>{ "\n" + field.Value }</textarea>
+		<textarea name={ field.Name } { field.validationAttributes()... } required?={ field.Required }>{ "\n" + field.Value }</textarea>
 	}
 	if field.Time {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/>
+		<input type="text" name={ field.Name } { field.validationAttributes()... } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/>
 	}
 	if field.Number {
-		<input type="number" step={ field.NumberStep } name={ field.Name } value={ field.Value } required?={ field.Required }/>
+		<input type="number" step={ field.NumberStep } name={ field.Name } { field.validationAttributes()... } value={ field.Value } required?={ field.Required }/>
 	}
 	if field.NumberText {
-		<input type="text" inputmode="decimal" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+		<input type="text" inputmode="decimal" name={ field.Name } { field.validationAttributes()... } value={ field.Value } required?={ field.Required }/>
 	}
 	if field.Duration {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder="[days] HH:MM:SS" required?={ field.Required }/>
+		<input type="text" name={ field.Name } { field.validationAttributes()... } value={ field.Value } placeholder="[days] HH:MM:SS" required?={ field.Required }/>
 	}
 	if field.Date {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/>
+		<input type="text" name={ field.Name } { field.validationAttributes()... } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/>
 	}
 	if field.DateTime {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/><span>{ cmp.Or(field.DateTimeZone, "UTC") + " if no offset is provided." }</span>
+		<input type="text" name={ field.Name } { field.validationAttributes()... } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/><span>{ cmp.Or(field.DateTimeZone, "UTC") + " if no offset is provided." }</span>
 	}
 	if field.Integer {
-		<input type="text" inputmode="numeric" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+		<input type="text" inputmode="numeric" name={ field.Name } { field.validationAttributes()... } value={ field.Value } required?={ field.Required }/>
 	}
 	if field.Select {
 		<select
 			name={ field.Name }
+			{ field.validationAttributes()... }
 			if field.ChoiceSearch {
 				id={ field.Name + "-choices" }
-				aria-describedby={ field.Name + "-choice-status" }
 				disabled?={ field.ChoiceDisabled }
 			}
 			multiple?={ field.Multiple }
@@ -136,6 +138,6 @@ templ DefaultControl(field FieldView) {
 		</select>
 	}
 	if field.Boolean {
-		<input type="checkbox" name={ field.Name } value="on" checked?={ field.Checked }/>
+		<input type="checkbox" name={ field.Name } { field.validationAttributes()... } value="on" checked?={ field.Checked }/>
 	}
 }
