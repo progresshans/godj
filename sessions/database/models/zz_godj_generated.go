@@ -296,4 +296,4 @@ func sessionMetadata() ir.Model {
 
 type GoDjAppPart0_d87b6f6ca229634a2c0d020873bee6da32d2d218ddcf985df1b41661cc3561c2 struct{}
 
-type GoDjProjectSnapshot_2c1e3e9bcc2c4a51210dad64ffc22c779f9e03b29b7f372f695ba74d7fc71d64 struct{}
+type GoDjProjectSnapshot_941d54598078b6d197f62adcbb5e5e73eed182bed2784696bd196b009bd89515 struct{}

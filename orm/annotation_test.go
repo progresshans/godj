@@ -73,6 +73,37 @@ func namedTestQuery(backend db.Queryer) QuerySet[resultTestModel] {
 	return NewManager[resultTestModel](namedTestDescriptor{}).Using(backend)
 }
 
+func TestNamedProjectionReturningModelCannotLoadRelations(t *testing.T) {
+	backend := &resultTestBackend{query: func(int, context.Context, query.Plan) (db.Rows, error) {
+		return &resultTestRows{values: [][]any{{int64(7)}}}, nil
+	}}
+	projection := Project1(newResultTestFields().ID, func(id int64) resultTestModel { return resultTestModel{ID: id} })
+	dto, err := SelectQuery(namedTestQuery(backend), projection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named, err := Names(dto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, load := range []func() error{
+		func() error { _, err := SelectRelatedNamed(named); return err },
+		func() error { _, err := PrefetchRelatedNamed(named); return err },
+	} {
+		var failure *query.Error
+		if err := load(); !errors.As(err, &failure) || failure.Detail != "related loading requires model rows" {
+			t.Fatalf("arbitrary projection accepted as a persisted model: %v", err)
+		}
+	}
+	rows, err := named.All(t.Context())
+	if err != nil || len(rows) != 1 || rows[0].Value.ID != 7 {
+		t.Fatal(rows, err)
+	}
+	if graph, present, err := rows[0].Related(t.Context()); graph != nil || present || err != nil {
+		t.Fatal("a DTO acquired a model graph", present, err)
+	}
+}
+
 func TestNamedQueryPreservesModelCodecsAndCachedOwnership(t *testing.T) {
 	bytes := []byte{1, 2, 3}
 	rows := &resultTestRows{values: [][]any{{int64(5), "five", "memo", true, int64(8), bytes}}}

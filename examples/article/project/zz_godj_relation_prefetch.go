@@ -14,4 +14,4 @@ func BindReversePrefetches() (ReversePrefetches, error) {
 	return ReversePrefetches{}, nil
 }
 
-var _ goDjProjectSnapshot_8ffef5a531529ade79dc0706b4852794313e0ed30090a94236f1db93530e7611
+var _ goDjProjectSnapshot_c73ec95feef26fce9c4ad6b72324b14762925bc263232525caa0f06b58812322

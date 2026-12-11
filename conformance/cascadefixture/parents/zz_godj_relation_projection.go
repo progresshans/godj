@@ -265,4 +265,4 @@ func (_scan *rootLabelsProjectionScan) Decode() (RootLabels, query.Value, orm.Pr
 
 type GoDjAppPart3_1d0e13b4483d01ac5d344fa821ef7880f63a228b0682d6f2a1c3a446c2e0ae0d struct{}
 
-var _ GoDjProjectSnapshot_25a32059e81d7662fba445e8798053d51acbfa37247eb9a4d519ed1c25632295
+var _ GoDjProjectSnapshot_939e344669bdd802a21687e4b053f17582075d61d9fb9db130065ddf3a9c06f6

@@ -105,6 +105,8 @@ var collectionReferenceCases = []string{
 	"computed_empty_global",
 	"computed_having_page",
 	"computed_derived",
+	"named_graph_before_annotation",
+	"named_graph_after_annotation",
 }
 
 func TestGeneratedCollectionAggregates(t *testing.T) {

@@ -758,4 +758,4 @@ func ticketMetadata() ir.Model {
 
 type GoDjAppPart0_eca3d602e4ef96c08e46321306d27f4949b82be82e2faaf036c4ac43003285b9 struct{}
 
-type GoDjProjectSnapshot_387fdfebe91c9133658055c30554ff12482e38f3f2bcfaee0ac94bbaf510d0aa struct{}
+type GoDjProjectSnapshot_37f509125bb2621876a24c7314736d976835b0d288c7ded76e3a417596b10350 struct{}

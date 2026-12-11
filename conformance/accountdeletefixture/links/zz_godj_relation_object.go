@@ -314,4 +314,4 @@ func (input GrantLinkCreate) BuildManyToManyCreate(source, target ir.Field, sour
 
 type GoDjAppPart2_bec4d00d4a513ca78e447f44bf075168970bcf182f8bd74aa0945cbbcfb0b6f1 struct{}
 
-var _ GoDjProjectSnapshot_387fdfebe91c9133658055c30554ff12482e38f3f2bcfaee0ac94bbaf510d0aa
+var _ GoDjProjectSnapshot_37f509125bb2621876a24c7314736d976835b0d288c7ded76e3a417596b10350

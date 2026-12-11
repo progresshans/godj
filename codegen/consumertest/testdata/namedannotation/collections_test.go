@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"example.com/godj-project-bundle/catalog"
@@ -16,13 +17,43 @@ import (
 
 type namedCollectionProbe struct {
 	db.Session
-	calls int
+	calls     int
+	open      int
+	failChild error
+	failAt    int
 }
 
 func (p *namedCollectionProbe) Query(ctx context.Context, plan query.Plan) (db.Rows, error) {
 	p.calls++
-	return p.Session.Query(ctx, plan)
+	if p.open != 0 {
+		return nil, errors.New("opened a child query before closing its parent")
+	}
+	if p.failChild != nil && p.calls == p.failAt {
+		err := p.failChild
+		p.failChild = nil
+		return nil, err
+	}
+	rows, err := p.Session.Query(ctx, plan)
+	if err != nil {
+		return rows, err
+	}
+	p.open++
+	return &namedTrackedRows{Rows: rows, owner: p}, nil
 }
+
+type namedTrackedRows struct {
+	db.Rows
+	owner *namedCollectionProbe
+}
+
+func (r *namedTrackedRows) Close() error {
+	if r.owner != nil {
+		r.owner.open--
+		r.owner = nil
+	}
+	return r.Rows.Close()
+}
+
 func (p *namedCollectionProbe) ValidateSession(ctx context.Context) error {
 	if session, ok := p.Session.(db.SessionValidator); ok {
 		return session.ValidateSession(ctx)
@@ -274,6 +305,214 @@ func TestNamedCollectionRuntime(t *testing.T) {
 				}
 			})
 		})
+		t.Run("named_eager_prefetch_page_and_cache", func(t *testing.T) {
+			within(t, func(session db.Session) {
+				ctx := t.Context()
+				probe := &namedCollectionProbe{Session: session}
+				api, err := project.UsingSession(probe)
+				check(t, err)
+				base := api.RecordsTicket.OrderBy(records.TicketFields.Code.Asc())
+				eager, err := base.SelectRelatedPaths("category", "detail")
+				check(t, err)
+				graph, err := eager.PrefetchRelatedPaths("labels")
+				check(t, err)
+				named, plus, err := project.AnnotateRecordsTicket(graph, "adjusted", orm.Add(orm.F(records.TicketFields.Amount), int64(1)))
+				check(t, err)
+				n, err := named.Count(ctx)
+				check(t, err)
+				exists, err := named.Exists(ctx)
+				check(t, err)
+				if n != 5 || !exists || probe.calls != 2 {
+					t.Fatal("cold count and exists", n, exists, probe.calls)
+				}
+				page, err := named.Page(ctx, 1, 1)
+				check(t, err)
+				if page.Total != 5 || len(page.Rows) != 1 || page.Rows[0].Value.Code != "b" {
+					t.Fatal("page", page)
+				}
+				assertNamedTicket(t, page.Rows[0], "x", []string{"l1"})
+				if probe.calls != 4 {
+					t.Fatal("page with one child batch", probe.calls)
+				}
+				for _, bounds := range [][2]int{{0, 0}, {2, 20}} {
+					page, err := named.Page(ctx, bounds[0], bounds[1])
+					check(t, err)
+					if page.Total != 5 || len(page.Rows) != 0 {
+						t.Fatal("empty page", page)
+					}
+				}
+				if probe.calls != 6 {
+					t.Fatal("empty page fetched children", probe.calls)
+				}
+				rows, err := named.All(ctx)
+				check(t, err)
+				if len(rows) != 5 {
+					t.Fatal("all after page", len(rows))
+				}
+				categories := []string{"x", "x", "y", "y", ""}
+				labels := [][]string{{"l1", "l2"}, {"l1"}, {"l2"}, {"l3"}, {}}
+				for i, row := range rows {
+					assertNamedTicket(t, row, categories[i], labels[i])
+					detail, found, err := row.Value.Detail(ctx)
+					check(t, err)
+					if found != (i == 0) || found && (detail.Bonus == nil || *detail.Bonus != 9) {
+						t.Fatal("joined reverse one-to-one", row.Value.Code, detail, found)
+					}
+					value, err := plus.Get(row)
+					check(t, err)
+					got, ok := value.Get()
+					if expected := []int64{3, 6, 8, 0, 0}[i]; ok != (i < 3) || ok && got != expected {
+						t.Fatal("named scalar", i, value)
+					}
+				}
+				if probe.calls != 8 {
+					t.Fatal("cold all plus related reads", probe.calls)
+				}
+				category, _, err := rows[0].Value.Category(ctx)
+				check(t, err)
+				category.Code = "mutated"
+				rows[0].Value.Code = "mutated"
+				rows, err = named.All(ctx)
+				check(t, err)
+				assertNamedTicket(t, rows[0], "x", labels[0])
+				n, err = named.Count(ctx)
+				check(t, err)
+				exists, err = named.Exists(ctx)
+				check(t, err)
+				if rows[0].Value.Code != "a" || n != 5 || !exists || probe.calls != 8 || probe.open != 0 {
+					t.Fatal("cache ownership", n, exists, probe.calls, probe.open)
+				}
+			})
+		})
+		t.Run("named_group_scope_and_loading_order", func(t *testing.T) {
+			within(t, func(session db.Session) {
+				ctx := t.Context()
+				probe := &namedCollectionProbe{Session: session}
+				api, err := project.UsingSession(probe)
+				check(t, err)
+				base := api.RecordsTicket.OrderBy(records.TicketFields.Code.Asc())
+				first, count, err := project.AnnotateRecordsTicketAggregate(base, "label_count", orm.Count(relations.RecordsTicket.Labels.ID))
+				check(t, err)
+				reverse, err := first.PrefetchRelated(api.RecordsTicket.Prefetch.Labels)
+				check(t, err)
+				reverse, err = reverse.SelectRelated(api.RecordsTicket.Related.Category)
+				check(t, err)
+				eager, err := base.SelectRelatedPaths("category")
+				check(t, err)
+				graph, err := eager.PrefetchRelatedPaths("labels")
+				check(t, err)
+				dynamic, err := graph.Alias(orm.Named("hidden_count", orm.DynamicF("labels__id")).Count())
+				check(t, err)
+				dynamic, err = dynamic.Annotate(orm.Named("label_count", orm.DynamicF("hidden_count")))
+				check(t, err)
+				labelCount, err := dynamic.Column("label_count")
+				check(t, err)
+				left, err := reverse.All(ctx)
+				check(t, err)
+				right, err := dynamic.All(ctx)
+				check(t, err)
+				if len(left) != 5 || len(right) != 5 {
+					t.Fatal("grouping changed model cardinality", len(left), len(right))
+				}
+				for i, want := range []int64{2, 1, 1, 1, 0} {
+					got, err := count.Get(left[i])
+					check(t, err)
+					other, err := labelCount.Get(right[i])
+					check(t, err)
+					v, ok := other.Integer()
+					if got != want || !ok || v != want || !slices.Equal(right[i].Names(), []string{"label_count"}) {
+						t.Fatal("group or alias", i, got, other, right[i].Names())
+					}
+				}
+				assertNamedTicket(t, left[0], "x", []string{"l1", "l2"})
+				assertNamedTicket(t, right[4], "", nil)
+				if probe.calls != 4 {
+					t.Fatal("group fetch ran per model", probe.calls)
+				}
+				stage, err := reverse.Derive()
+				check(t, err)
+				plain, err := first.Derive()
+				check(t, err)
+				inner, _, hasInner := stage.Plan().DerivedSource()
+				wantInner, _, hasPlain := plain.Plan().DerivedSource()
+				if !hasInner || !hasPlain || !inner.Equal(wantInner) {
+					t.Fatal("derived stage exposed relation columns or changed group keys")
+				}
+				projection, err := reverse.ProjectExpressions(orm.DynamicF("code"), orm.DynamicF("label_count"))
+				check(t, err)
+				dto, err := project.SelectRecordsTicketNamedQuery(reverse, projection)
+				check(t, err)
+				projected, err := dto.All(ctx)
+				check(t, err)
+				if len(projected) != 5 || !reflect.DeepEqual(projected[0], []query.Value{query.String("a"), query.Integer(2)}) || probe.calls != 5 {
+					t.Fatal("explicit projection", projected, probe.calls)
+				}
+				foreign, err := project.UsingSession(probe)
+				check(t, err)
+				if _, err := first.PrefetchRelated(foreign.RecordsTicket.Prefetch.Labels); err == nil {
+					t.Fatal("foreign prefetch selector accepted")
+				}
+				if _, err := first.SelectRelated(foreign.RecordsTicket.Related.Category); err == nil {
+					t.Fatal("foreign eager selector accepted")
+				}
+				if _, err := first.PrefetchRelatedPaths("labels__missing"); err == nil {
+					t.Fatal("unknown child accepted")
+				}
+				if probe.calls != 5 {
+					t.Fatal("configuration performed IO", probe.calls)
+				}
+			})
+		})
+		t.Run("named_graph_failure_retry_and_lifetime", func(t *testing.T) {
+			ctx := t.Context()
+			var held orm.NamedRow[records.Ticket, *project.RecordsTicket]
+			var heldQuery project.RecordsTicketNamedQuery
+			within(t, func(session db.Session) {
+				probe := &namedCollectionProbe{Session: session}
+				api, err := project.UsingSession(probe)
+				check(t, err)
+				named, err := api.RecordsTicket.Filter(records.TicketFields.Code.Exact("a")).Annotate(orm.Named("ticket_code", orm.DynamicF("code")))
+				check(t, err)
+				named, err = named.SelectRelatedPaths("category")
+				check(t, err)
+				named, err = named.PrefetchRelatedPaths("labels")
+				check(t, err)
+				failure := errors.New("child query failed")
+				probe.failChild = failure
+				probe.failAt = probe.calls + 2
+				page, err := named.Page(ctx, 1, 0)
+				if !errors.Is(err, failure) || page.Total != 0 || page.Rows != nil {
+					t.Fatal("partial page", page, err)
+				}
+				probe.failChild = failure
+				probe.failAt = probe.calls + 2
+				rows, err := named.All(ctx)
+				if !errors.Is(err, failure) || rows != nil || probe.calls != 4 || probe.open != 0 {
+					t.Fatal("partial all", rows, err, probe.calls)
+				}
+				rows, err = named.All(ctx)
+				check(t, err)
+				if len(rows) != 1 || probe.calls != 6 {
+					t.Fatal("child failure cached", len(rows), probe.calls)
+				}
+				assertNamedTicket(t, rows[0], "x", []string{"l1", "l2"})
+				held, heldQuery = rows[0], named
+				canceled, cancel := context.WithCancel(ctx)
+				cancel()
+				if graph, ok, err := held.Related(canceled); !errors.Is(err, context.Canceled) || ok || graph != nil {
+					t.Fatal("canceled graph", ok, err)
+				}
+				if _, err := named.All(canceled); !errors.Is(err, context.Canceled) || probe.calls != 6 {
+					t.Fatal("canceled cached query", err, probe.calls)
+				}
+			})
+			if graph, ok, err := held.Related(ctx); err == nil || ok || graph != nil {
+				t.Fatal("graph escaped transaction", ok, err)
+			}
+			if rows, err := heldQuery.All(ctx); err == nil || rows != nil {
+				t.Fatal("cached named rows escaped transaction", len(rows), err)
+			}
+		})
 		t.Run("model_relation_wrappers_and_storage", func(t *testing.T) {
 			within(t, func(session db.Session) {
 				api, err := project.UsingSession(session)
@@ -319,4 +558,25 @@ func TestNamedCollectionRuntime(t *testing.T) {
 			})
 		})
 	})
+}
+
+func assertNamedTicket(t *testing.T, row orm.NamedRow[records.Ticket, *project.RecordsTicket], wantCategory string, wantLabels []string) {
+	t.Helper()
+	category, present, err := row.Value.Category(t.Context())
+	check(t, err)
+	if present != (wantCategory != "") || present && category.Code != wantCategory {
+		t.Fatal("joined category", row.Value.Code, category, present)
+	}
+	manager, err := row.Value.Labels()
+	check(t, err)
+	items, err := manager.All(t.Context())
+	check(t, err)
+	codes := make([]string, len(items))
+	for i, label := range items {
+		codes[i] = label.Code
+	}
+	slices.Sort(codes)
+	if !slices.Equal(codes, wantLabels) {
+		t.Fatal("prefetched labels", row.Value.Code, codes, wantLabels)
+	}
 }

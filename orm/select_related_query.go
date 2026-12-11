@@ -372,18 +372,9 @@ func (q RelatedSelectQuery[S]) decodeProjectedRow(ctx context.Context, row db.Ro
 	if !validProjectionDestinations(sourceDestinations, sourceColumns) {
 		return zero, 0, relationInvalidPlan("source projection scan destinations do not match selected columns")
 	}
-	destinations := append([]any(nil), sourceDestinations...)
-	scans := make([]relatedTargetScan[S], len(q.targets))
-	for index, target := range q.targets {
-		scans[index] = target.newScan()
-		if interfaceIsNil(scans[index]) {
-			return zero, 0, relationInvalidPlan("projection descriptor returned a nil scan")
-		}
-		cells := scans[index].destinations()
-		if !validProjectionDestinations(cells, target.columnCount()) {
-			return zero, 0, relationInvalidPlan("target projection scan destinations do not match selected columns")
-		}
-		destinations = append(destinations, cells...)
+	destinations, scans, err := q.targetScans(sourceDestinations)
+	if err != nil {
+		return zero, 0, err
 	}
 	var owner sql.NullInt64
 	if ownerField != "" {
@@ -403,11 +394,33 @@ func (q RelatedSelectQuery[S]) decodeProjectedRow(ctx context.Context, row db.Ro
 			return zero, 0, err
 		}
 	}
-	result := projectedRelatedRow[S]{source: q.sourceDescriptor.CloneModel(source), key: key, presence: presence, targets: make([]projectedRelatedTarget[S], len(scans))}
-	for index, scan := range scans {
-		result.targets[index] = scan.snapshot()
-	}
+	result := projectedRelatedRow[S]{source: q.sourceDescriptor.CloneModel(source), key: key, presence: presence, targets: snapshotTargets(scans)}
 	return result, owner.Int64, nil
+}
+
+func (q RelatedSelectQuery[S]) targetScans(source []any) ([]any, []relatedTargetScan[S], error) {
+	destinations := slices.Clone(source)
+	scans := make([]relatedTargetScan[S], len(q.targets))
+	for index, target := range q.targets {
+		scans[index] = target.newScan()
+		if interfaceIsNil(scans[index]) {
+			return nil, nil, relationInvalidPlan("projection descriptor returned a nil scan")
+		}
+		cells := scans[index].destinations()
+		if !validProjectionDestinations(cells, target.columnCount()) {
+			return nil, nil, relationInvalidPlan("target projection scan destinations do not match selected columns")
+		}
+		destinations = append(destinations, cells...)
+	}
+	return destinations, scans, nil
+}
+
+func snapshotTargets[S any](scans []relatedTargetScan[S]) []projectedRelatedTarget[S] {
+	targets := make([]projectedRelatedTarget[S], len(scans))
+	for index, scan := range scans {
+		targets[index] = scan.snapshot()
+	}
+	return targets
 }
 
 func (q RelatedSelectQuery[S]) prepareProjectedRows(ctx context.Context, projected []projectedRelatedRow[S], seen selectedCardinality) ([]relatedSelectedValue[S], error) {

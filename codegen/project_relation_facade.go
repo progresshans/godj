@@ -11,7 +11,7 @@ import (
 	"github.com/progresshans/godj/schema/ir"
 )
 
-const ProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v29"
+const ProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v30"
 
 const projectRelationFacadeInputDomain = "godj-codegen-rel-facade-project-input-current-v4"
 
@@ -249,6 +249,9 @@ func projectRelationFacadeHasRelationSources(models []projectRelationFacadeModel
 }
 
 func renderProjectRelationFacadeFoundation(output *bytes.Buffer, hasModels, hasRelationSources, hasCollections, hasReverseCollections bool) {
+	if hasModels {
+		renderProjectNamedRows(output)
+	}
 	fmt.Fprintln(output, "type Backend interface {")
 	fmt.Fprintln(output, "\tdb.Queryer")
 	fmt.Fprintln(output, "\tdb.Mutator")
@@ -322,6 +325,15 @@ func renderProjectRelationFacadeFoundation(output *bytes.Buffer, hasModels, hasR
 type relationFacadeSelection[S,T any] struct {
  state *relationFacadeState
  selection orm.RelatedSelect[S,T]
+}
+func relationFacadeSelectInputs[S any](state *relationFacadeState, selectors []relationFacadeSelectionInput[S]) ([]orm.RelatedSelection[S],error) {
+ if len(selectors)>orm.MaximumRelatedSelectionNodes { return nil,relationFacadeQueryInvalid("relation selection budget exceeded") }
+ inputs:=make([]orm.RelatedSelection[S],len(selectors))
+ for i,selector:=range selectors {
+  if relationFacadeNil(selector)||selector.relationFacadeSelectionOwner()!=state {return nil,relationFacadeQueryInvalid("relation selector does not belong to this query")}
+  inputs[i]=selector.relationFacadeSelectionValue()
+ }
+ return inputs,nil
 }
 func (_selector relationFacadeSelection[S,T]) relationFacadeSelectionOwner()*relationFacadeState{return _selector.state}
 func (_selector relationFacadeSelection[S,T]) relationFacadeSelectionValue()orm.RelatedSelection[S]{return _selector.selection}
@@ -1371,11 +1383,8 @@ func renderProjectRelationFacadeSelector(output *bytes.Buffer, model projectRela
 	fmt.Fprintln(output, "}")
 	fmt.Fprintf(output, `func (_query %[1]s) SelectRelated(_selectors ...%[2]sRelationSelector)%[2]sEagerQuery{
  if _err:=_query.validate();_err!=nil{return %[2]sEagerQuery{state:_query.state,source:_query.query,configurationErr:_err}}
- _inputs:=make([]orm.RelatedSelection[%[3]s],0,len(_selectors))
- for _,_selector:=range _selectors{
-  if relationFacadeNil(_selector)||_selector.relationFacadeSelectionOwner()!=_query.state{return %[2]sEagerQuery{state:_query.state,source:_query.query,configurationErr:relationFacadeQueryInvalid("relation selector does not belong to this query")}}
-  _inputs=append(_inputs,_selector.relationFacadeSelectionValue())
- }
+ _inputs,_err:=relationFacadeSelectInputs(_query.state,_selectors)
+ if _err!=nil {return %[2]sEagerQuery{state:_query.state,source:_query.query,configurationErr:_err}}
  return _query.state.new%[2]sEagerQuery(_query.query,_inputs)
 }
 func (_query %[1]s) SelectRelatedPaths(_paths ...string)(%[2]sEagerQuery,error){
@@ -1383,7 +1392,7 @@ func (_query %[1]s) SelectRelatedPaths(_paths ...string)(%[2]sEagerQuery,error){
  _inputs,_err:=_query.state.objects.%[2]s.selectionInputs(_paths);if _err!=nil{return %[2]sEagerQuery{},_err}
  _result:=_query.state.new%[2]sEagerQuery(_query.query,_inputs);if _result.configurationErr!=nil{return %[2]sEagerQuery{},_result.configurationErr};return _result,nil
 }
-`, model.queryType, model.surface, rawType)
+`, model.queryType, model.surface)
 }
 
 func renderProjectRelationFacadeEager(output *bytes.Buffer, model projectRelationFacadeModel) {

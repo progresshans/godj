@@ -5,6 +5,26 @@ import (
 	"fmt"
 )
 
+func renderProjectNamedRows(output *bytes.Buffer) {
+	fmt.Fprint(output, `func relationFacadeNamedRows[M,W any](ctx context.Context, state *relationFacadeState, rows []orm.NamedRow[M,M], wrap func(M,bool)(*W,error), materialize func(context.Context,*orm.RelatedSelected[M])(*W,error)) ([]orm.NamedRow[M,*W],error) {
+ result := make([]orm.NamedRow[M,*W],len(rows))
+ for i, row := range rows {
+  wrapped, err := orm.MapNamedRow(row, func(value M)(*W,error) {
+   graph, selected, err := row.Related(ctx)
+   if err != nil { return nil,err }
+   if selected { return materialize(ctx,graph) }
+   return wrap(value,false)
+  })
+  if err != nil { return nil,err }
+  result[i] = wrapped
+ }
+ if err := ctx.Err(); err != nil { return nil,err }
+ if err := state.validate(); err != nil { return nil,err }
+ return result,nil
+}
+`)
+}
+
 // Named rows retain the ordinary application model wrapper. Definitions and
 // codecs stay in the generic runtime; the facade supplies only model authority.
 func renderProjectFacadeAnnotations(output *bytes.Buffer, model projectRelationFacadeModel) {
@@ -36,23 +56,14 @@ func (_query %[1]sNamedQuery) All(_ctx context.Context) ([]orm.NamedRow[%[2]s, *
  if _err := _query.validate(); _err != nil { return nil, _err }
  _rows, _err := _query.query.All(_ctx)
  if _err != nil { return nil, _err }
- return _query.wrapRows(_rows)
-}
-func (_query %[1]sNamedQuery) wrapRows(_rows []orm.NamedRow[%[2]s, %[2]s]) ([]orm.NamedRow[%[2]s, *%[1]s], error) {
- _result := make([]orm.NamedRow[%[2]s, *%[1]s], len(_rows))
- for _index, _row := range _rows {
-  _wrapped, _err := orm.MapNamedRow(_row, func(_value %[2]s) (*%[1]s, error) { return _query.state.wrap%[1]s(_value, false) })
-  if _err != nil { return nil, _err }
-  _result[_index] = _wrapped
- }
- return _result, nil
+ return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrap%[1]s, _query.state.materialize%[1]s)
 }
 func (_query %[1]sNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[%[2]s, *%[1]s]], error) {
  var _zero orm.ResultPage[orm.NamedRow[%[2]s, *%[1]s]]
  if _err := _query.validate(); _err != nil { return _zero, _err }
  _page, _err := _query.query.Page(_ctx, _limit, _offset)
  if _err != nil { return _zero, _err }
- _rows, _err := _query.wrapRows(_page.Rows)
+ _rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrap%[1]s, _query.state.materialize%[1]s)
  if _err != nil { return _zero, _err }
  return orm.ResultPage[orm.NamedRow[%[2]s, *%[1]s]]{Total:_page.Total, Rows:_rows}, nil
 }
@@ -115,7 +126,35 @@ func (_query %[1]sNamedQuery) OrderBy(_orderings ...orm.Ordering[%[2]s]) %[1]sNa
 }
 `, surface, method)
 	}
-	for _, receiver := range []string{model.queryType, surface + "NamedQuery"} {
+	receivers := []string{model.queryType, surface + "NamedQuery"}
+	if model.source != nil {
+		receiver := surface + "EagerQuery"
+		fmt.Fprintf(output, `func (_query %[1]s) relationFacade%[2]sNames() (%[2]sNamedQuery,error) {
+ if err := _query.validate(); err != nil { return %[2]sNamedQuery{},err }
+ source := orm.SelectRelated(_query.source,_query.selections...).WithSourceBinding(_query.state.models.%[2]s)
+ named,err := orm.NamesIn(source,_query.state.models.%[2]s)
+ if err != nil { return %[2]sNamedQuery{},err }
+ return %[2]sNamedQuery{state:_query.state,query:named},nil
+}
+`, receiver, surface)
+		receivers = append(receivers, receiver)
+		renderNamedLoading(output, surface, "SelectRelated", surface+"RelationSelector", "relationFacadeSelectInputs(_query.state, _values)", "SelectRelatedNamed")
+		renderNamedLoading(output, surface, "SelectRelatedPaths", "string", "_query.state.objects."+surface+".selectionInputs(_values)", "SelectRelatedNamed")
+	}
+	if projectRelationFacadeHasPrefetch(model) {
+		receiver := surface + "PrefetchQuery"
+		fmt.Fprintf(output, `func (_query %[1]s) relationFacade%[2]sNames() (%[2]sNamedQuery,error) {
+ if err := _query.state.validate(); err != nil { return %[2]sNamedQuery{},err }
+ named,err := orm.NamesIn(_query.prefetch,_query.state.models.%[2]s)
+ if err != nil { return %[2]sNamedQuery{},err }
+ return %[2]sNamedQuery{state:_query.state,query:named},nil
+}
+`, receiver, surface)
+		receivers = append(receivers, receiver)
+		renderNamedLoading(output, surface, "PrefetchRelated", surface+"PrefetchSelector", "relationFacadePrefetchInputs(_query.state, _values)", "PrefetchRelatedNamed")
+		renderNamedLoading(output, surface, "PrefetchRelatedPaths", "string", "relationFacadePrefetchPaths(_values, _query.state.prefetch"+surface+"Path)", "PrefetchRelatedNamed")
+	}
+	for _, receiver := range receivers {
 		for _, operation := range []string{"Annotate", "Alias"} {
 			fmt.Fprintf(output, `func (_query %[1]s) %[2]s(_values ...orm.NamedExpression) (%[3]sNamedQuery, error) {
  _source, _err := _query.relationFacade%[3]sNames()
@@ -125,6 +164,7 @@ func (_query %[1]sNamedQuery) OrderBy(_orderings ...orm.Ordering[%[2]s]) %[1]sNa
  _source.query = _rows
  return _source, nil
 }
+
 `, receiver, operation, surface)
 		}
 	}
@@ -147,4 +187,16 @@ func (_query %[1]sNamedQuery) OrderBy(_orderings ...orm.Ordering[%[2]s]) %[1]sNa
 `, operation, surface, suffix, kind, raw)
 		}
 	}
+}
+
+func renderNamedLoading(output *bytes.Buffer, surface, method, selector, resolve, operation string) {
+	fmt.Fprintf(output, `func (_query %[1]sNamedQuery) %[2]s(_values ...%[3]s) (%[1]sNamedQuery,error) {
+ if err:=_query.validate(); err!=nil { return %[1]sNamedQuery{},err }
+ inputs,err:=%[4]s
+ if err!=nil { return %[1]sNamedQuery{},err }
+ _query.query,err=orm.%[5]s(_query.query,inputs...)
+ if err!=nil { return %[1]sNamedQuery{},err }
+ return _query,nil
+}
+`, surface, method, selector, resolve, operation)
 }

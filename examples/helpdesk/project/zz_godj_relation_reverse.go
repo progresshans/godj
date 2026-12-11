@@ -513,4 +513,4 @@ func BindCollectionsIn(_binding orm.ProjectBinding) (Collections, error) {
 	}, nil
 }
 
-var _ goDjProjectSnapshot_f70e16231dbabc9d8d1775936aa4ee52c1115c5d12c3ee55fa65a2668f51a450
+var _ goDjProjectSnapshot_a5a86155a593c17e8d5c10cb36dae9c0f5d04102f32413f3f2ae3b30b71a7f6d
