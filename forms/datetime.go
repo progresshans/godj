@@ -1,9 +1,15 @@
 package forms
 
 import (
-	"github.com/progresshans/godj/internal/temporal"
-	"github.com/progresshans/godj/validation"
+	"errors"
+	"fmt"
+	"slices"
 	"time"
+
+	"github.com/progresshans/godj/internal/temporal"
+	"github.com/progresshans/godj/internal/zonerules"
+	"github.com/progresshans/godj/timezone"
+	"github.com/progresshans/godj/validation"
 )
 
 // DateTime records a canonical UTC microsecond value. An unsupported instant
@@ -29,8 +35,8 @@ func (values Values) DateTime(name string) (time.Time, bool) {
 	return value.AsDateTime()
 }
 
-// DateTimeField accepts ISO/calendar input. A missing offset explicitly means
-// UTC; localized formats and named-zone/DST interpretation are not inferred.
+// DateTimeField accepts ISO/calendar input. A missing offset means UTC unless
+// the form has been configured with Spec.InTimeZone.
 func DateTimeField(name string, options ...FieldOption) (Field, error) {
 	config := fieldConfig{label: name, required: true, widget: DateTimeInput}
 	for _, option := range options {
@@ -41,11 +47,88 @@ func DateTimeField(name string, options ...FieldOption) (Field, error) {
 	}
 	return makeField(name, FieldDateTime, config)
 }
-func cleanDateTime(raw string) (Value, validation.Code) {
+
+// InTimeZone returns a form definition whose DateTime fields use zone for
+// input and display. It is safe to derive different users' forms from the
+// same spec concurrently. Cleaned values and model initial values stay in UTC.
+func (s Spec) InTimeZone(zone timezone.Zone) (Spec, error) {
+	if !s.valid {
+		return Spec{}, &ConfigError{Path: "spec", Code: "uninitialized"}
+	}
+	location, err := zone.Location()
+	if err != nil {
+		return Spec{}, err
+	}
+	rules, err := zonerules.Load(zone.Name())
+	if err != nil {
+		return Spec{}, err
+	}
+	zoned := &formTimeZone{location: location, rules: rules}
+	s.fields = slices.Clone(s.fields)
+	for i := range s.fields {
+		if s.fields[i].kind == FieldDateTime {
+			s.fields[i].timeZone = zoned
+		}
+	}
+	return s, nil
+}
+
+type formTimeZone struct {
+	location *time.Location
+	rules    zonerules.Rules
+}
+
+func (z *formTimeZone) resolveCivil(clock time.Time) (time.Time, error) {
+	offset, err := z.rules.UniqueOffsetForCivil(clock.Unix())
+	if err != nil {
+		return time.Time{}, err
+	}
+	return temporal.Canonical(clock.Add(-time.Duration(offset) * time.Second))
+}
+
+// DateTimeText formats an initial instant for this field's input. The offset
+// distinguishes both occurrences of a repeated clock. At the model year
+// boundary, use UTC if the projected local year cannot be entered in the form.
+func (f Field) DateTimeText(value Value) (string, bool) {
+	instant, ok := value.AsDateTime()
+	if !ok || f.kind != FieldDateTime {
+		return "", false
+	}
+	if f.timeZone != nil {
+		local := instant.In(f.timeZone.location)
+		if local.Year() >= 1 && local.Year() <= 9999 {
+			_, offset := local.Zone()
+			if offset%60 != 0 {
+				// time.Format chooses the sign from truncated minutes. A
+				// historical offset such as Accra's -00:00:52 needs the
+				// sign of the original offset in seconds.
+				sign := '+'
+				if offset < 0 {
+					sign, offset = '-', -offset
+				}
+				return fmt.Sprintf("%s%c%02d:%02d:%02d", local.Format("2006-01-02T15:04:05.000000"),
+					sign, offset/3600, offset/60%60, offset%60), true
+			}
+			return local.Format("2006-01-02T15:04:05.000000Z07:00"), true
+		}
+	}
+	return temporal.Format(instant), true
+}
+
+func (f Field) cleanDateTime(raw string) (Value, validation.Code) {
 	if raw == "" {
 		return Null(), ""
 	}
-	parsed, err := temporal.ParseFormUTC(raw)
+	var parsed time.Time
+	var err error
+	if f.timeZone == nil {
+		parsed, err = temporal.ParseFormUTC(raw)
+	} else {
+		parsed, err = temporal.ParseFormIn(raw, f.timeZone.resolveCivil)
+	}
+	if errors.Is(err, zonerules.ErrNonUniqueCivil) {
+		return Null(), "ambiguous_timezone"
+	}
 	if err != nil {
 		return Null(), "invalid"
 	}

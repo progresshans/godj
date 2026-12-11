@@ -301,6 +301,7 @@ type fieldConfig struct {
 
 // Field is an immutable form field definition.
 type Field struct {
+	timeZone           *formTimeZone
 	allowUnicode       bool
 	assumeScheme       string
 	inspectImageChoice ImageChoiceInspector
@@ -1171,7 +1172,7 @@ func cleanField(field Field, data Data) (Value, validation.Errors) {
 				raw = submitted[0]
 			}
 			var code validation.Code
-			value, code = cleanDateTime(raw)
+			value, code = field.cleanDateTime(raw)
 			if code == "" && value.IsNull() && field.required {
 				code = "required"
 			}
@@ -1378,7 +1379,7 @@ func fieldChanged(field Field, data Data, initial Value) bool {
 		if present && len(submitted) == 1 {
 			raw = submitted[0]
 		}
-		value, code := cleanDateTime(raw)
+		value, code := field.cleanDateTime(raw)
 		return code != "" || !value.Equal(initial)
 	case FieldInteger:
 		raw := ""

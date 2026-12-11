@@ -575,6 +575,9 @@ func runPublicHelpdeskConsumer(t *testing.T, ctx context.Context, open func(cont
 			verifyHelpdeskPriorityConcurrency(t, ctx, runtime, open, after.PasswordHasher, client)
 		})
 	})
+	t.Run("zoned_model_form", func(t *testing.T) {
+		verifyZonedTicketForm(t, runtime, open, client, category.ID)
+	})
 }
 
 // Seed through the historical column set before the new generated model can be

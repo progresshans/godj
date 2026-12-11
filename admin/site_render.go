@@ -16,7 +16,6 @@ import (
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/internal/booleaninput"
 	"github.com/progresshans/godj/internal/floatvalue"
-	"github.com/progresshans/godj/internal/temporal"
 	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
@@ -646,8 +645,8 @@ func renderedFieldValue(field forms.Field, form forms.Form, submitted url.Values
 		return value.String(), false
 	}
 	if field.Kind() == forms.FieldDateTime {
-		value, _ := initial.AsDateTime()
-		return temporal.Format(value), false
+		text, _ := field.DateTimeText(initial)
+		return text, false
 	}
 	if field.Kind() == forms.FieldInteger {
 		value, _ := initial.AsInteger()
@@ -677,6 +676,8 @@ func violationValues(errors validation.Errors) ([]templates.Value, error) {
 			message = "The image dimensions or total pixels exceed the allowed limit."
 		case "image_frames":
 			message = "The image has too many frames."
+		case "ambiguous_timezone":
+			message = "This local time is skipped or repeated. Enter the time with an explicit UTC offset."
 		}
 		if violation.Code() == "password_mismatch" {
 			message = "The two passwords do not match."
