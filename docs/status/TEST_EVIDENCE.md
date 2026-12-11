@@ -8,6 +8,8 @@ Chromium 155.0.8059.12의 독립 로그인 두 개에서 뉴욕·영어와 서�
 
 독립 CPython 3.14.10·Django 6.1에서 같은 순간, 지역별 표시와 시각 입력을 다시 관측했다. 새 파일의 세 표시값과 DST 검사 두 건 및 정상 변환 한 건이 일치했다. SQLite와 PostgreSQL에서는 계정 데이터가 있는 0004 스키마를 0005로 올리고 빈 선호값, 기존 로그인·권한·세션·감사 기록과 호스트 참조를 확인했다. [Django 실행](../../conformance/runners/django/account_locale_reference.py) · [관측 JSON](../../i18n/testdata/django61-account-preferences.json) · [기존 계정 이행 검사](../../internal/identitytest/permission_revision.go)
 
+첫 Hosted 실행에서 생성 프로젝트에 복사하는 `.templ` 파일을 테스트 준비 코드가 Go 소스로 포맷해 브라우저 기동 전에 실패했다. 파일을 원본 바이트로 복사하고 감사 이벤트의 필드 이름을 선언 순서로 대조하도록 수정했다. macOS arm64에서 Linux용 테스트 세 파일의 빌드 조건만 로컬 Go overlay로 바꿔 custom 및 파일 필수 계정의 SQLite 흐름을 실행했다. 두 계정 구성 모두 생성, Chromium 입력, 프로세스 재시작과 독립 DB 검사까지 통과했다. 이 로컬 실행은 323.382초였다. [첫 실패](https://github.com/progresshans/godj/actions/runs/48852013895/job/150219869697) · [검토 PR](https://github.com/progresshans/godj/pull/64)
+
 ## L1 내장 Admin 화면 번역
 
 CPython 3.14.10과 Django 6.1의 Admin에 로그인한 뒤 영어·한국어·프랑스어·폴란드어로 실제 그룹 목록·편집 화면 여덟 개를 열고 응답 언어와 컨트롤을 읽었다. 모델 폼의 참·거짓·미정 옵션을 포함한 공통 문구 17개를 GoDj와 비교했다. Apple Silicon의 Go 1.26.5에서 Admin 일반·race·CGO=0 검사, web·i18n 검사와 vet를 실행했다. 같은 언어를 미들웨어와 Admin이 각각 헤더에 추가하는 오류를 실제로 재현하고, 수정 후 두 경로를 조합했을 때 `Content-Language`가 한 번만 전달되는지 확인했다. [Django 관측기](../../conformance/runners/django/admin_interface_reference.py) · [공개 경로 비교](../../admin/locale_test.go) · [수정 커밋](https://github.com/progresshans/godj/commit/8dcf699634250795dd7a08a049a044493419a2f1)

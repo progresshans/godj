@@ -59,7 +59,7 @@ func TestStarterSelectedAccountBrowser(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				writeStartedAppSource(t, project, to, string(source))
+				writeStartedAppFile(t, project, to, source)
 			}
 			copySource(filepath.Join(app.fixture, "internal/site/password_reset.go"), "internal/site/password_reset.go")
 			copySource(filepath.Join(app.fixture, "modeldef/apps.go"), "modeldef/apps.go")

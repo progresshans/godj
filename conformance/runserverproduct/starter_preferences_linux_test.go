@@ -61,7 +61,6 @@ func checkStoredPreferences(t *testing.T, ctx context.Context, database *sql.DB,
 	}
 	defer audit.Close()
 	names := []string{language, zone}
-	slices.Sort(names)
 	var changes int
 	for audit.Next() {
 		var encoded string
