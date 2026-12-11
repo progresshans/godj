@@ -34,6 +34,7 @@ var exactSourcePaths = map[string]struct{}{
 	"admin/site_assets/inlines.js":                                                   {},
 	"identity/migrations/godj_identity_0003_alter_user_email.godj.json":              {},
 	"identity/migrations/godj_identity_0004_auto_1da4dbd173ec.godj.json":             {},
+	"identity/migrations/godj_identity_0005_auto_98f4e66c8da6.godj.json":             {},
 	"auth/passwordpolicy/data/common-passwords.txt.gz":                               {},
 	"identity/migrations/godj_identity_0002_permission_revision.godj.json":           {},
 	"scripts/conformance.py":                                                         {},

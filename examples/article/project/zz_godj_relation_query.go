@@ -132,22 +132,24 @@ func (_fields IdentityPermissionRelatedFields[S]) Users() IdentityUserRelatedFie
 }
 
 type IdentityUserRelatedFields[S any] struct {
-	bindings         *relationQueryBindings
-	route            orm.QueryRelation[S, identity.User]
-	configurationErr error
-	ID               orm.RelatedIntegerField[S]
-	PrincipalID      orm.RelatedStringField[S]
-	Username         orm.RelatedStringField[S]
-	EncodedPassword  orm.RelatedStringField[S]
-	FirstName        orm.RelatedStringField[S]
-	LastName         orm.RelatedStringField[S]
-	Email            orm.RelatedStringField[S]
-	Active           orm.RelatedBooleanField[S]
-	Staff            orm.RelatedBooleanField[S]
-	Superuser        orm.RelatedBooleanField[S]
-	DateJoined       orm.RelatedDateTimeField[S]
-	LastLogin        orm.RelatedDateTimeField[S]
-	Revision         orm.RelatedIntegerField[S]
+	bindings          *relationQueryBindings
+	route             orm.QueryRelation[S, identity.User]
+	configurationErr  error
+	ID                orm.RelatedIntegerField[S]
+	PrincipalID       orm.RelatedStringField[S]
+	Username          orm.RelatedStringField[S]
+	EncodedPassword   orm.RelatedStringField[S]
+	FirstName         orm.RelatedStringField[S]
+	LastName          orm.RelatedStringField[S]
+	Email             orm.RelatedStringField[S]
+	PreferredLanguage orm.RelatedStringField[S]
+	PreferredTimeZone orm.RelatedStringField[S]
+	Active            orm.RelatedBooleanField[S]
+	Staff             orm.RelatedBooleanField[S]
+	Superuser         orm.RelatedBooleanField[S]
+	DateJoined        orm.RelatedDateTimeField[S]
+	LastLogin         orm.RelatedDateTimeField[S]
+	Revision          orm.RelatedIntegerField[S]
 }
 
 func newIdentityUserRelatedFields[S any](_bindings *relationQueryBindings, _route orm.QueryRelation[S, identity.User]) IdentityUserRelatedFields[S] {
@@ -180,27 +182,35 @@ func newIdentityUserRelatedFields[S any](_bindings *relationQueryBindings, _rout
 	if _result.configurationErr == nil {
 		_result.configurationErr = _err
 	}
-	_field7, _err := _route.Boolean(identity.UserFields.Active)
+	_field7, _err := _route.String(identity.UserFields.PreferredLanguage)
 	if _result.configurationErr == nil {
 		_result.configurationErr = _err
 	}
-	_field8, _err := _route.Boolean(identity.UserFields.Staff)
+	_field8, _err := _route.String(identity.UserFields.PreferredTimeZone)
 	if _result.configurationErr == nil {
 		_result.configurationErr = _err
 	}
-	_field9, _err := _route.Boolean(identity.UserFields.Superuser)
+	_field9, _err := _route.Boolean(identity.UserFields.Active)
 	if _result.configurationErr == nil {
 		_result.configurationErr = _err
 	}
-	_field10, _err := _route.DateTime(identity.UserFields.DateJoined)
+	_field10, _err := _route.Boolean(identity.UserFields.Staff)
 	if _result.configurationErr == nil {
 		_result.configurationErr = _err
 	}
-	_field11, _err := _route.DateTime(identity.UserFields.LastLogin)
+	_field11, _err := _route.Boolean(identity.UserFields.Superuser)
 	if _result.configurationErr == nil {
 		_result.configurationErr = _err
 	}
-	_field12, _err := _route.Integer(identity.UserFields.Revision)
+	_field12, _err := _route.DateTime(identity.UserFields.DateJoined)
+	if _result.configurationErr == nil {
+		_result.configurationErr = _err
+	}
+	_field13, _err := _route.DateTime(identity.UserFields.LastLogin)
+	if _result.configurationErr == nil {
+		_result.configurationErr = _err
+	}
+	_field14, _err := _route.Integer(identity.UserFields.Revision)
 	if _result.configurationErr == nil {
 		_result.configurationErr = _err
 	}
@@ -211,12 +221,14 @@ func newIdentityUserRelatedFields[S any](_bindings *relationQueryBindings, _rout
 	_result.FirstName = _field4.WithConfigurationError(_result.configurationErr)
 	_result.LastName = _field5.WithConfigurationError(_result.configurationErr)
 	_result.Email = _field6.WithConfigurationError(_result.configurationErr)
-	_result.Active = _field7.WithConfigurationError(_result.configurationErr)
-	_result.Staff = _field8.WithConfigurationError(_result.configurationErr)
-	_result.Superuser = _field9.WithConfigurationError(_result.configurationErr)
-	_result.DateJoined = _field10.WithConfigurationError(_result.configurationErr)
-	_result.LastLogin = _field11.WithConfigurationError(_result.configurationErr)
-	_result.Revision = _field12.WithConfigurationError(_result.configurationErr)
+	_result.PreferredLanguage = _field7.WithConfigurationError(_result.configurationErr)
+	_result.PreferredTimeZone = _field8.WithConfigurationError(_result.configurationErr)
+	_result.Active = _field9.WithConfigurationError(_result.configurationErr)
+	_result.Staff = _field10.WithConfigurationError(_result.configurationErr)
+	_result.Superuser = _field11.WithConfigurationError(_result.configurationErr)
+	_result.DateJoined = _field12.WithConfigurationError(_result.configurationErr)
+	_result.LastLogin = _field13.WithConfigurationError(_result.configurationErr)
+	_result.Revision = _field14.WithConfigurationError(_result.configurationErr)
 	_result.route = _route.WithConfigurationError(_result.configurationErr)
 	return _result
 }
@@ -509,4 +521,4 @@ func BindRelations() (Relations, error) {
 	}, nil
 }
 
-var _ goDjProjectSnapshot_8ffef5a531529ade79dc0706b4852794313e0ed30090a94236f1db93530e7611
+var _ goDjProjectSnapshot_5bc1cc1a485366adf404d17bc1e9a86db69c54d9b2e78f1c5619cc6048f13962

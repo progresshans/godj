@@ -78,6 +78,11 @@ func TestSQLiteIdentityUserEmailMigration(t *testing.T) {
 	identitytest.RunUserEmailMigration(t, backend)
 }
 
+func TestSQLiteIdentityUserLocaleMigration(t *testing.T) {
+	backend, _ := openSQLiteIdentityPair(t)
+	identitytest.RunUserLocaleMigration(t, backend)
+}
+
 func openSQLiteIdentityPair(t *testing.T) (identitytest.TransitionBackend, identitytest.TransitionBackend) {
 	t.Helper()
 	path := "file:" + filepath.ToSlash(filepath.Join(t.TempDir(), "transition.sqlite3")) + "?mode=rwc&_pragma=busy_timeout(5000)"

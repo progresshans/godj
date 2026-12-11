@@ -5,7 +5,7 @@ package models
 import "github.com/progresshans/godj/schema/ir"
 
 const GoDjRelationMetadataGeneratorVersion = "godj-codegen-rel-metadata-current-v1"
-const GoDjRelationSchemaSHA256 = "93c0fbb6f91de0f58cba0bb7586fb8cce934ea664726f0ad648dcf3a222ce9a2"
+const GoDjRelationSchemaSHA256 = "43cbac29e2f79e55c3d99f2696cfb94ca05d70e5c0d8b1d24e32d1327cd0f764"
 
 func GoDjRelationSchema() ir.Schema {
 	return ir.Schema{
@@ -143,6 +143,24 @@ func GoDjRelationSchema() ir.Schema {
 						Default:   &ir.Scalar{Kind: ir.ScalarString, String: ""},
 					},
 					{
+						Name:      "preferred_language",
+						GoName:    "PreferredLanguage",
+						Column:    "preferred_language",
+						Kind:      ir.FieldChar,
+						Blank:     true,
+						MaxLength: 500,
+						Default:   &ir.Scalar{Kind: ir.ScalarString, String: ""},
+					},
+					{
+						Name:      "preferred_timezone",
+						GoName:    "PreferredTimeZone",
+						Column:    "preferred_timezone",
+						Kind:      ir.FieldChar,
+						Blank:     true,
+						MaxLength: 255,
+						Default:   &ir.Scalar{Kind: ir.ScalarString, String: ""},
+					},
+					{
 						Name:    "active",
 						GoName:  "Active",
 						Column:  "active",
@@ -194,6 +212,6 @@ func GoDjRelationSchema() ir.Schema {
 	}
 }
 
-type GoDjAppPart1_0756f6bd70cd2f9a5970ac7c357b841b53b37087538faf5d645cbc9b67238c94 struct{}
+type GoDjAppPart1_55539b61bfbcf6ef8e66387c9423303378c49d643ede23f0ad64375ebd4c78d6 struct{}
 
-var _ GoDjProjectSnapshot_c8a050de5c92dfe218be3bf978a5c0ac9c7b8646f4b76ee92ff15ebadd3b492f
+var _ GoDjProjectSnapshot_7669115e1835513181ac80d724dff6c89afec4933fef2f32f9e4e31198815ae0

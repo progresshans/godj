@@ -9,7 +9,7 @@ import (
 )
 
 const GoDjRelationProjectionGeneratorVersion = "godj-codegen-rel-projection-v1"
-const GoDjRelationProjectionSchemaSHA256 = "93c0fbb6f91de0f58cba0bb7586fb8cce934ea664726f0ad648dcf3a222ce9a2"
+const GoDjRelationProjectionSchemaSHA256 = "43cbac29e2f79e55c3d99f2696cfb94ca05d70e5c0d8b1d24e32d1327cd0f764"
 
 var _ orm.ProjectionDescriptor[Permission] = PermissionDescriptor{}
 
@@ -118,19 +118,21 @@ func (UserDescriptor) NewProjectionScan() orm.ProjectionScan[User] {
 }
 
 type userProjectionScan struct {
-	scanID              sql.NullInt64
-	scanPrincipalID     sql.NullString
-	scanUsername        sql.NullString
-	scanEncodedPassword sql.NullString
-	scanFirstName       sql.NullString
-	scanLastName        sql.NullString
-	scanEmail           sql.NullString
-	scanActive          sql.NullBool
-	scanStaff           sql.NullBool
-	scanSuperuser       sql.NullBool
-	scanDateJoined      orm.NullableDateTimeScanner
-	scanLastLogin       orm.NullableDateTimeScanner
-	scanRevision        sql.NullInt64
+	scanID                sql.NullInt64
+	scanPrincipalID       sql.NullString
+	scanUsername          sql.NullString
+	scanEncodedPassword   sql.NullString
+	scanFirstName         sql.NullString
+	scanLastName          sql.NullString
+	scanEmail             sql.NullString
+	scanPreferredLanguage sql.NullString
+	scanPreferredTimeZone sql.NullString
+	scanActive            sql.NullBool
+	scanStaff             sql.NullBool
+	scanSuperuser         sql.NullBool
+	scanDateJoined        orm.NullableDateTimeScanner
+	scanLastLogin         orm.NullableDateTimeScanner
+	scanRevision          sql.NullInt64
 }
 
 func (_scan *userProjectionScan) Destinations() []any {
@@ -145,6 +147,8 @@ func (_scan *userProjectionScan) Destinations() []any {
 		&_scan.scanFirstName,
 		&_scan.scanLastName,
 		&_scan.scanEmail,
+		&_scan.scanPreferredLanguage,
+		&_scan.scanPreferredTimeZone,
 		&_scan.scanActive,
 		&_scan.scanStaff,
 		&_scan.scanSuperuser,
@@ -158,7 +162,7 @@ func (_scan *userProjectionScan) Decode() (User, query.Value, orm.ProjectionPres
 	if _scan == nil {
 		return User{}, query.Value{}, orm.ProjectionInvalid
 	}
-	if !_scan.scanID.Valid && !_scan.scanPrincipalID.Valid && !_scan.scanUsername.Valid && !_scan.scanEncodedPassword.Valid && !_scan.scanFirstName.Valid && !_scan.scanLastName.Valid && !_scan.scanEmail.Valid && !_scan.scanActive.Valid && !_scan.scanStaff.Valid && !_scan.scanSuperuser.Valid && !_scan.scanDateJoined.Valid && !_scan.scanLastLogin.Valid && !_scan.scanRevision.Valid {
+	if !_scan.scanID.Valid && !_scan.scanPrincipalID.Valid && !_scan.scanUsername.Valid && !_scan.scanEncodedPassword.Valid && !_scan.scanFirstName.Valid && !_scan.scanLastName.Valid && !_scan.scanEmail.Valid && !_scan.scanPreferredLanguage.Valid && !_scan.scanPreferredTimeZone.Valid && !_scan.scanActive.Valid && !_scan.scanStaff.Valid && !_scan.scanSuperuser.Valid && !_scan.scanDateJoined.Valid && !_scan.scanLastLogin.Valid && !_scan.scanRevision.Valid {
 		return User{}, query.Null(), orm.ProjectionAbsent
 	}
 	if !_scan.scanID.Valid {
@@ -180,6 +184,12 @@ func (_scan *userProjectionScan) Decode() (User, query.Value, orm.ProjectionPres
 		return User{}, query.Value{}, orm.ProjectionInvalid
 	}
 	if !_scan.scanEmail.Valid {
+		return User{}, query.Value{}, orm.ProjectionInvalid
+	}
+	if !_scan.scanPreferredLanguage.Valid {
+		return User{}, query.Value{}, orm.ProjectionInvalid
+	}
+	if !_scan.scanPreferredTimeZone.Valid {
 		return User{}, query.Value{}, orm.ProjectionInvalid
 	}
 	if !_scan.scanActive.Valid {
@@ -205,6 +215,8 @@ func (_scan *userProjectionScan) Decode() (User, query.Value, orm.ProjectionPres
 	_value.FirstName = _scan.scanFirstName.String
 	_value.LastName = _scan.scanLastName.String
 	_value.Email = _scan.scanEmail.String
+	_value.PreferredLanguage = _scan.scanPreferredLanguage.String
+	_value.PreferredTimeZone = _scan.scanPreferredTimeZone.String
 	_value.Active = _scan.scanActive.Bool
 	_value.Staff = _scan.scanStaff.Bool
 	_value.Superuser = _scan.scanSuperuser.Bool
@@ -359,6 +371,6 @@ func (_scan *userPermissionsLinkProjectionScan) Decode() (UserPermissionsLink, q
 	return _value, query.Integer(_scan.scanID.Int64), orm.ProjectionPresent
 }
 
-type GoDjAppPart3_0756f6bd70cd2f9a5970ac7c357b841b53b37087538faf5d645cbc9b67238c94 struct{}
+type GoDjAppPart3_55539b61bfbcf6ef8e66387c9423303378c49d643ede23f0ad64375ebd4c78d6 struct{}
 
-var _ GoDjProjectSnapshot_c8a050de5c92dfe218be3bf978a5c0ac9c7b8646f4b76ee92ff15ebadd3b492f
+var _ GoDjProjectSnapshot_7669115e1835513181ac80d724dff6c89afec4933fef2f32f9e4e31198815ae0

@@ -1123,4 +1123,4 @@ func accessGuardMetadata() ir.Model {
 
 type GoDjAppPart0_13d3106f2d075c336dabe7dcab19ca4b5630a7ef037186119e522784b53532ec struct{}
 
-type GoDjProjectSnapshot_6fd1a7204a5c4ad0857d58871f64505b425d813a0e58daa7656d5b58cafcb9d2 struct{}
+type GoDjProjectSnapshot_1db3129f1cf8de4c672c5f5d69a6977ea6449b02234dd92cfefef261e7ad28a6 struct{}

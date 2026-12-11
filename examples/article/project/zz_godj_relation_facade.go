@@ -15,7 +15,7 @@ import (
 )
 
 const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v29"
-const GoDjProjectRelationFacadeInputSHA256 = "fd46b8d785c1e3dfb2fd5069bf68aecd2c650a24917a6c3b281a021aeddb6470"
+const GoDjProjectRelationFacadeInputSHA256 = "dd33c66699d59a70cfa72567c98ab7717dc5b75d5aa19e2d86c4e2fd41f97765"
 
 type Backend interface {
 	db.Queryer
@@ -11269,4 +11269,4 @@ func usingModels(_backend db.Queryer, _borrowed, _readOnly bool) (Models, error)
 	}, nil
 }
 
-var _ goDjProjectSnapshot_8ffef5a531529ade79dc0706b4852794313e0ed30090a94236f1db93530e7611
+var _ goDjProjectSnapshot_5bc1cc1a485366adf404d17bc1e9a86db69c54d9b2e78f1c5619cc6048f13962

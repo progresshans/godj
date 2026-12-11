@@ -36,6 +36,8 @@ func Schema() (ir.Schema, error) {
 			schema.CharField("first_name", "FirstName", 150, schema.Default(""), schema.Blank()),
 			schema.CharField("last_name", "LastName", 150, schema.Default(""), schema.Blank()),
 			schema.EmailField("email", "Email", schema.Default(""), schema.Blank()),
+			schema.CharField("preferred_language", "PreferredLanguage", 500, schema.Default(""), schema.Blank()),
+			schema.CharField("preferred_timezone", "PreferredTimeZone", 255, schema.Default(""), schema.Blank()),
 			schema.BooleanField("active", "Active", schema.Default(true)),
 			schema.BooleanField("staff", "Staff", schema.Default(false)),
 			schema.BooleanField("superuser", "Superuser", schema.Default(false)),

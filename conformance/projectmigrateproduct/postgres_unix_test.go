@@ -828,6 +828,8 @@ func projectMigratePostgresExpectedColumns() []dbstate.PostgresColumn {
 		column("godj_identity_user", 11, "date_joined", "timestamp with time zone", true, "", false),
 		column("godj_identity_user", 12, "last_login", "timestamp with time zone", false, "", false),
 		column("godj_identity_user", 13, "revision", "bigint", true, "", false),
+		column("godj_identity_user", 14, "preferred_language", "character varying(500)", true, "", false),
+		column("godj_identity_user", 15, "preferred_timezone", "character varying(255)", true, "", false),
 		column("godj_identity_user_groups", 1, "id", "bigint", true, "d", true),
 		column("godj_identity_user_groups", 2, "source_id", "bigint", true, "", false),
 		column("godj_identity_user_groups", 3, "target_id", "bigint", true, "", false),

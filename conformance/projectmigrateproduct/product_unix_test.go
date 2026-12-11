@@ -289,8 +289,8 @@ func expectedArticleCatalog(t *testing.T, repository string) articleCatalogExpec
 	if err != nil {
 		t.Fatalf("load expected Article catalog: %v", err)
 	}
-	if report.DocumentsReceived != 11 || report.HeadersValidated != 11 || report.OperationsDecoded != 21 ||
-		report.PlannerConstruction != 1 || report.DefinitionsPublished != 11 || report.DefinitionSetsPublished != 1 {
+	if report.DocumentsReceived != 12 || report.HeadersValidated != 12 || report.OperationsDecoded != 23 ||
+		report.PlannerConstruction != 1 || report.DefinitionsPublished != 12 || report.DefinitionSetsPublished != 1 {
 		t.Fatalf("expected Article catalog report = %+v", report)
 	}
 	definitions := loaded.Definitions()
@@ -316,6 +316,7 @@ func expectedArticleCatalog(t *testing.T, repository string) articleCatalogExpec
 		{App: "godj_identity", Name: "0002_permission_revision"},
 		{App: "godj_identity", Name: "0003_alter_user_email"},
 		{App: "godj_identity", Name: "0004_auto_1da4dbd173ec"},
+		{App: "godj_identity", Name: "0005_auto_98f4e66c8da6"},
 		{App: "godj_sessions", Name: "0001_initial"},
 	}
 	if !reflect.DeepEqual(history, wantHistory) {
@@ -327,13 +328,14 @@ func expectedArticleCatalog(t *testing.T, repository string) articleCatalogExpec
 		key := dbstate.HistoryRow{App: source.Migration.App, Name: source.Migration.Name}
 		switch key {
 		case dbstate.HistoryRow{App: "godj_identity", Name: "0002_permission_revision"},
+			dbstate.HistoryRow{App: "godj_identity", Name: "0005_auto_98f4e66c8da6"},
 			dbstate.HistoryRow{App: "godj_account_domain", Name: "0002_auto_fe206c392ab4"}:
 			decodeSHA256Digest(t, source.HistoryDigest)
 			bindings[key] = source.HistoryDigest
 		}
 	}
-	if len(bindings) != 2 {
-		t.Fatal("missing Article account-domain or permission migration binding")
+	if len(bindings) != 3 {
+		t.Fatal("missing Article account-domain, permission or preference migration binding")
 	}
 	return articleCatalogExpectation{
 		Command: migrateResult{
@@ -905,6 +907,8 @@ func expectedColumns() map[string][]columnSnapshot {
 			{Name: "first_name", Type: "VARCHAR(150)", NotNull: 1},
 			{Name: "last_name", Type: "VARCHAR(150)", NotNull: 1},
 			{Name: "email", Type: "VARCHAR(254)", NotNull: 1},
+			{Name: "preferred_language", Type: "VARCHAR(500)", NotNull: 1},
+			{Name: "preferred_timezone", Type: "VARCHAR(255)", NotNull: 1},
 			{Name: "active", Type: "BOOLEAN", NotNull: 1},
 			{Name: "staff", Type: "BOOLEAN", NotNull: 1},
 			{Name: "superuser", Type: "BOOLEAN", NotNull: 1},

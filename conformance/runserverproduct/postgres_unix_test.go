@@ -121,8 +121,8 @@ func prepareRunserverArticlePostgresDatabase(t *testing.T, repository, databaseU
 	if err != nil {
 		t.Fatalf("load Article and system PostgreSQL initial migrations: %v", err)
 	}
-	if report.DocumentsReceived != 9 || report.HeadersValidated != 9 || report.OperationsDecoded != 19 ||
-		report.PlannerConstruction != 1 || report.DefinitionsPublished != 9 || report.DefinitionSetsPublished != 1 {
+	if report.DocumentsReceived != 10 || report.HeadersValidated != 10 || report.OperationsDecoded != 21 ||
+		report.PlannerConstruction != 1 || report.DefinitionsPublished != 10 || report.DefinitionSetsPublished != 1 {
 		t.Fatalf("Article and system PostgreSQL initial migration load report = %+v", report)
 	}
 

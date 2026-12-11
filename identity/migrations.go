@@ -21,12 +21,15 @@ var userEmailDefinition []byte
 //go:embed migrations/godj_identity_0004_auto_1da4dbd173ec.godj.json
 var blankPolicyDefinition []byte
 
+//go:embed migrations/godj_identity_0005_auto_98f4e66c8da6.godj.json
+var localePreferenceDefinition []byte
+
 func InitialMigrationKey() migrations.MigrationKey {
 	return migrations.MigrationKey{App: "godj_identity", Name: "0001_initial"}
 }
 
 func CurrentMigrationKey() migrations.MigrationKey {
-	return migrations.MigrationKey{App: "godj_identity", Name: "0004_auto_1da4dbd173ec"}
+	return migrations.MigrationKey{App: "godj_identity", Name: "0005_auto_98f4e66c8da6"}
 }
 
 // MigrationSources returns detached historical definitions. Reading them never
@@ -37,5 +40,6 @@ func MigrationSources() []definition.Source {
 		{SourceID: "identity/0002_permission_revision", Document: append([]byte(nil), permissionRevisionDefinition...)},
 		{SourceID: "identity/0003_alter_user_email", Document: append([]byte(nil), userEmailDefinition...)},
 		{SourceID: "identity/0004_auto_1da4dbd173ec", Document: append([]byte(nil), blankPolicyDefinition...)},
+		{SourceID: "identity/0005_auto_98f4e66c8da6", Document: append([]byte(nil), localePreferenceDefinition...)},
 	}
 }

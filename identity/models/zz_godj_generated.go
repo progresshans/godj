@@ -11,7 +11,7 @@ import (
 )
 
 const GoDjGeneratorVersion = "godj-codegen-current-v3"
-const GoDjSchemaSHA256 = "93c0fbb6f91de0f58cba0bb7586fb8cce934ea664726f0ad648dcf3a222ce9a2"
+const GoDjSchemaSHA256 = "43cbac29e2f79e55c3d99f2696cfb94ca05d70e5c0d8b1d24e32d1327cd0f764"
 
 type Permission struct {
 	ID                    int64
@@ -527,6 +527,8 @@ type User struct {
 	FirstName             string
 	LastName              string
 	Email                 string
+	PreferredLanguage     string
+	PreferredTimeZone     string
 	Active                bool
 	Staff                 bool
 	Superuser             bool
@@ -550,7 +552,7 @@ func (UserDescriptor) Scan(row db.Row) (User, error) {
 	var value User
 	var scanDateJoined orm.DateTimeScanner
 	var scanLastLogin orm.NullableDateTimeScanner
-	if err := row.Scan(&value.ID, &value.PrincipalID, &value.Username, &value.EncodedPassword, &value.FirstName, &value.LastName, &value.Email, &value.Active, &value.Staff, &value.Superuser, &scanDateJoined, &scanLastLogin, &value.Revision); err != nil {
+	if err := row.Scan(&value.ID, &value.PrincipalID, &value.Username, &value.EncodedPassword, &value.FirstName, &value.LastName, &value.Email, &value.PreferredLanguage, &value.PreferredTimeZone, &value.Active, &value.Staff, &value.Superuser, &scanDateJoined, &scanLastLogin, &value.Revision); err != nil {
 		return User{}, err
 	}
 	value.DateJoined = scanDateJoined.Time
@@ -605,6 +607,10 @@ func (UserDescriptor) WriteFieldValue(value User, field ir.Field) (query.Value, 
 		return query.String(value.LastName), true
 	case "email":
 		return query.String(value.Email), true
+	case "preferred_language":
+		return query.String(value.PreferredLanguage), true
+	case "preferred_timezone":
+		return query.String(value.PreferredTimeZone), true
 	case "active":
 		return query.Boolean(value.Active), true
 	case "staff":
@@ -672,6 +678,20 @@ func (UserDescriptor) SetFieldValue(value *User, field ir.Field, input query.Val
 		}
 		value.Email = assigned
 		return true
+	case "preferred_language":
+		assigned, ok := input.String()
+		if !ok {
+			return false
+		}
+		value.PreferredLanguage = assigned
+		return true
+	case "preferred_timezone":
+		assigned, ok := input.String()
+		if !ok {
+			return false
+		}
+		value.PreferredTimeZone = assigned
+		return true
 	case "active":
 		assigned, ok := input.Boolean()
 		if !ok {
@@ -724,37 +744,41 @@ func (UserDescriptor) SetFieldValue(value *User, field ir.Field, input query.Val
 }
 
 type UserFieldSet struct {
-	ID              orm.AutoField[User]
-	PrincipalID     orm.StringField[User]
-	Username        orm.StringField[User]
-	EncodedPassword orm.StringField[User]
-	FirstName       orm.StringField[User]
-	LastName        orm.StringField[User]
-	Email           orm.StringField[User]
-	Active          orm.BooleanField[User]
-	Staff           orm.BooleanField[User]
-	Superuser       orm.BooleanField[User]
-	DateJoined      orm.DateTimeField[User]
-	LastLogin       orm.NullableDateTimeField[User]
-	Revision        orm.IntegerField[User]
+	ID                orm.AutoField[User]
+	PrincipalID       orm.StringField[User]
+	Username          orm.StringField[User]
+	EncodedPassword   orm.StringField[User]
+	FirstName         orm.StringField[User]
+	LastName          orm.StringField[User]
+	Email             orm.StringField[User]
+	PreferredLanguage orm.StringField[User]
+	PreferredTimeZone orm.StringField[User]
+	Active            orm.BooleanField[User]
+	Staff             orm.BooleanField[User]
+	Superuser         orm.BooleanField[User]
+	DateJoined        orm.DateTimeField[User]
+	LastLogin         orm.NullableDateTimeField[User]
+	Revision          orm.IntegerField[User]
 }
 
 var UserFields = func() UserFieldSet {
 	metadata := userMetadata()
 	return UserFieldSet{
-		ID:              orm.NewAutoField[User](metadata.Fields[0]),
-		PrincipalID:     orm.NewStringField[User](metadata.Fields[1]),
-		Username:        orm.NewStringField[User](metadata.Fields[2]),
-		EncodedPassword: orm.NewStringField[User](metadata.Fields[3]),
-		FirstName:       orm.NewStringField[User](metadata.Fields[4]),
-		LastName:        orm.NewStringField[User](metadata.Fields[5]),
-		Email:           orm.NewStringField[User](metadata.Fields[6]),
-		Active:          orm.NewBooleanField[User](metadata.Fields[7]),
-		Staff:           orm.NewBooleanField[User](metadata.Fields[8]),
-		Superuser:       orm.NewBooleanField[User](metadata.Fields[9]),
-		DateJoined:      orm.NewDateTimeField[User](metadata.Fields[10]),
-		LastLogin:       orm.NewNullableDateTimeField[User](metadata.Fields[11]),
-		Revision:        orm.NewIntegerField[User](metadata.Fields[12]),
+		ID:                orm.NewAutoField[User](metadata.Fields[0]),
+		PrincipalID:       orm.NewStringField[User](metadata.Fields[1]),
+		Username:          orm.NewStringField[User](metadata.Fields[2]),
+		EncodedPassword:   orm.NewStringField[User](metadata.Fields[3]),
+		FirstName:         orm.NewStringField[User](metadata.Fields[4]),
+		LastName:          orm.NewStringField[User](metadata.Fields[5]),
+		Email:             orm.NewStringField[User](metadata.Fields[6]),
+		PreferredLanguage: orm.NewStringField[User](metadata.Fields[7]),
+		PreferredTimeZone: orm.NewStringField[User](metadata.Fields[8]),
+		Active:            orm.NewBooleanField[User](metadata.Fields[9]),
+		Staff:             orm.NewBooleanField[User](metadata.Fields[10]),
+		Superuser:         orm.NewBooleanField[User](metadata.Fields[11]),
+		DateJoined:        orm.NewDateTimeField[User](metadata.Fields[12]),
+		LastLogin:         orm.NewNullableDateTimeField[User](metadata.Fields[13]),
+		Revision:          orm.NewIntegerField[User](metadata.Fields[14]),
 	}
 }()
 
@@ -781,18 +805,20 @@ func UserForceUpdate() orm.SaveOption[User] {
 }
 
 type UserCreate struct {
-	principalID     orm.Change[string]
-	username        orm.Change[string]
-	encodedPassword orm.Change[string]
-	firstName       orm.Change[string]
-	lastName        orm.Change[string]
-	email           orm.Change[string]
-	active          orm.Change[bool]
-	staff           orm.Change[bool]
-	superuser       orm.Change[bool]
-	dateJoined      orm.Change[_godjtime.Time]
-	lastLogin       orm.NullableChange[_godjtime.Time]
-	revision        orm.Change[int64]
+	principalID       orm.Change[string]
+	username          orm.Change[string]
+	encodedPassword   orm.Change[string]
+	firstName         orm.Change[string]
+	lastName          orm.Change[string]
+	email             orm.Change[string]
+	preferredLanguage orm.Change[string]
+	preferredTimeZone orm.Change[string]
+	active            orm.Change[bool]
+	staff             orm.Change[bool]
+	superuser         orm.Change[bool]
+	dateJoined        orm.Change[_godjtime.Time]
+	lastLogin         orm.NullableChange[_godjtime.Time]
+	revision          orm.Change[int64]
 }
 
 func NewUserCreate(principalID string, username string, encodedPassword string, dateJoined _godjtime.Time) UserCreate {
@@ -834,6 +860,16 @@ func (input UserCreate) WithEmail(value string) UserCreate {
 	return input
 }
 
+func (input UserCreate) WithPreferredLanguage(value string) UserCreate {
+	input.preferredLanguage = orm.Set(value)
+	return input
+}
+
+func (input UserCreate) WithPreferredTimeZone(value string) UserCreate {
+	input.preferredTimeZone = orm.Set(value)
+	return input
+}
+
 func (input UserCreate) WithActive(value bool) UserCreate {
 	input.active = orm.Set(value)
 	return input
@@ -871,7 +907,7 @@ func (input UserCreate) WithRevision(value int64) UserCreate {
 
 func (input UserCreate) BuildCreate() orm.Mutation[User] {
 	var value User
-	assignments := make([]query.Assignment, 0, 12)
+	assignments := make([]query.Assignment, 0, 14)
 	changedPrincipalID, changedPrincipalIDSet := input.principalID.Get()
 	if !changedPrincipalIDSet {
 		return orm.InvalidMutation[User](&query.Error{
@@ -923,6 +959,18 @@ func (input UserCreate) BuildCreate() orm.Mutation[User] {
 	}
 	value.Email = changedEmail
 	assignments = append(assignments, query.NewAssignment(query.NewFieldRef("email", "email", query.FieldString, false), query.String(changedEmail)))
+	changedPreferredLanguage, changedPreferredLanguageSet := input.preferredLanguage.Get()
+	if !changedPreferredLanguageSet {
+		changedPreferredLanguage = ""
+	}
+	value.PreferredLanguage = changedPreferredLanguage
+	assignments = append(assignments, query.NewAssignment(query.NewFieldRef("preferred_language", "preferred_language", query.FieldString, false), query.String(changedPreferredLanguage)))
+	changedPreferredTimeZone, changedPreferredTimeZoneSet := input.preferredTimeZone.Get()
+	if !changedPreferredTimeZoneSet {
+		changedPreferredTimeZone = ""
+	}
+	value.PreferredTimeZone = changedPreferredTimeZone
+	assignments = append(assignments, query.NewAssignment(query.NewFieldRef("preferred_timezone", "preferred_timezone", query.FieldString, false), query.String(changedPreferredTimeZone)))
 	changedActive, changedActiveSet := input.active.Get()
 	if !changedActiveSet {
 		changedActive = true
@@ -992,18 +1040,20 @@ func (input UserCreate) BuildCreate() orm.Mutation[User] {
 }
 
 type UserPatch struct {
-	principalID     orm.Change[string]
-	username        orm.Change[string]
-	encodedPassword orm.Change[string]
-	firstName       orm.Change[string]
-	lastName        orm.Change[string]
-	email           orm.Change[string]
-	active          orm.Change[bool]
-	staff           orm.Change[bool]
-	superuser       orm.Change[bool]
-	dateJoined      orm.Change[_godjtime.Time]
-	lastLogin       orm.NullableChange[_godjtime.Time]
-	revision        orm.Change[int64]
+	principalID       orm.Change[string]
+	username          orm.Change[string]
+	encodedPassword   orm.Change[string]
+	firstName         orm.Change[string]
+	lastName          orm.Change[string]
+	email             orm.Change[string]
+	preferredLanguage orm.Change[string]
+	preferredTimeZone orm.Change[string]
+	active            orm.Change[bool]
+	staff             orm.Change[bool]
+	superuser         orm.Change[bool]
+	dateJoined        orm.Change[_godjtime.Time]
+	lastLogin         orm.NullableChange[_godjtime.Time]
+	revision          orm.Change[int64]
 }
 
 func (input UserPatch) WithPrincipalID(value string) UserPatch {
@@ -1033,6 +1083,16 @@ func (input UserPatch) WithLastName(value string) UserPatch {
 
 func (input UserPatch) WithEmail(value string) UserPatch {
 	input.email = orm.Set(value)
+	return input
+}
+
+func (input UserPatch) WithPreferredLanguage(value string) UserPatch {
+	input.preferredLanguage = orm.Set(value)
+	return input
+}
+
+func (input UserPatch) WithPreferredTimeZone(value string) UserPatch {
+	input.preferredTimeZone = orm.Set(value)
 	return input
 }
 
@@ -1073,7 +1133,7 @@ func (input UserPatch) WithRevision(value int64) UserPatch {
 
 func (input UserPatch) BuildPatch(current User) orm.Mutation[User] {
 	value := current
-	assignments := make([]query.Assignment, 0, 12)
+	assignments := make([]query.Assignment, 0, 14)
 	if changedPrincipalID, ok := input.principalID.Get(); ok {
 		value.PrincipalID = changedPrincipalID
 		assignments = append(assignments, query.NewAssignment(query.NewFieldRef("principal_id", "principal_id", query.FieldString, false), query.String(changedPrincipalID)))
@@ -1097,6 +1157,14 @@ func (input UserPatch) BuildPatch(current User) orm.Mutation[User] {
 	if changedEmail, ok := input.email.Get(); ok {
 		value.Email = changedEmail
 		assignments = append(assignments, query.NewAssignment(query.NewFieldRef("email", "email", query.FieldString, false), query.String(changedEmail)))
+	}
+	if changedPreferredLanguage, ok := input.preferredLanguage.Get(); ok {
+		value.PreferredLanguage = changedPreferredLanguage
+		assignments = append(assignments, query.NewAssignment(query.NewFieldRef("preferred_language", "preferred_language", query.FieldString, false), query.String(changedPreferredLanguage)))
+	}
+	if changedPreferredTimeZone, ok := input.preferredTimeZone.Get(); ok {
+		value.PreferredTimeZone = changedPreferredTimeZone
+		assignments = append(assignments, query.NewAssignment(query.NewFieldRef("preferred_timezone", "preferred_timezone", query.FieldString, false), query.String(changedPreferredTimeZone)))
 	}
 	if changedActive, ok := input.active.Get(); ok {
 		value.Active = changedActive
@@ -1210,6 +1278,24 @@ func userMetadata() ir.Model {
 				Kind:      ir.FieldEmail,
 				Blank:     true,
 				MaxLength: 254,
+				Default:   &ir.Scalar{Kind: ir.ScalarString, String: ""},
+			},
+			{
+				Name:      "preferred_language",
+				GoName:    "PreferredLanguage",
+				Column:    "preferred_language",
+				Kind:      ir.FieldChar,
+				Blank:     true,
+				MaxLength: 500,
+				Default:   &ir.Scalar{Kind: ir.ScalarString, String: ""},
+			},
+			{
+				Name:      "preferred_timezone",
+				GoName:    "PreferredTimeZone",
+				Column:    "preferred_timezone",
+				Kind:      ir.FieldChar,
+				Blank:     true,
+				MaxLength: 255,
 				Default:   &ir.Scalar{Kind: ir.ScalarString, String: ""},
 			},
 			{
@@ -2000,6 +2086,6 @@ func userPermissionsLinkMetadata() ir.Model {
 	}
 }
 
-type GoDjAppPart0_0756f6bd70cd2f9a5970ac7c357b841b53b37087538faf5d645cbc9b67238c94 struct{}
+type GoDjAppPart0_55539b61bfbcf6ef8e66387c9423303378c49d643ede23f0ad64375ebd4c78d6 struct{}
 
-type GoDjProjectSnapshot_c8a050de5c92dfe218be3bf978a5c0ac9c7b8646f4b76ee92ff15ebadd3b492f struct{}
+type GoDjProjectSnapshot_7669115e1835513181ac80d724dff6c89afec4933fef2f32f9e4e31198815ae0 struct{}
