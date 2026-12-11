@@ -14,8 +14,8 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/internal/booleaninput"
-	"github.com/progresshans/godj/internal/floatvalue"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -41,6 +41,7 @@ func (site *Site) listContext(
 	if err != nil {
 		return nil, err
 	}
+	formats := i18n.FormatsFromContext(ctx)
 	fields := model.listFields
 	objects := make([]listRowView, len(page.objects))
 	for index, object := range page.objects {
@@ -50,7 +51,7 @@ func (site *Site) listContext(
 			if !ok {
 				return nil, &ConfigError{Path: "site.list." + field, Code: "missing_snapshot_value"}
 			}
-			cells[fieldIndex] = choiceDisplayValue(model.choiceLabels[field], value)
+			cells[fieldIndex] = model.displayValue(formats, field, value)
 		}
 		item := listRowView{
 			ID:            strconv.FormatInt(object.id, 10),
@@ -359,6 +360,7 @@ func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Value
 			ChoiceDisabled:  view.Disabled || form.ReadOnly(),
 			DateTime:        field.Kind() == forms.FieldDateTime,
 			DateTimeZone:    field.DateTimeZoneName(),
+			InputHint:       field.InputHint(),
 			Time:            field.Kind() == forms.FieldTime,
 			Duration:        field.Kind() == forms.FieldDuration,
 			Number:          (field.Kind() == forms.FieldFloat || field.Kind() == forms.FieldDecimal) && field.Widget() == forms.NumberInput,
@@ -498,41 +500,12 @@ func renderedFieldValue(field forms.Field, form forms.Form, submitted url.Values
 		value, _ := initial.AsUUID()
 		return value.String(), false
 	}
-	if field.Kind() == forms.FieldDecimal {
-		value, _ := initial.AsDecimal()
-		_, places, _ := field.DecimalPrecision()
-		text, err := value.Fixed(places)
-		if err != nil {
-			// A displayed initial may have more fractional digits than the
-			// current input allows. Never erase it or round it into a new value.
-			text = value.String()
-		}
-		return text, false
-	}
-	if field.Kind() == forms.FieldFloat {
-		value, _ := initial.AsFloat()
-		text, _ := floatvalue.JSON(value)
+	if text, ok := field.InputText(initial); ok {
 		return text, false
 	}
 	if field.Kind() == forms.FieldDuration {
 		value, _ := initial.AsDuration()
 		return value.String(), false
-	}
-	if field.Kind() == forms.FieldTime {
-		value, _ := initial.AsTime()
-		return value.String(), false
-	}
-	if field.Kind() == forms.FieldDate {
-		value, _ := initial.AsDate()
-		return value.String(), false
-	}
-	if field.Kind() == forms.FieldDateTime {
-		text, _ := field.DateTimeText(initial)
-		return text, false
-	}
-	if field.Kind() == forms.FieldInteger {
-		value, _ := initial.AsInteger()
-		return strconv.FormatInt(value, 10), false
 	}
 	if field.IsFile() {
 		value, _ := initial.AsFile()
@@ -593,7 +566,8 @@ func violationValues(errors validation.Errors) []FieldError {
 // object snapshot. It does not load selectable catalogs for a view-only actor.
 // Relation keys are displayed as stored identifiers, without inventing labels
 // or granting access to unselected target objects.
-func (site *Site) detailContext(model registeredModel, object Object) (*detailView, error) {
+func (site *Site) detailContext(ctx context.Context, model registeredModel, object Object) (*detailView, error) {
+	formats := i18n.FormatsFromContext(ctx)
 	fields := make([]readOnlyFieldView, 0, len(model.form.Fields()))
 	for _, field := range model.form.Fields() {
 		if field.Widget() == forms.PasswordInput {
@@ -606,7 +580,7 @@ func (site *Site) detailContext(model registeredModel, object Object) (*detailVi
 		entry := readOnlyFieldView{
 			Name:  field.Name(),
 			Label: field.Label(),
-			Value: choiceDisplayValue(model.choiceLabels[field.Name()], value),
+			Value: model.displayValue(formats, field.Name(), value),
 		}
 		fields = append(fields, entry)
 	}

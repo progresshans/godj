@@ -1,3 +1,4 @@
+github.com/progresshans/godj/admin|TestLocalizedAdminCommandRevalidatesTheRequestFormat
 github.com/progresshans/godj/admin|TestAdminZonedDateTimeCommand
 github.com/progresshans/godj/admin|TestRegisteredMutationResultValidatesIdentityRevisionAndChangedFields
 github.com/progresshans/godj/admin|TestRegisteredMutationResultValidatesIdentityRevisionAndChangedFields/create
@@ -245,6 +246,10 @@ github.com/progresshans/godj/api/openapi|TestRequestStringPolicyKeepsExactBytesE
 github.com/progresshans/godj/api/openapi|TestRequestStringPolicyKeepsExactBytesEmailGrammarAndEmptyChoices/nfkc
 github.com/progresshans/godj/api/openapi|TestRequestStringPolicyKeepsExactBytesEmailGrammarAndEmptyChoices/domain
 github.com/progresshans/godj/api/openapi|TestRequestStringPolicyKeepsExactBytesEmailGrammarAndEmptyChoices/combined
+github.com/progresshans/godj/forms|TestLocalizedFormsIsolateSimultaneousRequestsAndWireKeys
+github.com/progresshans/godj/forms|TestLocalizedFormInputMatchesDjango
+github.com/progresshans/godj/forms|TestLocalizedFieldDisplayMatchesDjango
+github.com/progresshans/godj/forms|TestLocalizedTimePreservesPrecisionAndOffset
 github.com/progresshans/godj/forms|TestZonedDateTimeChangeDetectionAfterFieldValidation
 github.com/progresshans/godj/forms|TestZonedDateTimeFormsAgainstDjango
 github.com/progresshans/godj/forms|TestZonedDateTimeFormsAgainstDjango/Africa/Accra/1800-02-24T12:00:00-00:00:52

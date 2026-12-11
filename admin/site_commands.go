@@ -52,7 +52,9 @@ func (site *Site) modelCommandGet(model registeredModel, command registeredComma
 		if !found {
 			return siteNotFound()
 		}
-		form, err := command.form.Unbound(nil)
+		requestCommand := command
+		requestCommand.form = requestForm(request.Context(), command.form)
+		form, err := requestCommand.form.Unbound(nil)
 		if err != nil {
 			return operationResponse(err)
 		}
@@ -60,7 +62,7 @@ func (site *Site) modelCommandGet(model registeredModel, command registeredComma
 		if err != nil {
 			return operationResponse(err)
 		}
-		values := site.commandContext(model, command, record, form, nil, revision)
+		values := site.commandContext(model, requestCommand, record, form, nil, revision)
 		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
@@ -108,7 +110,9 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 			if err := model.checkObservedMutation(mutation, record.object); err != nil {
 				return operationResponse(err)
 			}
-			form, err := command.form.Bind(request.Context(), modelData(commandModel, input), nil)
+			requestCommand := command
+			requestCommand.form = requestForm(request.Context(), command.form)
+			form, err := requestCommand.form.Bind(request.Context(), modelData(commandModel, input), nil)
 			if err != nil {
 				return operationResponse(err)
 			}
@@ -122,7 +126,7 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 					return operationResponse(err)
 				}
 			}
-			context := site.commandContext(model, command, record, form, values, mutation.Revision)
+			context := site.commandContext(model, requestCommand, record, form, values, mutation.Revision)
 			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}

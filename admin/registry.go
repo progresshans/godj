@@ -405,6 +405,7 @@ type registeredModel struct {
 	additionalPermissions   []auth.Permission
 	revisionField           string
 	listFields              []string
+	storedFields            map[string]ir.Field
 	choiceLabels            map[string]map[ir.Scalar]string
 	searchFields            []string
 	permissions             Permissions
@@ -707,6 +708,7 @@ func prepareRegistration[M any](config ModelConfig[M], installed apps.Registry) 
 		additionalPermissions:   additional,
 		revisionField:           config.RevisionField,
 		listFields:              listFields,
+		storedFields:            fieldByName,
 		choiceLabels:            modelChoiceLabels(model, listFields),
 		searchFields:            searchFields,
 		permissions:             permissions,

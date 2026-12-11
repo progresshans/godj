@@ -1,7 +1,11 @@
 package admin
 
 import (
+	"github.com/progresshans/godj/calendar"
+	"github.com/progresshans/godj/clock"
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
+	"github.com/progresshans/godj/internal/temporal"
 	"github.com/progresshans/godj/schema/ir"
 	"strconv"
 	"strings"
@@ -22,6 +26,42 @@ func modelChoiceLabels(model ir.Model, selected []string) map[string]map[ir.Scal
 		}
 	}
 	return labels
+}
+
+// Snapshots have already been validated in their model wire representation.
+// Keep keys, choice labels, and application-provided display text intact.
+func (model registeredModel) displayValue(formats i18n.Formats, name string, value forms.Value) string {
+	field := model.storedFields[name]
+	if formats.Enabled() && !value.IsNull() && !field.PrimaryKey && len(field.Choices) == 0 {
+		text, _ := value.AsString()
+		switch field.Kind {
+		case ir.FieldInteger:
+			if n, ok := value.AsInteger(); ok {
+				return formats.Number(strconv.FormatInt(n, 10))
+			}
+		case ir.FieldFloat:
+			if n, err := strconv.ParseFloat(text, 64); err == nil {
+				if formatted, ok := formats.Float(n); ok {
+					return formatted
+				}
+			}
+		case ir.FieldDecimal:
+			return formats.Number(text)
+		case ir.FieldDate:
+			if d, err := calendar.Parse(text); err == nil {
+				return formats.Date(d)
+			}
+		case ir.FieldTime:
+			if c, err := clock.Parse(text); err == nil {
+				return formats.Time(c)
+			}
+		case ir.FieldDateTime:
+			if t, err := temporal.ParseCanonical(text); err == nil {
+				return formats.Civil(t) + " UTC"
+			}
+		}
+	}
+	return choiceDisplayValue(model.choiceLabels[name], value)
 }
 
 func choiceDisplayValue(labels map[ir.Scalar]string, value forms.Value) string {

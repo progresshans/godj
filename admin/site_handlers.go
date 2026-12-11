@@ -294,7 +294,7 @@ func (site *Site) modelChangeGet(model registeredModel) sessionauth.Authenticate
 			if !found {
 				return siteNotFound()
 			}
-			values, err := site.detailContext(model, record.object)
+			values, err := site.detailContext(request.Context(), model, record.object)
 			if err != nil {
 				return operationResponse(err)
 			}

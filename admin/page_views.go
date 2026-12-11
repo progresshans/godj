@@ -116,6 +116,7 @@ type FieldView struct {
 	ChoiceDisabled  bool
 	DateTime        bool
 	DateTimeZone    string
+	InputHint       string
 	Time            bool
 	Duration        bool
 	Number          bool

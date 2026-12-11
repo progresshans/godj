@@ -21,6 +21,24 @@ def selected_account():
 
 
 class BrowserEvidenceTest(unittest.TestCase):
+    def test_localized_inputs_require_reopened_canonical_values(self):
+        from helpdesk_browser import verify_localized_form
+        clock = "15:04:05.123456"
+        wire = ["1234.50", "2026-12-11", clock, "2026-12-11T15:04:05.123456Z"]
+        browser = {
+            "languages": ["fr", "en"], "errors": [["expected_cost", "invalid"], ["service_on", "invalid"]],
+            "rejected": ["1\u202f234,50", "31/02/2026"],
+            "french": ["1\u00a0234,50", "11/12/2026", clock, "11/12/2026 " + clock],
+            "english": ["1,234.50", "2026-12-11", clock, "2026-12-11 " + clock],
+            "formset": ["1\u00a0234,50", "11/12/2026", "1"], "wire": wire,
+        }
+        self.assertEqual(verify_localized_form(browser, {"localized_form": wire}), browser)
+        for change in ({"errors": []}, {"wire": browser["french"]}, {"formset": []}, {"english": browser["french"]}):
+            with self.assertRaises(ValueError):
+                verify_localized_form(browser | change, {"localized_form": wire})
+        with self.assertRaises(ValueError):
+            verify_localized_form(browser, {"localized_form": ["123450", *wire[1:]]})
+
     def test_ticket_editor_keeps_decimal_row_identities_and_checks_the_redisplayed_form(self):
         keys = [2**53, 2**53 + 1, 2**63 - 2, 2**63 - 1]
         committed = {'committed_tickets': [{'id': key} for key in keys]}

@@ -1,0 +1,67 @@
+// Two open Admin pages share a session and keep independent language headers.
+async (page, id) => {
+    const origin = new URL(page.url()).origin;
+    if (!origin.startsWith("http://127.0.0.1:") || !/^[1-9][0-9]*$/.test(id)) {
+        throw new Error("unexpected local ticket");
+    }
+    const change = origin + "/admin/tickets/change/?id=" + id;
+    const api = origin + "/api/tickets/" + id + "/";
+    const fr = await page.context().newPage();
+    const en = await page.context().newPage();
+    const field = (p, name) => p.locator('main form [name="' + name + '"]');
+    const names = ["expected_cost", "service_on", "service_at", "due_at"];
+    const controls = p => Promise.all(names.map(name => field(p, name).inputValue()));
+    const record = async p => {
+        const response = await p.request.get(api);
+        if (response.status() !== 200) throw new Error("ticket API failed");
+        const {ticket} = await response.json();
+        return names.map(name => ticket[name]);
+    };
+    const submit = p => Promise.all([
+        p.waitForNavigation(),
+        p.locator("main form").getByRole("button", {name: "Save", exact: true}).click(),
+    ]);
+    try {
+        await Promise.all([fr.setExtraHTTPHeaders({"Accept-Language":"fr"}), en.setExtraHTTPHeaders({"Accept-Language":"en-US"})]);
+        const [frenchPage, englishPage] = await Promise.all([fr.goto(change), en.goto(change)]);
+        const languages = [frenchPage.headers()["content-language"], englishPage.headers()["content-language"]];
+        if (languages.join() !== "fr,en" || !frenchPage.headers().vary.toLowerCase().includes("accept-language")) {
+            throw new Error("negotiated form headers missing");
+        }
+        if (await field(fr,"expected_cost").getAttribute("type") !== "text" ||
+            await field(fr,"service_on").getAttribute("placeholder") !== "DD/MM/YYYY") {
+            throw new Error("a browser control would reject or mislabel localized input");
+        }
+        const before = await record(fr);
+        await field(fr,"expected_cost").fill("1\u202f234,50");
+        await field(fr,"service_on").fill("31/02/2026");
+        await submit(fr);
+        const errors = await fr.locator("main [data-error-field]").evaluateAll(nodes =>
+            nodes.map(n => [n.dataset.errorField, n.dataset.errorCode]).sort());
+        const rejected = (await controls(fr)).slice(0,2);
+        if (rejected[0] !== "1\u202f234,50" || rejected[1] !== "31/02/2026" ||
+            JSON.stringify(errors) !== JSON.stringify([["expected_cost","invalid"],["service_on","invalid"]]) ||
+            JSON.stringify(await record(fr)) !== JSON.stringify(before)) {
+            throw new Error("invalid localized input changed the ticket or lost the submitted text: " + JSON.stringify({errors,rejected}));
+        }
+        await field(fr,"expected_cost").fill("1\u00a0234,50");
+        await field(fr,"service_on").fill("11/12/2026");
+        await field(fr,"service_at").fill("15:04:05.123456");
+        await field(fr,"due_at").fill("11/12/2026 15:04:05.123456");
+        await submit(fr);
+        if (new URL(fr.url()).pathname !== "/admin/tickets/") {
+            throw new Error("localized edit did not save: " + await fr.locator("main [data-error-code]").allTextContents());
+        }
+        const listText = await fr.locator("main").innerText();
+        if (!listText.includes("1\u00a0234,50") || !listText.includes("11/12/2026")) {
+            throw new Error("the Admin list did not render the saved values in French");
+        }
+        await fr.getByRole("link", {name:"Edit multiple tickets", exact:true}).click();
+        const formset = await Promise.all(["tickets-0-expected_cost","tickets-0-service_on","tickets-INITIAL_FORMS"]
+            .map(name => field(fr,name).inputValue()));
+        await Promise.all([fr.goto(change), en.goto(change)]);
+        return {languages, rejected, errors, formset, french:await controls(fr), english:await controls(en), wire:await record(en)};
+    } finally {
+        await Promise.all([fr.close(), en.close()]);
+    }
+}

@@ -99,22 +99,22 @@ templ DefaultControl(field FieldView) {
 		<textarea name={ field.Name } required?={ field.Required }>{ "\n" + field.Value }</textarea>
 	}
 	if field.Time {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder="HH:MM:SS" required?={ field.Required }/>
+		<input type="text" name={ field.Name } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/>
 	}
 	if field.Number {
 		<input type="number" step={ field.NumberStep } name={ field.Name } value={ field.Value } required?={ field.Required }/>
 	}
 	if field.NumberText {
-		<input type="text" name={ field.Name } value={ field.Value } required?={ field.Required }/>
+		<input type="text" inputmode="decimal" name={ field.Name } value={ field.Value } required?={ field.Required }/>
 	}
 	if field.Duration {
 		<input type="text" name={ field.Name } value={ field.Value } placeholder="[days] HH:MM:SS" required?={ field.Required }/>
 	}
 	if field.Date {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder="YYYY-MM-DD" required?={ field.Required }/>
+		<input type="text" name={ field.Name } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/>
 	}
 	if field.DateTime {
-		<input type="text" name={ field.Name } value={ field.Value } placeholder="YYYY-MM-DD HH:MM:SS" required?={ field.Required }/><span>{ cmp.Or(field.DateTimeZone, "UTC") + " if no offset is provided." }</span>
+		<input type="text" name={ field.Name } value={ field.Value } placeholder={ field.InputHint } required?={ field.Required }/><span>{ cmp.Or(field.DateTimeZone, "UTC") + " if no offset is provided." }</span>
 	}
 	if field.Integer {
 		<input type="text" inputmode="numeric" name={ field.Name } value={ field.Value } required?={ field.Required }/>

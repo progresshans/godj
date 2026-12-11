@@ -656,6 +656,23 @@ def exercise_explorer(browser, scope=None):
     return result_document(browser('explorer', 'run-code', f'page => ({probe})(page, {json.dumps(scope)})'))
 
 
+def verify_localized_form(result, native):
+    clock = "15:04:05.123456"
+    wire = ["1234.50", "2026-12-11", clock, "2026-12-11T15:04:05.123456Z"]
+    expected = {
+        "languages": ["fr", "en"],
+        "errors": [["expected_cost", "invalid"], ["service_on", "invalid"]],
+        "rejected": ["1\u202f234,50", "31/02/2026"],
+        "french": ["1\u00a0234,50", "11/12/2026", clock, "11/12/2026 " + clock],
+        "english": ["1,234.50", "2026-12-11", clock, "2026-12-11 " + clock],
+        "wire": wire,
+        "formset": ["1\u00a0234,50", "11/12/2026", "1"],
+    }
+    if result != expected or native.get("localized_form") != wire:
+        raise ValueError("localized forms, canonical API and reopened SQLite differ: " + repr(result))
+    return result
+
+
 def exercise_writing_client(binary, environment, assets, config, expected_browser, output, browser, reference):
     with tempfile.TemporaryDirectory(prefix='helpdesk-client-writes-', dir=binary.parent) as directory:
         directory = Path(directory)
@@ -677,6 +694,9 @@ def exercise_writing_client(binary, environment, assets, config, expected_browse
                 raise ValueError('write fixture login or Chromium version differs')
             result = result_document(browser('client', 'run-code', '--filename', str(FIXTURE / 'typescript_probe.js')))
             explorer = exercise_explorer(browser)
+            probe = (FIXTURE / 'localized_form_probe.js').read_text().strip()
+            ticket_id = json.dumps(result['tickets']['id'])
+            localized = result_document(browser('localized-form', 'run-code', f'page => ({probe})(page, {ticket_id})'))
         finally:
             try:
                 if opened:
@@ -690,7 +710,7 @@ def exercise_writing_client(binary, environment, assets, config, expected_browse
         verify_explorer_writes(explorer, (assets / 'openapi.json').read_bytes(), native, proof, reference)
         return {'browser_closed': True, 'fixture_database_removed': True, 'fixture_exit_code': code,
                 'schema_sha256': explorer['schema_sha256'],
-                'bundle_sha256': hashlib.sha256((client / 'consumer.js').read_bytes()).hexdigest(), **proof}, explorer
+                'bundle_sha256': hashlib.sha256((client / 'consumer.js').read_bytes()).hexdigest(), **proof}, explorer, verify_localized_form(localized, native)
 
 
 def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
@@ -715,6 +735,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                'typescript_probe_sha256': hashlib.sha256((FIXTURE / 'typescript_probe.js').read_bytes()).hexdigest(),
                'explorer_probe_sha256': hashlib.sha256((FIXTURE / 'explorer_probe.js').read_bytes()).hexdigest(),
                'explorer_reference_sha256': hashlib.sha256(reference_bytes).hexdigest(),
+               'localized_form_probe_sha256': hashlib.sha256((FIXTURE / 'localized_form_probe.js').read_bytes()).hexdigest(),
                'cost_preview_probe_sha256': hashlib.sha256((FIXTURE / 'cost_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_preview_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_calendar_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_calendar_probe.js').read_bytes()).hexdigest(),
@@ -883,7 +904,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                 failure = failure or error
         if failure is None:
             try:
-                receipt['typescript_writes'], receipt['explorer_writes'] = exercise_writing_client(binary, environment, client_assets, config,
+                receipt['typescript_writes'], receipt['explorer_writes'], receipt['localized_form'] = exercise_writing_client(binary, environment, client_assets, config,
                     expected_browser, output, write_browser, reference)
             except Exception as error:
                 failure = error

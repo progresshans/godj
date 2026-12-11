@@ -93,7 +93,7 @@ func prepareCommands(configs []CommandConfig, model registeredModel) ([]register
 			if err != nil {
 				return MutationResult{}, err
 			}
-			values, err := validateBoundData(ctx, data, config.Form, fields)
+			values, err := validateBoundData(ctx, data, requestForm(ctx, config.Form), fields)
 			if err != nil {
 				return MutationResult{}, err
 			}

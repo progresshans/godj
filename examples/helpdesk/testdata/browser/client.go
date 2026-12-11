@@ -78,6 +78,14 @@ func writeBrowserClientEvidence(ctx context.Context, databaseURL string, actor a
 	if err != nil {
 		return err
 	}
-	return json.NewEncoder(os.Stdout).Encode(map[string]any{"selected_account": selected, "labels": rows,
+	if ticket.ExpectedCost == nil || ticket.ServiceOn == nil || ticket.ServiceAt == nil || ticket.DueAt == nil {
+		return fmt.Errorf("localized edit missing from reopened ticket %d", ticket.ID)
+	}
+	cost, err := ticket.ExpectedCost.Fixed(2)
+	if err != nil {
+		return err
+	}
+	localized := []string{cost, ticket.ServiceOn.String(), ticket.ServiceAt.String(), ticket.DueAt.UTC().Format("2006-01-02T15:04:05.000000Z")}
+	return json.NewEncoder(os.Stdout).Encode(map[string]any{"selected_account": selected, "labels": rows, "localized_form": localized,
 		"label_audit_count": audits, "ticket_count": len(tickets), "link_count": links, "ticket": stored})
 }

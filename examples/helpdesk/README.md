@@ -656,3 +656,8 @@ API의 직접 제출은 `read_only`, Admin의 입력 allowlist 우회는 요청 
 PostgreSQL JSONB의 숫자 정규화가 반영된 값을 사용하며 JSON null과 SQL NULL을 구분한다. SQL NULL에는 지문이 없다.
 읽기·동일 값 제출·관계만의 변경은 숨은 Ticket 쓰기를 만들지 않는다. 지문 실패·출력 검증·취소는 앞선 payload/관계 저장과 함께 rollback한다.
 이 값은 관찰용 지문이며 인증 서명이 아니다. 앱 밖의 서버 ORM 쓰기는 자신의 파생값 갱신을 소유한다.
+
+
+## 지역별 금액과 서비스 일정
+
+브라우저 검증 앱은 Admin 경로에 언어별 폼 미들웨어를 장착한다. 프랑스어 편집에서 `1 234,50`과 `11/12/2026`을 저장하면 영어 편집 화면에는 `1,234.50`과 `2026-12-11`이 표시된다. 잘못된 금액이나 존재하지 않는 날짜는 제출 원문과 필드 오류를 다시 표시한다. API로 조회한 값은 서버 종료 후 다시 연 DB의 값과 일치해야 한다. [표준 HTTP 조립](testdata/browser/main.go) · [Chromium 입력·폼셋·재조회](testdata/browser/localized_form_probe.js) · [SQLite와 PostgreSQL 모델 폼](localized_form_test.go)
