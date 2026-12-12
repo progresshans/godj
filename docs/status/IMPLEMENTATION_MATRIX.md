@@ -8,6 +8,8 @@
 Q2의 `Length`, `Lower`, `Upper`, `Trim`, `LTrim`, `RTrim`, `Reverse`가 typed/dynamic 조회와 양 DB compiler를 사용한다.
 Article과 별도 생성 모듈에서 원본·계산 열·HTTP 결과를 대조한다. [함수별 범위와 남은 작업](../../work/0144-query-functions.md) · [검증 환경](TEST_EVIDENCE.md#q2-문자열-함수)
 
+같은 AST의 `Concat`, `StrIndex`, `Replace`, `Substr`, `Left`, `Right`는 각 인자의 모델·관계·명명 열·선택 열 소유권을 보존한다. 양 DB의 검색·그룹·쓰기·NULL·위치 범위·실행 오류를 생성 앱으로 검증한다. [Article 검색과 독립 관측](TEST_EVIDENCE.md#q2-문자열-결합과-부분-추출)
+
 GDJ-0134는 query가 소유하는 명명 scalar·aggregate와 alias, 정의 순서·재정의·collection JOIN 시점 및
 명시적 결과 stage를 공통 AST·양 compiler에 연결했다. Typed/dynamic ORM과 생성 facade는 원 모델/projection과
 별도 명명 셀을 반환한다. 구조가 다른 두 생성 소비자, 고정 Django 77개 관측의 native 비교와 Helpdesk 기한

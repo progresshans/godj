@@ -8,9 +8,9 @@ Q2의 함수군을 공통 Query AST에서 구현하고 실제 데이터의 타�
 | `Length`, `Lower`, `Upper`, `Trim`, `LTrim`, `RTrim`, `Reverse` | `query/function.go`의 단항 서명, `orm.Text`와 `DynamicExpression`. 모델 필드·리터럴·관계·annotation·선택 열을 받는다. | 잘못된 타입·다른 조회의 결과 열을 거부한다. 생성 앱에서 typed/dynamic 결과와 계획을 대조한다. |
 | DB 고유 의미와 저장 | 각 backend의 함수 compiler. SQLite는 물리 TEXT와 UTF-8을 확인하고 PostgreSQL은 자체 text 연산을 실행한다. | 결합 문자·한글·빈 문자열·NULL·공백, 대소문자와 정렬, SQLite의 내장 NUL 및 PostgreSQL의 동일 입력 거부, UPDATE의 rollback을 검사한다. |
 | 실제 모델 소비자 | Article 제목으로 표시 키와 글자 수를 조회한다. 별도 생성 앱은 nullable 관계에서 만든 표시값을 HTML과 JSON으로 제공한다. | 원문 보존, HTML 이스케이프, JSON `null`과 빈 값, 필터·정렬·그룹·MIN/MAX를 확인한다. [Article](../examples/article/articleapp/text_report_test.go) · [독립 앱](../codegen/consumertest/testdata/relatedexpression/text_test.go) |
+| `Concat`, `StrIndex`, `Replace`, `Substr`, `Left`, `Right` | 공통 AST에서 인자 수·타입·NULL·소유권을 정한다. 각 backend가 문자 위치와 범위를 처리한다. | Article의 제목에서 검색어를 찾아 발췌한다. 생성 앱의 HTTP 검색, 그룹 개수로 정한 너비, 152개 값의 결합, 65,000자 치환 결과, 실제 쓰기와 롤백을 검증한다. [독립 소비자](../codegen/consumertest/testdata/relatedexpression/composed_text_test.go) · [실행 환경](../docs/status/TEST_EVIDENCE.md#q2-문자열-결합과-부분-추출) |
 
-다음 PR은 결합·부분 문자열·위치 검색·치환부터 진행한다. `Concat`, `Left`, `Right`, `Substr`, `StrIndex`,
-`Replace`, `Repeat`, `LPad`, `RPad`는 인자별 NULL·빈 값, 인덱스, 결과 크기와 SQL 매개변수 예산을 다뤄야 한다.
+단항 함수의 [PR #67](https://github.com/progresshans/godj/pull/67) 위에서 다중 인자 함수를 검토한다. 다음 PR의 `Repeat`, `LPad`, `RPad`는 빈 채움 문자열, 음수·초과 길이, 반복·패딩 결과를 할당하기 전의 크기와 DB 오류를 검증해야 한다.
 `Ord`·`Chr`, MD5·SHA 계열과 collation 선택은 DB별 허용 범위와 오류를 기록한다.
 이후 수치·형 변환·NULL·JSON·통계 함수와 Q2의 tuple membership·집합 연산·컬렉션 조회를 이어간다.
 문자열 transform을 lookup 경로에 조합하는 요구는 Q2의 lookup 범위에서 검증한다. 명명 결과를 이용한 쓰기는 Q3가 소유한다.

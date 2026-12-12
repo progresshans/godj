@@ -211,8 +211,9 @@ A1 이후 실제 결함이 나타나면 소비자·재현·영향 기능·필요
 ### Q2 함수의 작업 순서
 
 명명한 모델과 eager/prefetch는 [PR #66](https://github.com/progresshans/godj/pull/66)에서 다룬다.
-문자열 길이·대소문자·공백 제거·뒤집기부터 typed/dynamic 조회와 양 DB 소비자에서 확인한다.
-다음 문자열 연산, 수치·형 변환·NULL·JSON·통계 함수의 목록과 완료 조건은 [함수 작업](../work/0144-query-functions.md)에서 이어간다.
+문자열 길이·대소문자·공백 제거·뒤집기는 [PR #67](https://github.com/progresshans/godj/pull/67)에서 검증했다.
+그 위에 결합·위치 검색·치환·부분 추출을 추가한다. 다음은 반복·패딩의 결과 크기와 DB별 경계다.
+남은 문자열 연산, 수치·형 변환·NULL·JSON·통계 함수의 목록과 완료 조건은 [함수 작업](../work/0144-query-functions.md)에서 이어간다.
 
 ## 모든 묶음에 적용할 품질·완료 기준
 
