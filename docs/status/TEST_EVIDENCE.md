@@ -5,6 +5,10 @@
 
 ## L1 통합 검토와 표준 HTTP 응답
 
+[#65의 첫 main 통합 실행](https://github.com/progresshans/godj/actions/runs/48961785024/job/150594245071)에서 파일을 요구하는 계정과 SQLite의 동시 화면 조회가 실패했다. 당시 로그에는 HTTP 200 검사가 실패한 위치만 남았다. Apple Silicon에서 같은 생성 앱과 Chromium 155.0.8059.12로 두 계정의 조회를 반복해 인쇄 응답 500과 세션 처리의 `SQLITE_BUSY`를 관측했다. 다른 요청의 세션 만료 시각 갱신과 일정 조회가 겹칠 수 있어, 세션 갱신과 조율되는 읽기 스냅샷에서 일정을 읽고 응답 생성 전에 종료한다.
+
+로컬에서 Linux용 브라우저 검사 중 파일 필수 계정과 SQLite를 선택해 macOS에서 실행했다. 수정 후 첫 기동과 재시작 각각 두 계정의 일반 화면·인쇄·API 조회 24회를 통과했다. UTC 시각이 같고 서로 다른 언어·시간대가 유지됨을 확인했다. 원격 검사에서도 두 세션의 동시 조회와 반복 결과를 대조한다. [일정 조회](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointments.go) · [브라우저 검사](../../conformance/runserverproduct/testdata/starteraccount/preferences.cjs)
+
 macOS arm64, Go 1.26.5에서 독립 도서관 HTTP 서버에 `Accept-Language: fr`로 요청했다. #64의 `8f159d64`는 한국어 HTML에 응답 언어 두 개 `["fr", "ko"]`를 보냈다. `11f18563`에서 같은 요청은 HTTP 200, `["ko"]`, 본문 `<html lang=ko>대출 현황</html>`을 반환했다. GET·HEAD·유한 스트림, 두 독자 언어를 명시한 응답, 외부 미들웨어가 지정한 언어와 반복 쿠키를 실제 HTTP 연결에서 각각 검사했다. [재현 경로와 검사](../../web/http_handler_test.go) · [수정 커밋](https://github.com/progresshans/godj/commit/11f185635b6fca6f09679cd4a726150629eb93d2)
 
 계정·언어 미들웨어의 순서를 바꿔도 표준 핸들러에서 서울 시간대, 한국어와 `12,345`를 읽었다. 영어 전용 경로에서는 영어와 서울 시간대를, 익명 방문에서는 프랑스어와 사이트의 파리 시간대를 읽었다. 같은 계정 미들웨어를 중첩한 요청에서 선호 설정을 한 번 조회했고 표준 writer의 flush가 성공했다. i18n·web·계정과 두 실행 원본 해시 패키지의 집중 검사가 통과했다. [표준 HTTP 사용자 설정 검사](../../identity/account/preferences_http_test.go)
@@ -916,6 +920,14 @@ Apple Silicon에서 제품 커밋 `60569a3d`, 트리 `97d661a3e6cd`를 Go 1.26.5
 같은 Apple Silicon에서 동일한 문서를 고정 ogen 실행 파일로 생성했다. 설정별로 한 번 예열한 후 교대로 11회 측정한 중앙값은 목록 GET 하나가 32.411ms, 전체 11개 연산이 44.159ms였다. 생성된 Go 소스는 62,599바이트에서 292,535바이트가 됐다. Go 컴파일·링크와 Hosted CI 시간은 이 측정 범위에서 제외했다.
 
 이 커밋의 Hosted 검증은 남아 있다. 기존 Linux normal·race·CGO=0 통합 작업이 각각 v2 서버 원본과 외부 소비자 결과를 검사하고, normal이 설치한 모듈과 실행 파일을 함께 검증한다. PostgreSQL의 기존 네이티브 버전 검사는 각 모드의 DB 작업이 담당한다. 위의 PostgreSQL SDK 직접 실행은 Apple Silicon의 로컬 결과다.
+
+## Article을 fetch로 호출
+
+Apple Silicon의 Go 1.26.5에서 제품 커밋 `a39b71d94`로 CLI를 빌드했다. 임시 SQLite에 `godj migrate`로 정의 11개를 적용하고 `createsuperuser`로 첫 계정을 만든 뒤 `runserver`에서 Article을 열었다. Chromium 155.0.8059.12에서 Admin에 로그인하고 README의 JavaScript를 그대로 실행했다. [시작 명령과 예제](../../README.md#sdk-없이-글-쓰고-읽기)
+
+같은 세션에서 v2 OpenAPI는 200을 반환했고 목록 경로에 GET·HEAD·OPTIONS·POST가 있었다. 예제의 세 요청은 목록 HEAD 200, 생성 POST 201, `Location`의 `/api/v2/articles/1/` GET 200이었다. 서버를 종료한 뒤 SQLite를 읽기 전용으로 다시 열어 제목이 `HTTP로 만든 초안`이고 `published`가 거짓인 행 한 건을 확인했다. CSRF 헤더를 생략한 별도 POST는 403 `csrf_rejected`였고 행을 추가하지 않았다. 로그인하지 않은 클라이언트가 v2 문서를 요청했을 때는 403 `not_authenticated`였다.
+
+[PR #55의 제품 커밋](https://github.com/progresshans/godj/commit/c720964f92fe955718df60c090d7db2bddb7764c)에서도 CLI를 새로 빌드했다. 별도 DB와 브라우저 세션에서 templ Admin으로 로그인한 뒤 [동일한 예제](https://github.com/progresshans/godj/blob/9ef1f0186907cd5e1e739358215e6bd98bd01e00/README.md#sdk-없이-글-쓰고-읽기)를 실행했다. 두 서버의 OpenAPI 버전과 메서드, 세 요청의 URL·상태, 로그인 누락과 CSRF 거절 응답, 종료 후 다시 읽은 DB 행이 일치했다.
 
 ## A2의 버전 의존성으로 설치한 Go SDK
 

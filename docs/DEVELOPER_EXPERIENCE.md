@@ -581,7 +581,9 @@ if err != nil { return err }
 return admin.RegisterGenerated(models, "inventory", inventory.NoteDescriptor{}, "title")
 ```
 
-등록한 필드 이름은 목록·폼에서 공개할 허용 목록이다. 레이블·타입·기본값·폼 검증은 모델 정보를 사용한다. PK는 표시 전용이며, 예제의 private_memo는 화면과 입력에서 제외된다. 사이트 인증에 모델별 inventory.view_note, add_note, change_note, delete_note 권한을 연결한다. 각 쓰기는 하나의 DB 트랜잭션에서 실행한다. 객체별 접근 범위, 관계 삭제, 파일 게시와 도메인 감사가 있는 모델은 기존 명시적 RegisterModel 어댑터를 사용한다. [소비자의 등록과 실제 CRUD](../codegen/consumertest/testdata/modelresource/admin_test.go)
+등록한 필드 이름은 목록·폼에서 공개할 허용 목록이다. 레이블·타입·기본값·폼 검증은 모델 정보를 사용한다. PK는 표시 전용이며, 예제의 private_memo는 화면과 입력에서 제외된다. 사이트 인증에 모델별 inventory.view_note, add_note, change_note, delete_note 권한을 연결한다. 각 쓰기는 하나의 DB 트랜잭션에서 실행한다.
+
+[일반 모델 등록](../admin/generated.go)은 [요청 시점의 모델 권한](../admin/registry.go)을 확인한다. 쓰기 트랜잭션 안에서 변경된 권한을 다시 읽어야 하는 경우에는 `RegisterModel`에서 정책을 명시하고 같은 DB 세션으로 확인한다. 객체별 접근 범위, 관계 삭제, 파일 게시와 도메인 감사가 있는 모델도 명시적인 어댑터를 사용한다. [소비자의 등록과 실제 CRUD](../codegen/consumertest/testdata/modelresource/admin_test.go)
 
 ## 프로젝트 메시지 번역
 
