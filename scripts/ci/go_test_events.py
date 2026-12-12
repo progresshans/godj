@@ -73,6 +73,7 @@ class Inventory:
     passes: set = field(default_factory=set)
     skips: set = field(default_factory=set)
     packages: set = field(default_factory=set)
+    packages_with_tests: set = field(default_factory=set)
     completed: set = field(default_factory=set)
     failed_packages: set = field(default_factory=set)
     failed_tests: set = field(default_factory=set)
@@ -95,6 +96,10 @@ class Inventory:
             elif action == "run":
                 if not test or (package, test) in self.runs:
                     self.lifecycle_error = "invalid or duplicate test run"
+            elif not test and action == "skip" and package in self.packages_with_tests:
+                # A package-level skip reports no tests, even when individual
+                # tests would be allowed to skip.
+                self.lifecycle_error = "package skipped after starting a test"
             elif test:
                 key = (package, test)
                 if key not in self.runs or key in self.passes or key in self.skips or key in self.failed_tests:
@@ -118,6 +123,7 @@ class Inventory:
             if action == "skip":
                 self.skips.add(identity)
             if action == "run":
+                self.packages_with_tests.add(package)
                 self.runs.add(identity)
             elif action == "pass":
                 self.passes.add(identity)
