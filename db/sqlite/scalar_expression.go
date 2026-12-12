@@ -33,6 +33,9 @@ var scalarExpressionRegistrationError = errors.Join(
 	modernsqlite.RegisterDeterministicScalarFunction("godj_temporal_negate", 2, sqliteTemporalNegate),
 	modernsqlite.RegisterDeterministicScalarFunction("godj_calendar_function", 4, sqliteCalendarFunction),
 	modernsqlite.RegisterFunction("godj_text_operand", sqliteTextFunction(strings.Clone)),
+	modernsqlite.RegisterFunction("godj_repeat", sqliteTextExpansion(query.FunctionRepeat)),
+	modernsqlite.RegisterFunction("godj_lpad", sqliteTextExpansion(query.FunctionLPad)),
+	modernsqlite.RegisterFunction("godj_rpad", sqliteTextExpansion(query.FunctionRPad)),
 	modernsqlite.RegisterFunction("godj_reverse", sqliteTextFunction(reverseSQLiteText)),
 )
 

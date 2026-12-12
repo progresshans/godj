@@ -103,6 +103,66 @@ def observe_composed_text(base, inputs, action):
     action('text_slice_positions', slice_positions)
 
 
+def observe_text_expansion(base, inputs, action):
+    from django.db import DataError, models, transaction
+    from django.db.models import Count, F, Value
+    from django.db.models.functions import Cast, Length, LPad, Repeat, RPad
+
+    def text(value):
+        return Value(value, output_field=models.TextField())
+
+    def width(value):
+        return Cast(value, models.IntegerField())
+
+    def outputs(source, size, fill):
+        return dict(repeated=Repeat(source, size), padded_left=LPad(source, size, fill),
+                    padded_right=RPad(source, size, fill))
+
+    def samples():
+        rows = []
+        for case in inputs['text_expansions']:
+            fields = outputs(text(case['text']), width(Value(case['width'], output_field=models.BigIntegerField())),
+                             text(case['fill']))
+            try:
+                with transaction.atomic(using=base.db):
+                    row = base.annotate(**fields).values(*fields).first()
+            except DataError as error:
+                # psycopg refuses a NUL in a text parameter before any native
+                # function is called. Keep that case separate from SQL NULL.
+                if '\x00' not in (case['text'] or '') or 'NUL' not in str(error):
+                    raise
+                row = {'rejected': 'nul'}
+            rows.append(row)
+        return rows
+
+    def arguments():
+        for function in (Repeat, LPad, RPad):
+            try:
+                function(text('abc'), -1)
+            except ValueError:
+                continue
+            raise AssertionError('expected a construction error for a plain negative input')
+        fields = dict(default_left=LPad(text('ab'), 4), default_right=RPad(text('ab'), 4),
+                      zero=Repeat(text('abc'), 0), negative=LPad(text('abc'), Value(-1)))
+        return base.annotate(**fields).values(*fields).first()
+
+    action('text_expansion_arguments', arguments)
+    action('text_expansion_samples', samples)
+    fields = outputs(F('datum__caption'), width(F('other')), F('code'))
+    action('text_expansion_rows', lambda: list(base.annotate(**fields).values('code', *fields)))
+    grouped = outputs(text('x'), width(Count('*')), text('가!'))
+    action('text_expansion_groups', lambda: list(base.order_by().values('enabled').annotate(
+        **grouped).order_by('enabled')))
+
+    # A separate control for DEV-0028, outside the equality cases. Return
+    # only the lengths, never the expanded payloads, in the evidence.
+    with transaction.atomic(using=base.db):
+        controls = outputs(text('a'), 1_048_577, text('a'))
+        lengths = base.annotate(**{key: Length(expr) for key, expr in controls.items()}).values(*controls).first()
+        transaction.set_rollback(True, using=base.db)
+    return lengths
+
+
 def observe(vendor):
     import django
     from django.apps import AppConfig
@@ -275,7 +335,9 @@ def observe(vendor):
         action('text_literals', lambda: [base.annotate(**text_values(Value(sample, output_field=models.TextField())))
             .values(*fields).first() for sample in inputs['text_samples']])
         observe_composed_text(base, inputs, action)
-        result = {'kind': 'django-related-expression-reference-v1', 'backend': vendor, 'django_commit': sources['django_commit'],
+        expansion_control = observe_text_expansion(base, inputs, action)
+        result = {'expansion_control': expansion_control, 'kind': 'django-related-expression-reference-v1',
+                  'backend': vendor, 'django_commit': sources['django_commit'],
                   'observer_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   'input_sha256': hashlib.sha256(input_bytes).hexdigest(), 'source_verification_sha256': hashlib.sha256(source_bytes).hexdigest(),
                   'runtime': native, 'cases': cases, 'storage_unchanged': physical() == before, 'storage_cleaned': False}

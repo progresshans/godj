@@ -13,6 +13,14 @@ import (
 
 func compileSQLiteText(function query.FunctionKind, name string, inputs []query.ScalarExpression, arguments queryplan.FunctionOperands) (string, error) {
 	operands := arguments.SQL
+	switch function {
+	case query.FunctionRepeat, query.FunctionLPad, query.FunctionRPad:
+		// The length-aware callbacks validate both TEXT operands themselves.
+		if function != query.FunctionRepeat && len(operands) == 2 {
+			operands = append(operands, "' '")
+		}
+		return queryplan.TextFunctionSQL(function, "godj_"+name, operands)
+	}
 	for index, input := range inputs {
 		if input.ResultKind() == query.FieldString {
 			checked, err := queryplan.ScalarSQL("godj_text_operand(", operands[index], ")")

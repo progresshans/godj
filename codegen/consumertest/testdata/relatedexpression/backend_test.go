@@ -37,16 +37,19 @@ func check(t *testing.T, err error) {
 
 type relatedPhysicalWriter func(table, column, expression string, id int64) error
 
-func withRelatedBackends(t *testing.T, run func(*testing.T, relatedBackend, string, relatedPhysicalWriter)) {
+type relatedReopen func(context.Context) (relatedBackend, error)
+
+func withRelatedBackends(t *testing.T, run func(*testing.T, relatedBackend, string, relatedPhysicalWriter, relatedReopen)) {
 	t.Run("sqlite", func(t *testing.T) {
-		backend, err := sqlite.Open(t.Context(), "file:"+filepath.ToSlash(filepath.Join(t.TempDir(), "related.db")))
+		url := "file:" + filepath.ToSlash(filepath.Join(t.TempDir(), "related.db"))
+		backend, err := sqlite.Open(t.Context(), url)
 		check(t, err)
 		t.Cleanup(func() { check(t, backend.Close()) })
 		migrateRelated(t, backend)
 		run(t, backend, "sqlite", func(table, column, expression string, id int64) error {
 			_, err := backend.ExecContext(t.Context(), `UPDATE main.`+pgx.Identifier{"gdj_related_" + table}.Sanitize()+` SET `+pgx.Identifier{column}.Sanitize()+` = `+expression+` WHERE id = ?`, id)
 			return err
-		})
+		}, func(ctx context.Context) (relatedBackend, error) { return sqlite.Open(ctx, url) })
 	})
 	url := strings.TrimSpace(os.Getenv("GODJ_TEST_POSTGRES_URL"))
 	if url == "" {
@@ -69,14 +72,15 @@ func withRelatedBackends(t *testing.T, run func(*testing.T, relatedBackend, stri
 			check(t, err)
 			check(t, connection.Close(ctx))
 		})
-		backend, err := postgres.Open(t.Context(), postgres.Config{URL: url, Schema: schema})
+		config := postgres.Config{URL: url, Schema: schema}
+		backend, err := postgres.Open(t.Context(), config)
 		check(t, err)
 		t.Cleanup(func() { check(t, backend.Close()) })
 		migrateRelated(t, backend)
 		run(t, backend, "postgres", func(table, column, expression string, id int64) error {
 			_, err := connection.Exec(t.Context(), `UPDATE `+quoted+`.`+pgx.Identifier{"gdj_related_" + table}.Sanitize()+` SET `+pgx.Identifier{column}.Sanitize()+` = `+expression+` WHERE id = $1`, id)
 			return err
-		})
+		}, func(ctx context.Context) (relatedBackend, error) { return postgres.Open(ctx, config) })
 	})
 }
 

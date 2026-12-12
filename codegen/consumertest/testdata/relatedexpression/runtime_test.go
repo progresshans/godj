@@ -94,7 +94,7 @@ func relatedStorage(t *testing.T, backend db.Queryer) any {
 }
 
 func TestRelatedRuntime(t *testing.T) {
-	withRelatedBackends(t, func(t *testing.T, backend relatedBackend, vendor string, physical relatedPhysicalWriter) {
+	withRelatedBackends(t, func(t *testing.T, backend relatedBackend, vendor string, physical relatedPhysicalWriter, reopen relatedReopen) {
 		seed := seedRelated(t, backend)
 		before := relatedStorage(t, backend)
 		relations, err := project.BindRelations()
@@ -107,6 +107,10 @@ func TestRelatedRuntime(t *testing.T) {
 		t.Run("named_text_join", func(t *testing.T) { testNamedTextJoin(t, backend) })
 		t.Run("composed_text_native", func(t *testing.T) { testComposedTextNative(t, backend, vendor, physical, seed.data["d1"]) })
 		t.Run("composed_text_http", func(t *testing.T) { testComposedTextHTTP(t, backend) })
+		t.Run("text_expansion_composition", func(t *testing.T) { testExpansionComposition(t, backend) })
+		t.Run("text_expansion_sources", func(t *testing.T) { testExpansionSources(t, backend) })
+		t.Run("text_expansion_native", func(t *testing.T) { testExpansionNative(t, backend, vendor, physical, reopen, seed.data["d1"]) })
+		t.Run("text_expansion_http", func(t *testing.T) { testExpansionHTTP(t, backend) })
 		added := orm.AddExpressions(orm.F(f.Amount), target.Amount)
 		projection := orm.Project2(orm.F(f.Code), added, func(code orm.Optional[string], value orm.Optional[int64]) []query.Value {
 			cell := query.Null()

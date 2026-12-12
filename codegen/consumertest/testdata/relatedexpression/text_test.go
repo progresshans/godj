@@ -148,12 +148,23 @@ func testTextDomains(t *testing.T, backend relatedBackend, vendor string, physic
 	}
 }
 
+type textHTTPCase struct{ path, expected string }
+
 func testTextHTTP(t *testing.T, backend relatedBackend) {
-	api, err := project.Using(backend)
-	check(t, err)
 	relations, err := project.BindRelations()
 	check(t, err)
 	value := orm.Text(relations.RecordsMeasure.Datum.Caption).Trim()
+	checkTextHTTP(t, backend, value, []textHTTPCase{
+		{"/measures/a", "<p>Ab&amp;É한</p>"}, {"/api/measures/a", `{"label":"Ab&É한"}`},
+		{"/measures/b", "<p></p>"}, {"/api/measures/b", `{"label":""}`},
+		{"/measures/c", "<p>—</p>"}, {"/api/measures/c", `{"label":null}`},
+	})
+}
+
+func checkTextHTTP(t *testing.T, backend relatedBackend, value orm.TextExpression[records.Measure], samples []textHTTPCase) {
+	t.Helper()
+	api, err := project.Using(backend)
+	check(t, err)
 	// Both representations use a fresh public ORM query for the current request.
 	app := http.NewServeMux()
 	handler := func(w http.ResponseWriter, r *http.Request) {
@@ -187,11 +198,7 @@ func testTextHTTP(t *testing.T, backend relatedBackend) {
 	app.HandleFunc("GET /api/measures/{code}", handler)
 	server := httptest.NewServer(app)
 	defer server.Close()
-	for _, sample := range []struct{ path, expected string }{
-		{"/measures/a", "<p>Ab&amp;É한</p>"}, {"/api/measures/a", `{"label":"Ab&É한"}`},
-		{"/measures/b", "<p></p>"}, {"/api/measures/b", `{"label":""}`},
-		{"/measures/c", "<p>—</p>"}, {"/api/measures/c", `{"label":null}`},
-	} {
+	for _, sample := range samples {
 		response, err := server.Client().Get(server.URL + sample.path)
 		check(t, err)
 		contents, err := io.ReadAll(response.Body)

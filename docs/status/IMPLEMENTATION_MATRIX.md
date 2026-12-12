@@ -10,6 +10,8 @@ Article과 별도 생성 모듈에서 원본·계산 열·HTTP 결과를 대조�
 
 같은 AST의 `Concat`, `StrIndex`, `Replace`, `Substr`, `Left`, `Right`는 각 인자의 모델·관계·명명 열·선택 열 소유권을 보존한다. 양 DB의 검색·그룹·쓰기·NULL·위치 범위·실행 오류를 생성 앱으로 검증한다. [Article 검색과 독립 관측](TEST_EVIDENCE.md#q2-문자열-결합과-부분-추출)
 
+`Repeat`, `LPad`, `RPad`는 모델·관계 열과 명명 결과, 선택 열, 정수 집계와 함께 쓴다. 폭은 코드 포인트 수다. 각 함수의 결과는 행별로 UTF-8 1 MiB까지 허용한다. [DB별 입력 의미](../BACKEND_MATRIX.md) · [명시적 차이](../DEVIATIONS.md#dev-0028--문자열-반복과-채움의-결과-크기) · [생성 앱 검증](TEST_EVIDENCE.md#q2-문자열-반복과-채움)
+
 GDJ-0134는 query가 소유하는 명명 scalar·aggregate와 alias, 정의 순서·재정의·collection JOIN 시점 및
 명시적 결과 stage를 공통 AST·양 compiler에 연결했다. Typed/dynamic ORM과 생성 facade는 원 모델/projection과
 별도 명명 셀을 반환한다. 구조가 다른 두 생성 소비자, 고정 Django 77개 관측의 native 비교와 Helpdesk 기한

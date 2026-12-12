@@ -17,6 +17,14 @@ GitHub 산출물은 보관 기간이 있다. 장기 근거는 소스와 실행 �
 - [모듈 작업 공간](../TESTING.md#macos의-임시-모듈-캐시)은 명령·생성 후보 관련 23건 중 필수 관측 15건을 포함해 통과했다. SQLite·pgx·templ·gettext의 의존성 목록과 프로젝트 체크섬이 같은 조건에서 새로 준비한 파일은 345,873,237바이트였고 복제 후 Go가 추가한 파일은 27,596,535바이트였다. 파일 크기는 SSD에 기록한 물리 바이트와 다르다.
 - [개발용 템플릿](../DEVELOPER_EXPERIENCE.md#templ-화면-개발과-배포) 26개의 문구 954개를 대조했다. 파일 필수 계정·SQLite의 첫 기동과 재시작에서 Chromium으로 두 계정의 일반·인쇄 화면과 API를 확인했다. 개별 기동 시간은 호스트와 캐시 상태에 따라 달라진다.
 
+## Q2 문자열 반복과 채움
+
+개발 환경에서 [생성 앱](../../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)의 SQLite·PostgreSQL 17.5 실행 37개가 모두 통과했다. 잘못된 외부 사용 11개는 컴파일을 거부했다. Django 6.1의 로컬 비교는 Python 3.14.7·SQLite 3.53.1·PostgreSQL 17.5에서 환경 검사를 분리한 별도 사본을 사용했다. DB별 31개 관측과 대조했고 고정 환경의 실행과 구분한다.
+
+- `abc`의 왼쪽 채움 폭으로 값 표현식 −1을 쓰면 SQLite는 `ab`, PostgreSQL은 빈 값이었다. 실제 그룹 크기 2와 3을 적용해 각각 `가x`와 `가!x`를 얻었다. [Article](../../examples/article/articleapp/text_report_test.go)은 `··Go 한··`과 `----`를 표시하고 원문을 보존했다.
+- [SQLite](../../db/sqlite/text_expansion_test.go)와 [PostgreSQL](../../db/postgres/text_expansion_test.go)의 소형 한도, 중간 결과와 조건 분기, 쓰기 실패 후 새 연결의 원본을 대조했다. Django가 허용하는 1,048,577바이트 결과는 GoDj가 거부한다. [DEV-0028](../DEVIATIONS.md#dev-0028--문자열-반복과-채움의-결과-크기)을 동등성 결과에 합산하지 않는다.
+- [고정 기준과 명령](../../conformance/runners/django/related_expression_reference/README.md)은 PostgreSQL 17.10의 일반·race·CGO=0에서 각각 양 DB의 생성 소비자 102개를 요구한다. [해당 소스의 원격 검증](https://github.com/progresshans/godj/pulls?q=head%3Afeature%2Fquery-text-padding)
+
 ## Q2 문자열 결합과 부분 추출
 
 선행 [PR #67](https://github.com/progresshans/godj/pull/67)의 제출 커밋 `e7adae340`에서는 외부 프로그램의 `text.Concat(...).Replace(...).Right(...)`가 `text.Concat undefined`로 실패했다. [구현 커밋](https://github.com/progresshans/godj/commit/dff1041def5a21e3efa14382041ac784881ce93a)에서 같은 프로그램과 두 실제 앱을 실행했다.

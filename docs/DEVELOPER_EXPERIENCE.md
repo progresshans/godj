@@ -215,6 +215,23 @@ rows, err := orm.SelectInto(ctx, models.ArticleObjects.Using(backend).Filter(at.
 
 `Concat`은 NULL을 빈 문자열로 이어 붙인다. `Replace(old)`는 일치하는 부분을 지우고, `Replace(old, NULL)`은 SQL NULL을 반환한다. `Substr(start)`는 끝까지 읽는다. 동적 조회에서도 `orm.DynamicF("datum__caption").Replace(" ", "").Right(2)`처럼 쓴다. `Substr`의 시작이나 `Left`·`Right`의 길이에 숫자를 바로 넘길 때는 양수를 사용한다. 필드·계산식·명시적 값 표현식이 반환한 0과 음수는 해당 DB 규칙을 따른다. [DB별 위치와 오류](BACKEND_MATRIX.md) · [생성 앱의 HTTP 검색](../codegen/consumertest/testdata/relatedexpression/composed_text_test.go)
 
+### 제목을 채우고 밑줄 만들기
+
+제목 `  Go 한  `에서 공백을 다듬고 양쪽을 `·`으로 채우면 `··Go 한··`이 된다. 밑줄은 원래 제목의 공백을 다듬은 길이에 맞춰 `----`로 만든다. 두 값을 `orm.Project2`로 선택해도 저장된 제목은 그대로다.
+
+```go
+title := orm.Text(orm.F(models.ArticleFields.Title)).Trim()
+dot := orm.Value[models.Article]("·")
+headline := title.LPad(orm.Value[models.Article](int64(6)), dot).
+	RPad(orm.Value[models.Article](int64(8)), dot)
+underline := orm.Text(orm.Value[models.Article]("-")).Repeat(title.Length())
+```
+
+폭은 유니코드 코드 포인트 수다. 원문보다 좁으면 앞부분을 남긴다. 채울 문자를 생략하면 공백 한 칸을 반복한다. 빈 문자열을 주면 늘리지 않는다. SQL NULL은 결과에도 전파된다.
+동적 조회에서 `orm.DynamicF("datum__caption").LPad(0)`은 NULL이 아닌 제목을 빈 문자열로 만든다. 직접 넘긴 음수는 조회 구성 중 거부한다. `orm.Value`·`orm.DynamicValue`나 열에서 얻은 음수에는 [DB별 규칙](BACKEND_MATRIX.md)이 적용된다.
+
+각 함수의 결과는 한 행당 UTF-8 1 MiB까지다. 바깥에서 일부만 쓰더라도 중간 결과의 한도는 같다. 초과하면 조회나 쓰기가 실패한다. `Atomic` 콜백에서 오류를 반환하면 같은 트랜잭션의 앞선 변경도 되돌린다. [Article 예제](../examples/article/articleapp/text_report_test.go) · [실패와 재접속 검사](../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)
+
 ## 관계 값을 계산하고 비교하기
 
 Project binding의 단일 값 관계는 원 모델의 scalar와 같은 계산 AST를 사용한다. 다음은 Helpdesk 보고서의 완료와

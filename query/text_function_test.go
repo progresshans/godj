@@ -23,6 +23,12 @@ func TestComposedTextFunctionDomainsAndBudget(t *testing.T) {
 		{query.FunctionStrIndex, []query.ScalarExpression{text, null}, query.FieldInteger, true},
 		{query.FunctionReplace, []query.ScalarExpression{text, text}, query.FieldString, false},
 		{query.FunctionReplace, []query.ScalarExpression{text, text, null}, query.FieldString, true},
+		{query.FunctionRepeat, []query.ScalarExpression{text, position}, query.FieldString, false},
+		{query.FunctionRepeat, []query.ScalarExpression{null, null}, query.FieldString, true},
+		{query.FunctionLPad, []query.ScalarExpression{text, position}, query.FieldString, false},
+		{query.FunctionLPad, []query.ScalarExpression{text, position, null}, query.FieldString, true},
+		{query.FunctionRPad, []query.ScalarExpression{null, null}, query.FieldString, true},
+		{query.FunctionRPad, []query.ScalarExpression{text, position, text}, query.FieldString, false},
 		{query.FunctionLeft, []query.ScalarExpression{text, position}, query.FieldString, false},
 		{query.FunctionRight, []query.ScalarExpression{null, position}, query.FieldString, true},
 		{query.FunctionSubstr, []query.ScalarExpression{text, null}, query.FieldString, true},
@@ -49,6 +55,16 @@ func TestComposedTextFunctionDomainsAndBudget(t *testing.T) {
 		if _, err := query.FunctionExpressionInZone(test.kind, timezone.UTC(), arguments...); err == nil {
 			t.Fatal("text function accepted a calendar zone")
 		}
+	}
+	for _, kind := range []query.FunctionKind{query.FunctionRepeat, query.FunctionLPad, query.FunctionRPad} {
+		for _, bad := range [][]query.ScalarExpression{{text}, {position, position}, {text, text}, {text, position, position}, {text, position, text, text}} {
+			if _, err := query.FunctionExpression(kind, bad...); err == nil {
+				t.Fatalf("accepted invalid operands for %d", kind)
+			}
+		}
+	}
+	if _, err := query.FunctionExpression(query.FunctionRepeat, text, position, text); err == nil {
+		t.Fatal("Repeat accepted a fill argument")
 	}
 	if null.ResultKind() != "" {
 		t.Fatal("positional typing mutated the shared NULL")

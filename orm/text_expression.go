@@ -63,7 +63,30 @@ func (value TextExpression[M]) Right(length ScalarOperand[M, int64]) TextExpress
 	return TextExpression[M]{textFunction[M, string](value, query.FunctionRight, length, nil)}
 }
 
+// Repeat repeats the text count times. A zero count produces the empty string.
+// Repeat, LPad and RPad each return at most query.MaximumTextExpansionBytes
+// UTF-8 bytes per row. A larger result causes the statement to fail.
+func (value TextExpression[M]) Repeat(count ScalarOperand[M, int64]) TextExpression[M] {
+	return TextExpression[M]{textFunction[M, string](value, query.FunctionRepeat, count, nil)}
+}
+
+// LPad pads on the left to width code points. Omit fill to use a space.
+// A shorter width keeps the leftmost characters of the original text.
+func (value TextExpression[M]) LPad(width ScalarOperand[M, int64], fill ...ScalarOperand[M, string]) TextExpression[M] {
+	return TextExpression[M]{composedText[M, string](value, query.FunctionLPad, width, fill)}
+}
+
+// RPad is the right-padding counterpart of LPad.
+func (value TextExpression[M]) RPad(width ScalarOperand[M, int64], fill ...ScalarOperand[M, string]) TextExpression[M] {
+	return TextExpression[M]{composedText[M, string](value, query.FunctionRPad, width, fill)}
+}
+
 func textFunction[M, R, A any](value TextExpression[M], kind query.FunctionKind, first ScalarOperand[M, A], rest []ScalarOperand[M, A]) ScalarExpression[M, R] {
+	return composedText[M, R](value, kind, first, rest)
+}
+
+// A padding width and its optional fill have different domains.
+func composedText[M, R, A, B any](value TextExpression[M], kind query.FunctionKind, first ScalarOperand[M, A], rest []ScalarOperand[M, B]) ScalarExpression[M, R] {
 	if err := kind.ValidateArity(2 + len(rest)); err != nil {
 		return ScalarExpression[M, R]{err: err}
 	}
@@ -138,14 +161,32 @@ func (value DynamicExpression) Right(length any) DynamicExpression {
 	return value.textFunction(query.FunctionRight, textPosition(length), nil)
 }
 
-// Django checks a plain position for Substr and a plain count for Left/Right
-// at construction. A field or explicit value expression is evaluated in SQL.
+func (value DynamicExpression) Repeat(count any) DynamicExpression {
+	return value.textFunction(query.FunctionRepeat, textSize(count), nil)
+}
+func (value DynamicExpression) LPad(width any, fill ...any) DynamicExpression {
+	return value.textFunction(query.FunctionLPad, textSize(width), fill)
+}
+func (value DynamicExpression) RPad(width any, fill ...any) DynamicExpression {
+	return value.textFunction(query.FunctionRPad, textSize(width), fill)
+}
+
+// Plain positions start at one. A plain repetition count or padding
+// width may also be zero. A field or explicit value is evaluated in SQL.
 func textPosition(value any) DynamicExpression {
+	return textInteger(value, 1, "a literal text position or count must be positive")
+}
+
+func textSize(value any) DynamicExpression {
+	return textInteger(value, 0, "a literal repetition count or padding width must be non-negative")
+}
+
+func textInteger(value any, minimum int64, detail string) DynamicExpression {
 	if number, ok := value.(int); ok {
 		value = int64(number)
 	}
-	if number, ok := value.(int64); ok && number < 1 {
-		return DynamicExpression{err: &query.Error{Category: query.CategoryQuery, Code: query.CodeInvalidValue, Detail: "a literal text position or count must be positive"}}
+	if number, ok := value.(int64); ok && number < minimum {
+		return DynamicExpression{err: &query.Error{Category: query.CategoryQuery, Code: query.CodeInvalidValue, Detail: detail}}
 	}
 	return DynamicValue(value)
 }
