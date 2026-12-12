@@ -271,6 +271,23 @@ func (qs QuerySet[M]) Exists(ctx context.Context) (bool, error) {
 // full result cache untouched. Indexes beyond the backend-independent offset
 // range retain the bounded row-drain path.
 func (qs QuerySet[M]) At(ctx context.Context, index int) (M, bool, error) {
+	return qs.at(ctx, index, "At")
+}
+
+// First returns the first model for an explicitly ordered plan.
+func (qs QuerySet[M]) First(ctx context.Context) (M, bool, error) {
+	return qs.at(ctx, 0, "First")
+}
+
+func unorderedReadError(operation string) error {
+	return &query.Error{
+		Category: query.CategoryQuery,
+		Code:     query.CodeUnorderedQuery,
+		Detail:   operation + " requires an explicit ordering. Call OrderBy on the source query first",
+	}
+}
+
+func (qs QuerySet[M]) at(ctx context.Context, index int, operation string) (M, bool, error) {
 	var zero M
 	if err := qs.validateTerminal(ctx); err != nil {
 		return zero, false, err
@@ -283,11 +300,7 @@ func (qs QuerySet[M]) At(ctx context.Context, index int) (M, bool, error) {
 		}
 	}
 	if len(qs.plan.Orderings()) == 0 {
-		return zero, false, &query.Error{
-			Category: query.CategoryQuery,
-			Code:     query.CodeUnorderedQuery,
-			Detail:   "At requires an explicit ordering",
-		}
+		return zero, false, unorderedReadError(operation)
 	}
 	if values, ok := qs.evaluation.cachedValues(); ok {
 		if index >= len(values) {
@@ -353,11 +366,6 @@ func planForIndex(plan query.Plan, index int) (query.Plan, int) {
 		plan, _ = plan.WithOffset(offset + index)
 	}
 	return planWithMaximumRows(plan, 1), 0
-}
-
-// First returns the first model for an explicitly ordered plan.
-func (qs QuerySet[M]) First(ctx context.Context) (M, bool, error) {
-	return qs.At(ctx, 0)
 }
 
 // Iterate streams decoded models to callback while always bypassing and

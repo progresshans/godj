@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -568,6 +569,41 @@ func TestQuerySetColdAndWarmTerminalSemantics(t *testing.T) {
 	}
 }
 
+func assertUnorderedOperation(t *testing.T, err error, operation string) {
+	t.Helper()
+	var detail *query.Error
+	if !errors.Is(err, &query.Error{Category: query.CategoryQuery, Code: query.CodeUnorderedQuery}) ||
+		!errors.As(err, &detail) || !strings.HasPrefix(detail.Detail, operation+" ") || !strings.Contains(detail.Detail, "OrderBy") {
+		t.Fatalf("unordered %s must identify the operation and suggest OrderBy, got %v", operation, err)
+	}
+}
+
+func TestUnorderedReadsCheckContextAndSessionBeforeOrdering(t *testing.T) {
+	closed := errors.New("session closed")
+	backend := &sessionCacheBackend{closed: closed}
+	source := NewManager[sessionCacheModel](sessionCacheDescriptor{}).Using(backend)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, test := range []struct {
+		ctx  context.Context
+		want error
+	}{
+		{nil, &query.Error{Category: query.CategoryQuery, Code: query.CodeInvalidPlan}},
+		{ctx, context.Canceled},
+		{t.Context(), closed},
+	} {
+		if _, _, err := source.First(test.ctx); !errors.Is(err, test.want) {
+			t.Fatalf("First error = %v, want %v", err, test.want)
+		}
+		if _, _, err := source.At(test.ctx, -1); !errors.Is(err, test.want) {
+			t.Fatalf("At error = %v, want %v", err, test.want)
+		}
+	}
+	if backend.queries != 0 {
+		t.Fatal("invalid call queried the backend")
+	}
+}
+
 func TestQuerySetTerminalValidationAndRowsErrorsDoNotProduceFalseCache(t *testing.T) {
 	t.Run("contexts are checked before warm cache", func(t *testing.T) {
 		backend := &cacheTestBackend{query: func(int, context.Context, query.Plan) (db.Rows, error) {
@@ -594,12 +630,10 @@ func TestQuerySetTerminalValidationAndRowsErrorsDoNotProduceFalseCache(t *testin
 		if _, _, err := unordered.At(context.Background(), -1); !errors.Is(err, &query.Error{Category: query.CategoryArgument, Code: query.CodeInvalidIndex}) {
 			t.Fatalf("At(-1) error = %v", err)
 		}
-		if _, _, err := unordered.At(context.Background(), 0); !errors.Is(err, &query.Error{Category: query.CategoryQuery, Code: query.CodeUnorderedQuery}) {
-			t.Fatalf("unordered At() error = %v", err)
-		}
-		if _, _, err := unordered.First(context.Background()); !errors.Is(err, &query.Error{Category: query.CategoryQuery, Code: query.CodeUnorderedQuery}) {
-			t.Fatalf("unordered First() error = %v", err)
-		}
+		_, _, err := unordered.At(t.Context(), 0)
+		assertUnorderedOperation(t, err, "At")
+		_, _, err = unordered.First(t.Context())
+		assertUnorderedOperation(t, err, "First")
 		if err := unordered.Iterate(context.Background(), nil); !errors.Is(err, &query.Error{Category: query.CategoryArgument, Code: query.CodeInvalidValue}) {
 			t.Fatalf("nil Iterate() error = %v", err)
 		}
