@@ -14,4 +14,4 @@ func BindRelations() (Relations, error) {
 	return Relations{}, nil
 }
 
-var _ goDjProjectSnapshot_941d54598078b6d197f62adcbb5e5e73eed182bed2784696bd196b009bd89515
+var _ goDjProjectSnapshot_1faeaf0b17c581e1e541a17657735ef6bc12990d462590729036eb4ba5c44cfc

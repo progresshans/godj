@@ -2078,4 +2078,4 @@ func requiredRightMetadata() ir.Model {
 
 type GoDjAppPart0_07dcde33b77432776d044990af45181ed070b100595e72be631c0399edc9a8ad struct{}
 
-type GoDjProjectSnapshot_939e344669bdd802a21687e4b053f17582075d61d9fb9db130065ddf3a9c06f6 struct{}
+type GoDjProjectSnapshot_005c2e863c68c28197969fe8f6465a2cc1380b4819e1f39062244fa116ddb1ff struct{}

@@ -1049,4 +1049,4 @@ func auditMetadata() ir.Model {
 
 type GoDjAppPart0_5a8833a17d94e7ae0abc20c9be6e98a8d55d3e2d8caccefc05e8a1624a6b0cf6 struct{}
 
-type GoDjProjectSnapshot_e0a5eb00314c101a28e5b6c7ffa728b607d9ba3bf51c5376da1192407c5a5823 struct{}
+type GoDjProjectSnapshot_f4a1c0da10362a7647366fb10569df577f1775505d6f03ac8050a2b9cc4e9788 struct{}

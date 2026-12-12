@@ -238,4 +238,4 @@ func (input TicketLabelCreate) BuildManyToManyCreate(source, target ir.Field, so
 
 type GoDjAppPart2_d35b57a5f1435ea4895a880397d097f2d861be97b4953c4bd97d97b1f95a0637 struct{}
 
-var _ GoDjProjectSnapshot_a5a86155a593c17e8d5c10cb36dae9c0f5d04102f32413f3f2ae3b30b71a7f6d
+var _ GoDjProjectSnapshot_3b3b603c2cf78fedd23b03b32cf85eba5f204cc2dfadcf130bf6ab4c4fd5a280

@@ -66,4 +66,4 @@ func (_scan *sessionProjectionScan) Decode() (Session, query.Value, orm.Projecti
 
 type GoDjAppPart3_d87b6f6ca229634a2c0d020873bee6da32d2d218ddcf985df1b41661cc3561c2 struct{}
 
-var _ GoDjProjectSnapshot_941d54598078b6d197f62adcbb5e5e73eed182bed2784696bd196b009bd89515
+var _ GoDjProjectSnapshot_1faeaf0b17c581e1e541a17657735ef6bc12990d462590729036eb4ba5c44cfc

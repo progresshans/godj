@@ -11,7 +11,7 @@ Q1에서 남긴 모델 annotation과 관계 조회를 최신 `main`의 독립 PR
 | 프로젝트 소유권과 DTO 경계 | `codegen/project_facade_annotations.go`, `orm/derived_result.go`의 기존 결과 단계 | 두 호출 순서, 외부 선택자 거부, DTO·Count·Exists·Derive와 첫 집계의 논리적 그룹을 검사한다. |
 | 독립 비교 | `conformance/runners/django/collection_aggregate_reference/observe.py`, 생성 소비자 | 동일 입력의 티켓과 중복·NULL 연결을 사용한다. 각 DB의 Django가 읽은 실제 분류·라벨·개수와 쿼리 횟수를 대조한다. |
 
-amd64 race에서 누적 35분을 넘긴 생성 소비자 묶음은 기존 다섯 묶음 안에서 재배정했다. 발견한 모든 상위 테스트와 필수 하위 테스트, 캐시 소유자와 제한을 유지하는지 대조한다. [배정 근거](../docs/status/TEST_EVIDENCE.md#amd64-race-소비자-실행-시간)
+amd64 race에서 누적 35분을 넘긴 생성 소비자 묶음은 기존 다섯 묶음 안에서 재배정했다. Apple Silicon 계정 앱의 생성 시간이 두 실행에서 준비 한도를 넘어, DTO에 쓰이지 않는 모델 관계 코드의 컴파일을 제거했다. PR에서 기존 10분 한도로 두 실제 계정 앱의 생성과 명령을 재검증한다. [배정 근거](../docs/status/TEST_EVIDENCE.md#amd64-race-소비자-실행-시간) · [컴파일 실측](../docs/status/TEST_EVIDENCE.md#모델-관계가-없는-결과의-컴파일-비용)
 
 Q2의 다음 PR은 텍스트 함수군부터 시작한다. 타입별로 적용 가능한 함수와 결과 타입, 빈 문자열·NULL·정렬 및
 구조가 다른 앱의 사용 경로를 목록화한다. 그 뒤 numeric·형 변환·NULL·JSON·통계, tuple membership과 집합 연산,

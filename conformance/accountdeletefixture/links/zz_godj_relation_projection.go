@@ -125,4 +125,4 @@ func (_scan *grantLinkProjectionScan) Decode() (GrantLink, query.Value, orm.Proj
 
 type GoDjAppPart3_bec4d00d4a513ca78e447f44bf075168970bcf182f8bd74aa0945cbbcfb0b6f1 struct{}
 
-var _ GoDjProjectSnapshot_37f509125bb2621876a24c7314736d976835b0d288c7ded76e3a417596b10350
+var _ GoDjProjectSnapshot_23652c0052ed65417112507926627aab23d23fe1b6b45c9f9658be0ef3307ca9

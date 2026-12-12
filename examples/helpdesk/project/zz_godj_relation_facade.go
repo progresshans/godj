@@ -14,14 +14,14 @@ import (
 	strings "strings"
 )
 
-const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v30"
-const GoDjProjectRelationFacadeInputSHA256 = "cfa6fa49c90257a806bddb17b0e0a3527638f20d1194f32095ae2ad2a6d79332"
+const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v31"
+const GoDjProjectRelationFacadeInputSHA256 = "31062eb026eb6ed74a79abfcc5eb09bc92c374b77fab82c8531a5b6188c42cb7"
 
 func relationFacadeNamedRows[M, W any](ctx context.Context, state *relationFacadeState, rows []orm.NamedRow[M, M], wrap func(M, bool) (*W, error), materialize func(context.Context, *orm.RelatedSelected[M]) (*W, error)) ([]orm.NamedRow[M, *W], error) {
 	result := make([]orm.NamedRow[M, *W], len(rows))
 	for i, row := range rows {
 		wrapped, err := orm.MapNamedRow(row, func(value M) (*W, error) {
-			graph, selected, err := row.Related(ctx)
+			graph, selected, err := orm.NamedRelations(ctx, row)
 			if err != nil {
 				return nil, err
 			}
@@ -20572,4 +20572,4 @@ func usingModels(_backend db.Queryer, _borrowed, _readOnly bool) (Models, error)
 	}, nil
 }
 
-var _ goDjProjectSnapshot_a5a86155a593c17e8d5c10cb36dae9c0f5d04102f32413f3f2ae3b30b71a7f6d
+var _ goDjProjectSnapshot_3b3b603c2cf78fedd23b03b32cf85eba5f204cc2dfadcf130bf6ab4c4fd5a280

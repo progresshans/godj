@@ -112,4 +112,4 @@ func BindRelationDeleters() (RelationDeleters, error) {
 	}, nil
 }
 
-var _ goDjProjectSnapshot_e0a5eb00314c101a28e5b6c7ffa728b607d9ba3bf51c5376da1192407c5a5823
+var _ goDjProjectSnapshot_f4a1c0da10362a7647366fb10569df577f1775505d6f03ac8050a2b9cc4e9788

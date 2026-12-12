@@ -201,4 +201,4 @@ func (_scan *accessGuardProjectionScan) Decode() (AccessGuard, query.Value, orm.
 
 type GoDjAppPart3_13d3106f2d075c336dabe7dcab19ca4b5630a7ef037186119e522784b53532ec struct{}
 
-var _ GoDjProjectSnapshot_d6674e827ba84465032709c761187e5291bf44fbefb8906cc93a7f62dc69a1f2
+var _ GoDjProjectSnapshot_23b4259f08d47f4e9c39f1bda536a70175a48d4073efce62ac107dae4f9a6967

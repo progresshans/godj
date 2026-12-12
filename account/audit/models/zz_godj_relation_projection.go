@@ -90,4 +90,4 @@ func (_scan *eventProjectionScan) Decode() (Event, query.Value, orm.ProjectionPr
 
 type GoDjAppPart3_b7f116c310b31d04c3ef4468d2afc774b06a6ed401dc5595fea37cd8713ecae6 struct{}
 
-var _ GoDjProjectSnapshot_88ea7cee51b9e9a203a7aceaf0c3a7fa53d8d4a97d8c4f296498036b0d50b768
+var _ GoDjProjectSnapshot_f88a88b011899172ea7d1249c1e21b5f67312994c86a059b05442cc914134050

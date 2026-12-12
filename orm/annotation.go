@@ -21,14 +21,16 @@ type namedBinding struct {
 }
 
 type annotationInput[M, R any] struct {
-	origin     resultOrigin
-	plan       query.Plan
-	base       []query.ResultExpression
-	newDecoder func(*namedModelRow[M]) resultDecoder[R]
-	bindings   []namedBinding
-	bound      *BoundModel[M]
-	graph      *RelatedSelectQuery[M]
-	model      *QuerySet[M]
+	origin        resultOrigin
+	plan          query.Plan
+	base          []query.ResultExpression
+	newDecoder    func() resultDecoder[R]
+	bindings      []namedBinding
+	bound         *BoundModel[M]
+	newModelBatch func() namedBaseBatch[R]
+	// Only a persisted model source supplies a *QuerySet[M]. A DTO or derived
+	// result never needs the model's manager, relation or mutation methods.
+	model any
 }
 
 // NamedRow keeps the original result and separately owned named cells. Values
@@ -38,7 +40,7 @@ type NamedRow[M, R any] struct {
 	Value R
 	cells map[query.AnnotationRef]any
 	order []query.AnnotationRef
-	graph *namedModelRow[M]
+	graph any // *namedModelRow[M] only when the source requested relations
 }
 
 type NamedValues[M any] interface {
@@ -92,7 +94,7 @@ func NamesIn[M, R any](source AnnotationSource[M, R], binding BoundModel[M]) (Na
 	if err != nil {
 		return NamedQuery[M, R]{}, err
 	}
-	if input.graph != nil && (input.graph.binding.snapshot != binding.snapshot || input.graph.binding.identity != binding.identity) {
+	if input.newModelBatch != nil && (input.bound.snapshot != binding.snapshot || input.bound.identity != binding.identity) {
 		return NamedQuery[M, R]{}, relationInvalidPlan("named row graph belongs to another source binding")
 	}
 	input.bound = &binding
@@ -132,7 +134,7 @@ func (source QuerySet[M]) annotationSource(M, M) (annotationInput[M, M], error) 
 	for index, field := range fields {
 		base[index] = query.FieldResult(field)
 	}
-	input := annotationInput[M, M]{origin: resultOriginFor(source), plan: source.plan, base: base, newDecoder: factory, model: &source}
+	input := annotationInput[M, M]{origin: resultOriginFor(source), plan: source.plan, base: base, newDecoder: func() resultDecoder[M] { return factory(nil) }, model: &source}
 	if source.materialization != nil {
 		if err := validateMaterializationSource(source, source.materialization.binding); err != nil {
 			return zero, err
@@ -141,7 +143,8 @@ func (source QuerySet[M]) annotationSource(M, M) (annotationInput[M, M], error) 
 		if err != nil {
 			return zero, err
 		}
-		input.graph, input.bound = &related, &related.binding
+		input.bound = &related.binding
+		input.newModelBatch = func() namedBaseBatch[M] { return namedRelationBatch(&related, factory) }
 		for _, target := range related.plan.RelationProjections() {
 			columns, err := target.TargetExpressions()
 			if err != nil {
@@ -161,7 +164,7 @@ func (source ResultQuery[M, R]) annotationSource(M, R) (annotationInput[M, R], e
 		return annotationInput[M, R]{}, invalidResultBuilder("annotating an aggregate result requires an explicit result stage")
 	}
 	return annotationInput[M, R]{origin: source.origin, plan: source.plan, base: source.plan.ResultShape().Expressions(),
-		newDecoder: func(*namedModelRow[M]) resultDecoder[R] { return source.newDecoder() }, bindings: source.named, bound: source.bound}, nil
+		newDecoder: source.newDecoder, bindings: source.named, bound: source.bound}, nil
 }
 
 func (source ResultSource[M]) annotationSource(ResultOf[M], []query.Value) (annotationInput[ResultOf[M], []query.Value], error) {
@@ -175,7 +178,7 @@ func (source ResultSource[M]) annotationSource(ResultOf[M], []query.Value) (anno
 		return zero, err
 	}
 	return annotationInput[ResultOf[M], []query.Value]{origin: source.origin, plan: source.plan, base: values,
-		newDecoder: func(*namedModelRow[ResultOf[M]]) resultDecoder[[]query.Value] { return factory() }}, nil
+		newDecoder: factory}, nil
 }
 
 func (source NamedQuery[M, R]) annotationSource(M, R) (annotationInput[M, R], error) {
@@ -339,8 +342,7 @@ func newNamedQuery[M, R any](input annotationInput[M, R]) (NamedQuery[M, R], err
 	if err != nil {
 		return zero, err
 	}
-	decode := func(graph *namedModelRow[M]) resultDecoder[NamedRow[M, R]] {
-		base := input.newDecoder(graph)
+	decode := func(base resultDecoder[R], graph any) resultDecoder[NamedRow[M, R]] {
 		if base.err != nil {
 			return resultDecoder[NamedRow[M, R]]{err: base.err}
 		}
@@ -387,19 +389,23 @@ func newNamedQuery[M, R any](input annotationInput[M, R]) (NamedQuery[M, R], err
 			return row
 		}}
 	}
-	factory := func() resultDecoder[NamedRow[M, R]] {
-		if input.graph != nil {
-			return decode(&namedModelRow[M]{owner: input.graph})
+	factory := func() resultDecoder[NamedRow[M, R]] { return decode(input.newDecoder(), nil) }
+	var newBatch func() resultBatch[NamedRow[M, R]]
+	if input.newModelBatch != nil {
+		newBatch = func() resultBatch[NamedRow[M, R]] {
+			base := input.newModelBatch()
+			return resultBatch[NamedRow[M, R]]{
+				decoder: func() resultDecoder[NamedRow[M, R]] { return decode(base.next()) },
+				finish:  base.finish,
+			}
 		}
-		return decode(nil)
+		factory = func() resultDecoder[NamedRow[M, R]] { return newBatch().decoder() }
 	}
 	if probe := factory(); probe.err != nil {
 		return zero, probe.err
 	}
 	rows := newResultQuery[M](input.origin, plan, factory)
-	if input.graph != nil {
-		rows.newBatch = func() resultBatch[NamedRow[M, R]] { return namedRelationBatch(input.graph, decode) }
-	}
+	rows.newBatch = newBatch
 	return NamedQuery[M, R]{input: input, rows: rows}, nil
 }
 
@@ -431,7 +437,7 @@ func (input annotationInput[M, R]) selection(replacing string) ([]query.ResultEx
 }
 
 func (input annotationInput[M, R]) logicalSelection(replacing string) ([]query.ResultExpression, error) {
-	if input.graph != nil {
+	if input.newModelBatch != nil {
 		input.base = input.base[:len(input.plan.SourceFields())]
 	}
 	values, _, _, err := input.selection(replacing)
@@ -509,7 +515,7 @@ func (q NamedQuery[M, R]) logicalRows() (ResultQuery[M, NamedRow[M, R]], error) 
 	if err := q.ConfigurationError(); err != nil {
 		return rows, err
 	}
-	if q.input.graph == nil || len(q.input.graph.targets) == 0 {
+	if q.input.newModelBatch == nil || len(q.input.base) == len(q.input.plan.SourceFields()) {
 		return rows, nil
 	}
 	input := q.input

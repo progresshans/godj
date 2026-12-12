@@ -2946,4 +2946,4 @@ func (_object *TicketsTicketObject) ProtectedGrantLinkObject(_ctx context.Contex
 	return _target, true, nil
 }
 
-var _ goDjProjectSnapshot_37f509125bb2621876a24c7314736d976835b0d288c7ded76e3a417596b10350
+var _ goDjProjectSnapshot_23652c0052ed65417112507926627aab23d23fe1b6b45c9f9658be0ef3307ca9

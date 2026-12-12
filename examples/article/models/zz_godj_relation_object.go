@@ -22,4 +22,4 @@ func (ArticleDescriptor) BindRelationStorage(field ir.Field) (orm.RelationStorag
 
 type GoDjAppPart2_357f75c79af7d21e3d0869d81fc0016c2aee69a801989dc805a3b5982b1fc340 struct{}
 
-var _ GoDjProjectSnapshot_c73ec95feef26fce9c4ad6b72324b14762925bc263232525caa0f06b58812322
+var _ GoDjProjectSnapshot_2f8c59d2e6d1fb276c9a696a5f27be08314c74e5209647862779079c7f6d65cb

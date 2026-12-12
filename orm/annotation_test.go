@@ -99,7 +99,7 @@ func TestNamedProjectionReturningModelCannotLoadRelations(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Value.ID != 7 {
 		t.Fatal(rows, err)
 	}
-	if graph, present, err := rows[0].Related(t.Context()); graph != nil || present || err != nil {
+	if graph, present, err := NamedRelations(t.Context(), rows[0]); graph != nil || present || err != nil {
 		t.Fatal("a DTO acquired a model graph", present, err)
 	}
 }

@@ -2002,4 +2002,4 @@ func userPermissionsLinkMetadata() ir.Model {
 
 type GoDjAppPart0_0756f6bd70cd2f9a5970ac7c357b841b53b37087538faf5d645cbc9b67238c94 struct{}
 
-type GoDjProjectSnapshot_81178b31087f89e58e04c3601fe575ed16fca610acc5f072343245ac768e5941 struct{}
+type GoDjProjectSnapshot_3ab76f7a4840f6bd585a8b9184af9d9b00aba8a241ae34693862628862d5f7cf struct{}

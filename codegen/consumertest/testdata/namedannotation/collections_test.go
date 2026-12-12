@@ -499,14 +499,14 @@ func TestNamedCollectionRuntime(t *testing.T) {
 				held, heldQuery = rows[0], named
 				canceled, cancel := context.WithCancel(ctx)
 				cancel()
-				if graph, ok, err := held.Related(canceled); !errors.Is(err, context.Canceled) || ok || graph != nil {
+				if graph, ok, err := orm.NamedRelations(canceled, held); !errors.Is(err, context.Canceled) || ok || graph != nil {
 					t.Fatal("canceled graph", ok, err)
 				}
 				if _, err := named.All(canceled); !errors.Is(err, context.Canceled) || probe.calls != 6 {
 					t.Fatal("canceled cached query", err, probe.calls)
 				}
 			})
-			if graph, ok, err := held.Related(ctx); err == nil || ok || graph != nil {
+			if graph, ok, err := orm.NamedRelations(ctx, held); err == nil || ok || graph != nil {
 				t.Fatal("graph escaped transaction", ok, err)
 			}
 			if rows, err := heldQuery.All(ctx); err == nil || rows != nil {

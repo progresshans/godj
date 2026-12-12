@@ -896,4 +896,4 @@ func BindObjectsIn(_binding orm.ProjectBinding) (Objects, error) {
 	return _objects, nil
 }
 
-var _ goDjProjectSnapshot_d6674e827ba84465032709c761187e5291bf44fbefb8906cc93a7f62dc69a1f2
+var _ goDjProjectSnapshot_23b4259f08d47f4e9c39f1bda536a70175a48d4073efce62ac107dae4f9a6967

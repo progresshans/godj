@@ -10,10 +10,10 @@ type namedModelRow[M any] struct {
 	value     relatedSelectedValue[M]
 }
 
-// Related returns the original model with its joined and prefetched relations.
+// NamedRelations returns the original model with its joined and prefetched relations.
 // A plain model or DTO projection has no requested graph. The result uses the
 // original backend and cannot outlive a borrowed session.
-func (row NamedRow[M, R]) Related(ctx context.Context) (*RelatedSelected[M], bool, error) {
+func NamedRelations[M, R any](ctx context.Context, row NamedRow[M, R]) (*RelatedSelected[M], bool, error) {
 	if interfaceIsNil(ctx) {
 		return nil, false, invalidTerminalContext()
 	}
@@ -23,11 +23,15 @@ func (row NamedRow[M, R]) Related(ctx context.Context) (*RelatedSelected[M], boo
 	if row.graph == nil {
 		return nil, false, nil
 	}
-	owner := row.graph.owner
+	selected, ok := row.graph.(*namedModelRow[M])
+	if !ok || selected == nil {
+		return nil, false, invalidResultBuilder("named relation graph belongs to another model")
+	}
+	owner := selected.owner
 	if err := validateQuerySession(ctx, owner.backend); err != nil {
 		return nil, false, err
 	}
-	graph, err := owner.cloneSelection(row.graph.value)
+	graph, err := owner.cloneSelection(selected.value)
 	graph, err = sessionReadResult(ctx, owner.backend, graph, joinContextErr(err, ctx))
 	return graph, err == nil, err
 }
@@ -80,10 +84,11 @@ func namedModelSource[M any](named NamedQuery[M, M]) (QuerySet[M], error) {
 	if err := named.ConfigurationError(); err != nil {
 		return QuerySet[M]{}, err
 	}
-	if named.input.model == nil {
+	source, ok := named.input.model.(*QuerySet[M])
+	if !ok || source == nil {
 		return QuerySet[M]{}, invalidResultBuilder("related loading requires model rows")
 	}
-	return *named.input.model, nil
+	return *source, nil
 }
 
 func withNamedGraph[M any](named NamedQuery[M, M], source AnnotationSource[M, M]) (NamedQuery[M, M], error) {
@@ -98,13 +103,20 @@ func withNamedGraph[M any](named NamedQuery[M, M], source AnnotationSource[M, M]
 	return newNamedQuery(input)
 }
 
-func namedRelationBatch[M, R any](owner *RelatedSelectQuery[M], decode func(*namedModelRow[M]) resultDecoder[NamedRow[M, R]]) resultBatch[NamedRow[M, R]] {
+// Each model creates its own decoder and relation graph. The generic named
+// result layer only needs base cells, an opaque graph and a completion hook.
+type namedBaseBatch[R any] struct {
+	next   func() (resultDecoder[R], any)
+	finish func(context.Context) error
+}
+
+func namedRelationBatch[M any](owner *RelatedSelectQuery[M], decode func(*namedModelRow[M]) resultDecoder[M]) namedBaseBatch[M] {
 	var rows []*namedModelRow[M]
-	return resultBatch[NamedRow[M, R]]{
-		decoder: func() resultDecoder[NamedRow[M, R]] {
+	return namedBaseBatch[M]{
+		next: func() (resultDecoder[M], any) {
 			row := &namedModelRow[M]{owner: owner}
 			rows = append(rows, row)
-			return decode(row)
+			return decode(row), row
 		},
 		finish: func(ctx context.Context) error {
 			projected := make([]projectedRelatedRow[M], len(rows))

@@ -10,7 +10,7 @@ func renderProjectNamedRows(output *bytes.Buffer) {
  result := make([]orm.NamedRow[M,*W],len(rows))
  for i, row := range rows {
   wrapped, err := orm.MapNamedRow(row, func(value M)(*W,error) {
-   graph, selected, err := row.Related(ctx)
+   graph, selected, err := orm.NamedRelations(ctx,row)
    if err != nil { return nil,err }
    if selected { return materialize(ctx,graph) }
    return wrap(value,false)

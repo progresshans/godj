@@ -25,6 +25,20 @@ Go 1.26.5에서 별도 모듈로 생성한 티켓 앱을 실제 SQLite와 로컬
 고정 Python 3.14.10·PostgreSQL 17.10의 양 DB Django 비교와 Linux·Darwin CI는 PR 실행의 소스와 결과를 확인한다.
 [소비자](../../codegen/consumertest/testdata/namedannotation/collections_test.go) · [독립 기준](../../conformance/runners/django/collection_aggregate_reference/README.md)
 
+### 모델 관계가 없는 결과의 컴파일 비용
+
+`c51f92ad`의 macOS 26 Apple Silicon 계정 CLI 검사에서는 Go 캐시 복원에 성공했지만 두 외부 앱에서
+`godj generate`가 각각 10분 5초와 10분 3초 만에 준비 제한에 도달했다. 직전 전역 CLI 빌드는 각각
+25.25초와 5.57초였다. [실패한 명령과 단계별 시간](https://github.com/progresshans/godj/actions/runs/48905408349/job/150407018606)
+
+결과 단계의 `ResultOf` 타입에 모델의 관계·변경 메서드까지 컴파일되던 경로를 제거했다. 모델 조회만 관계
+디코더와 접근자를 만들고 일반 DTO는 자기 열만 읽는다. 동일한 `conformance/relationfixture/project`를
+Go 1.26.5 darwin/arm64에서 전후 소스와 각각의 실제 의존성으로 비교했다. 두 모델의 Go 패키지 아카이브는
+72,688,176바이트에서 48,694,062바이트가 됐고, 결과 단계별 prefetch 심볼은 546개에서 0개가 됐다.
+같은 소스 경로·플래그·`-c=2`로 컴파일러를 전·후·후·전 순서로 실행한 시간은 전 3.333초·3.490초,
+후 2.291초·2.194초였다. 이 측정은 한 생성 패키지를 대상으로 한다. 실제 계정 앱의 준비 시간은 해당 CI 로그에서 확인한다.
+Apple Silicon의 SQLite 게시글 앱도 두 호출 순서로 다시 실행해 작성자·리뷰어·계산값·페이지와 SQL 수를 확인했다.
+
 ### amd64 race 소비자 실행 시간
 
 첫 [PR 실행](https://github.com/progresshans/godj/actions/runs/48893596254)에서 `fe2b669e`의 SQLite·PostgreSQL 17.10
