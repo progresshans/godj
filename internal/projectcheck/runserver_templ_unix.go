@@ -108,19 +108,11 @@ func (v *developmentViews) expand(ctx context.Context, source *runserverSource) 
 		if err := os.WriteFile(staged, content, 0600); err != nil {
 			return false, err
 		}
-		target := strings.TrimSuffix(staged, ".templ") + "_templ.go"
-		// The templ runtime locates the active generation's text using the
-		// caller filename. The production checkout stays untouched.
-		if strings.ContainsAny(target, "\r\n") {
-			return false, fmt.Errorf("invalid templ source path")
+		code, err = bindViewLiterals(code, rel, output.Literals)
+		if err != nil {
+			return false, fmt.Errorf("%s: %w", rel, err)
 		}
-		code = append([]byte("//line "+target+":1\n"), code...)
-		// cmd/go maps the physical overlay input back to its logical source
-		// name. Keep a distinct existing anchor for templ's runtime.Caller.
-		if err := os.WriteFile(target, nil, 0600); err != nil {
-			return false, err
-		}
-		compiled := target + ".build.go"
+		compiled := staged + ".build.go"
 		if err := os.WriteFile(compiled, code, 0600); err != nil {
 			return false, err
 		}
@@ -204,7 +196,9 @@ func prepareRunserverViews(input RunServerInvocation, prepared *preparedProjectR
 
 func (v *developmentViews) environment(base []string) []string {
 	values := environmentValues(base)
-	values["TEMPL_DEV_MODE"] = "true"
+	// External components retain their compiled literals. Only the private
+	// overlay consults the candidate's development text directory.
+	delete(values, "TEMPL_DEV_MODE")
 	values["TEMPL_DEV_MODE_ROOT"] = v.textRoot
 	values["TEMPL_DEV_MODE_WATCH_ROOT"] = v.codeRoot
 	return sortedEnvironment(values)

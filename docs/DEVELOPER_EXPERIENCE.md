@@ -631,7 +631,7 @@ DB/schema의 생성 권한과 isolation은 caller가 준비한다. Tests의 pinn
 
 새 프로젝트에서 `godj runserver`를 실행하고 `internal/site/welcome.templ`의 문구를 저장한 뒤 페이지를 새로고침한다. 개발 서버는 의존 패키지에서 실제로 사용한 프로젝트 소스를 감시한다. 편집한 컴포넌트에서 새 프로젝트 패키지를 가져오면 해당 패키지의 컴포넌트까지 찾아 개발용 Go 코드를 만든다. 저장소의 생성물을 먼저 갱신할 필요가 없다. 한 컴포넌트의 리터럴만 바뀌면 기존 프로세스의 비공개 텍스트 파일을 원자적으로 교체한다. Go 표현식, 구조 또는 여러 컴포넌트를 함께 바꾸면 새 빌드와 기동에 성공한 뒤 리스너를 넘긴다. 후보가 실패하면 오류 위치를 stderr에 표시하고 기존 서버가 요청을 계속 처리한다.
 
-개발용 overlay와 문자열은 후보별 임시 디렉터리에 둔다. 개발 프로세스의 templ은 실제 호출자 위치를 확인하므로 해당 서버 빌드에서 trimpath를 끈다. 기존 GoDj의 소스 검사와 리스너·자식 수명 관리가 변경을 감지한다. 별도 watch 프로세스, 파일 이벤트 라이브러리와 브라우저 프록시는 사용하지 않는다.
+개발용 overlay와 문자열은 후보별 임시 디렉터리에 둔다. 개발 서버도 `-trimpath`로 컴파일한다. 프로젝트의 생성 코드가 문구를 읽을 때 [개발용 읽기 함수](../project/devview/literal.go)에 상대 경로를 넘긴다. 후보마다 임시 경로가 바뀌어도 같은 소스의 컴파일 결과를 재사용할 수 있다. 외부 패키지의 컴포넌트는 바이너리에 포함된 문구를 쓴다. 기존 GoDj의 소스 검사와 리스너·자식 수명 관리가 변경을 감지한다. 별도 watch 프로세스, 파일 이벤트 라이브러리와 브라우저 프록시는 사용하지 않는다.
 
 배포할 때는 프로젝트 루트에서 `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`를 실행하고 생성 Go 파일을 커밋한다. `go build -o site ./cmd/site`로 컴파일한 바이너리는 정적 문구를 내장한다. [생성 프로젝트의 첫 화면](../internal/projectscaffold/templates/internal/site/welcome.templ) · [외부 Article의 실제 서버 교체 검사](../conformance/runserverproduct/reload_article_unix_test.go)
 

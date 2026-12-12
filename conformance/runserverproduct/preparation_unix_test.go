@@ -123,7 +123,7 @@ func auditedRunserverArguments(record runserverGoAuditRecord) []string {
 	if len(args) > 1 && (args[0] == "list" || args[0] == "build") && record.BuildWorkspace != "" && args[1] == "-overlay="+filepath.Join(record.BuildWorkspace, "templ-overlay.json") {
 		start := 2
 		if args[0] == "build" {
-			if len(args) < 3 || args[2] != "-trimpath=false" {
+			if len(args) < 3 || args[2] != "-trimpath" {
 				return args
 			}
 			start = 3
