@@ -517,4 +517,4 @@ func (requiredRightLeftIDRelationStorage) Value(value RequiredRight) (query.Valu
 
 type GoDjAppPart2_07dcde33b77432776d044990af45181ed070b100595e72be631c0399edc9a8ad struct{}
 
-var _ GoDjProjectSnapshot_005c2e863c68c28197969fe8f6465a2cc1380b4819e1f39062244fa116ddb1ff
+var _ GoDjAppSnapshot_882fcc2021c3c869598520bea16a7f2b61cf87262598ebcaf404b0d67a3a470c

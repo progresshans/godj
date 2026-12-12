@@ -373,4 +373,4 @@ func (_scan *userPermissionsLinkProjectionScan) Decode() (UserPermissionsLink, q
 
 type GoDjAppPart3_55539b61bfbcf6ef8e66387c9423303378c49d643ede23f0ad64375ebd4c78d6 struct{}
 
-var _ GoDjProjectSnapshot_ecd29cb26d86ae2e11014aef636396c4ba0a267697cf05c7c97a7d8bd05ac383
+var _ GoDjAppSnapshot_abcd882bd9caa6589398960fcb8d6e441d1f3b0043d0039df56d24decb79b9fb

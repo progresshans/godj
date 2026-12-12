@@ -90,4 +90,4 @@ func (_scan *ticketProjectionScan) Decode() (Ticket, query.Value, orm.Projection
 
 type GoDjAppPart3_eca3d602e4ef96c08e46321306d27f4949b82be82e2faaf036c4ac43003285b9 struct{}
 
-var _ GoDjProjectSnapshot_23652c0052ed65417112507926627aab23d23fe1b6b45c9f9658be0ef3307ca9
+var _ GoDjAppSnapshot_99f1de6c8e5fd4a9f06d4c6904c23f2639cff8c14ad84ddee79a3530f741fb43

@@ -314,4 +314,4 @@ func (_scan *reviewProjectionScan) Decode() (Review, query.Value, orm.Projection
 
 type GoDjAppPart3_a4c53adb16934b25c97ccf795708445120c8f8071103a96da1669d19eef9079a struct{}
 
-var _ GoDjProjectSnapshot_d33875f9901ab4ef4bd43664d238b1936540549d3fdcdd2feda8b2276688eb52
+var _ GoDjAppSnapshot_b37dda7fd4298e091ee1964af40824b1fa985d6b12735dcd73c6389aeb3731a8

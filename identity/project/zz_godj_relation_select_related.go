@@ -736,4 +736,4 @@ func (_factory IdentityUserPermissionsLinkObjectFactory) FromSelected(_selected 
 	return _object, nil
 }
 
-var _ goDjProjectSnapshot_ecd29cb26d86ae2e11014aef636396c4ba0a267697cf05c7c97a7d8bd05ac383
+var _ goDjProjectSnapshot_c4936152f2778989d115c2ca4eb01448586c9840c43e32b1bbbdbbdbfbed147b

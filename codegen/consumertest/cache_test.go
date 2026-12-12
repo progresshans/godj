@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/progresshans/godj/codegen"
 	"github.com/progresshans/godj/internal/testenv"
 )
 
@@ -46,23 +47,9 @@ func TestExecution(t *testing.T) {
 	if first == second {
 		t.Fatal("consumer modules lost writable directory isolation")
 	}
-	type artifact struct{ Dir, BuildID, Export string }
-	inspect := func(directory string) artifact {
+	inspect := func(directory string) compiledArtifact {
 		t.Helper()
-		output := runStrictGeneratedCommand(t, generatedGoCommand(t.Context(), directory, "list", "-mod=mod", "-export", "-json", "."))
-		var result artifact
-		if err := json.Unmarshal(output, &result); err != nil || result.BuildID == "" || result.Export == "" || result.Dir == "" {
-			t.Fatal("missing package build identity or changed execution directory", err)
-		}
-		originalDirectory, originalErr := os.Stat(directory)
-		listedDirectory, listedErr := os.Stat(result.Dir)
-		if originalErr != nil || listedErr != nil || !os.SameFile(originalDirectory, listedDirectory) {
-			t.Fatal("consumer execution directory changed", originalErr, listedErr)
-		}
-		if info, err := os.Stat(result.Export); err != nil || !info.Mode().IsRegular() {
-			t.Fatal("compiled cache artifact missing", err)
-		}
-		return result
+		return inspectGeneratedPackage(t, directory, ".")
 	}
 	before := inspect(first)
 	other := inspect(second)
@@ -99,4 +86,54 @@ func TestExecution(t *testing.T) {
 		t.Fatal("another module's source edit invalidated unchanged input")
 	}
 	execute(first, "1")
+}
+
+type compiledArtifact struct{ Dir, BuildID, Export string }
+
+func inspectGeneratedPackage(t *testing.T, directory, pkg string) compiledArtifact {
+	t.Helper()
+	output := runStrictGeneratedCommand(t, generatedGoCommand(t.Context(), directory, "list", "-mod=mod", "-export", "-json=Dir,BuildID,Export", pkg))
+	var result compiledArtifact
+	if err := json.Unmarshal(output, &result); err != nil || result.BuildID == "" || result.Export == "" || result.Dir == "" {
+		t.Fatal("missing package build identity or changed execution directory", err)
+	}
+	originalDirectory, originalErr := os.Stat(filepath.Join(directory, pkg))
+	listedDirectory, listedErr := os.Stat(result.Dir)
+	if originalErr != nil || listedErr != nil || !os.SameFile(originalDirectory, listedDirectory) {
+		t.Fatal("consumer execution directory changed", originalErr, listedErr)
+	}
+	if info, err := os.Stat(result.Export); err != nil || !info.Mode().IsRegular() {
+		t.Fatal("compiled cache artifact missing", err)
+	}
+	return result
+}
+
+func TestGeneratedAppReusesBuildCacheAfterRelatedAppEdit(t *testing.T) {
+	generate := func(delta int) string {
+		t.Helper()
+		spec := sparseProjectBundleTestSpec()
+		spec.Apps[1].Schema.Models[0].Fields[0].MaxLength += delta
+		bundle, err := codegen.GenerateProject(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return writeProjectBundleModule(t, bundle)
+	}
+	before, after := generate(0), generate(1)
+	// Blog references authors by schema identity. Only authors changed.
+	blog := inspectGeneratedPackage(t, before, "./blog")
+	same := inspectGeneratedPackage(t, after, "./blog")
+	if blog.BuildID != same.BuildID || blog.Export != same.Export {
+		t.Fatal("unmodified blog app did not reuse its compiled object")
+	}
+	original := inspectGeneratedPackage(t, before, "./authors")
+	changed := inspectGeneratedPackage(t, after, "./authors")
+	if original.BuildID == changed.BuildID || original.Export == changed.Export {
+		t.Fatal("author schema change reused stale compiled code")
+	}
+	info, err := os.Stat(same.Export)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("reused blog package object (%d bytes) across an author field edit", info.Size())
 }

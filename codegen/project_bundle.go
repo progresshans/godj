@@ -220,16 +220,17 @@ func sealProjectSnapshot(
 	input normalizedProjectSpec,
 	snapshotSHA256 string,
 ) error {
-	appMarker := "GoDjProjectSnapshot_" + snapshotSHA256
 	projectMarker := "goDjProjectSnapshot_" + snapshotSHA256
-	appByDirectory := make(map[string]struct{}, len(input.apps))
+	owned := make(map[string]preparedProjectApp, len(input.apps))
 	for _, app := range input.apps {
-		if !app.External {
-			appByDirectory[app.Package.Directory] = struct{}{}
+		if app.External {
+			continue
 		}
+		appMarker := app.snapshotMarker()
+		owned[app.Package.Directory] = app
 		for _, model := range app.storage.Models {
 			if model.GoName == appMarker {
-				return fmt.Errorf("project snapshot marker %s conflicts with model %s.%s", appMarker, app.schema.AppLabel, model.Name)
+				return fmt.Errorf("app snapshot marker %s conflicts with model %s.%s", appMarker, app.schema.AppLabel, model.Name)
 			}
 		}
 	}
@@ -238,9 +239,15 @@ func sealProjectSnapshot(
 		candidate := &files[index]
 		directory := path.Dir(candidate.path)
 		var declarations string
-		if _, isApp := appByDirectory[directory]; isApp {
+		if app, isApp := owned[directory]; isApp {
+			appMarker := app.snapshotMarker()
 			if path.Base(candidate.path) == "zz_godj_generated.go" {
+				// Check all three companions even when building only the app.
+				// Each companion in turn requires this main file's app marker.
 				declarations = fmt.Sprintf("type %s struct{}\n", appMarker)
+				for part := appMetadata; part <= appProjection; part++ {
+					declarations += fmt.Sprintf("var _ %s\n", appSnapshotMarker(app.hash, part))
+				}
 			} else {
 				declarations = fmt.Sprintf("var _ %s\n", appMarker)
 			}
@@ -255,7 +262,7 @@ func sealProjectSnapshot(
 							fmt.Fprintf(&marker, "var _ %s.%s\n", app.Alias, appSnapshotMarker(app.hash, part))
 						}
 					} else {
-						fmt.Fprintf(&marker, "var _ %s.%s\n", app.Alias, appMarker)
+						fmt.Fprintf(&marker, "var _ %s.%s\n", app.Alias, app.snapshotMarker())
 					}
 				}
 				declarations = marker.String()

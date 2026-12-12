@@ -39,8 +39,8 @@ mixed-generation compile seal을 결합해 제공 가능한 보장을 정확히 
    roster, canonical manifest, snapshot digest와 cloned source accessors를 소유합니다.
 3. Snapshot digest는 bundle format, generator ABI roster, package/layout identity, normalized schemas와 선택한 계정 역할에서
    계산합니다. Rendered output hash는 manifest에 기록하지만 snapshot 입력에는 넣지 않습니다.
-4. App main/companions와 project binding/companions는 snapshot marker를 참조합니다. Old/new 파일이 섞인 상태는
-   compile failure가 되어야 합니다.
+4. 앱의 네 파일은 해당 앱의 입력으로 서로를 확인합니다. 프로젝트의 아홉 파일은 전체 snapshot을 확인하며,
+   binding은 설치한 각 앱의 표시를 요구합니다. 서로 다른 입력으로 생성한 파일을 섞으면 컴파일에 실패합니다.
 5. `internal/projectgenerate`가 whole-candidate overlay compile, read-only check, publication lock, journal과 recovery를
    소유합니다. 외부 사용자가 arbitrary file bundle이나 publisher를 조립하는 public API는 만들지 않습니다.
 6. Publication은 prior manifest/file digest 재검증, same-filesystem staging+fsync, whole-candidate compile, durable
@@ -60,6 +60,19 @@ mixed-generation compile seal을 결합해 제공 가능한 보장을 정확히 
 11. Global orchestration은 선택한 project root의 device/inode identity를 `SealProjectRoot`로 고정해 `CheckRoot`,
     `NewGoCandidateVerifierRoot`, `PublishRoot` 전 과정에 전달합니다. Path rebound는 target mutation 전에 닫힌 오류로
     거부합니다. String 기반 함수는 호출 시 root를 새로 seal하는 internal convenience wrapper입니다.
+
+## 앱을 다시 빌드하는 조건
+
+Bundle 생성기 v2에서 로컬 앱의 입력은 Go 패키지 이름, 정규화한 앱 스키마와 앱 생성기 네 개의 ABI입니다.
+메인 파일이 나머지 세 파일의 표시를 참조하고 세 파일은 메인 파일의 표시를 요구합니다.
+프로젝트 binding은 각 로컬 앱의 메인 표시를 확인합니다. 앱의 네 파일을 이전 스키마로 생성한 파일로 모두 교체해도
+프로젝트와 맞지 않아 컴파일에 실패합니다. 명시적인 import 별칭 때문에 실제 패키지 이름 변경이 가려질 수 있어 이름도 포함합니다.
+외부 앱은 기존대로 네 파일의 표시를 개별 확인합니다. [앱 식별자](../../codegen/app_snapshot.go) · [묶음 생성](../../codegen/project_bundle.go)
+
+다른 앱의 필드를 고치거나 binding 별칭을 바꿔도 입력이 같은 앱은 같은 바이트를 생성합니다.
+앱 간 관계와 계정 역할, 경로, 설치 순서와 전체 생성기 버전은 프로젝트가 확인합니다.
+생성 후보 전체의 컴파일, manifest의 소유권과 해시 대조, 바뀌지 않은 파일에 대한 사용자 수정 검사,
+게시와 장애 복구 조건을 유지합니다. [캐시 재사용](../../codegen/consumertest/cache_test.go) · [서로 다른 입력의 혼합 거부](../../codegen/consumertest/project_bundle_test.go) · [게시 검증](../../internal/projectgenerate/publish_test.go)
 
 ## Current bundle roster
 

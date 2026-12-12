@@ -255,4 +255,4 @@ func (input RootLabelsCreate) BuildManyToManyCreate(source, target ir.Field, sou
 
 type GoDjAppPart2_1d0e13b4483d01ac5d344fa821ef7880f63a228b0682d6f2a1c3a446c2e0ae0d struct{}
 
-var _ GoDjProjectSnapshot_005c2e863c68c28197969fe8f6465a2cc1380b4819e1f39062244fa116ddb1ff
+var _ GoDjAppSnapshot_6073e3ac7c9ae8e913e826756bf2126dd05765384575f472400fd3cbd9142f2d

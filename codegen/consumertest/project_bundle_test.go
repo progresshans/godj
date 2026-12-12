@@ -1,6 +1,7 @@
 package codegen_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -20,7 +21,10 @@ func TestGenerateProjectFullUnionCompilesAndMixedSnapshotFails(t *testing.T) {
 	}
 
 	changedSpec := sparseProjectBundleTestSpec()
-	changedSpec.Apps[1].Schema.Models[0].Fields[0].MaxLength++
+	// Change both apps so every single-file substitution is genuinely stale.
+	for i := range changedSpec.Apps {
+		changedSpec.Apps[i].Schema.Models[0].Fields[0].MaxLength++
+	}
 	changed, err := codegen.GenerateProject(changedSpec)
 	if err != nil {
 		t.Fatalf("GenerateProject(changed) error = %v", err)
@@ -33,13 +37,44 @@ func TestGenerateProjectFullUnionCompilesAndMixedSnapshotFails(t *testing.T) {
 		t.Fatalf("changed generated union does not compile: %v\n%s", err, output)
 	}
 
-	for _, oldFile := range baseline.Files() {
-		oldFile := oldFile
+	checkStaleApp := func(t *testing.T, current codegen.GeneratedBundle) {
+		t.Helper()
+		mixedRoot := writeProjectBundleModule(t, current)
+		for _, oldFile := range baseline.Files() {
+			if oldFile.Owner == "app:authors" {
+				writeGeneratedTestFile(t, mixedRoot, oldFile.Path, oldFile.Source())
+			}
+		}
+		if output, err := compileProjectBundleModule(t.Context(), mixedRoot); err == nil || !bytes.Contains(output, []byte("undefined: authors.GoDjAppSnapshot_")) {
+			t.Fatalf("project binding accepted a stale app or failed for the wrong reason: %v\n%s", err, output)
+		}
+	}
+	t.Run("complete_stale_app", func(t *testing.T) { checkStaleApp(t, changed) })
+	t.Run("stale_package_name", func(t *testing.T) {
+		renamed := sparseProjectBundleTestSpec()
+		renamed.Apps[1].Package.PackageName = "renamed"
+		after, err := codegen.GenerateProject(renamed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkStaleApp(t, after)
+	})
+
+	updated := changed.Files()
+	for i, oldFile := range baseline.Files() {
+		if oldFile.Path != updated[i].Path || bytes.Equal(oldFile.Source(), updated[i].Source()) {
+			t.Fatalf("stale file fixture did not change %s", oldFile.Path)
+		}
 		t.Run(oldFile.Path, func(t *testing.T) {
 			mixedRoot := writeProjectBundleModule(t, changed)
 			writeGeneratedTestFile(t, mixedRoot, oldFile.Path, oldFile.Source())
-			if output, err := compileProjectBundleModule(t.Context(), mixedRoot); err == nil {
-				t.Fatalf("mixed snapshot unexpectedly compiled\n%s", output)
+			output, err := compileProjectBundleModule(t.Context(), mixedRoot)
+			marker := "undefined: GoDjAppSnapshot_"
+			if oldFile.Owner == "project" {
+				marker = "undefined: goDjProjectSnapshot_"
+			}
+			if err == nil || !bytes.Contains(output, []byte(marker)) {
+				t.Fatalf("mixed snapshot passed or failed for the wrong reason: %v\n%s", err, output)
 			}
 		})
 	}

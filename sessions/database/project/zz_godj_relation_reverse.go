@@ -14,4 +14,4 @@ func BindReverseObjects() (ReverseObjects, error) {
 	return ReverseObjects{}, nil
 }
 
-var _ goDjProjectSnapshot_1faeaf0b17c581e1e541a17657735ef6bc12990d462590729036eb4ba5c44cfc
+var _ goDjProjectSnapshot_ec8bc5aeca12408282966c5dc490e98c50184d6b447442fff436a9bd119e27d5

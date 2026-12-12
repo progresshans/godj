@@ -10,14 +10,28 @@ import (
 // Each companion declares an intrinsic ABI marker. An importing project
 // references all four, so an old or mixed companion cannot compile merely
 // because the main model file is current. Host identity is not part of it.
-func appSnapshotMarker(schemaHash string, part appCompanion) string {
+func appSnapshotDigest(schemaHash string) string {
 	payload := strings.Join([]string{
 		"godj/generated-app/v1", schemaHash, GeneratorVersion,
 		RelationMetadataGeneratorVersion, RelationObjectGeneratorVersion,
 		RelationProjectionGeneratorVersion,
 	}, "\x00")
 	digest := sha256.Sum256([]byte(payload))
-	return fmt.Sprintf("GoDjAppPart%d_%s", part, hex.EncodeToString(digest[:]))
+	return hex.EncodeToString(digest[:])
+}
+
+func appSnapshotMarker(schemaHash string, part appCompanion) string {
+	return fmt.Sprintf("GoDjAppPart%d_%s", part, appSnapshotDigest(schemaHash))
+}
+
+// A local app depends only on its package name, schema and app generators.
+// Its owner, package location and neighbours belong to the project binding.
+func (app preparedProjectApp) snapshotMarker() string {
+	// The bridge imports by explicit alias. Include the actual package name
+	// so a complete app from before a package rename cannot pass that check.
+	input := "godj/owned-app/v1\x00" + app.Package.PackageName + "\x00" + appSnapshotDigest(app.hash)
+	sum := sha256.Sum256([]byte(input))
+	return "GoDjAppSnapshot_" + hex.EncodeToString(sum[:])
 }
 
 // AppSnapshotMarkers returns the compile-time identities for the four current

@@ -51,6 +51,8 @@ go build ./db/sqlite ./db/postgres
 `make ci`는 현재 소스에 맞는 실제 PostgreSQL capture를 추가로 요구하는 전체 로컬 gate다.
 Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래를 따른다. 빠른 검사의 성공은 전체 CI·다른 DB/platform의 성공이 아니다.
 
+모델 필드를 바꿨을 때 [생성 앱 캐시 검사](../codegen/consumertest/cache_test.go)는 수정한 앱의 Go 빌드 ID와 객체 경로가 바뀌고 다른 앱은 같은 객체를 쓰는지 확인한다. 프로젝트 전체의 생성 후보 검사는 그대로 실행한다. [앱과 프로젝트의 검증 범위](adr/0036-project-schema-generated-bundle-and-recoverable-publication.md#앱을-다시-빌드하는-조건)
+
 ### macOS의 임시 모듈 캐시
 
 일반 프로젝트 명령은 매번 독립된 `GOMODCACHE`를 사용한다. macOS에서는 선택한 프로젝트 디렉터리에 `go.mod`와 `go.sum`이 모두 있을 때, 의존성 목록에 적힌 버전 중 로컬 ZIP이 4 MiB 이상인 가장 큰 모듈 세 개까지 파일 단위로 복제한다. 상위 디렉터리의 다른 모듈을 추측하지 않는다. 선언 실행기와 `generate`의 게시 전 컴파일은 각각 독립된 공간을 사용한다. 외부 앱의 경로만 찾는 `go list -find`는 미리 복제하지 않는다. 복제본과 실행 파일은 작업이 끝나면 정리한다. Linux, 초기 빌드(`GODJ_COLD_BUILD=1`), 복제가 불가능하거나 무결성을 확인할 수 없는 환경에서는 기존 Go의 의존성 해석과 파일 프록시를 사용한다.

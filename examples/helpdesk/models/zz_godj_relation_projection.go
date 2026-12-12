@@ -338,4 +338,4 @@ func (_scan *ticketLabelProjectionScan) Decode() (TicketLabel, query.Value, orm.
 
 type GoDjAppPart3_d35b57a5f1435ea4895a880397d097f2d861be97b4953c4bd97d97b1f95a0637 struct{}
 
-var _ GoDjProjectSnapshot_76a71816c8d07428268fc84161e27b94ed238331f1839f1a7e46b62008c73c51
+var _ GoDjAppSnapshot_81f303487c4eb52d08f9ab536105500ece1913483191024f8aee8ab4728d6a8b

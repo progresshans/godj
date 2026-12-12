@@ -115,4 +115,4 @@ func (input PostCreate) BuildManyToManyCreate(source, target ir.Field, sourceKey
 
 type GoDjAppPart2_8e50798cf955fe01d4f405e6ed4cf2beb207b880211f654aee2607f9451a076a struct{}
 
-var _ GoDjProjectSnapshot_275dca8caa95932086e1581f13cf324a0d587bbc4d0c5ae6ac8dd76fbb9949eb
+var _ GoDjAppSnapshot_61a97ef8b477a8c85cbf77928d7a2cc05caa4fc96e54390b2a39bec1990fe99b

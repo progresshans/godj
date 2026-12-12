@@ -1639,4 +1639,4 @@ func (_factory WorkNoteObjectFactory) FromSelected(_selected *orm.RelatedSelecte
 	return _object, nil
 }
 
-var _ goDjProjectSnapshot_ded3603f823b006e83dce99ec132edf02223709f8eecc0c6fa637cbe15ed9111
+var _ goDjProjectSnapshot_1a6ac9d9cbfbd71c08f170e46ba47aa8bb5b95d4927358b75d308b7b6c34d01b

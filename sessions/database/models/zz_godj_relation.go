@@ -55,4 +55,4 @@ func GoDjRelationSchema() ir.Schema {
 
 type GoDjAppPart1_d87b6f6ca229634a2c0d020873bee6da32d2d218ddcf985df1b41661cc3561c2 struct{}
 
-var _ GoDjProjectSnapshot_1faeaf0b17c581e1e541a17657735ef6bc12990d462590729036eb4ba5c44cfc
+var _ GoDjAppSnapshot_a8aeab9787d6c8518a10a2c7238fb2b910278f71182c0404e975f164b1fecfb3

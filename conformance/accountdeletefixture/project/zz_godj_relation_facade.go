@@ -19755,4 +19755,4 @@ func usingModels(_backend db.Queryer, _borrowed, _readOnly bool) (Models, error)
 	}, nil
 }
 
-var _ goDjProjectSnapshot_23652c0052ed65417112507926627aab23d23fe1b6b45c9f9658be0ef3307ca9
+var _ goDjProjectSnapshot_750a1e1173162813afd684f1b55ab0f813e41b597624a15aeadfe27a14b799cd
