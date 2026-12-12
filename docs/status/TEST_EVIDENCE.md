@@ -34,7 +34,8 @@ GitHub 산출물은 보관 기간이 있다. 장기 근거는 소스와 실행 �
 - 로컬 Django 6.1·Python 3.14.3·SQLite 3.50.4·PostgreSQL 17.5에서 새 관측 6종을 DB별로 생성했다. 양 DB의 생성 앱 runtime 27개와 새 관측 비교 15개는 상위·하위 실행을 포함해 42/42, skip 0이었다. Go 실행 JSONL의 SHA-256은 `8d3f7fd47eb0822fb9e08c61c59ea29d468688abb11b975010140c9862773abe`다. 외부 소스 8개의 예상 컴파일 거부, 공통 Query·SQL compiler 패키지, CI 배정 검사도 확인했다.
 - 문자열 `ab한é`에서 위치 식이 −2, 길이가 2일 때 SQLite는 `한é`, PostgreSQL은 빈 값을 반환했다. PostgreSQL의 위치 범위 초과와 음수 부분 문자열 길이는 각각 `22003`·`22011`로 대조했다. SQLite에서 우측 절단은 같은 조회에 너비를 두 번 바인딩한다. 그룹 크기 2와 3으로 자른 `abcdef`가 각각 `ef`와 `def`인 결과와, 인자가 포함된 UPDATE 뒤 rollback을 확인했다.
 
-원격의 세 PostgreSQL 모드에서는 Django 6.1·Python 3.14.10·PostgreSQL 17.10과 SQLite를 사용한다. DB별 기준 27개, 생성 앱 84개의 run/pass, 컴파일 거부 8개를 요구한다. Linux amd64·arm64의 일반·race·CGO=0은 각각 별도 SQLite 생성 앱 14개를 실행한다. [원격 결과를 기록하는 PR](https://github.com/progresshans/godj/pulls?q=head%3Afeature%2Fquery-text-composition) · [검증 명령](../../conformance/runners/django/related_expression_reference/README.md)
+[PR #68](https://github.com/progresshans/godj/pull/68)의 검증 기준은 PostgreSQL 세 모드에서 DB별 관측 27개, 생성 앱 84개, 컴파일 거부 8개였다. 당시 Linux amd64·arm64의 일반·race·CGO=0은 각각 별도 SQLite 생성 앱 14개를 요구했다.
+이후 [명명한 문자열과 관계 조회](https://github.com/progresshans/godj/commit/39ab61e2a5248f4b21d5215ced65585b945f8b9d)를 DB별로 추가했다. [PR #70의 실행](https://github.com/progresshans/godj/actions/runs/48998282694)에서는 Python 3.14.10·Django 6.1·PostgreSQL 17.10·SQLite 3.53.1로 세 모드 각각 양 DB의 생성 앱 검사 86개와 컴파일 거부 8개를 확인했다. [현재 검증 명령](../../conformance/runners/django/related_expression_reference/README.md)
 
 ## Q2 문자열 함수
 
