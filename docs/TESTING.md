@@ -432,6 +432,11 @@ CI는 source/run/attempt별 native build와 수명 receipt를 `s3-service-<mode>
 현재 source에서 실행한 결과는 [TEST_EVIDENCE](status/TEST_EVIDENCE.md)에 한 번 기록한다.
 명령, source, 환경, 결과, 실패/skip, 미실행 범위를 남기면 된다. 작은 수정마다 여러 activation/checkpoint/terminal EVID를 만들지 않는다.
 
+- 반복해서 확인할 동작은 최소 입력과 회귀 테스트로 남긴다. 독립 비교가 필요한 경우 고정한 입력·환경, 관측기와 검증된 기대값을 연결한다. 제품이 계산한 값을 독립 기대값으로 사용하지 않는다.
+- 실행 기록에는 커밋과 실제 checkout의 차이, CI 실행·시도와 담당 작업, 검증한 범위와 한계를 적는다. 일부만 재실행했다면 재사용한 작업과 새로 실행한 작업을 구분한다. 로컬 재현은 저장소 기준의 명령으로 설명한다.
+- 원본 로그·컴파일 결과·임시 작업 사본은 해당 실행의 임시 디렉터리에 둔다. 필요한 원본은 CI 산출물로 게시하고 보존 기간 안에 확인한다. 개인 경로를 검증의 전제나 영구 링크로 삼지 않는다. 원본이 만료되면 해시만으로 복구할 수 없다.
+- 과거 상세를 줄일 때는 변경 전 커밋과 해당 구간을 연결하고, 참조되는 제목과 실패·미실행 범위를 유지한다. 별도 보존이 필요한 미커밋 자료는 폐기 전에 복원 가능성을 확인한다. 새 검증은 개인 백업이 없어도 동작해야 한다.
+
 코드 규모는 `go run ./scripts/sourceinventory`로 집계한다. 현재 작업 사본의 Git 추적 파일과 무시되지 않은 새 Go/Python 파일을
 포함하고 삭제된 파일은 제외한다. `-revision COMMIT`은 고정 commit의 바이트를 읽는다. Go는 `ast.IsGenerated`로 판정하고
 test → generated → conformance 지원 → examples → framework/CLI/generator/support 순서로 중복 없이 분류한다.
