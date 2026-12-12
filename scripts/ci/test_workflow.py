@@ -24,6 +24,9 @@ class WorkflowTest(unittest.TestCase):
             want = {(osname, arch, mode) for osname in ('linux', 'darwin') for arch in ('amd64', 'arm64')
                     for mode in ('normal', 'race', 'cgo0') if osname == 'linux' or arch == 'arm64' and (profile != 'pr' or mode == 'normal')}
             self.assertEqual(planned, want)
+            owners = {(r['platform']['expected_goos'], r['platform']['expected_goarch'], r['mode'])
+                      for r in products if r['platform']['native_boundaries']}
+            self.assertEqual(owners, {row for row in want if row[0] == 'darwin' and profile != 'pr'})
             self.assertEqual(len(planned), len(products))
             self.assertEqual([tuple(row[1:]) for row in product_coordinates(profile)],
                              [(r['platform']['expected_goos'], r['platform']['expected_goarch'], r['mode']) for r in products])
@@ -150,7 +153,7 @@ class WorkflowTest(unittest.TestCase):
             with patch.dict(os.environ, GITHUB_EVENT_NAME=event):
                 self.assertEqual('full', event_profile())
 
-    def test_native_command_runs_both_modes_and_rejects_a_missing_child(self):
+    def test_native_command_runs_all_owned_modes_and_rejects_a_missing_child(self):
         root = Path(__file__).resolve().parents[2]
         script = root / 'scripts/ci/darwin-native.sh'
         required = [line.split('|') for line in script.with_name('darwin-native-required.txt').read_text().splitlines()]
@@ -186,12 +189,14 @@ with (work / 'args').open('a') as calls:
 for line in (work / 'events').read_text().splitlines():
     if json.loads(line)['Package'] == sys.argv[-1]:
         print(line)
-if os.environ['SIMULATE_FAILURE'] == 'command' and sys.argv[-1].endswith('/runserverproduct'):
+if os.environ['SIMULATE_FAILURE'] == 'command' and sys.argv[-1].endswith(os.environ['FAIL_PACKAGE']):
     sys.exit(3)
 """)
             (work / 'go').chmod(0o700)
             ordered = [p for p in packages if not p.endswith('/db/sqlite')] + [p for p in packages if p.endswith('/db/sqlite')]
-            for mode in ('race', 'cgo0'):
+            for mode in ('normal', 'race', 'cgo0'):
+                expected = [p for p in ordered if p.endswith('/internal/projectgenerate')] if mode == 'normal' else ordered
+                owner = 'reload' if mode == 'normal' else 'standalone'
                 for fault in ('success', 'missing', 'command'):
                     with self.subTest(mode=mode, fault=fault):
                         child = 'TestRenameNoReplacePreservesConcurrentDestination/directory'
@@ -199,21 +204,23 @@ if os.environ['SIMULATE_FAILURE'] == 'command' and sys.argv[-1].endswith('/runse
                         (work / 'args').write_text('')
                         (work / 'events').write_text(''.join(json.dumps(row) + '\n' for row in stream))
                         env = dict(os.environ, RUNNER_TEMP=directory, PATH=directory + os.pathsep + os.environ['PATH'],
-                                   CGO_ENABLED='1', SIMULATE_FAILURE=fault)
-                        ran = subprocess.run(['bash', str(script), mode], cwd=root, env=env, capture_output=True, text=True)
+                                   CGO_ENABLED='1', SIMULATE_FAILURE=fault,
+                                   FAIL_PACKAGE='/internal/projectgenerate' if mode == 'normal' else '/runserverproduct')
+                        ran = subprocess.run(['bash', str(script), mode, directory, owner], cwd=root, env=env, capture_output=True, text=True)
                         self.assertEqual(ran.returncode == 0, fault == 'success', ran.stderr)
                         calls = [json.loads(line) for line in (work / 'args').read_text().splitlines()]
-                        self.assertEqual([args[-1] for args in calls], ordered)
+                        self.assertEqual([args[-1] for args in calls], expected)
                         for args in calls:
                             roots = {name.split('/')[0] for package, name in required if package == args[-1]}
-                            self.assertEqual(args[:2], ['1' if mode == 'race' else '0', 'test'])
+                            self.assertEqual(args[:2], ['0' if mode == 'cgo0' else '1', 'test'])
                             self.assertEqual(args.count('-race'), int(mode == 'race'))
+                            self.assertEqual('-overlay' in args, args[-1].endswith('/db/sqlite'))
                             for flag in ('-count=1', '-p=1', '-trimpath', '-timeout=15m'):
                                 self.assertIn(flag, args)
                             self.assertEqual(args[args.index('-run') + 1], '^(' + '|'.join(sorted(roots)) + ')$')
                         timings = [line.split()[1:] for line in (work / 'darwin-native-timings.txt').read_text().splitlines()]
-                        self.assertEqual([p for phase, p in timings if phase == 'start'], ordered)
-                        self.assertEqual([p for phase, p in timings if phase in ('pass', 'fail')], ordered)
+                        self.assertEqual([p for phase, p in timings if phase == 'start'], expected)
+                        self.assertEqual([p for phase, p in timings if phase in ('pass', 'fail')], expected)
 
     def test_pr_success_cannot_attest_the_full_platform(self):
         results = {name: {'result': 'success'} for name in JOBS | {'validation-plan'}}

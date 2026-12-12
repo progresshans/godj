@@ -135,7 +135,7 @@ class ProjectReferenceReaderTests(unittest.TestCase):
                         values.append(self.event("skip" if root in batch["allowed_skips"] else "pass", Test=root))
                     values.append(self.event("pass"))
                     self.write_events(target / ("runserver-" + name + ".json"), values)
-                if owner == 'reload' and coordinate[0] == 'darwin' and coordinate[2] != 'normal':
+                if owner == 'reload' and coordinate[0] == 'darwin' and profile != 'pr':
                     self.reload_boundaries(target, coordinate[2])
                 seal(target)
 
@@ -158,7 +158,7 @@ class ProjectReferenceReaderTests(unittest.TestCase):
         self.write_events(target / 'conformance-runner.json', events)
 
     def reload_boundaries(self, target, mode):
-        required = darwin_boundary.required('reload')
+        required = darwin_boundary.required('reload', mode)
         (target / 'darwin-native-required.txt').write_text('\n'.join(required) + '\n')
         records = []
         for package in sorted({row.split('|')[0] for row in required}):
@@ -169,12 +169,13 @@ class ProjectReferenceReaderTests(unittest.TestCase):
                 records.extend(self.event(action, Package=package, Test=test) for action in ('run', 'pass'))
             records.append(self.event('pass', Package=package))
         self.write_events(target / 'darwin-native-tests.json', records)
-        self.write_json(target / 'darwin-native-sqlite-inputs.json', darwin_boundary.expected_sqlite_inputs('arm64', mode))
+        if mode != 'normal':
+            self.write_json(target / 'darwin-native-sqlite-inputs.json', darwin_boundary.expected_sqlite_inputs('arm64', mode))
 
     def scaffold_fixture(self, target):
         other = 'github.com/progresshans/godj/project'
         roots = ['TestSyntheticPublication', 'TestSyntheticCancellation']
-        delegated = [v.split('|',1) for v in darwin_boundary.required('project-check')]
+        delegated = [v.split('|',1) for v in darwin_boundary.required('project-check', 'normal')]
         scaffold = {test for pkg,test in delegated if pkg==SCAFFOLD_PACKAGE}
         roots += sorted({n.split('/')[0] for n in scaffold})
         check = darwin_boundary.MODULE+'internal/projectcheck'
@@ -304,6 +305,24 @@ class ProjectReferenceReaderTests(unittest.TestCase):
             darwin_boundary.verify(target, 'project-check', 'race')
 
 
+    def test_normal_darwin_requires_generation_even_with_valid_other_modes(self):
+        self.fixture('native')
+        self.selection['profile'] = 'native'
+        target = self.directory / 'project-reload-darwin-arm64-normal-2'
+        log = target / 'darwin-native-tests.json'
+        expected = 'TestSourceNamespaceAuditRejectsUnsafeAndOversizedProductionSource/per-file_cap'
+        values = [json.loads(line) for line in log.read_bytes().splitlines()]
+        self.assertFalse(any(e['Package'] == darwin_boundary.SQLITE for e in values))
+        full = verify_all(self.directory, self.source, self.selection, 7, 'native')
+        native = next(v for v in full['coordinates'] if tuple(v['coordinate']) == ('darwin', 'arm64', 'normal'))
+        self.assertIn(darwin_boundary.MODULE + 'internal/projectgenerate|' + expected,
+                      native['native_boundaries']['reload'])
+        (target / 'SHA256SUMS').unlink()
+        self.write_events(log, [e for e in values if e.get('Test') != expected])
+        seal(target)
+        with self.assertRaisesRegex(ValueError, 'exactly once'):
+            verify_all(self.directory, self.source, self.selection, 7, 'native')
+
     def test_native_boundary_requires_each_delegated_event_and_unchanged_sqlite_sources(self):
         self.fixture()
         for owner, directory, filename in (
@@ -315,7 +334,7 @@ class ProjectReferenceReaderTests(unittest.TestCase):
             log = target / filename
             original = log.read_bytes()
             values = [json.loads(line) for line in original.splitlines()]
-            rows = set(darwin_boundary.required(owner))
+            rows = set(darwin_boundary.required(owner, 'race'))
             event = next(v for v in values if v['Action'] == 'pass'
                          and v['Package'] + '|' + v.get('Test', '') in rows)
             for altered in ([v for v in values if v is not event], values + [event]):

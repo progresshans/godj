@@ -368,10 +368,10 @@ def verify_all(directory, expected_source, selection, repository_id, profile):
         reload_seal, _ = verify_native(reload, "reload", coordinate, reload_source)
         seals = {"baseline": baseline_seal, "reload": reload_seal}
         boundaries = {}
-        if system == 'darwin' and mode != 'normal':
+        if system == 'darwin' and profile != 'pr':
             boundaries = {'project-check': darwin_boundary.verify(baseline, 'project-check', mode),
                           'reload': darwin_boundary.verify(reload, 'reload', mode)}
-            require(Counter(boundaries['project-check'] + boundaries['reload']) == Counter(darwin_boundary.required('standalone')),
+            require(Counter(boundaries['project-check'] + boundaries['reload']) == Counter(darwin_boundary.required('standalone', mode)),
                     'Darwin native boundaries do not have exactly one owner')
         consumers = {
             "notes": go_observation(reload / "runserver-reload-notes.json", SPECIAL["reload-notes"], "GODJ_DEVELOPMENT_OBSERVATION"),

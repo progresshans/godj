@@ -78,7 +78,7 @@ Apple Silicon의 project-check와 독립 Darwin 검사, Intel 일반 호환성�
 
 Admin 화면은 Linux 공통 Go의 normal·race·CGO=0에서 네 언어의 로그인·모델 화면, 프로젝트별 대체 문구와 동작 결과의 복수형을 확인한다. Python 기준 작업은 설치한 Django 6.1의 Admin 목록과 편집 화면을 실제로 연다. Linux amd64와 Apple Silicon의 번역 명령 검사는 내장 네 언어와 프로젝트 지역 번역을 다시 컴파일하고 MO 해시를 기록한다. Linux의 Admin Chromium은 세 언어로 같은 레코드를 열어 동적 행·관계 검색과 자바스크립트가 꺼진 화면을 검사한다. Helpdesk에서는 번역한 버튼으로 저장한 값을 API와 다시 연 SQLite에서 읽는다. 생성 앱의 Chromium 작업은 기본·사용자 정의·파일 필수 계정의 SQLite와 PostgreSQL에서 기동·재기동 후 한국어 로그인 화면을 확인한다. [Django 기준](../conformance/runners/django/admin_interface_reference.py) · [Admin 브라우저 검사](../admin/testdata/browser/interface_probe.js) · [생성 앱 검사](../conformance/runserverproduct/starter_browser_linux_test.go)
 
-`platform-obligations-v5`의 full은 다음 실행을 요구한다. [실행 계획](../scripts/ci/workflow.py) · [네이티브 선택 목록](../scripts/ci/native_suites.py)
+`platform-obligations-v6`의 full은 다음 실행을 요구한다. [실행 계획](../scripts/ci/workflow.py) · [네이티브 선택 목록](../scripts/ci/native_suites.py)
 
 | 기존 검사와 책임 | full에서 실제 실행하는 곳 |
 |---|---|
@@ -116,7 +116,7 @@ Mac에서 생략되는 조합은 Intel race, 두 Mac에서 공통 생성 기능 
 
 - `native`는 `*_unix.go`·`*_unix_test.go`, 공용 `unix`·`darwin || linux` 조건(순서 반대와 기존 `+build` 포함), 새 프로젝트와 앱의 내장 템플릿 변경에 적용한다. 명령의 인자·설정·입출력 타입도 실제 명령 실행에 쓰이므로 파일명만으로 제외하지 않는다.
 - `full`은 루트 `go.mod`·`go.sum`, `*_darwin.go`·`*_darwin_*.go`, Darwin 전용 또는 단순한 공용 조건으로 판단하기 어려운 Darwin·Unix 조건과 `!linux`, [플랫폼 정책·실행 담당 파일](../scripts/ci/platform_policy.py)의 변경에 적용한다. main push와 수동 실행도 전체 플랫폼을 실행한다.
-- 분류는 작업 배정을 결정한다. 실제 실행은 담당별 필수 관측으로 확인한다. [생성 후보 취소, 경로의 심볼릭 링크, 검증 중 외부 앱 변경, 원본 경로와 크기 제한](../scripts/ci/darwin-native-required.txt)은 Apple Silicon race·CGO=0에서 일반 PR의 독립 작업 또는 확장 프로필의 reload가 실행한다. Intel 일반 모드도 같은 항목을 실행한다. 새 네이티브 동작을 추가할 때에는 담당과 필수 관측을 함께 검토한다.
+- 분류는 작업 배정을 결정한다. 실제 실행은 담당별 필수 관측으로 확인한다. [생성 후보 취소, 경로의 심볼릭 링크, 검증 중 외부 앱 변경, 원본 경로와 크기 제한](../scripts/ci/darwin-native-required.txt)은 일반 PR의 Apple Silicon race·CGO=0 독립 작업에서 실행한다. native·full은 Apple Silicon 세 모드 모두 reload가 생성기 검사를 맡고 project-check가 나머지 명령·파일 검사를 맡는다. 일반 모드에서 SQLite 전용 검사를 중복하지 않는다. full의 일반 SQLite는 전체 관계 제품이 담당한다. Intel 일반 모드는 전체 필수 목록을 실행한다. 새 네이티브 동작을 추가할 때에는 담당과 필수 관측을 함께 검토한다.
 
 릴리스 후보는 해당 소스에서 전체 결과를 확인한다.
 
@@ -136,7 +136,7 @@ Linux 32비트 컴파일과 관계 테스트는 일반 Portable core에서 한 �
 
 [Darwin의 SQLite 전용 실행](../scripts/ci/darwin_boundary.py)은 필수 테스트와 도우미가 있는 8개 원본을 쓴다. 해당 대상의 활성 테스트 파일 목록과 내용이 검토한 값과 일치할 때만 다른 테스트를 컴파일에서 제외한다. 파일 추가·수정·삭제 시에는 전체를 컴파일한다. 다시 범위를 좁히기 전에 패키지 초기화와 도우미 의존성을 검토하고, 제품 파일·import의 일치 및 필수 테스트의 실제 실행을 확인한다. 관계 제품의 전체 실행에는 이 제한을 적용하지 않는다.
 
-Darwin 필수 검사는 패키지 하나씩 실행하고 매번 시작·종료 시각, Go 이벤트와 stderr를 남긴다. SQLite는 마지막에 실행한다. `-p=1`로 동시 빌드 도구 수를 제한하고 외부 프로젝트와 같은 `-trimpath`를 사용한다. 각 패키지 테스트의 15분 제한, race·CGO=0, 하위 검사 필수 통과 조건을 유지한다. Apple Silicon의 필수 네이티브 단계 제한은 80분이다. Intel 호환성 작업은 패키지별 바이너리와 실제 실행·종료 기록을 별도로 검증한다.
+Darwin 필수 검사는 패키지 하나씩 실행하고 매번 시작·종료 시각, Go 이벤트와 stderr를 남긴다. SQLite를 포함하는 모드에서는 마지막에 실행한다. `-p=1`로 동시 빌드 도구 수를 제한하고 외부 프로젝트와 같은 `-trimpath`를 사용한다. 각 패키지 테스트의 15분 제한, race·CGO=0, 하위 검사 필수 통과 조건을 유지한다. Apple Silicon의 필수 네이티브 단계 제한은 80분이다. Intel 호환성 작업은 패키지별 바이너리와 실제 실행·종료 기록을 별도로 검증한다.
 
 공개 저장소의 표준 GitHub 호스팅 러너를 사용한다. Go 설정은 OS·CPU·Go 버전별로 루트 모듈과 OpenAPI 클라이언트의 `go.mod`·`go.sum` 조합을 공유하므로 같은 PR에서 Portable과 다른 Linux 작업이 같은 캐시를 복원할 수 있다. Python은 uv의 기존 캐시와 고정 lockfile을 사용한다. GitHub의 PR 캐시 접근 범위와 저장소의 10 GB 상한을 따른다. [GitHub 캐시 정책](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
 

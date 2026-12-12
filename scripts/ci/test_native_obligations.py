@@ -237,12 +237,19 @@ class NativeObligationsTests(unittest.TestCase):
 
     def test_darwin_boundary_owners_cover_the_standalone_manifest_once(self):
         import darwin_boundary as boundary
-        complete = boundary.required('standalone')
-        check, reload = boundary.required('project-check'), boundary.required('reload')
+        complete = boundary.required('standalone', 'race')
+        check, reload = boundary.required('project-check', 'race'), boundary.required('reload', 'race')
         self.assertCountEqual(check+reload, complete)
         self.assertFalse(set(check)&set(reload))
         self.assertEqual({v.split('|')[0] for v in reload}, boundary.RELOAD_PACKAGES)
-        self.assertEqual((len(check), len(reload)), (33, 14))
+        self.assertEqual(complete, boundary.required('standalone', 'cgo0'))
+        self.assertEqual(check, boundary.required('project-check', 'normal'))
+        self.assertEqual([line for line in reload if not line.startswith(boundary.SQLITE + '|')],
+                         boundary.required('reload', 'normal'))
+        self.assertCountEqual(check + boundary.required('reload', 'normal'),
+                              boundary.required('standalone', 'normal'))
+        with self.assertRaises(ValueError):
+            boundary.required('reload', 'unknown')
         generate = boundary.MODULE + "internal/projectgenerate|"
         for name in (
             "TestCanceledCandidateCommandStopsPrivateWorkspaceWriters",

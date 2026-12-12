@@ -11,7 +11,7 @@ PLATFORMS = (
     ('macos-15-intel', 'darwin', 'amd64'),
     ('macos-26', 'darwin', 'arm64'),
 )
-CONTRACT = 'platform-obligations-v5'
+CONTRACT = 'platform-obligations-v6'
 MODES = ('normal', 'race', 'cgo0')
 PROFILES = ('pr', 'native', 'full')
 NATIVE_STEP_MINUTES = {'amd64': 35, 'arm64': 80}
@@ -33,6 +33,7 @@ PLATFORM_INPUTS = {
     'scripts/ci/darwin-native-required.txt', 'scripts/ci/darwin-native.sh',
     'scripts/ci/darwin_boundary.py', 'scripts/ci/darwin_compile.py',
     'scripts/ci/native_receipts.py', 'scripts/ci/native_suites.py',
+    'scripts/ci/native_evidence.py', 'scripts/ci/project_reference.py',
 }
 
 
@@ -115,12 +116,13 @@ def product_matrix(profile):
     rows = []
     for runner, system, arch, mode in product_coordinates(profile):
         cmd, flow, project, operator, target, commands = PROJECT_BUDGETS[runner]
+        boundaries = system == 'darwin' and profile != 'pr'
         rows.append({'platform': {'runs_on': runner, 'expected_goos': system, 'expected_goarch': arch,
                                   'cmd_test_timeout': cmd, 'flow_test_timeout': f'{flow}m', 'fixed_module_timeout': f'{flow}m',
                                   'operator_timeout': operator, 'target_timeout': target,
                                   'project_minutes': project[MODES.index(mode)], 'command_minutes': commands,
-                                  'native_minutes': NATIVE_STEP_MINUTES[arch],
-                                  'reload_minutes': 65 + (NATIVE_STEP_MINUTES[arch] if system == 'darwin' and mode != 'normal' else 0)},
+                                  'native_boundaries': boundaries, 'native_minutes': NATIVE_STEP_MINUTES[arch],
+                                  'reload_minutes': 65 + (NATIVE_STEP_MINUTES[arch] if boundaries else 0)},
                      'mode': mode})
     return {'include': rows}
 
