@@ -2158,6 +2158,7 @@ github.com/progresshans/godj/db/postgres|TestCompileResultPages
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedDerivedResults
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedRelatedExpressions
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedRelatedExpressions/foreign_model_comparison
+github.com/progresshans/godj/codegen/consumertest|TestGeneratedRelatedExpressions/numeric_text_operand
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedRelatedExpressions/mixed_value_comparison
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedRelatedExpressions/foreign_related_operand
 github.com/progresshans/godj/codegen/consumertest|TestGeneratedRelatedExpressions/related_update_target

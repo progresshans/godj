@@ -100,6 +100,9 @@ func TestRelatedRuntime(t *testing.T) {
 		relations, err := project.BindRelations()
 		check(t, err)
 		f, target := records.MeasureFields, relations.RecordsMeasure.Datum
+		t.Run("text_expressions_and_sources", func(t *testing.T) { testTextExpressions(t, backend) })
+		t.Run("text_native_domains", func(t *testing.T) { testTextDomains(t, backend, vendor, physical, seed.data["d1"]) })
+		t.Run("text_http_consumers", func(t *testing.T) { testTextHTTP(t, backend) })
 		added := orm.AddExpressions(orm.F(f.Amount), target.Amount)
 		projection := orm.Project2(orm.F(f.Code), added, func(code orm.Optional[string], value orm.Optional[int64]) []query.Value {
 			cell := query.Null()

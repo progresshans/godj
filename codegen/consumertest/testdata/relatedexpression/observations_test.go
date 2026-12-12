@@ -15,12 +15,14 @@ import (
 )
 
 type relatedInput struct {
-	Groups []struct {
+	TextSamples []*string `json:"text_samples"`
+	Groups      []struct {
 		Key   string
 		Limit int64
 	}
 	Data []struct {
 		Key     string
+		Caption *string
 		Amount  *int64
 		Score   *float64
 		Price   *string
@@ -49,12 +51,18 @@ type relatedSeed struct {
 	details  map[string]records.Detail
 }
 
-func seedRelated(t *testing.T, backend db.Mutator) relatedSeed {
+func readRelatedInput(t *testing.T) relatedInput {
 	t.Helper()
 	data, err := os.ReadFile("input.json")
 	check(t, err)
 	var input relatedInput
 	check(t, json.Unmarshal(data, &input))
+	return input
+}
+
+func seedRelated(t *testing.T, backend db.Mutator) relatedSeed {
+	t.Helper()
+	input := readRelatedInput(t)
 	result := relatedSeed{groups: map[string]records.Group{}, data: map[string]records.Datum{}, measures: map[string]records.Measure{}, details: map[string]records.Detail{}}
 	for _, row := range input.Groups {
 		value, err := records.GroupObjects.Create(t.Context(), backend, records.NewGroupCreate(row.Limit))
@@ -63,6 +71,9 @@ func seedRelated(t *testing.T, backend db.Mutator) relatedSeed {
 	}
 	for _, row := range input.Data {
 		input := records.NewDatumCreate(row.Key, row.Flag)
+		if row.Caption != nil {
+			input = input.WithCaption(*row.Caption)
+		}
 		if row.Amount != nil {
 			input = input.WithAmount(*row.Amount)
 		}
@@ -263,6 +274,41 @@ func observeRelated(t *testing.T, reader relatedBackend, name string) any {
 		return row
 	case "related_codecs":
 		return projectRows(base, []string{"code", "price", "elapsed", "score", "flag"}, orm.DynamicF("code"), orm.DynamicF("datum__price"), orm.DynamicF("datum__elapsed"), orm.DynamicF("datum__score"), orm.DynamicF("datum__flag"))
+	case "text_values":
+		value := orm.DynamicF("datum__caption")
+		return projectRows(base, []string{"code", "width", "lower", "upper", "both", "left_trim", "right_trim", "backwards"},
+			orm.DynamicF("code"), value.Length(), value.Lower(), value.Upper(), value.Trim(), value.LTrim(), value.RTrim(), value.Reverse())
+	case "text_filter_order":
+		trimmed := orm.DynamicF("datum__caption").Trim()
+		order, err := base.Expression(trimmed.Lower())
+		check(t, err)
+		predicate, err := base.ExpressionPredicate(trimmed.Length().GreaterThan(int64(0)))
+		check(t, err)
+		return projectRows(base.Filter(predicate).OrderBy(order.Asc(), records.MeasureFields.ID.Asc()), []string{"code", "label", "width"},
+			orm.DynamicF("code"), trimmed.Lower(), trimmed.Length())
+	case "text_groups":
+		key, err := base.Expression(orm.DynamicF("datum__caption").Trim().Lower())
+		check(t, err)
+		grouped, err := project.GroupRecordsMeasureBy(base.OrderBy(), orm.Project1(key, func(key query.Value) any { return relatedValue(t, key) }),
+			orm.Aggregate1(orm.Count(records.MeasureFields.ID), func(count int64) int64 { return count }),
+			func(label any, count int64) map[string]any { return map[string]any{"label": label, "count": count} })
+		check(t, err)
+		values, err := grouped.OrderBy(orm.GroupKey(key).Asc().NullsLast()).All(t.Context())
+		check(t, err)
+		return values
+	case "text_literals":
+		one, err := base.Limit(1)
+		check(t, err)
+		var rows []map[string]any
+		for _, sample := range readRelatedInput(t).TextSamples {
+			value := orm.DynamicNull(query.FieldString)
+			if sample != nil {
+				value = orm.DynamicValue(*sample)
+			}
+			rows = append(rows, projectRows(one, []string{"width", "lower", "upper", "both", "left_trim", "right_trim", "backwards"},
+				value.Length(), value.Lower(), value.Upper(), value.Trim(), value.LTrim(), value.RTrim(), value.Reverse())...)
+		}
+		return rows
 	default:
 		t.Fatal("unknown related observation", name)
 		return nil

@@ -33,6 +33,13 @@ const (
 	FunctionTruncHour
 	FunctionTruncMinute
 	FunctionTruncSecond
+	FunctionLength
+	FunctionLower
+	FunctionUpper
+	FunctionTrim
+	FunctionLTrim
+	FunctionRTrim
+	FunctionReverse
 )
 
 // FunctionExpression snapshots the ordered argument container. Expressions
@@ -53,7 +60,7 @@ func functionExpression(function FunctionKind, zone timezone.Zone, explicitZone 
 	// Every currently supported function is unary. Check arity before copying
 	// or traversing an arbitrarily large caller-provided argument list.
 	if len(arguments) != 1 {
-		return ScalarExpression{}, invalidPlanError("calendar function requires exactly one operand")
+		return ScalarExpression{}, invalidPlanError("unary scalar function requires exactly one operand")
 	}
 	argument := arguments[0]
 	if err := argument.Validate(); err != nil {
@@ -84,6 +91,14 @@ func functionExpression(function FunctionKind, zone timezone.Zone, explicitZone 
 
 func functionResultKind(function FunctionKind, input FieldKind) (FieldKind, error) {
 	switch function {
+	case FunctionLength:
+		if input == FieldString {
+			return FieldInteger, nil
+		}
+	case FunctionLower, FunctionUpper, FunctionTrim, FunctionLTrim, FunctionRTrim, FunctionReverse:
+		if input == FieldString {
+			return FieldString, nil
+		}
 	case FunctionDate:
 		if input == FieldDateTime {
 			return FieldDate, nil
@@ -111,7 +126,7 @@ func functionResultKind(function FunctionKind, input FieldKind) (FieldKind, erro
 	default:
 		return "", invalidPlanError("unknown scalar function")
 	}
-	return "", &Error{Category: CategoryQuery, Code: CodeUnsupported, Detail: "function operand does not match its explicit calendar or clock signature"}
+	return "", &Error{Category: CategoryQuery, Code: CodeUnsupported, Detail: "function does not support an operand of this type"}
 }
 
 // Function returns an owned argument slice; replacing its entries cannot

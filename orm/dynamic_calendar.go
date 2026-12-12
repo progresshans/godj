@@ -5,11 +5,11 @@ import (
 	"github.com/progresshans/godj/timezone"
 )
 
-func (expression DynamicExpression) calendar(function query.FunctionKind) DynamicExpression {
-	return expression.calendarInZone(function, timezone.Zone{}, false)
+func (expression DynamicExpression) unaryFunction(function query.FunctionKind) DynamicExpression {
+	return expression.functionInZone(function, timezone.Zone{}, false)
 }
 
-func (expression DynamicExpression) calendarInZone(function query.FunctionKind, zone timezone.Zone, explicit bool) DynamicExpression {
+func (expression DynamicExpression) functionInZone(function query.FunctionKind, zone timezone.Zone, explicit bool) DynamicExpression {
 	if err := expression.validate(); err != nil {
 		return DynamicExpression{err: err}
 	}
@@ -30,68 +30,68 @@ func (expression DynamicExpression) calendarInZone(function query.FunctionKind, 
 // parts require Date or DateTime; clock parts require Time or DateTime. The
 // binding uses the same closed signatures and source checks as typed queries.
 func (expression DynamicExpression) Date() DynamicExpression {
-	return expression.calendar(query.FunctionDate)
+	return expression.unaryFunction(query.FunctionDate)
 }
 func (expression DynamicExpression) Time() DynamicExpression {
-	return expression.calendar(query.FunctionTime)
+	return expression.unaryFunction(query.FunctionTime)
 }
 func (expression DynamicExpression) Year() DynamicExpression {
-	return expression.calendar(query.FunctionYear)
+	return expression.unaryFunction(query.FunctionYear)
 }
 func (expression DynamicExpression) ISOYear() DynamicExpression {
-	return expression.calendar(query.FunctionISOYear)
+	return expression.unaryFunction(query.FunctionISOYear)
 }
 func (expression DynamicExpression) Quarter() DynamicExpression {
-	return expression.calendar(query.FunctionQuarter)
+	return expression.unaryFunction(query.FunctionQuarter)
 }
 func (expression DynamicExpression) Month() DynamicExpression {
-	return expression.calendar(query.FunctionMonth)
+	return expression.unaryFunction(query.FunctionMonth)
 }
 func (expression DynamicExpression) Week() DynamicExpression {
-	return expression.calendar(query.FunctionWeek)
+	return expression.unaryFunction(query.FunctionWeek)
 }
 func (expression DynamicExpression) WeekDay() DynamicExpression {
-	return expression.calendar(query.FunctionWeekDay)
+	return expression.unaryFunction(query.FunctionWeekDay)
 }
 func (expression DynamicExpression) ISOWeekDay() DynamicExpression {
-	return expression.calendar(query.FunctionISOWeekDay)
+	return expression.unaryFunction(query.FunctionISOWeekDay)
 }
 func (expression DynamicExpression) Day() DynamicExpression {
-	return expression.calendar(query.FunctionDay)
+	return expression.unaryFunction(query.FunctionDay)
 }
 func (expression DynamicExpression) Hour() DynamicExpression {
-	return expression.calendar(query.FunctionHour)
+	return expression.unaryFunction(query.FunctionHour)
 }
 func (expression DynamicExpression) Minute() DynamicExpression {
-	return expression.calendar(query.FunctionMinute)
+	return expression.unaryFunction(query.FunctionMinute)
 }
 func (expression DynamicExpression) Second() DynamicExpression {
-	return expression.calendar(query.FunctionSecond)
+	return expression.unaryFunction(query.FunctionSecond)
 }
 
 // Trunc methods preserve the bound input type. Calendar units require Date or
 // DateTime; clock units require Time or DateTime. Instants always use UTC.
 func (expression DynamicExpression) TruncYear() DynamicExpression {
-	return expression.calendar(query.FunctionTruncYear)
+	return expression.unaryFunction(query.FunctionTruncYear)
 }
 func (expression DynamicExpression) TruncQuarter() DynamicExpression {
-	return expression.calendar(query.FunctionTruncQuarter)
+	return expression.unaryFunction(query.FunctionTruncQuarter)
 }
 func (expression DynamicExpression) TruncMonth() DynamicExpression {
-	return expression.calendar(query.FunctionTruncMonth)
+	return expression.unaryFunction(query.FunctionTruncMonth)
 }
 func (expression DynamicExpression) TruncWeek() DynamicExpression {
-	return expression.calendar(query.FunctionTruncWeek)
+	return expression.unaryFunction(query.FunctionTruncWeek)
 }
 func (expression DynamicExpression) TruncDay() DynamicExpression {
-	return expression.calendar(query.FunctionTruncDay)
+	return expression.unaryFunction(query.FunctionTruncDay)
 }
 func (expression DynamicExpression) TruncHour() DynamicExpression {
-	return expression.calendar(query.FunctionTruncHour)
+	return expression.unaryFunction(query.FunctionTruncHour)
 }
 func (expression DynamicExpression) TruncMinute() DynamicExpression {
-	return expression.calendar(query.FunctionTruncMinute)
+	return expression.unaryFunction(query.FunctionTruncMinute)
 }
 func (expression DynamicExpression) TruncSecond() DynamicExpression {
-	return expression.calendar(query.FunctionTruncSecond)
+	return expression.unaryFunction(query.FunctionTruncSecond)
 }

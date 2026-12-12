@@ -5,6 +5,9 @@
 아래 제한·후속 범위의 우선순위와 완료 책임은 [전체 범위 실행 계획](../EXECUTION_PLAN.md)에 연결한다.
 계획의 수립이나 다른 영역으로의 전환은 이 표의 미지원 기능을 지원으로 바꾸지 않는다.
 
+Q2의 `Length`, `Lower`, `Upper`, `Trim`, `LTrim`, `RTrim`, `Reverse`가 typed/dynamic 조회와 양 DB compiler를 사용한다.
+Article과 별도 생성 모듈에서 원본·계산 열·HTTP 결과를 대조한다. [함수별 범위와 남은 작업](../../work/0144-query-functions.md) · [검증 환경](TEST_EVIDENCE.md#q2-문자열-함수)
+
 GDJ-0134는 query가 소유하는 명명 scalar·aggregate와 alias, 정의 순서·재정의·collection JOIN 시점 및
 명시적 결과 stage를 공통 AST·양 compiler에 연결했다. Typed/dynamic ORM과 생성 facade는 원 모델/projection과
 별도 명명 셀을 반환한다. 구조가 다른 두 생성 소비자, 고정 Django 77개 관측의 native 비교와 Helpdesk 기한

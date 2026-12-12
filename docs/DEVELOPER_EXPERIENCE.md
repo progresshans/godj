@@ -181,6 +181,24 @@ model 값은 `*int64`다. generated Create/Patch의 `WithPriority(0)`과 `WithPr
 Form은 offset 생략 시 UTC로 해석한다. [정밀도·범위·남은 시간 기능](adr/0061-datetime-field-and-canonical-instant-values.md)을 따른다.
 기존 행이 있는 Helpdesk의 확장 예는 [새 migration과 consumer](../examples/helpdesk/README.md)에 있다.
 
+## 제목과 관계 필드에 문자열 함수 사용하기
+
+Article 제목을 화면용으로 다듬고 글자 수를 함께 읽을 수 있다. 아래 두 열은 한 SQL 조회에서 계산한다.
+
+```go
+title := orm.Text(orm.F(models.ArticleFields.Title)).Trim()
+rows, err := orm.SelectInto(ctx, models.ArticleObjects.Using(backend),
+	orm.Project2(title.Lower(), title.Length(),
+		func(key orm.Optional[string], length orm.Optional[int64]) TitleSummary {
+			return TitleSummary{Key: key, Length: length}
+		}))
+```
+
+`TitleSummary`는 앱이 정하는 결과 타입이다. `Optional.Get()`으로 SQL NULL을 구분한다. `Lower`, `Upper`,
+`Trim`, `LTrim`, `RTrim`, `Reverse`의 결과에 다시 문자열 함수를 적용할 수 있다. `Length`는 정수를 반환한다.
+동적 조회의 `orm.DynamicF("datum__caption").Trim().Length()`는 같은 연산을 프로젝트의 관계에 바인딩한다.
+표시 열로 정렬하거나 그룹을 묶어도 원본 제목은 보존된다. [실행한 Article 예제](../examples/article/articleapp/text_report_test.go) · [HTML·JSON과 두 DB의 사용 예](../codegen/consumertest/testdata/relatedexpression/text_test.go)
+
 ## 관계 값을 계산하고 비교하기
 
 Project binding의 단일 값 관계는 원 모델의 scalar와 같은 계산 AST를 사용한다. 다음은 Helpdesk 보고서의 완료와
