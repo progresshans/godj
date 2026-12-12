@@ -1,4 +1,4 @@
-package gobuild
+package modcache
 
 import (
 	"cmp"
@@ -40,7 +40,7 @@ type moduleClone struct {
 // Go still resolves the graph, checks go.sum and downloads unseeded modules.
 // A miss, including a failed verification, falls back to the existing proxy.
 // Never fall back to copying all the bytes or publishing a partial tree.
-func (src ModuleSource) Seed(ctx context.Context, project *os.File, workspace string) error {
+func (src Source) Seed(ctx context.Context, project *os.File, workspace string) error {
 	source := src.cache
 	if ctx.Err() != nil || source == "" || project == nil {
 		return nil

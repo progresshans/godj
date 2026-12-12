@@ -22,6 +22,7 @@ import (
 
 	"github.com/progresshans/godj/codegen"
 	"github.com/progresshans/godj/internal/gobuild"
+	"github.com/progresshans/godj/internal/gobuild/modcache"
 )
 
 const (
@@ -290,7 +291,7 @@ func validateOverlayTarget(projectRoot, relative string) (string, error) {
 type candidateWorkspace struct {
 	root         string
 	environment  []string
-	moduleSource gobuild.ModuleSource
+	moduleSource modcache.Source
 }
 
 func (workspace candidateWorkspace) seedModules(ctx context.Context, project ProjectRoot) error {
@@ -351,7 +352,7 @@ func createCandidateWorkspace(ctx context.Context, projectRoot string) (candidat
 	return candidateWorkspace{root: root, environment: environment, moduleSource: modules}, nil
 }
 
-func candidateCommandEnvironment(projectRoot, workspace string, ambient []string) ([]string, gobuild.ModuleSource) {
+func candidateCommandEnvironment(projectRoot, workspace string, ambient []string) ([]string, modcache.Source) {
 	values := make(map[string]string, len(ambient)+16)
 	for _, entry := range ambient {
 		key, value, ok := strings.Cut(entry, "=")
@@ -359,7 +360,7 @@ func candidateCommandEnvironment(projectRoot, workspace string, ambient []string
 			values[key] = value
 		}
 	}
-	modules := gobuild.ProjectModules(projectRoot, values)
+	modules := modcache.Select(projectRoot, values)
 	for _, key := range []string{
 		"GOFLAGS", "GOWORK", "GOTOOLCHAIN", "GOENV", "GOCACHE", "GOCACHEPROG", "GOTMPDIR",
 		"TMPDIR", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "GOPATH", "GOMODCACHE",

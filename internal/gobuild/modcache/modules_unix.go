@@ -1,6 +1,7 @@
 //go:build darwin || linux
 
-package gobuild
+// Package modcache supplies read-only proxy and verified module inputs for private Go builds.
+package modcache
 
 import (
 	"net/url"
@@ -8,18 +9,20 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/progresshans/godj/internal/gobuild"
 )
 
-// ModuleSource identifies the external, read-only inputs to a single private
+// Source identifies the external, read-only inputs to a single private
 // build. Its zero value leaves both the proxy and the empty cache alone.
-type ModuleSource struct {
+type Source struct {
 	proxy string
 	cache string
 }
 
-// ProjectModules looks for Go's file proxy outside the project. A redirected
+// Select looks for Go's file proxy outside the project. A redirected
 // download tree can still act as a proxy but is not a source of extracted files.
-func ProjectModules(root string, env map[string]string) ModuleSource {
+func Select(root string, env map[string]string) Source {
 	candidates := []string{env["GOMODCACHE"]}
 	if path := env["GOPATH"]; path != "" {
 		first, _, _ := strings.Cut(path, string(os.PathListSeparator))
@@ -40,17 +43,17 @@ func ProjectModules(root string, env map[string]string) ModuleSource {
 		}
 		proxy := (&url.URL{Scheme: "file", Path: filepath.ToSlash(physical)}).String()
 		// A cache path cannot introduce additional fallback proxies.
-		src := ModuleSource{proxy: strings.NewReplacer(",", "%2C", "|", "%7C").Replace(proxy)}
-		if runtime.GOOS == "darwin" && physical == tree && env[ColdBuildEnvironment] != "1" && env["GOCACHE"] != "off" {
+		src := Source{proxy: strings.NewReplacer(",", "%2C", "|", "%7C").Replace(proxy)}
+		if runtime.GOOS == "darwin" && physical == tree && env[gobuild.ColdBuildEnvironment] != "1" && env["GOCACHE"] != "off" {
 			src.cache = cache
 		}
 		return src
 	}
-	return ModuleSource{}
+	return Source{}
 }
 
 // ConfigureProxy adds the local proxy while preserving the caller's fallback.
-func (src ModuleSource) ConfigureProxy(env map[string]string) {
+func (src Source) ConfigureProxy(env map[string]string) {
 	if src.proxy == "" {
 		return
 	}
@@ -62,7 +65,7 @@ func (src ModuleSource) ConfigureProxy(env map[string]string) {
 }
 
 // CanSeed reports whether this build may try private copy-on-write clones.
-func (src ModuleSource) CanSeed() bool { return src.cache != "" }
+func (src Source) CanSeed() bool { return src.cache != "" }
 
 func externalModuleDirectory(candidate, projectRoot string) (string, bool) {
 	if !filepath.IsAbs(candidate) || !filepath.IsAbs(projectRoot) {

@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/progresshans/godj/internal/gobuild"
+	"github.com/progresshans/godj/internal/gobuild/modcache"
 	"golang.org/x/sys/unix"
 )
 
@@ -27,7 +28,7 @@ type privateWorkspace struct {
 	root             string
 	environment      []string
 	buildEnvironment []string
-	moduleSource     gobuild.ModuleSource
+	moduleSource     modcache.Source
 	base             *os.File
 	name             string
 	cleaned          bool
@@ -69,7 +70,7 @@ func createPrivateWorkspaceWithHooks(project retainedProject, ambient []string, 
 		primary := failure("migration_project_build_error", "project_temporary_storage_failed")
 		return privateWorkspace{}, &primary
 	}
-	moduleSource := gobuild.ProjectModules(project.rootPath, environment)
+	moduleSource := modcache.Select(project.rootPath, environment)
 	baseInput := environment["TMPDIR"]
 	var physicalBase string
 	var err error

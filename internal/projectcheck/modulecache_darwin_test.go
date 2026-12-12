@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/progresshans/godj/internal/gobuild"
+	"github.com/progresshans/godj/internal/gobuild/modcache"
 	"golang.org/x/mod/sumdb/dirhash"
 )
 
@@ -167,7 +168,7 @@ func TestPrivateModuleCacheClonesPinnedSources(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := map[string]string{"GOMODCACHE": other, "GOPROXY": "off"}
-		src := gobuild.ProjectModules(fixture.project, m)
+		src := modcache.Select(fixture.project, m)
 		src.ConfigureProxy(m)
 		if src.CanSeed() || m["GOPROXY"] != "off" {
 			t.Fatal("project cache became an external source")
@@ -177,7 +178,7 @@ func TestPrivateModuleCacheClonesPinnedSources(t *testing.T) {
 			t.Fatal(err)
 		}
 		m["GOMODCACHE"] = cache
-		src = gobuild.ProjectModules(fixture.project, m)
+		src = modcache.Select(fixture.project, m)
 		src.ConfigureProxy(m)
 		if !src.CanSeed() || strings.Count(m["GOPROXY"], ",") != 1 || strings.Contains(m["GOPROXY"], "|") || !strings.HasSuffix(m["GOPROXY"], ",off") {
 			t.Fatal("proxy list changed", m)
@@ -207,7 +208,7 @@ func TestPrivateModuleCacheClonesPinnedSources(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer root.Close()
-		src := gobuild.ProjectModules(fixture.project, map[string]string{"GOMODCACHE": source})
+		src := modcache.Select(fixture.project, map[string]string{"GOMODCACHE": source})
 		if !src.CanSeed() {
 			t.Fatal("verified source was unavailable")
 		}

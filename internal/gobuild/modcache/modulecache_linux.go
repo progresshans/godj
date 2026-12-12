@@ -1,4 +1,4 @@
-package gobuild
+package modcache
 
 import (
 	"context"
@@ -6,4 +6,4 @@ import (
 )
 
 // Linux retains the private module cache populated by Go's file proxy.
-func (ModuleSource) Seed(context.Context, *os.File, string) error { return nil }
+func (Source) Seed(context.Context, *os.File, string) error { return nil }
