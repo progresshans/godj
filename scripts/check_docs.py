@@ -7,8 +7,12 @@ from urllib.parse import unquote, urlsplit
 
 
 root = Path(__file__).resolve().parents[1]
+# Preserve remote paths such as https://example.org/home/user. Local evidence
+# can also be quoted as a shell command, a file URI or a Markdown link.
+remote_url = re.compile(r"""https?://[^\s`<>"'()]+""", re.IGNORECASE)
 private_evidence = re.compile(
-    r'(?<![\w:/])(?:~/|/Users/|(?:/private)?/var/folders/|(?:/private)?/tmp/|[A-Za-z]:[\\/]Users[\\/]|godj-verification/)'
+    r"(?<![\w/])(?:file:/|~/|/Users/|/home/|(?:/private)?/var/folders/|(?:/private)?/tmp/|[A-Z]:/Users/|godj-verification/)",
+    re.IGNORECASE,
 )
 names = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*.md'], cwd=root).decode().split('\0')
 failures = []
@@ -18,12 +22,13 @@ for name in sorted(set(names) - {''}):
     if not path.is_file():
         continue  # A tracked deletion is not a present document.
     count += 1
-    prose = re.sub(r'(?ms)^```.*?^```[^\n]*', lambda m: '\n' * m[0].count('\n'), path.read_text())
+    source = path.read_text()
     if name == 'docs/status/TEST_EVIDENCE.md':
-        # Historical receipts were quoted as inline code, not Markdown links.
-        for number, line in enumerate(prose.splitlines(), 1):
-            if private_evidence.search(line):
+        for number, line in enumerate(source.splitlines(), 1):
+            local = unquote(remote_url.sub(" ", line)).replace("\\", "/")
+            if private_evidence.search(local):
                 failures.append(f'{name}:{number}: reference a repository file or CI run, not a private archive')
+    prose = re.sub(r'(?ms)^```.*?^```[^\n]*', lambda m: '\n' * m[0].count('\n'), source)
     prose = re.sub(r'`[^`]*`', '', prose)
     for match in re.finditer(r'\]\((<?[^\s)]+>?)\)', prose):
         target = match.group(1).strip('<>')
