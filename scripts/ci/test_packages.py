@@ -12,7 +12,7 @@ from packages import MODULE, PURE_PROTOCOLS, group
 class PackagePartitionTests(unittest.TestCase):
     def test_slow_process_and_conformance_have_separate_owners(self):
         for relative, expected in {
-            'orm': 'core', 'db/sqlite': 'core', 'codegen': 'core',
+            'orm': 'core', 'db/sqlite': 'core', 'db/sqlitetest': 'core', 'codegen': 'core',
             'account/domain': 'core', 'account/domain/models': 'core',
             'account/audit': 'core', 'account/audit/models': 'core',
             'internal/testschema': 'core', 'codegen/consumertest': 'integration',
@@ -413,7 +413,9 @@ class ExecutionOwnerTests(unittest.TestCase):
                 with self.subTest(ci=bool(owners), package=package):
                     self.assertEqual(1, (portable + platform + relation + runserver).count(package))
         # A local invocation without CI owners must retain the complete groups.
-        self.assertIn(MODULE + 'db/sqlite', select_packages(packages, 'core'))
+        for sqlite in ('db/sqlite', 'db/sqlitetest'):
+            self.assertIn(MODULE + sqlite, select_packages(packages, 'core'))
+            self.assertIn(MODULE + sqlite, select_packages(packages, 'relation', JOBS))
         self.assertIn(MODULE + 'conformance/runserverproduct', select_packages(packages, 'portable-products'))
 
     def test_unrecognized_owner_cannot_hide_a_package(self):

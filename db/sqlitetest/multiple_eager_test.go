@@ -1,4 +1,4 @@
-package sqlite_test
+package sqlitetest
 
 import (
 	"encoding/json"
@@ -14,7 +14,7 @@ import (
 	"github.com/progresshans/godj/query"
 )
 
-func TestSQLiteEagerFilterJoinCompositionMatchDjango(t *testing.T) {
+func TestSQLiteMultipleEagerSelectionsMatchDjango(t *testing.T) {
 	ctx := t.Context()
 	backend, err := sqlite.OpenMemory(ctx, t.Name())
 	if err != nil {
@@ -27,7 +27,8 @@ func TestSQLiteEagerFilterJoinCompositionMatchDjango(t *testing.T) {
 	})
 	for _, statement := range []string{
 		`CREATE TABLE join_reference_person(id INTEGER PRIMARY KEY, name TEXT NOT NULL, nickname TEXT NULL, active BOOLEAN NOT NULL)`,
-		`CREATE TABLE join_reference_post(id INTEGER PRIMARY KEY, title TEXT NOT NULL, author_id INTEGER NOT NULL REFERENCES join_reference_person(id), reviewer_id INTEGER NULL REFERENCES join_reference_person(id))`,
+		`CREATE TABLE join_reference_team(id INTEGER PRIMARY KEY, label TEXT NOT NULL)`,
+		`CREATE TABLE join_reference_post(id INTEGER PRIMARY KEY, title TEXT NOT NULL, author_id INTEGER NOT NULL REFERENCES join_reference_person(id), reviewer_id INTEGER NULL REFERENCES join_reference_person(id), team_id INTEGER NULL REFERENCES join_reference_team(id))`,
 		`CREATE TABLE join_reference_comment(id INTEGER PRIMARY KEY, post_id INTEGER NOT NULL REFERENCES join_reference_post(id), body TEXT NOT NULL)`,
 	} {
 		if _, err := backend.ExecContext(ctx, statement); err != nil {
@@ -39,8 +40,17 @@ func TestSQLiteEagerFilterJoinCompositionMatchDjango(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := backend.ExecContext(ctx, `INSERT INTO join_reference_team VALUES(1,'Red'),(2,'Blue')`); err != nil {
+		t.Fatal(err)
+	}
 	for _, row := range [][]any{{1, "keep", 1, nil}, {2, "drop", 2, nil}, {3, "keep", 1, 1}, {4, "drop", 2, 1}, {5, "keep", 1, 2}, {6, "drop", 2, 2}, {7, "keep", 3, 3}} {
-		if _, err := backend.ExecContext(ctx, `INSERT INTO join_reference_post VALUES(?,?,?,?)`, row...); err != nil {
+		var team any
+		if row[3] == nil {
+			team = 1
+		} else if row[3] == 2 {
+			team = 2
+		}
+		if _, err := backend.ExecContext(ctx, `INSERT INTO join_reference_post VALUES(?,?,?,?,?)`, append(row, team)...); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -50,25 +60,25 @@ func TestSQLiteEagerFilterJoinCompositionMatchDjango(t *testing.T) {
 		}
 	}
 
-	data, err := os.ReadFile("../../orm/testdata/eager-joins-django61.json")
+	data, err := os.ReadFile("../../orm/testdata/multiple-eager-django61.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var reference nullableforwardproduct.EagerJoinReference
+	var reference nullableforwardproduct.MultipleEagerReference
 	if err := json.Unmarshal(data, &reference); err != nil {
 		t.Fatal(err)
 	}
-	if reference.Django != "6.1" || len(reference.Observations) != 88 {
+	if reference.Django != "6.1" || len(reference.Observations) != 220 {
 		t.Fatal("reference roster incomplete")
 	}
 	for _, observation := range reference.Observations {
 		t.Run(observation.Name, func(t *testing.T) {
-			plan, err := nullableforwardproduct.EagerJoinPlan(reference.Leaves, observation.EagerJoinInput)
+			plan, err := nullableforwardproduct.MultipleEagerPlan(reference.Leaves, observation.MultipleEagerInput)
 			if err != nil {
 				t.Fatal(err)
 			}
 			before := backend.QueryCount()
-			count, first, rows, err := nullableforwardproduct.EvaluateEagerJoin(ctx, backend, plan)
+			count, first, rows, err := nullableforwardproduct.EvaluateMultipleEager(ctx, backend, plan)
 			if err != nil || !reflect.DeepEqual(rows, observation.Rows) || !reflect.DeepEqual(first, observation.First) || count != observation.Count || backend.QueryCount() != before+uint64(len(observation.AllSQL)+len(observation.FirstSQL)+len(observation.CountSQL)) {
 				t.Fatalf("rows=%v first=%v count=%d err=%v", rows, first, count, err)
 			}
@@ -83,20 +93,8 @@ func TestSQLiteEagerFilterJoinCompositionMatchDjango(t *testing.T) {
 			}
 		})
 	}
-	t.Run("valid self reference", func(t *testing.T) {
-		for _, statement := range []string{`CREATE TABLE tree_node(id INTEGER PRIMARY KEY,name TEXT NOT NULL,parent_id INTEGER NULL REFERENCES tree_node(id))`, `INSERT INTO tree_node VALUES(1,'root',NULL),(2,'child',1),(3,'child',2),(4,'child',2)`} {
-			if _, err := backend.ExecContext(ctx, statement); err != nil {
-				t.Fatal(err)
-			}
-		}
-		before := backend.QueryCount()
-		querytest.CheckSelfReferenceEagerRows(t, backend)
-		if backend.QueryCount() != before+1 {
-			t.Fatal("self projection performed extra SQL")
-		}
-	})
 
-	for name, plan := range querytest.ConflictingEagerJoinPlans(t) {
+	for name, plan := range querytest.ConflictingMultipleEagerPlans(t) {
 		t.Run("invalid/"+name, func(t *testing.T) {
 			before := backend.QueryCount()
 			statement, args, err := sqlite.Compile(plan)

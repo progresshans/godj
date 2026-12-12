@@ -25,9 +25,14 @@ go test -count=1 -run '^TestOneToOneFieldChangePreservesStorageIdentity$' ./sche
 # 재컴파일이 필요한 테스트 의존성과 이유를 확인한다.
 go list -deps -test -f '{{if .Stale}}{{.ImportPath}}  {{.StaleReason}}{{end}}' ./db/sqlite
 
+# SQLite 공개 API의 SQL·인자 순서만 빠르게 재현한다.
+go test -count=1 -run '^TestCompilePredicatesOrderingAndLimit$' ./db/sqlitetest
+
 # 드라이버의 제품 코드만 컴파일할 때 사용한다.
 go build ./db/sqlite ./db/postgres
 ```
+
+[SQLite 공개 동작 검사](../db/sqlitetest)는 컴파일러, 쿼리 실행, 쓰기와 트랜잭션을 공개 API로만 사용한다. 내부 상태나 저장소를 직접 다루는 검사는 [드라이버 패키지](../db/sqlite)에 둔다. 공개 동작 하나를 확인할 때 계정·연쇄 삭제용 생성 앱까지 컴파일하지 않기 위해 분리했다. 로컬 core는 두 패키지를 모두 포함하고, CI에서는 관계 제품 검증이 두 패키지의 전체 테스트를 맡는다. 특정 Darwin 경계만 실행할 때는 기존 내부 패키지의 필수 목록을 그대로 적용한다.
 
 컴파일 결과와 실제 DB 실행 결과는 따로 기록한다. 소스 트리가 같은 rebase에서도 DB·외부 CLI의 네이티브 결과는 해당 커밋의 원격 CI에서 확인한다. 실패를 로컬에서 재현할 때는 필요한 환경과 패키지를 골라 다시 빌드한다.
 
