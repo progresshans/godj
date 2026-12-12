@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math/big"
 	"os"
 	"reflect"
 	"slices"
@@ -482,15 +481,11 @@ func zonedNativeValue(vendor, kind string, numeric bool, raw calendarNativeValue
 			return invalid()
 		}
 		if want == "Decimal" {
-			var text string
-			if json.Unmarshal(raw.Value, &text) != nil {
+			value, ok := calendarDecimalInteger(raw.Value)
+			if !ok {
 				return invalid()
 			}
-			value, ok := new(big.Rat).SetString(text)
-			if !ok || !value.IsInt() || !value.Num().IsInt64() {
-				return invalid()
-			}
-			return json.RawMessage(value.Num().String()), nil
+			return value, nil
 		}
 		value, err := strconv.ParseInt(string(raw.Value), 10, 64)
 		if err != nil || strconv.FormatInt(value, 10) != string(raw.Value) {
@@ -637,7 +632,11 @@ func validateZonedRead(vendor, operation string, record zonedCase) error {
 			if err != nil {
 				return err
 			}
-			if !jsonEqual(value, observed) {
+			if kind == "IntegerField" {
+				if string(value) != string(observed) {
+					return errors.New("zoned native and converted integers differ")
+				}
+			} else if !jsonEqual(value, observed) {
 				return errors.New("zoned native and converted values differ")
 			}
 		}

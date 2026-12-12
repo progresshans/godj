@@ -79,24 +79,33 @@ def resolve(source, repository_id, profile, fetch=github_records, *, expected=No
         expected = producers(profile)
     names = {job for job, _ in expected.values()}
     jobs = defaultdict(dict)
+    # Validate the complete attempt history before dropping retained jobs
+    # or selecting the latest producer. Selection alone hides reused IDs.
+    job_ids = set()
     for job in fetch(base + "/jobs?filter=all", "jobs"):
         name = job["name"]
         if name not in names:
             continue
         attempt = job["run_attempt"]
-        if (type(attempt) is not int or not 1 <= attempt <= current or attempt in jobs[name]
+        if (type(job["id"]) is not int or job["id"] < 1 or job["id"] in job_ids
+                or type(attempt) is not int or not 1 <= attempt <= current or attempt in jobs[name]
                 or job["run_id"] != run or job["head_sha"] != source["event_head"]):
             raise ValueError(f"unexpected or duplicate producer for {name}")
+        job_ids.add(job["id"])
         jobs[name][attempt] = job
     for name in jobs:
         jobs[name] = executed_jobs(jobs[name])
     archives = defaultdict(list)
+    archive_ids = set()
     for artifact in fetch(base + "/artifacts", "artifacts"):
         stem, _, version = artifact["name"].rpartition("-")
         if stem not in expected:
             continue
         if not re.fullmatch("[1-9][0-9]*", version) or int(version) not in jobs[expected[stem][0]]:
             raise ValueError(f"project archive has no matching producer attempt for {stem}")
+        if type(artifact["id"]) is not int or artifact["id"] < 1 or artifact["id"] in archive_ids:
+            raise ValueError(f"invalid or duplicate archive ID for {stem}")
+        archive_ids.add(artifact["id"])
         archives[artifact["name"]].append(artifact)
     selected = {}
     for stem, (name, publish_step) in expected.items():
@@ -116,8 +125,7 @@ def resolve(source, repository_id, profile, fetch=github_records, *, expected=No
         owner = artifact["workflow_run"]
         if (artifact["expired"] is not False or owner["id"] != run or owner["repository_id"] != repository_id
                 or owner["head_sha"] != source["event_head"] or not isinstance(artifact["digest"], str)
-                or not re.fullmatch(r"sha256:[0-9a-f]{64}", artifact["digest"])
-                or type(artifact["id"]) is not int or artifact["id"] < 1 or type(job["id"]) is not int or job["id"] < 1):
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", artifact["digest"])):
             raise ValueError(f"invalid immutable archive for {stem}")
         selected[stem] = {"producer_attempt": attempt, "job_id": job["id"], "artifact_id": artifact["id"],
                           "archive_sha256": artifact["digest"].removeprefix("sha256:")}

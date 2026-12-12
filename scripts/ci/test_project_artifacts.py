@@ -85,6 +85,21 @@ class ProjectArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing or duplicate archive"):
             self.resolve()
 
+    def test_rerun_cannot_reuse_a_superseded_job_or_archive_id(self):
+        # The newest row and its upload can agree with each other while
+        # claiming the identity of an earlier, unsuccessful attempt.
+        latest, upload = self.jobs[-1], self.archives[-1]
+        original_id = latest["id"]
+        latest["id"] = self.previous["id"]
+        with self.assertRaisesRegex(ValueError, "duplicate producer"):
+            self.resolve()
+        latest["id"] = original_id
+        old = next(a for a in self.archives if a["name"] == self.target + "-1")
+        upload["id"] = old["id"]
+        latest["steps"][-1]["name"] = f"Project artifact {old['id']} {upload['digest'][7:]}"
+        with self.assertRaisesRegex(ValueError, "duplicate archive"):
+            self.resolve()
+
     def test_ownership_receipt_and_source_are_checked_before_acceptance(self):
         job, archive = self.jobs[-1], self.archives[-1]
         for owner, key, bad in ((job, "run_id", 20), (job, "head_sha", "b" * 40), (job, "run_attempt", 3),
