@@ -91,6 +91,7 @@ def observe(vendor):
         django.setup()
         from django.db import connection, connections, models, transaction
         from django.db.models import Avg, Case, Count, F, Q, Sum, Value, When
+        from django.db.models.functions import Length, Lower, LTrim, Reverse, RTrim, Trim, Upper
         from django.db.models.lookups import Exact, LessThan
         from django.test.utils import CaptureQueriesContext
 
@@ -102,6 +103,7 @@ def observe(vendor):
 
         class Datum(models.Model):
             code = models.CharField(max_length=24, unique=True)
+            caption = models.TextField(null=True)
             amount = models.BigIntegerField(null=True)
             flag = models.BooleanField(default=False)
             score = models.FloatField(null=True)
@@ -137,7 +139,7 @@ def observe(vendor):
         groups = {row['key']: Group.objects.create(limit=row['limit']) for row in inputs['groups']}
         data = {}
         for row in inputs['data']:
-            data[row['key']] = Datum.objects.create(code=row['key'], amount=row['amount'], score=row['score'],
+            data[row['key']] = Datum.objects.create(code=row['key'], caption=row['caption'], amount=row['amount'], score=row['score'],
                 price=None if row['price'] is None else Decimal(row['price']),
                 elapsed=None if row['elapsed'] is None else timedelta(microseconds=row['elapsed']),
                 flag=row['flag'], group=groups.get(row['group']))
@@ -189,6 +191,21 @@ def observe(vendor):
         action('aggregate_computed', lambda: base.aggregate(sum=Sum(added), avg=Avg(added), count=Count(added)))
         action('related_codecs', lambda: list(base.annotate(price=F('datum__price'), elapsed=F('datum__elapsed'),
             score=F('datum__score'), flag=F('datum__flag')).values('code', 'price', 'elapsed', 'score', 'flag')))
+
+        def text_values(value):
+            return dict(width=Length(value), lower=Lower(value), upper=Upper(value), both=Trim(value),
+                        left_trim=LTrim(value), right_trim=RTrim(value), backwards=Reverse(value))
+
+        caption = F('datum__caption')
+        fields = text_values(caption)
+        action('text_values', lambda: list(base.annotate(**fields).values('code', *fields)))
+        normalized = Lower(Trim(caption))
+        action('text_filter_order', lambda: list(base.annotate(label=normalized, width=Length(Trim(caption)))
+            .filter(width__gt=0).order_by('label', 'id').values('code', 'label', 'width')))
+        action('text_groups', lambda: list(base.annotate(label=normalized).values('label').annotate(count=Count('id'))
+            .order_by(F('label').asc(nulls_last=True))))
+        action('text_literals', lambda: [base.annotate(**text_values(Value(sample, output_field=models.TextField())))
+            .values(*fields).first() for sample in inputs['text_samples']])
         result = {'kind': 'django-related-expression-reference-v1', 'backend': vendor, 'django_commit': sources['django_commit'],
                   'observer_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   'input_sha256': hashlib.sha256(input_bytes).hexdigest(), 'source_verification_sha256': hashlib.sha256(source_bytes).hexdigest(),

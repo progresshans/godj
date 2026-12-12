@@ -41,6 +41,8 @@ func classifySQLiteScalarError(err error) error {
 		detail = "SQLite decimal expression is outside its exact value or declared field domain"
 	case matches(invalidTemporalExpression), matches(errCalendarOperand.Error()):
 		detail = "SQLite temporal expression is outside its canonical value or supported range"
+	case matches(errTextOperand.Error()):
+		detail = "SQLite text expression contains a non-text or invalid UTF-8 operand"
 	default:
 		return err
 	}

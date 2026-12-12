@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/progresshans/godj/db/internal/queryplan"
 	"github.com/progresshans/godj/decimal"
@@ -31,6 +32,8 @@ var scalarExpressionRegistrationError = errors.Join(
 	modernsqlite.RegisterDeterministicScalarFunction("godj_temporal_binary", 5, sqliteTemporalBinary),
 	modernsqlite.RegisterDeterministicScalarFunction("godj_temporal_negate", 2, sqliteTemporalNegate),
 	modernsqlite.RegisterDeterministicScalarFunction("godj_calendar_function", 4, sqliteCalendarFunction),
+	modernsqlite.RegisterFunction("godj_text_operand", sqliteTextFunction(strings.Clone)),
+	modernsqlite.RegisterFunction("godj_reverse", sqliteTextFunction(reverseSQLiteText)),
 )
 
 func sqliteIntegerExpression(_ *modernsqlite.FunctionContext, arguments []driver.Value) (driver.Value, error) {

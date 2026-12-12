@@ -20,7 +20,13 @@ var errCalendarOperand = errors.New("godj: calendar function requires a canonica
 func compileSQLiteFunction(expression query.ScalarExpression, operands []string, bind queryplan.ScalarParameterBinder) (string, error) {
 	function, inputs, ok := expression.Function()
 	if !ok || len(inputs) != 1 || len(operands) != 1 {
-		return "", invalidPlan("calendar compiler requires one validated function operand")
+		return "", invalidPlan("function compiler requires one validated operand")
+	}
+	if function == query.FunctionReverse {
+		return queryplan.ScalarSQL("godj_reverse(", operands[0], ")")
+	}
+	if name := queryplan.TextFunctionName(function); name != "" {
+		return queryplan.ScalarSQL(name, "(godj_text_operand(", operands[0], "))")
 	}
 	zoneSQL := "''"
 	if zone, explicit := expression.FunctionZone(); explicit {
