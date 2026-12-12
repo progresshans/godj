@@ -201,7 +201,7 @@ func MaterializeFirst[M any](ctx context.Context, source QuerySet[M], binding Bo
 		return nil, false, err
 	}
 	if len(source.plan.Orderings()) == 0 {
-		return nil, false, &query.Error{Category: query.CategoryQuery, Code: query.CodeUnorderedQuery, Detail: "First requires an explicit ordering"}
+		return nil, false, unorderedReadError("First")
 	}
 	if _, _, ready := source.evaluation.cachedResult(); !ready {
 		// A concurrent full evaluation must not replace this cold First's

@@ -101,9 +101,14 @@ func TestForwardSelectFirstEmptyAndZeroLimit(t *testing.T) {
 
 func TestForwardSelectFirstValidationAndContextPrecedeIO(t *testing.T) {
 	backend := &selectRelatedBackend{}
-	if _, _, err := requiredSelectQuery(t, backend).First(context.Background()); !errors.Is(err, &query.Error{Category: query.CategoryQuery, Code: query.CodeUnorderedQuery}) {
-		t.Fatalf("unordered First = %v", err)
-	}
+	_, _, err := requiredSelectQuery(t, backend).First(t.Context())
+	assertUnorderedOperation(t, err, "First")
+	post, _, required, _ := bindRelationObjectTestFixture(t)
+	source := NewManager[relationObjectTestPost](relationObjectTestPostDescriptor{}).Using(backend)
+	_, _, err = PrefetchRelated(source, PrefetchRequiredForward(required)).First(t.Context())
+	assertUnorderedOperation(t, err, "First")
+	_, _, err = MaterializeFirst(t.Context(), source, post)
+	assertUnorderedOperation(t, err, "First")
 	cause := errors.New("binding failure")
 	eager := orderedRequiredSelectQuery(t, backend).WithConfigurationError(cause).WithConfigurationError(nil)
 	if _, _, err := eager.First(context.Background()); err != cause {

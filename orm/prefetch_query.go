@@ -599,7 +599,7 @@ func (q PrefetchQuery[S]) First(ctx context.Context) (*RelatedSelected[S], bool,
 		return nil, false, err
 	}
 	if len(q.source.plan.Orderings()) == 0 {
-		return nil, false, &query.Error{Category: query.CategoryQuery, Code: query.CodeUnorderedQuery, Detail: "First requires an explicit ordering"}
+		return nil, false, unorderedReadError("First")
 	}
 	values, ready := q.evaluation.cachedValues()
 	if !ready {
