@@ -29,6 +29,19 @@ class PackagePartitionTests(unittest.TestCase):
         }.items():
             self.assertEqual(expected, group(MODULE + relative), relative)
 
+    def test_default_builds_do_not_select_the_s3_provider_or_aws_sdk(self):
+        # Inspect products, not their tests. Admin and generated file consumers
+        # intentionally exercise the optional backend in tests.
+        root = Path(__file__).resolve().parents[2]
+        targets = ['storage', 'web', 'api/endpoint', 'admin', 'cmd/godj']
+        packages = subprocess.check_output(
+            ['go', 'list', '-mod=readonly', '-trimpath', '-deps', *('./' + name for name in targets)],
+            cwd=root, text=True,
+        ).splitlines()
+        self.assertTrue({MODULE + name for name in targets}.issubset(packages))
+        self.assertNotIn(MODULE + 'storage/s3', packages)
+        self.assertFalse([path for path in packages if path.startswith('github.com/aws/')])
+
     def test_new_product_package_defaults_to_core_coverage(self):
         self.assertEqual('core', group(MODULE + 'newfeature'))
         with self.assertRaises(ValueError):

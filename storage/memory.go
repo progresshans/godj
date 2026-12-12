@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/progresshans/godj/storage/internal/portable"
 )
 
 // MemoryConfig bounds one process-local store. MaxBytes counts content held by
@@ -63,7 +65,7 @@ type memoryBlob struct {
 
 // NewMemory validates configuration without I/O, source reads or entropy use.
 func NewMemory(config MemoryConfig) (*Memory, error) {
-	limits, err := normalizeLimits(config.Limits)
+	limits, err := config.Limits.Resolve(SaveOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +84,7 @@ func NewMemory(config MemoryConfig) (*Memory, error) {
 	random := config.Random
 	if random == nil {
 		random = rand.Reader
-	} else if nilValue(random) {
+	} else if portable.IsNil(random) {
 		return nil, &Error{Code: "invalid_entropy", Outcome: NotPublished}
 	}
 	return &Memory{state: &memoryState{limits: limits, maxBytes: config.MaxBytes, maxFiles: config.MaxFiles, maxSaves: config.MaxConcurrentSaves, random: random, files: make(map[string]*memoryBlob)}}, nil
@@ -113,7 +115,7 @@ func (m *Memory) lock(ctx context.Context) (*memoryState, error) {
 func (s *memoryState) nextName(name string, limit int) (string, error) {
 	s.entropyMu.Lock()
 	defer s.entropyMu.Unlock()
-	return alternativeName(name, limit, 0, s.random)
+	return alternativeName(name, limit, s.random)
 }
 
 // directory reports a virtual prefix of currently published files. Empty
@@ -151,10 +153,10 @@ func (m *Memory) Save(ctx context.Context, name string, source io.Reader, option
 		return Info{}, err
 	}
 	defer s.life.RUnlock()
-	if nilValue(source) {
+	if portable.IsNil(source) {
 		return Info{}, &Error{Code: "invalid_input", Outcome: NotPublished}
 	}
-	limit, err := nameLimit(s.limits, options)
+	limits, err := s.limits.Resolve(options)
 	if err != nil {
 		return Info{}, err
 	}
@@ -189,7 +191,7 @@ func (m *Memory) Save(ctx context.Context, name string, source io.Reader, option
 		if err := contextError(ctx); err != nil {
 			return Info{}, err
 		}
-		remaining := s.limits.MaxFileBytes - int64(len(content))
+		remaining := limits.MaxFileBytes - int64(len(content))
 		s.mu.Lock()
 		free := s.maxBytes - s.bytes
 		want := min(int64(len(buffer)), remaining+1, free+1)
@@ -230,12 +232,12 @@ func (m *Memory) Save(ctx context.Context, name string, source io.Reader, option
 	}
 	candidate := name
 	version := "sha256-" + hex.EncodeToString(digest.Sum(nil))
-	for attempt := 0; attempt < s.limits.MaxAttempts; attempt++ {
+	for attempt := 0; attempt < limits.MaxAttempts; attempt++ {
 		if err := contextError(ctx); err != nil {
 			return Info{}, err
 		}
-		if attempt != 0 || utf8.RuneCountInString(candidate) > limit {
-			candidate, err = s.nextName(name, limit)
+		if attempt != 0 || utf8.RuneCountInString(candidate) > limits.MaxNameLength {
+			candidate, err = s.nextName(name, limits.MaxNameLength)
 			if err != nil {
 				return Info{}, err
 			}

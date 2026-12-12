@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/progresshans/godj/storage/internal/portable"
 )
 
 const DefaultAlias = "default"
@@ -53,10 +55,10 @@ func NewRegistry(registrations ...Registration) (Registry, error) {
 		if _, duplicate := result.entries[registration.Alias]; duplicate {
 			return Registry{}, &Error{Code: "duplicate_alias"}
 		}
-		if nilValue(registration.Backend) {
+		if portable.IsNil(registration.Backend) {
 			return Registry{}, &Error{Code: "invalid_backend"}
 		}
-		if registration.URL != nil && nilValue(registration.URL) {
+		if registration.URL != nil && portable.IsNil(registration.URL) {
 			return Registry{}, &Error{Code: "invalid_url_resolver"}
 		}
 		result.entries[registration.Alias] = registration
@@ -113,8 +115,8 @@ func (registry Registry) URL(ctx context.Context, alias, name string) (string, e
 	if err := contextError(ctx); err != nil {
 		return "", err
 	}
-	if _, err := parseURL(value); err != nil {
-		return "", err
+	if portable.ParseURL(value) == nil {
+		return "", &Error{Code: "invalid_url"}
 	}
 	return value, nil
 }

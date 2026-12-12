@@ -22,6 +22,7 @@ import (
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/storage"
+	"github.com/progresshans/godj/storage/s3"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/validation"
 )
@@ -86,7 +87,7 @@ func TestAdminImageUploadVerifiedContentAndStorage(t *testing.T) {
 					var backend storage.Backend
 					var close func() error
 					if backendName == "s3" {
-						remote, err := storage.NewS3(s3fixture.Config(t, true))
+						remote, err := s3.New(s3fixture.Config(t, true))
 						if err != nil {
 							t.Fatal(err)
 						}

@@ -1,4 +1,4 @@
-package storage
+package s3
 
 import (
 	"bufio"
@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/progresshans/godj/storage"
 )
 
 func TestS3ConditionalUploadWaitsForContinue(t *testing.T) {
@@ -101,12 +103,12 @@ func TestS3ConditionalUploadWaitsForContinue(t *testing.T) {
 			config.Endpoint, config.AllowLoopbackHTTP = "http://"+listener.Addr().String(), true
 			config.Transport, config.RequestTimeout = transport, 10*time.Second
 			config.Random = s3ReadFunc(func(p []byte) (int, error) { clear(p); return len(p), nil })
-			backend, err := NewS3(config)
+			backend, err := New(config)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer backend.Close()
-			info, saveErr := backend.Save(t.Context(), "document.html", bytes.NewReader(test.content), SaveOptions{})
+			info, saveErr := backend.Save(t.Context(), "document.html", bytes.NewReader(test.content), storage.SaveOptions{})
 			_ = listener.Close()
 			if err := <-done; err != nil {
 				t.Error(err)

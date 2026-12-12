@@ -31,6 +31,7 @@ import (
 	"github.com/progresshans/godj/sessions"
 	"github.com/progresshans/godj/settings"
 	"github.com/progresshans/godj/storage"
+	"github.com/progresshans/godj/storage/s3"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
@@ -95,7 +96,7 @@ func runFileServing(t *testing.T, backend fileBackend, root storage.Backend, sco
 	files := &servingStorage{Backend: root}
 	registrations := []storage.Registration{{Alias: storage.DefaultAlias, Backend: files}, {Alias: "documents", Backend: files}}
 	var signedCalls atomic.Int64
-	if remote, ok := root.(*storage.S3); ok {
+	if remote, ok := root.(*s3.Backend); ok {
 		resolver, err := remote.SignedURL(time.Minute)
 		if err != nil {
 			t.Fatal(err)

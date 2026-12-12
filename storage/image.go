@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/progresshans/godj/storage/internal/portable"
 	"github.com/progresshans/godj/uploads"
 )
 
@@ -29,7 +30,7 @@ func (ImageInspection) Format(state fmt.State, _ rune) {
 type ImageInspector struct{ opener Opener }
 
 func NewImageInspector(opener Opener) (ImageInspector, error) {
-	if nilValue(opener) {
+	if portable.IsNil(opener) {
 		return ImageInspector{}, &Error{Code: "invalid_backend"}
 	}
 	return ImageInspector{opener: opener}, nil
@@ -64,14 +65,14 @@ func InspectImage(ctx context.Context, backend Opener, name string, limits uploa
 	if err != nil {
 		return ImageInspection{}, err
 	}
-	if nilValue(backend) {
+	if portable.IsNil(backend) {
 		return ImageInspection{}, &Error{Code: "invalid_backend"}
 	}
 	if err := validateName(name); err != nil {
 		return ImageInspection{}, err
 	}
 	reader, err := backend.Open(ctx, name)
-	if !nilValue(reader) {
+	if !portable.IsNil(reader) {
 		defer func() {
 			if closeErr := reader.Close(); closeErr != nil {
 				err = errors.Join(err, &Error{Code: "image_close_failed", Cause: closeErr})
@@ -87,7 +88,7 @@ func InspectImage(ctx context.Context, backend Opener, name string, limits uploa
 	if err != nil {
 		return ImageInspection{}, &Error{Code: "image_open_failed", Cause: err}
 	}
-	if nilValue(reader) {
+	if portable.IsNil(reader) {
 		return ImageInspection{}, &Error{Code: "invalid_reader"}
 	}
 	if err := contextError(ctx); err != nil {

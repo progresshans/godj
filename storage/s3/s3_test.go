@@ -1,4 +1,4 @@
-package storage
+package s3
 
 import (
 	"bytes"
@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/progresshans/godj/storage"
 )
 
 type s3ReadFunc func([]byte) (int, error)
@@ -28,14 +29,14 @@ type s3RoundTripFunc func(*http.Request) (*http.Response, error)
 
 func (call s3RoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return call(r) }
 
-func s3TestConfig() S3Config {
-	return S3Config{Bucket: "private-bucket", Region: "us-east-1", Endpoint: "https://s3.example.test", UsePathStyle: true,
+func s3TestConfig() Config {
+	return Config{Bucket: "private-bucket", Region: "us-east-1", Endpoint: "https://s3.example.test", UsePathStyle: true,
 		Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
 			return aws.Credentials{AccessKeyID: "synthetic-access", SecretAccessKey: "synthetic-private-secret"}, nil
 		})}
 }
 
-func s3TestServer(t *testing.T, handler http.HandlerFunc, configure func(*S3Config)) *S3 {
+func s3TestServer(t *testing.T, handler http.HandlerFunc, configure func(*Config)) *Backend {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
@@ -44,7 +45,7 @@ func s3TestServer(t *testing.T, handler http.HandlerFunc, configure func(*S3Conf
 	if configure != nil {
 		configure(&config)
 	}
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,37 +72,37 @@ func s3TestPutResponse(w http.ResponseWriter, data []byte) {
 func s3TestError(w http.ResponseWriter, status int, code string) {
 	w.Header().Set("Content-Type", "application/xml")
 	w.WriteHeader(status)
-	_, _ = fmt.Fprintf(w, "<Error><Code>%s</Code><Message>synthetic private response</Message></Error>", code)
+	_, _ = fmt.Fprintf(w, "<storage.Error><Code>%s</Code><Message>synthetic private response</Message></storage.Error>", code)
 }
 
 func TestS3ConfigurationIsExplicitBoundedAndPrivate(t *testing.T) {
 	for _, test := range []struct {
 		name   string
-		change func(*S3Config)
+		change func(*Config)
 	}{
-		{"credentials", func(c *S3Config) { c.Credentials = nil }},
-		{"anonymous_credentials", func(c *S3Config) { c.Credentials = aws.AnonymousCredentials{} }},
-		{"typed_nil_credentials", func(c *S3Config) { var provider aws.CredentialsProviderFunc; c.Credentials = provider }},
-		{"bucket_arn", func(c *S3Config) { c.Bucket = "arn:aws:s3:region:account:accesspoint/private" }},
-		{"bucket_ip", func(c *S3Config) { c.Bucket = "127.0.0.1" }},
-		{"directory_bucket", func(c *S3Config) { c.Bucket = "private--zone--x-s3" }},
-		{"bucket_path", func(c *S3Config) { c.Bucket = "private/other" }},
-		{"region", func(c *S3Config) { c.Region = "us-east-1.example.test" }},
-		{"prefix", func(c *S3Config) { c.Prefix = "private/../other" }},
-		{"prefix_slash", func(c *S3Config) { c.Prefix = "private/" }},
-		{"owner", func(c *S3Config) { c.ExpectedBucketOwner = "owner" }},
-		{"http", func(c *S3Config) { c.Endpoint = "http://127.0.0.1:9000" }},
-		{"remote_http", func(c *S3Config) { c.Endpoint = "http://example.test"; c.AllowLoopbackHTTP = true }},
-		{"endpoint_path", func(c *S3Config) { c.Endpoint += "/private" }},
-		{"endpoint_query", func(c *S3Config) { c.Endpoint += "?token=private" }},
-		{"endpoint_userinfo", func(c *S3Config) { c.Endpoint = "https://private:secret@example.test" }},
-		{"endpoint_fragment", func(c *S3Config) { c.Endpoint += "#private" }},
-		{"timeout", func(c *S3Config) { c.RequestTimeout = -time.Second }},
-		{"buffer", func(c *S3Config) { c.MaxBufferedBytes = -1 }},
-		{"concurrency", func(c *S3Config) { c.MaxConcurrentSaves = -1 }},
-		{"single_put_limit", func(c *S3Config) { c.Limits.MaxFileBytes = 5<<30 + 1 }},
-		{"typed_nil_transport", func(c *S3Config) { var transport *http.Transport; c.Transport = transport }},
-		{"typed_nil_entropy", func(c *S3Config) { var random *bytes.Reader; c.Random = random }},
+		{"credentials", func(c *Config) { c.Credentials = nil }},
+		{"anonymous_credentials", func(c *Config) { c.Credentials = aws.AnonymousCredentials{} }},
+		{"typed_nil_credentials", func(c *Config) { var provider aws.CredentialsProviderFunc; c.Credentials = provider }},
+		{"bucket_arn", func(c *Config) { c.Bucket = "arn:aws:s3:region:account:accesspoint/private" }},
+		{"bucket_ip", func(c *Config) { c.Bucket = "127.0.0.1" }},
+		{"directory_bucket", func(c *Config) { c.Bucket = "private--zone--x-s3" }},
+		{"bucket_path", func(c *Config) { c.Bucket = "private/other" }},
+		{"region", func(c *Config) { c.Region = "us-east-1.example.test" }},
+		{"prefix", func(c *Config) { c.Prefix = "private/../other" }},
+		{"prefix_slash", func(c *Config) { c.Prefix = "private/" }},
+		{"owner", func(c *Config) { c.ExpectedBucketOwner = "owner" }},
+		{"http", func(c *Config) { c.Endpoint = "http://127.0.0.1:9000" }},
+		{"remote_http", func(c *Config) { c.Endpoint = "http://example.test"; c.AllowLoopbackHTTP = true }},
+		{"endpoint_path", func(c *Config) { c.Endpoint += "/private" }},
+		{"endpoint_query", func(c *Config) { c.Endpoint += "?token=private" }},
+		{"endpoint_userinfo", func(c *Config) { c.Endpoint = "https://private:secret@example.test" }},
+		{"endpoint_fragment", func(c *Config) { c.Endpoint += "#private" }},
+		{"timeout", func(c *Config) { c.RequestTimeout = -time.Second }},
+		{"buffer", func(c *Config) { c.MaxBufferedBytes = -1 }},
+		{"concurrency", func(c *Config) { c.MaxConcurrentSaves = -1 }},
+		{"single_put_limit", func(c *Config) { c.Limits.MaxFileBytes = 5<<30 + 1 }},
+		{"typed_nil_transport", func(c *Config) { var transport *http.Transport; c.Transport = transport }},
+		{"typed_nil_entropy", func(c *Config) { var random *bytes.Reader; c.Random = random }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			config := s3TestConfig()
@@ -111,14 +112,14 @@ func TestS3ConfigurationIsExplicitBoundedAndPrivate(t *testing.T) {
 				return aws.Credentials{}, errors.New("private credential failure")
 			})
 			test.change(&config)
-			backend, err := NewS3(config)
+			backend, err := New(config)
 			if err == nil || backend != nil || calls != 0 {
 				t.Fatal("invalid S3 configuration reached external I/O")
 			}
 		})
 	}
 	config := s3TestConfig()
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,14 +128,14 @@ func TestS3ConfigurationIsExplicitBoundedAndPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	message := fmt.Sprintf("%+v %#v %v %+v", config, backend, resolver, &Error{Code: "publish_failed", Cause: errors.New("synthetic-private-secret")})
+	message := fmt.Sprintf("%+v %#v %v %+v", config, backend, resolver, &storage.Error{Code: "publish_failed", Cause: errors.New("synthetic-private-secret")})
 	for _, secret := range []string{"synthetic-private-secret", "private-bucket", "example.test"} {
 		if strings.Contains(message, secret) {
 			t.Fatal("S3 capability or error formatting exposed configuration")
 		}
 	}
 	for _, expires := range []time.Duration{0, time.Millisecond, -time.Second, 7*24*time.Hour + time.Second} {
-		if _, err := backend.SignedURL(expires); !errors.Is(err, &Error{Code: "invalid_url_expiry"}) {
+		if _, err := backend.SignedURL(expires); !errors.Is(err, &storage.Error{Code: "invalid_url_expiry"}) {
 			t.Fatal("invalid signed URL lifetime accepted")
 		}
 	}
@@ -159,7 +160,7 @@ func TestS3SaveUsesConditionalChecksumAndReadsSourceOnce(t *testing.T) {
 			return
 		}
 		s3TestPutResponse(w, data)
-	}, func(config *S3Config) {
+	}, func(config *Config) {
 		config.Prefix, config.ExpectedBucketOwner = "tenant", "123456789012"
 		config.Random = s3ReadFunc(func(p []byte) (int, error) { clear(p); return len(p), nil })
 	})
@@ -173,7 +174,7 @@ func TestS3SaveUsesConditionalChecksumAndReadsSourceOnce(t *testing.T) {
 		}
 		return n, err
 	})
-	info, err := backend.Save(t.Context(), "forms/archive.tar.gz", source, SaveOptions{})
+	info, err := backend.Save(t.Context(), "forms/archive.tar.gz", source, storage.SaveOptions{})
 	if err != nil || !info.Valid() || info.Name() != "forms/archive_AAAAAAA.tar.gz" || info.Size() != int64(len(content)) || info.ContentMetadata().Version == "" || reads != 2 {
 		t.Fatal("conditional publication lost actual name, bytes or one-pass source", err, reads)
 	}
@@ -225,7 +226,7 @@ func TestS3SavePreservesRejectedPublishedAndUncertainOutcomes(t *testing.T) {
 					w.Header().Set("Location", other.URL)
 					w.WriteHeader(http.StatusTemporaryRedirect)
 				}
-			}, func(config *S3Config) {
+			}, func(config *Config) {
 				if mode == "credential_failure" {
 					config.Credentials = aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) { return aws.Credentials{}, credentialFailure })
 				}
@@ -233,10 +234,10 @@ func TestS3SavePreservesRejectedPublishedAndUncertainOutcomes(t *testing.T) {
 					config.Credentials = aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) { return aws.Credentials{}, nil })
 				}
 			})
-			info, err := backend.Save(t.Context(), "private/result.bin", strings.NewReader("payload"), SaveOptions{})
-			want, valid, calls := Uncertain, true, int64(1)
+			info, err := backend.Save(t.Context(), "private/result.bin", strings.NewReader("payload"), storage.SaveOptions{})
+			want, valid, calls := storage.Uncertain, true, int64(1)
 			if mode == "permission" || mode == "conflict" || mode == "checksum_rejected" || mode == "credential_failure" || mode == "empty_credentials" {
-				want, valid = NotPublished, false
+				want, valid = storage.NotPublished, false
 			}
 			if mode == "empty_credentials" {
 				calls = 0
@@ -248,9 +249,9 @@ func TestS3SavePreservesRejectedPublishedAndUncertainOutcomes(t *testing.T) {
 				}
 			}
 			if mode == "missing_checksum" || mode == "wrong_checksum" || mode == "composite_checksum" {
-				want = Published
+				want = storage.Published
 			}
-			var failure *Error
+			var failure *storage.Error
 			if !errors.As(err, &failure) || failure.Outcome != want || info.Valid() != valid || requests.Load() != calls || redirected.Load() != 0 {
 				t.Fatal("S3 result was retried, redirected or given the wrong publication outcome", err, requests.Load(), failure)
 			}
@@ -272,7 +273,7 @@ func TestS3SaveBoundsInputAndReleasesReservationsOnFailure(t *testing.T) {
 				requests.Add(1)
 				data, _ := io.ReadAll(r.Body)
 				s3TestPutResponse(w, data)
-			}, func(c *S3Config) {
+			}, func(c *Config) {
 				c.Limits.MaxFileBytes = 3
 				c.MaxBufferedBytes = 3
 				c.MaxConcurrentSaves = 1
@@ -326,11 +327,11 @@ func TestS3SaveBoundsInputAndReleasesReservationsOnFailure(t *testing.T) {
 							t.Fatal("source panic changed")
 						}
 					}()
-					_, _ = backend.Save(ctx, "failure.bin", source, SaveOptions{})
+					_, _ = backend.Save(ctx, "failure.bin", source, storage.SaveOptions{})
 				}()
 			} else {
-				info, err := backend.Save(ctx, "failure.bin", source, SaveOptions{})
-				if info.Valid() || !errors.Is(err, &Error{Code: want, Outcome: NotPublished}) {
+				info, err := backend.Save(ctx, "failure.bin", source, storage.SaveOptions{})
+				if info.Valid() || !errors.Is(err, &storage.Error{Code: want, Outcome: storage.NotPublished}) {
 					t.Fatal("input failure became a publication", mode, err)
 				}
 				if (mode == "negative" || mode == "excess" || mode == "error_after_bytes" || mode == "joined_eof") && !errors.Is(err, cause) {
@@ -340,7 +341,7 @@ func TestS3SaveBoundsInputAndReleasesReservationsOnFailure(t *testing.T) {
 			if requests.Load() != 0 {
 				t.Fatal("rejected input reached S3")
 			}
-			if info, err := backend.Save(t.Context(), "valid.bin", strings.NewReader("abc"), SaveOptions{}); err != nil || !info.Valid() {
+			if info, err := backend.Save(t.Context(), "valid.bin", strings.NewReader("abc"), storage.SaveOptions{}); err != nil || !info.Valid() {
 				t.Fatal("failed source leaked buffered capacity or a save slot", err)
 			}
 			if requests.Load() != 1 {
@@ -354,13 +355,13 @@ func TestS3SaveAdmissionAndCloseWaitForOwnedOperation(t *testing.T) {
 	backend := s3TestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		data, _ := io.ReadAll(r.Body)
 		s3TestPutResponse(w, data)
-	}, func(c *S3Config) { c.MaxConcurrentSaves = 1 })
+	}, func(c *Config) { c.MaxConcurrentSaves = 1 })
 	entered, release, saved := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	source := s3ReadFunc(func(p []byte) (int, error) { close(entered); <-release; return copy(p, "a"), io.EOF })
-	go func() { _, err := backend.Save(t.Context(), "first.bin", source, SaveOptions{}); saved <- err }()
+	go func() { _, err := backend.Save(t.Context(), "first.bin", source, storage.SaveOptions{}); saved <- err }()
 	<-entered
 	reads := 0
-	if _, err := backend.Save(t.Context(), "second.bin", s3ReadFunc(func([]byte) (int, error) { reads++; return 0, io.EOF }), SaveOptions{}); !errors.Is(err, &Error{Code: "capacity_exceeded", Outcome: NotPublished}) || reads != 0 {
+	if _, err := backend.Save(t.Context(), "second.bin", s3ReadFunc(func([]byte) (int, error) { reads++; return 0, io.EOF }), storage.SaveOptions{}); !errors.Is(err, &storage.Error{Code: "capacity_exceeded", Outcome: storage.NotPublished}) || reads != 0 {
 		t.Fatal("saturated S3 backend started another source")
 	}
 	closed := make(chan error, 1)
@@ -377,7 +378,7 @@ func TestS3SaveAdmissionAndCloseWaitForOwnedOperation(t *testing.T) {
 	if err := <-closed; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backend.Save(t.Context(), "closed.bin", strings.NewReader("x"), SaveOptions{}); !errors.Is(err, &Error{Code: "closed"}) {
+	if _, err := backend.Save(t.Context(), "closed.bin", strings.NewReader("x"), storage.SaveOptions{}); !errors.Is(err, &storage.Error{Code: "closed"}) {
 		t.Fatal("closed S3 accepted publication")
 	}
 }
@@ -386,18 +387,18 @@ func TestStorageCollisionNamesRespectUTF8ComponentAndRemoteKeyBudgets(t *testing
 	name := strings.Repeat("가", 83) + ".tar"
 	for _, kind := range []string{"filesystem", "memory", "s3"} {
 		t.Run(kind, func(t *testing.T) {
-			var backend Backend
+			var backend storage.Backend
 			var close func() error
 			random := s3ReadFunc(func(p []byte) (int, error) { clear(p); return len(p), nil })
 			switch kind {
 			case "filesystem":
-				b, err := OpenFilesystem(t.Context(), FilesystemConfig{Directory: t.TempDir(), Random: random})
+				b, err := storage.OpenFilesystem(t.Context(), storage.FilesystemConfig{Directory: t.TempDir(), Random: random})
 				if err != nil {
 					t.Fatal(err)
 				}
 				backend, close = b, b.Close
 			case "memory":
-				b, err := NewMemory(MemoryConfig{Random: random})
+				b, err := storage.NewMemory(storage.MemoryConfig{Random: random})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -411,15 +412,15 @@ func TestStorageCollisionNamesRespectUTF8ComponentAndRemoteKeyBudgets(t *testing
 						return
 					}
 					s3TestPutResponse(w, data)
-				}, func(c *S3Config) { c.Random = random })
+				}, func(c *Config) { c.Random = random })
 				backend, close = b, b.Close
 			}
 			defer close()
-			first, err := backend.Save(t.Context(), name, strings.NewReader("a"), SaveOptions{MaxLength: 100})
+			first, err := backend.Save(t.Context(), name, strings.NewReader("a"), storage.SaveOptions{MaxLength: 100})
 			if err != nil || first.Name() != name {
 				t.Fatal("valid original UTF8 name changed", err)
 			}
-			second, err := backend.Save(t.Context(), name, strings.NewReader("b"), SaveOptions{MaxLength: 100})
+			second, err := backend.Save(t.Context(), name, strings.NewReader("b"), storage.SaveOptions{MaxLength: 100})
 			if err != nil || second.Name() == name || !utf8.ValidString(second.Name()) || len(second.Name()) > 255 || !strings.HasSuffix(second.Name(), "_AAAAAAA.tar") {
 				t.Fatal("collision name exceeded the UTF8 component budget", err)
 			}
@@ -431,8 +432,8 @@ func TestStorageCollisionNamesRespectUTF8ComponentAndRemoteKeyBudgets(t *testing
 		data, _ := io.ReadAll(r.Body)
 		requests <- strings.TrimPrefix(r.URL.Path, "/private-bucket/")
 		s3TestPutResponse(w, data)
-	}, func(c *S3Config) { c.Prefix = prefix })
-	info, err := backend.Save(t.Context(), "longer-object-name.tar", strings.NewReader("a"), SaveOptions{})
+	}, func(c *Config) { c.Prefix = prefix })
+	info, err := backend.Save(t.Context(), "longer-object-name.tar", strings.NewReader("a"), storage.SaveOptions{})
 	if err != nil {
 		t.Fatal("S3 complete key byte budget was rejected", err)
 	}
@@ -440,7 +441,7 @@ func TestStorageCollisionNamesRespectUTF8ComponentAndRemoteKeyBudgets(t *testing
 	if len(requested) > 1024 || requested != prefix+"/"+info.Name() || !strings.HasSuffix(info.Name(), ".tar") {
 		t.Fatal("S3 complete key byte budget was ignored", err)
 	}
-	if _, err := backend.Open(t.Context(), strings.Repeat("x", 250)); !errors.Is(err, &Error{Code: "name_too_long"}) {
+	if _, err := backend.Open(t.Context(), strings.Repeat("x", 250)); !errors.Is(err, &storage.Error{Code: "name_too_long"}) {
 		t.Fatal("oversized stored key reached network", err)
 	}
 }
@@ -464,11 +465,11 @@ func TestS3ConcurrentInstancesCannotOverwriteOneName(t *testing.T) {
 	}
 	server := httptest.NewServer(http.HandlerFunc(handler))
 	defer server.Close()
-	var backends []*S3
+	var backends []*Backend
 	for range 2 {
 		config := s3TestConfig()
 		config.Endpoint, config.AllowLoopbackHTTP = server.URL, true
-		b, err := NewS3(config)
+		b, err := New(config)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -479,7 +480,7 @@ func TestS3ConcurrentInstancesCannotOverwriteOneName(t *testing.T) {
 	for index := range 16 {
 		workers.Go(func() {
 			data := fmt.Sprintf("payload-%d", index)
-			info, err := backends[index%2].Save(t.Context(), "shared.bin", strings.NewReader(data), SaveOptions{})
+			info, err := backends[index%2].Save(t.Context(), "shared.bin", strings.NewReader(data), storage.SaveOptions{})
 			if err != nil || !info.Valid() {
 				t.Error("concurrent S3 publication failed", err)
 			}
@@ -527,12 +528,12 @@ func TestS3CollisionEndsPreviousRequestBodyBeforeStartingNextCandidate(t *testin
 		result.Request = request
 		return result, nil
 	})
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer backend.Close()
-	info, err := backend.Save(t.Context(), "same.bin", strings.NewReader(content), SaveOptions{})
+	info, err := backend.Save(t.Context(), "same.bin", strings.NewReader(content), storage.SaveOptions{})
 	if err != nil || !info.Valid() || calls != 2 {
 		t.Fatal("independent collision attempt failed", err, calls)
 	}
