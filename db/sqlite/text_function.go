@@ -6,8 +6,39 @@ import (
 	"slices"
 	"unicode/utf8"
 
+	"github.com/progresshans/godj/db/internal/queryplan"
+	"github.com/progresshans/godj/query"
 	modernsqlite "modernc.org/sqlite"
 )
+
+func compileSQLiteText(function query.FunctionKind, name string, inputs []query.ScalarExpression, arguments queryplan.FunctionOperands) (string, error) {
+	operands := arguments.SQL
+	for index, input := range inputs {
+		if input.ResultKind() == query.FieldString {
+			checked, err := queryplan.ScalarSQL("godj_text_operand(", operands[index], ")")
+			if err != nil {
+				return "", err
+			}
+			operands[index] = checked
+		}
+	}
+	switch function {
+	case query.FunctionStrIndex:
+		name = "INSTR"
+	case query.FunctionLeft:
+		return queryplan.ScalarSQL("SUBSTR(", operands[0], ", 1, ", operands[1], ")")
+	case query.FunctionRight:
+		// Django's SQLite form is substr(text, -width, width), including
+		// zero, negative widths and embedded NUL. The second width stays in
+		// the original aggregate scope and gets its own bound placeholders.
+		width, err := arguments.Repeat(1)
+		if err != nil {
+			return "", err
+		}
+		return queryplan.ScalarSQL("SUBSTR(", operands[0], ", -(", operands[1], "), ", width, ")")
+	}
+	return queryplan.TextFunctionSQL(function, name, operands)
+}
 
 var errTextOperand = errors.New("godj: text function requires valid UTF-8 TEXT")
 

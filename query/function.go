@@ -40,6 +40,12 @@ const (
 	FunctionLTrim
 	FunctionRTrim
 	FunctionReverse
+	FunctionConcat
+	FunctionStrIndex
+	FunctionReplace
+	FunctionSubstr
+	FunctionLeft
+	FunctionRight
 )
 
 // FunctionExpression snapshots the ordered argument container. Expressions
@@ -56,46 +62,105 @@ func FunctionExpressionInZone(function FunctionKind, zone timezone.Zone, argumen
 	return functionExpression(function, zone, true, arguments)
 }
 
-func functionExpression(function FunctionKind, zone timezone.Zone, explicitZone bool, arguments []ScalarExpression) (ScalarExpression, error) {
-	// Every currently supported function is unary. Check arity before copying
-	// or traversing an arbitrarily large caller-provided argument list.
-	if len(arguments) != 1 {
-		return ScalarExpression{}, invalidPlanError("unary scalar function requires exactly one operand")
+// ValidateArity also bounds the argument container before a typed or dynamic
+// builder snapshots it. The function node itself consumes one scalar node.
+func (function FunctionKind) ValidateArity(count int) error {
+	minimum, maximum := 1, 1
+	switch function {
+	case FunctionConcat:
+		minimum, maximum = 2, MaximumScalarNodes-1
+	case FunctionReplace, FunctionSubstr:
+		minimum, maximum = 2, 3
+	case FunctionStrIndex, FunctionLeft, FunctionRight:
+		minimum, maximum = 2, 2
+	default:
+		if function < FunctionDate || function > FunctionReverse {
+			return invalidPlanError("unknown scalar function")
+		}
 	}
-	argument := arguments[0]
-	if err := argument.Validate(); err != nil {
+	if count < minimum || count > maximum {
+		return invalidPlanError("invalid number of operands for scalar function")
+	}
+	return nil
+}
+
+// Unlike calendar extraction, each position in a composed text function has
+// one input domain. It also determines the type of an untyped NULL.
+func (function FunctionKind) textOperandKind(position int) FieldKind {
+	switch function {
+	case FunctionConcat, FunctionStrIndex, FunctionReplace:
+		return FieldString
+	case FunctionSubstr, FunctionLeft, FunctionRight:
+		if position == 0 {
+			return FieldString
+		}
+		return FieldInteger
+	default:
+		return ""
+	}
+}
+
+func functionExpression(function FunctionKind, zone timezone.Zone, explicitZone bool, arguments []ScalarExpression) (ScalarExpression, error) {
+	if err := function.ValidateArity(len(arguments)); err != nil {
 		return ScalarExpression{}, err
 	}
 	if explicitZone {
 		if err := zone.Validate(); err != nil {
 			return ScalarExpression{}, &Error{Category: CategoryQuery, Code: CodeInvalidValue, Detail: "calendar function requires a valid explicit time zone", Cause: err}
 		}
-		if argument.ResultKind() != FieldDateTime {
+		if function > FunctionTruncSecond || arguments[0].ResultKind() != FieldDateTime {
 			return ScalarExpression{}, &Error{Category: CategoryQuery, Code: CodeUnsupported, Detail: "an explicit time zone requires a DateTime operand"}
 		}
 	}
-	result, err := functionResultKind(function, argument.ResultKind())
+	node := scalarNode{kind: ScalarFunction, function: function, zone: zone, arguments: slices.Clone(arguments), nodes: 1}
+	for index, argument := range node.arguments {
+		if err := argument.Validate(); err != nil {
+			return ScalarExpression{}, err
+		}
+		if expected := function.textOperandKind(index); expected != "" {
+			if argument.ResultKind() == "" {
+				// This position has a single declared type, even for a bare NULL.
+				var err error
+				argument, err = NullExpression(expected)
+				if err != nil {
+					return ScalarExpression{}, err
+				}
+				node.arguments[index] = argument
+			}
+			if argument.ResultKind() != expected {
+				return ScalarExpression{}, &Error{Category: CategoryQuery, Code: CodeUnsupported, Detail: "function operand has the wrong type for its position"}
+			}
+		}
+		node.depth = max(node.depth, argument.Depth()+1)
+		node.nodes += argument.NodeCount()
+		if node.depth > MaximumScalarDepth || node.nodes > MaximumScalarNodes {
+			return ScalarExpression{}, invalidPlanError("scalar function exceeds its depth or node budget")
+		}
+		node.resultDepth = max(node.resultDepth, argument.resultReferenceDepth())
+		node.hasRelations = node.hasRelations || argument.HasRelations()
+		node.hasAnnotations = node.hasAnnotations || argument.HasAnnotations()
+		node.aggregate = node.aggregate || argument.ContainsAggregate()
+		node.nullable = node.nullable || argument.Nullable()
+	}
+	if function == FunctionConcat {
+		node.nullable = false
+	}
+	result, err := functionResultKind(function, node.arguments[0].ResultKind())
 	if err != nil {
 		return ScalarExpression{}, err
 	}
-	if argument.Depth() >= MaximumScalarDepth || argument.NodeCount() >= MaximumScalarNodes {
-		return ScalarExpression{}, invalidPlanError("scalar function exceeds its depth or node budget")
-	}
-	return ScalarExpression{&scalarNode{
-		kind: ScalarFunction, function: function, zone: zone, arguments: slices.Clone(arguments), result: result,
-		nullable: argument.Nullable(), depth: argument.Depth() + 1, nodes: argument.NodeCount() + 1,
-		resultDepth: argument.resultReferenceDepth(), hasRelations: argument.HasRelations(),
-		hasAnnotations: argument.HasAnnotations(), aggregate: argument.ContainsAggregate(),
-	}}, nil
+	node.result = result
+	return ScalarExpression{&node}, nil
 }
 
 func functionResultKind(function FunctionKind, input FieldKind) (FieldKind, error) {
 	switch function {
-	case FunctionLength:
+	case FunctionLength, FunctionStrIndex:
 		if input == FieldString {
 			return FieldInteger, nil
 		}
-	case FunctionLower, FunctionUpper, FunctionTrim, FunctionLTrim, FunctionRTrim, FunctionReverse:
+	case FunctionLower, FunctionUpper, FunctionTrim, FunctionLTrim, FunctionRTrim, FunctionReverse,
+		FunctionConcat, FunctionReplace, FunctionSubstr, FunctionLeft, FunctionRight:
 		if input == FieldString {
 			return FieldString, nil
 		}

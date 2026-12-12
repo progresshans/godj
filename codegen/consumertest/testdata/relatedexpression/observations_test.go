@@ -2,6 +2,7 @@ package consumer
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"testing"
 
@@ -15,8 +16,9 @@ import (
 )
 
 type relatedInput struct {
-	TextSamples []*string `json:"text_samples"`
-	Groups      []struct {
+	TextSamples    []*string   `json:"text_samples"`
+	SlicePositions [][2]*int64 `json:"slice_positions"`
+	Groups         []struct {
 		Key   string
 		Limit int64
 	}
@@ -144,6 +146,26 @@ func relatedValue(t *testing.T, value query.Value) any {
 		t.Fatalf("unowned related reference value: %s", value.Kind())
 		return nil
 	}
+}
+
+// COUNT(*) must stay in the outer row group's scope when it supplies
+// a character count. An inner SELECT can count its own single row.
+func groupedTextSuffixes(t *testing.T, reader relatedBackend) []map[string]any {
+	t.Helper()
+	fields := records.MeasureFields
+	keys, err := orm.SelectQuery(records.MeasureObjects.Using(reader).OrderBy(), orm.Project1(fields.Enabled, func(v bool) bool { return v }))
+	check(t, err)
+	grouped, count, err := orm.AnnotateAggregate(keys, "group_width", orm.CountRows[records.Measure]())
+	check(t, err)
+	suffix := orm.Text(orm.Value[records.Measure]("abcdef")).Right(count)
+	report, err := orm.SelectNamed(grouped, orm.Project2(fields.Enabled, suffix,
+		func(enabled bool, v orm.Optional[string]) map[string]any {
+			return map[string]any{"enabled": enabled, "suffix": relatedValue(t, optionalText(v))}
+		}))
+	check(t, err)
+	rows, err := report.OrderBy(fields.Enabled.Asc()).All(t.Context())
+	check(t, err)
+	return rows
 }
 
 func observeRelated(t *testing.T, reader relatedBackend, name string) any {
@@ -307,6 +329,78 @@ func observeRelated(t *testing.T, reader relatedBackend, name string) any {
 			}
 			rows = append(rows, projectRows(one, []string{"width", "lower", "upper", "both", "left_trim", "right_trim", "backwards"},
 				value.Length(), value.Lower(), value.Upper(), value.Trim(), value.LTrim(), value.RTrim(), value.Reverse())...)
+		}
+		return rows
+	case "text_composed_rows", "text_composed_search":
+		code, caption := orm.DynamicF("code"), orm.DynamicF("datum__caption")
+		width := orm.DynamicF("other")
+		label := orm.DynamicValue("[").Concat(code, "]", caption.Trim(), nil)
+		if name == "text_composed_search" {
+			found := label.StrIndex("한")
+			predicate, err := base.ExpressionPredicate(found.GreaterThan(int64(0)))
+			check(t, err)
+			order, err := base.Expression(label)
+			check(t, err)
+			return projectRows(base.Filter(predicate).OrderBy(order.Asc(), records.MeasureFields.ID.Asc()),
+				[]string{"code", "label", "found"}, code, label, found)
+		}
+		return projectRows(base, []string{"code", "label", "found", "edited", "removed", "first_chars", "last_chars", "tail", "section"},
+			code, label, caption.StrIndex("한"), caption.Replace(" ", code), caption.Replace(" "), caption.Left(width),
+			caption.Right(width), caption.Substr(width), caption.Substr(width, 2))
+	case "text_composed_groups":
+		key, err := base.Expression(orm.DynamicValue("#").Concat(orm.DynamicF("datum__caption").Trim().Replace(" ")))
+		check(t, err)
+		grouped, err := project.GroupRecordsMeasureBy(base.OrderBy(), orm.Project1(key, func(v query.Value) any { return relatedValue(t, v) }),
+			orm.Aggregate1(orm.Count(records.MeasureFields.ID), func(n int64) int64 { return n }),
+			func(label any, count int64) map[string]any { return map[string]any{"label": label, "count": count} })
+		check(t, err)
+		values, err := grouped.OrderBy(orm.GroupKey(key).Asc()).All(t.Context())
+		check(t, err)
+		return values
+	case "text_composed_literals":
+		one, err := base.Limit(1)
+		check(t, err)
+		var rows []map[string]any
+		for _, sample := range readRelatedInput(t).TextSamples {
+			value := orm.DynamicValue(nil)
+			if sample != nil {
+				value = orm.DynamicValue(*sample)
+			}
+			rows = append(rows, projectRows(one, []string{"joined", "empty_needle", "empty_search", "null_fill", "suffix", "section"},
+				value.Concat(nil, value), value.StrIndex(""), value.Replace("", "x"), value.Replace("A", nil),
+				value.Right(2), value.Substr(2, 2))...)
+		}
+		return rows
+	case "text_slice_groups":
+		return groupedTextSuffixes(t, reader)
+	case "text_slice_positions":
+		one, err := base.Limit(1)
+		check(t, err)
+		cell := func(expression orm.DynamicExpression) any {
+			projection, err := one.ProjectExpressions(expression)
+			check(t, err)
+			values, err := project.SelectRecordsMeasureInto(t.Context(), one, projection)
+			if err != nil {
+				var native interface{ SQLState() string }
+				if values == nil && errors.As(err, &native) && (native.SQLState() == "22003" || native.SQLState() == "22011") {
+					return map[string]string{"sqlstate": native.SQLState()}
+				}
+				t.Fatal(err)
+			}
+			return relatedValue(t, values[0][0])
+		}
+		position := func(n *int64) orm.DynamicExpression {
+			if n == nil {
+				return orm.DynamicNull(query.FieldInteger)
+			}
+			return orm.DynamicValue(*n)
+		}
+		source := orm.DynamicValue("ab한é")
+		var rows []map[string]any
+		for _, pair := range readRelatedInput(t).SlicePositions {
+			at, size := position(pair[0]), position(pair[1])
+			rows = append(rows, map[string]any{"prefix": cell(source.Left(at)), "suffix": cell(source.Right(at)),
+				"tail": cell(source.Substr(at)), "section": cell(source.Substr(at, size))})
 		}
 		return rows
 	default:
