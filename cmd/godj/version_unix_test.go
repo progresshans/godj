@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -245,9 +244,11 @@ func main() { if err := json.NewEncoder(os.Stdout).Encode(version.Current()); er
 
 func versionBuildFixture(t *testing.T) (string, []string) {
 	t.Helper()
-	_, source, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("version test source unavailable")
+	// go test runs in cmd/godj. With -trimpath the recorded source name
+	// is a module import path, not a location in this checkout.
+	repository, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
 	}
 	flags := ""
 	if build, ok := debug.ReadBuildInfo(); ok {
@@ -257,7 +258,7 @@ func versionBuildFixture(t *testing.T) (string, []string) {
 			}
 		}
 	}
-	return versionPhysicalPath(t, filepath.Join(filepath.Dir(source), "..", "..")), testenv.OfflineGo(os.Environ(), flags)
+	return versionPhysicalPath(t, repository), testenv.OfflineGo(os.Environ(), flags)
 }
 
 func versionPhysicalPath(t *testing.T, path string) string {
