@@ -555,9 +555,7 @@ Helpdesk 집계 핸들러는 현재 쿼리 결과로 이전·다음 페이지의
 
 ### 프로젝트의 Admin 템플릿 교체
 
-Article은 `admin.SiteConfig.TemplateOverrides`에 앱에 포함한 파일시스템을 전달한다. `site_title.html` 한 파일이 로그인 페이지 제목과 로그인 뒤 Admin 첫 화면의 제목에 사용된다. 로그인 폼, CSRF 입력, 등록 모델 목록과 로그아웃은 기본 템플릿에서 읽는다. [Article의 구성](../examples/article/internal/siteapp/siteapp.go) · [프로젝트 제목](../examples/article/internal/siteapp/admin_templates/site_title.html) · [기본 화면](../admin/site_templates/index.html)
-
-일반 앱은 `templates.New(projectFS, templates.Config{Fallbacks: []fs.FS{appFS, defaultsFS}})`처럼 탐색 순서를 지정한다. 파일마다 처음 찾은 소스를 선택하므로 프로젝트의 부분 템플릿을 기본 화면에서도 사용할 수 있다. `Config.Root`는 각 파일시스템에 적용된다. 기본 소스 수 한도는 32이며 선택한 파일이 전체 파일 수·내용 바이트·파싱 노드 예산을 공유한다. 컴파일 오류는 선택한 파일의 이름과 위치를 알려 주고 여러 소스에서는 1부터 센 소스 번호를 제공한다. 수정한 파일을 사용하려면 새 엔진을 생성한 뒤 성공한 결과를 게시한다. [로더 API](../templates/config.go) · [Django의 템플릿 로더](https://docs.djangoproject.com/en/6.1/ref/templates/api/#loader-types)
+기본 제목은 GoDj administration이다. SiteConfig.Title에 일반 텍스트를 주면 로그인 문서와 홈 제목이 바뀐다. 홈 제목의 HTML만 교체할 때 SiteConfig.Heading에 func(string) templ.Component를 준다. 컴포넌트는 이미 허용된 표시 값만 받는다. [Article 컴포넌트](../examples/article/internal/siteapp/heading.templ) · [조립 코드](../examples/article/internal/siteapp/siteapp.go) · [기본 컴포넌트](../admin/pages.templ)
 
 ### Helpdesk 화면의 템플릿 수명
 
