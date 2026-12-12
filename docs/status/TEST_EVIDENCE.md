@@ -23,6 +23,7 @@ GitHub 산출물은 보관 기간이 있다. 장기 근거는 소스와 실행 �
 
 - `abc`의 왼쪽 채움 폭으로 값 표현식 −1을 쓰면 SQLite는 `ab`, PostgreSQL은 빈 값이었다. 실제 그룹 크기 2와 3을 적용해 각각 `가x`와 `가!x`를 얻었다. [Article](../../examples/article/articleapp/text_report_test.go)은 `··Go 한··`과 `----`를 표시하고 원문을 보존했다.
 - [SQLite](../../db/sqlite/text_expansion_test.go)와 [PostgreSQL](../../db/postgres/text_expansion_test.go)의 소형 한도, 중간 결과와 조건 분기, 쓰기 실패 후 새 연결의 원본을 대조했다. Django가 허용하는 1,048,577바이트 결과는 GoDj가 거부한다. [DEV-0028](../DEVIATIONS.md#dev-0028--문자열-반복과-채움의-결과-크기)을 동등성 결과에 합산하지 않는다.
+- SQLite의 새 테스트는 패키지 초기화나 기존 검사의 도우미를 추가하지 않는다. Darwin 다섯 조합에서 [전용 입력](../../scripts/ci/darwin_boundary.py)의 제품 파일·import가 전체와 일치했다. 로컬 Apple Silicon 일반 모드에서 원본 테스트 파일 8개로 필수 3개와 하위 4개를 확인했다. 새 한도 검사는 [관계 제품 전체 실행](../../scripts/ci/relation-required.txt)이 맡는다.
 - [고정 기준과 명령](../../conformance/runners/django/related_expression_reference/README.md)은 PostgreSQL 17.10의 일반·race·CGO=0에서 각각 양 DB의 생성 소비자 102개를 요구한다. [해당 소스의 원격 검증](https://github.com/progresshans/godj/pulls?q=head%3Afeature%2Fquery-text-padding)
 
 ## Q2 문자열 결합과 부분 추출
