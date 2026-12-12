@@ -7,6 +7,9 @@ from urllib.parse import unquote, urlsplit
 
 
 root = Path(__file__).resolve().parents[1]
+private_evidence = re.compile(
+    r'(?<![\w:/])(?:~/|/Users/|(?:/private)?/var/folders/|(?:/private)?/tmp/|[A-Za-z]:[\\/]Users[\\/]|godj-verification/)'
+)
 names = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*.md'], cwd=root).decode().split('\0')
 failures = []
 count = 0
@@ -15,7 +18,12 @@ for name in sorted(set(names) - {''}):
     if not path.is_file():
         continue  # A tracked deletion is not a present document.
     count += 1
-    prose = re.sub(r'(?ms)^```.*?^```[^\n]*', '', path.read_text())
+    prose = re.sub(r'(?ms)^```.*?^```[^\n]*', lambda m: '\n' * m[0].count('\n'), path.read_text())
+    if name == 'docs/status/TEST_EVIDENCE.md':
+        # Historical receipts were quoted as inline code, not Markdown links.
+        for number, line in enumerate(prose.splitlines(), 1):
+            if private_evidence.search(line):
+                failures.append(f'{name}:{number}: reference a repository file or CI run, not a private archive')
     prose = re.sub(r'`[^`]*`', '', prose)
     for match in re.finditer(r'\]\((<?[^\s)]+>?)\)', prose):
         target = match.group(1).strip('<>')
