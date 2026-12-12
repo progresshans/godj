@@ -3,10 +3,7 @@
 package webapp
 
 import (
-	"bytes"
-	"embed"
 	"fmt"
-	"html/template"
 	"math"
 	"net/http"
 	"net/url"
@@ -31,9 +28,6 @@ const (
 	maximumArticleSearchBytes = 256
 	articleListBadQueryBody   = "Bad Request\n"
 )
-
-//go:embed templates/*.html
-var templateFiles embed.FS
 
 // NewApplication builds the Article HTTP application without performing
 // database I/O. The backend pool may live for the application lifetime, but a
@@ -82,16 +76,8 @@ func newApplication(
 	if err != nil {
 		return nil, fmt.Errorf("article web application: settings: %w", err)
 	}
-	articleTemplate, err := template.New("article_list.html").
-		Option("missingkey=error").
-		ParseFS(templateFiles, "templates/*.html")
-	if err != nil {
-		return nil, fmt.Errorf("article web application: parse templates: %w", err)
-	}
-
 	handler := articleListHandler{
 		backend:   backend,
-		template:  articleTemplate,
 		routeName: articleListRoute,
 	}
 	routes := make([]web.Route, 0, len(additionalRoutes)+5)
@@ -101,7 +87,7 @@ func newApplication(
 		Path:    ArticleListPath,
 		Handler: handler.serve,
 	})
-	detail := articleDetailHandler{backend: backend, template: articleTemplate, listRouteName: articleListRoute}
+	detail := articleDetailHandler{backend: backend, listRouteName: articleListRoute}
 	for _, method := range []string{http.MethodGet, http.MethodHead} {
 		suffix := ""
 		if method == http.MethodHead {
@@ -126,7 +112,6 @@ func newApplication(
 
 type articleListHandler struct {
 	backend   articleproject.Backend
-	template  *template.Template
 	routeName string
 }
 
@@ -234,11 +219,7 @@ func (h articleListHandler) serve(request *web.Request) (web.Response, error) {
 			Returned: len(views),
 		},
 	}
-	var body bytes.Buffer
-	if err := h.template.ExecuteTemplate(&body, "article_list.html", page); err != nil {
-		return web.Response{}, fmt.Errorf("article list: render template: %w", err)
-	}
-	return web.HTML(http.StatusOK, body.Bytes())
+	return request.RenderHTML(http.StatusOK, articleList(page).Render)
 }
 
 type articleListOptions struct {

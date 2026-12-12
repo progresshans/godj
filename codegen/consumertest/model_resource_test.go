@@ -31,7 +31,7 @@ func TestGeneratedModelResources(t *testing.T) {
 					continue
 				}
 				prefix := "TestModelResourceAssembly/" + vendor
-				required = append(required, prefix)
+				required = append(required, prefix, prefix+"/admin_form_permission_and_csrf/registered_scalar_crud")
 				for _, name := range []string{"form_json_defaults_and_fresh_update", "source_exposure_and_target_rejection", "scope_uniqueness_rollback_and_cross_app_delete", "http_permission_response_and_schema", "admin_form_permission_and_csrf", "same_change_manual_and_model_assembly", "generated_client_change"} {
 					required = append(required, prefix+"/"+name)
 				}
@@ -143,7 +143,12 @@ func modelResourceProject(t *testing.T, evolved bool) codegen.ProjectSpec {
 		fields = append(fields, schema.IntegerField("priority", "Priority", schema.Default(int64(5)),
 			schema.Choices(schema.Choice(int64(1), "Low"), schema.Choice(int64(5), "Normal"), schema.Choice(int64(9), "High"))))
 	}
-	inventory, err := schema.Build(schema.Definition{AppLabel: "inventory", Models: []schema.Model{{Name: "asset", GoName: "Asset", DBTable: "gdj_resource_asset", Fields: fields}}})
+	inventory, err := schema.Build(schema.Definition{AppLabel: "inventory", Models: []schema.Model{
+		{Name: "asset", GoName: "Asset", DBTable: "gdj_resource_asset", Fields: fields},
+		{Name: "note", GoName: "Note", DBTable: "gdj_resource_note", Fields: []schema.Field{
+			schema.CharField("title", "Title", 64, schema.Unique()), schema.TextField("private_memo", "PrivateMemo", schema.Default("private"), schema.Editable(false)),
+		}},
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -86,24 +86,44 @@ func (a *Application) ReverseWith(name string, arguments ...ReverseArgument) (st
 	return a.router.reverse(name, arguments)
 }
 
-// ServeHTTP executes the synchronous handler chain, releases the borrowed
-// request, then writes buffered content or opens its finite stream. Handler and
-// pre-header failures produce a fixed 500; a later stream failure aborts the
-// transport so it cannot look like a complete successful body.
+// ServeHTTP runs the handler chain and writes buffered content or opens its
+// finite stream. An admitted standard handler serves the transport request
+// directly. Pre-header GoDj failures produce a fixed 500. A later stream
+// failure aborts the transport.
 func (a *Application) ServeHTTP(writer http.ResponseWriter, rawRequest *http.Request) {
 	if a == nil || writer == nil || rawRequest == nil {
 		return
 	}
 	request := newRequest(rawRequest, a.settings, a.router.reverse, a.middlewareCount)
+	request.maxResponseBytes = a.maxResponseBytes
 	response, err := a.execute(request)
-	if cleanupErr := request.release(); cleanupErr != nil {
-		// Resource cleanup cannot turn an already-committed handler result
-		// into a retryable HTTP failure. Keep the result and report cleanup.
-		a.logger.ErrorContext(logContext(rawRequest), "web upload cleanup failed", "route", request.routeName, "error", cleanupErr)
-	}
 	if err == nil {
 		err = response.validate(a.maxResponseBytes)
 	}
+	if err == nil && response.direct != nil {
+		defer a.releaseRequest(request, rawRequest)
+		// The transport updates this request's trailers as its body reaches EOF.
+		// A form parsed by outer middleware remains that caller's responsibility.
+		previousForm := rawRequest.MultipartForm
+		defer func() {
+			if form := rawRequest.MultipartForm; form != nil && form != previousForm {
+				if err := form.RemoveAll(); err != nil {
+					a.logger.ErrorContext(logContext(rawRequest), "web upload cleanup failed", "route", request.routeName, "error", err)
+				}
+			}
+		}()
+		for _, p := range request.parameters {
+			value := p.stringValue
+			if p.kind == routeParameterInt64 {
+				value = strconv.FormatInt(p.integerValue, 10)
+			}
+			rawRequest.SetPathValue(p.name, value)
+		}
+		copyResponseHeaders(writer.Header(), response.header)
+		response.direct.ServeHTTP(writer, rawRequest)
+		return
+	}
+	a.releaseRequest(request, rawRequest)
 	if err == nil && response.stream != nil {
 		committed, streamErr, closeErr := writeStream(rawRequest.Context(), writer, response, rawRequest, a.maxStreamBytes)
 		if closeErr != nil {
@@ -131,6 +151,12 @@ func (a *Application) ServeHTTP(writer http.ResponseWriter, rawRequest *http.Req
 		response.header.Set("Referrer-Policy", "no-referrer")
 	}
 	writeResponse(writer, response, rawRequest.Method == http.MethodHead)
+}
+
+func (a *Application) releaseRequest(request *Request, raw *http.Request) {
+	if err := request.release(); err != nil {
+		a.logger.ErrorContext(logContext(raw), "web upload cleanup failed", "route", request.routeName, "error", err)
+	}
 }
 
 func (a *Application) execute(request *Request) (response Response, err error) {

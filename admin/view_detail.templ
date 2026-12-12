@@ -1,0 +1,25 @@
+package admin
+
+templ adminDetailPage(p *detailView, n siteNavigation) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>{ p.Title }</title></head>
+		<body data-admin-view="detail">
+			<header>
+				<a href={ n.IndexPath }>Administration</a>
+				@logoutForm(n.LogoutPath, n.Token)
+			</header>
+			<main>
+				<h1>{ p.Title }</h1>
+				<dl>
+					for _, field := range p.ReadOnlyFields {
+						<dt>{ field.Label }</dt>
+						<dd data-field-name={ field.Name }>{ field.Value }</dd>
+					}
+				</dl>
+				@adminInlines(p.Inlines, n.Widgets)
+				<p><a href={ p.ListPath }>Back to list</a></p>
+			</main>
+		</body>
+	</html>
+}

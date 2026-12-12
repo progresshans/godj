@@ -1,0 +1,64 @@
+package helpdesk
+
+templ ticketEditorPageComponent(p ticketEditView) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Edit tickets</title></head>
+		<body>
+			<main>
+				<h1>Edit tickets</h1>
+				<p>Page { p.Page }. Review all changes before saving.</p>
+				<p><a href="/admin/tickets/">Ticket details</a> · <a href="/tickets/summary/">Ticket summary</a></p>
+				<form method="post" action={ p.Action }>
+					<input type="hidden" name="csrfmiddlewaretoken" value={ p.Token }/>
+					<input type="hidden" name="tickets-TOTAL_FORMS" value={ p.Total }/>
+					<input type="hidden" name="tickets-INITIAL_FORMS" value={ p.Initial }/>
+					@ticketErrors(p.Errors)
+					for _, row := range p.Rows {
+						<fieldset data-row={ row.Prefix }>
+							<legend>Ticket { row.Number } of { p.Total }</legend>
+							<input type="hidden" name={ row.Prefix + "-id" } value={ row.Identity }/>
+							<input type="hidden" name={ row.Prefix + "-category" } value={ row.Parent }/>
+							<p><label>Subject <input name={ row.Prefix + "-subject" } value={ row.Subject } maxlength="120"/></label></p>
+							<p><label><input type="checkbox" name={ row.Prefix + "-closed" } value="on" checked?={ row.Closed }/> Closed</label></p>
+							<p><label>External reference <input name={ row.Prefix + "-external_reference" } value={ row.Reference }/></label></p>
+							<p>
+								<label>
+									<span>Labels</span>
+									<select name={ row.Prefix + "-labels" } multiple>
+										for _, option := range row.Options {
+											<option value={ option.Value } selected?={ option.Selected }>{ option.Label }</option>
+										}
+									</select>
+								</label>
+							</p>
+							if p.CanDelete {
+								<p><label><input type="checkbox" name={ row.Prefix + "-DELETE" } value="on" checked?={ row.Deleted }/> Delete this ticket</label></p>
+							}
+							@ticketErrors(row.Errors)
+						</fieldset>
+					}
+					if p.CanAdd {
+						<p>Use the blank rows to add tickets. Leave unused rows empty.</p>
+					}
+					<p>Save changes on this page together. Check any errors before submitting again.</p>
+					<button type="submit">Save all changes</button>
+				</form>
+				<nav aria-label="Ticket pages">
+					if len(p.Previous) != 0 {
+						<a href={ p.Previous }>Previous page</a>
+					}
+					if len(p.Next) != 0 {
+						<a href={ p.Next }>Next page</a>
+					}
+				</nav>
+			</main>
+		</body>
+	</html>
+}
+
+templ ticketErrors(diagnostics []ticketEditError) {
+	for _, failure := range diagnostics {
+		<p role="alert" data-error-field={ failure.Field } data-error-code={ failure.Code }>{ failure.Message }</p>
+	}
+}

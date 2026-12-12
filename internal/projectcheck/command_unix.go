@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/progresshans/godj/internal/projectcheck/protocol"
 	"github.com/progresshans/godj/project/compatibility"
@@ -61,6 +62,11 @@ func buildProjectPackage(
 			filepath.Join(workspace.root, binaryName), packagePath,
 		},
 		Env: environment,
+	}
+	if workspace.overlay != "" && binaryName == "godj-project-server" {
+		// templ's development runtime resolves caller filenames, including
+		// components outside the watch root. Production builds keep trimpath.
+		command.Argv = slices.Insert(command.Argv, 2, "-overlay="+workspace.overlay, "-trimpath=false")
 	}
 	report.BuildCalls++
 	result := backend.Execute(ctx, interrupt, BuildStage, cloneCommand(command))

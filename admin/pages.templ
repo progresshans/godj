@@ -1,0 +1,64 @@
+package admin
+
+import "strconv"
+
+templ DefaultHeading(title string) {
+	<h1>{ title }</h1>
+}
+
+templ csrfInput(token string) {
+	<input type="hidden" name="csrfmiddlewaretoken" value={ token }/>
+}
+
+templ logoutForm(path, token string) {
+	<form method="post" action={ path } data-admin-logout>
+		@csrfInput(token)
+		<button type="submit">Log out</button>
+	</form>
+}
+
+templ adminHome(title string, heading templ.Component, principal, logout, token string, models []modelLink) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>{ title }</title></head>
+		<body data-admin-view="index">
+			<header>
+				@heading
+				<p>Signed in as { principal }</p>
+				@logoutForm(logout, token)
+			</header>
+			<main>
+				<ul>
+					if len(models)==0 {
+						<li>No permitted models.</li>
+					}
+					for _, model := range models {
+						<li><a href={ model.Path }>{ model.Name }</a></li>
+					}
+				</ul>
+			</main>
+		</body>
+	</html>
+}
+
+templ adminLogin(title, path, token, next, label string, maximum int, username string, invalid bool) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>{ title } login</title></head>
+		<body data-admin-view="login">
+			<main>
+				<h1>Sign in</h1>
+				if invalid {
+					<p data-login-error="invalid_credentials">Invalid credentials.</p>
+				}
+				<form method="post" action={ path }>
+					@csrfInput(token)
+					<input type="hidden" name="next" value={ next }/>
+					<label>{ label } <input name="username" value={ username } maxlength={ strconv.Itoa(maximum) } autocomplete="username" required/></label>
+					<label>Password <input type="password" name="password" autocomplete="current-password" required/></label>
+					<button type="submit">Sign in</button>
+				</form>
+			</main>
+		</body>
+	</html>
+}

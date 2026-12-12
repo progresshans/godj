@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/progresshans/godj/auth"
-	"github.com/progresshans/godj/templates"
+
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
@@ -15,9 +15,8 @@ import (
 // TicketSummary owns a read-only HTML page over its application's category.
 // Construction performs no I/O and requires no write permission or audit sink.
 type TicketSummary struct {
-	app    *Application
-	auth   *sessionauth.Runtime
-	engine *templates.Engine
+	app  *Application
+	auth *sessionauth.Runtime
 }
 
 func (a *Application) TicketSummary(authentication *sessionauth.Runtime) (*TicketSummary, error) {
@@ -27,11 +26,7 @@ func (a *Application) TicketSummary(authentication *sessionauth.Runtime) (*Ticke
 	if !authentication.CookiesApplyTo(TicketSummaryPath) || !authentication.AllowsNext(TicketSummaryPath) {
 		return nil, errors.New("helpdesk: ticket summary requires matching cookie paths and an allowed login destination")
 	}
-	engine, err := a.pages.standard.load()
-	if err != nil {
-		return nil, err
-	}
-	return &TicketSummary{app: a, auth: authentication, engine: engine}, nil
+	return &TicketSummary{app: a, auth: authentication}, nil
 }
 
 func (summary *TicketSummary) Routes() []web.Route {
@@ -50,54 +45,54 @@ func (summary *TicketSummary) get(request *web.Request, actor auth.Principal) (w
 	if err != nil {
 		return ticketEditorOperationError(err)
 	}
-	rows := make([]templates.Value, 0, len(page.groups.Rows))
+	view := ticketSummaryView{
+		Category: ticketEditorDisplay(page.category.Name), Page: strconv.Itoa(input.page),
+		TotalGroups: strconv.FormatInt(page.groups.Total, 10), MinOpen: strconv.FormatInt(input.minimumOpen, 10),
+		MinOpenBasisPoints: strconv.FormatInt(input.minimumOpenBasisPoints, 10),
+	}
 	for _, row := range page.groups.Rows {
-		var cost, effort, elapsed templates.Value
-		if value, valid := row.cost.Get(); valid {
-			cost = templates.String(value.String())
+		item := ticketSummaryRowView{
+			Priority: ticketSummaryPriorityLabel(row.priority), RaiseTo: ticketSummaryPriorityLabel(&row.raiseTo),
+			WouldChange: row.priority == nil || *row.priority != row.raiseTo,
+			Total:       strconv.FormatInt(row.total, 10), Open: strconv.FormatInt(row.open, 10), Closed: strconv.FormatInt(row.closed, 10),
+			OpenBasisPoints: strconv.FormatInt(row.openBasisPoints, 10), OpenRate: ticketSummaryOpenRateLabel(row.openBasisPoints),
+			Cost: "Not set", Effort: "Not set", Elapsed: "Not set",
 		}
-		if value, valid := row.effort.Get(); valid {
+		if row.openBasisPoints < 0 || row.openBasisPoints > 10000 {
+			return web.Response{}, errors.New("helpdesk: invalid summary open rate")
+		}
+		if value, ok := row.cost.Get(); ok {
+			item.Cost = value.String()
+		}
+		if value, ok := row.effort.Get(); ok {
 			if math.IsNaN(value) || math.IsInf(value, 0) {
 				return web.Response{}, errors.New("helpdesk: summary effort is not finite")
 			}
-			effort = templates.String(strconv.FormatFloat(value, 'g', -1, 64))
+			item.Effort = strconv.FormatFloat(value, 'g', -1, 64)
 		}
-		if value, valid := row.elapsed.Get(); valid {
-			elapsed = templates.String(value.String())
+		if value, ok := row.elapsed.Get(); ok {
+			item.Elapsed = value.String()
 		}
-		priority := templates.Null()
-		if row.priority != nil {
-			priority = templates.Integer(*row.priority)
-		}
-		value, err := templates.Object(map[string]templates.Value{
-			"priority": priority, "total": templates.Integer(row.total), "open": templates.Integer(row.open),
-			"closed": templates.Integer(row.closed), "open_basis_points": templates.Integer(row.openBasisPoints),
-			"raise_to": templates.Integer(row.raiseTo), "would_change": templates.Bool(row.priority == nil || *row.priority != row.raiseTo),
-			"cost": cost, "effort": effort, "elapsed": elapsed,
-		})
-		if err != nil {
-			return web.Response{}, err
-		}
-		rows = append(rows, value)
+		view.Rows = append(view.Rows, item)
 	}
-	var previous, next templates.Value
+	pageURL := func(number int) string {
+		return TicketSummaryPath + "?p=" + strconv.Itoa(number) + "&min_open=" + view.MinOpen + "&min_open_basis_points=" + view.MinOpenBasisPoints
+	}
 	if input.page > 1 {
-		previous = templates.Integer(int64(input.page - 1))
+		view.Previous = pageURL(input.page - 1)
 	}
 	if input.page < ticketSummaryMaximumPage && int64(input.page*ticketSummaryPageSize) < page.groups.Total {
-		next = templates.Integer(int64(input.page + 1))
+		view.Next = pageURL(input.page + 1)
 	}
-	values, err := templates.NewContext(map[string]templates.Value{
-		"category": templates.String(ticketEditorDisplay(page.category.Name)), "rows": templates.List(rows...), "total_groups": templates.Integer(page.groups.Total),
-		"page": templates.Integer(int64(input.page)), "min_open": templates.Integer(input.minimumOpen), "previous_page": previous, "next_page": next,
-		"min_open_basis_points": templates.Integer(input.minimumOpenBasisPoints),
-	})
-	if err != nil {
-		return web.Response{}, err
-	}
-	body, err := summary.engine.Render(request.Context(), "summary.html", values, templates.Capabilities{})
-	if err != nil {
-		return web.Response{}, err
-	}
-	return web.NewResponse(http.StatusOK, ticketEditorHeaders("text/html; charset=utf-8"), body)
+	return renderHelpdeskPage(request, standardPageBytes, ticketSummaryPageComponent(view))
+}
+
+type ticketSummaryView struct {
+	Category, Page, TotalGroups, MinOpen, MinOpenBasisPoints, Previous, Next string
+	Rows                                                                     []ticketSummaryRowView
+}
+
+type ticketSummaryRowView struct {
+	Priority, RaiseTo, Total, Open, Closed, OpenBasisPoints, OpenRate, Cost, Effort, Elapsed string
+	WouldChange                                                                              bool
 }

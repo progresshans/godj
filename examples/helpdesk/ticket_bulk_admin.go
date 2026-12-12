@@ -12,7 +12,6 @@ import (
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -62,11 +61,8 @@ func (a *Application) ticketBulkActions() []admin.ActionConfig {
 	})
 }
 
-// AdminRenderLimits covers forty rows with the bounded label chooser. The
-// enclosing web.Application must use MaxResponseBytes with this byte limit.
-func AdminRenderLimits() templates.Limits {
-	return templates.Limits{MaxLoopItems: 40_000, MaxOutputBytes: 8 << 20}
-}
+// AdminMaxPageBytes permits forty formset rows with the bounded label chooser.
+const AdminMaxPageBytes = 8 << 20
 
 func (a *Application) ticketBulkFormSets(fields []string, overrides []formmodel.Override) ([]admin.CollectionFormSet, error) {
 	if !a.auditEnabled(a.adminAudit) {

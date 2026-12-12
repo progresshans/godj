@@ -1,7 +1,6 @@
 package helpdesk
 
 import (
-	"context"
 	"errors"
 	"io"
 	"mime"
@@ -13,7 +12,7 @@ import (
 
 	"github.com/progresshans/godj/admin"
 	"github.com/progresshans/godj/forms"
-	"github.com/progresshans/godj/templates"
+
 	"github.com/progresshans/godj/validation"
 	"github.com/progresshans/godj/web"
 )
@@ -110,10 +109,6 @@ func ticketEditorText(status int) (web.Response, error) {
 	return web.NewResponse(status, ticketEditorHeaders("text/plain; charset=utf-8"), []byte(http.StatusText(status)+"\n"))
 }
 
-type ticketEditorCSRF string
-
-func (token ticketEditorCSRF) Token(context.Context) (string, error) { return string(token), nil }
-
 func ticketEditorDisplay(value string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) && r != '\n' && r != '\t' {
@@ -146,8 +141,8 @@ func ticketEditorChecked(form forms.Form, name string) bool {
 	return value
 }
 
-func ticketEditorErrors(diagnostics validation.Errors) (templates.Value, error) {
-	values := make([]templates.Value, 0, diagnostics.Len())
+func ticketEditorErrors(diagnostics validation.Errors) []ticketEditError {
+	values := make([]ticketEditError, 0, diagnostics.Len())
 	for _, failure := range diagnostics.All() {
 		var message string
 		switch string(failure.Code()) {
@@ -172,20 +167,18 @@ func ticketEditorErrors(diagnostics validation.Errors) (templates.Value, error) 
 			message = "The selected tickets changed. Reload the page and review your changes."
 		case "too_many_forms":
 			message = "Submit no more than 40 rows at once."
+		default:
+			message = "Check this value."
 		}
-		value, err := templates.Object(map[string]templates.Value{"field": templates.String(string(failure.Field())), "code": templates.String(string(failure.Code())), "message": templates.String(message)})
-		if err != nil {
-			return templates.Value{}, err
-		}
-		values = append(values, value)
+		values = append(values, ticketEditError{Field: string(failure.Field()), Code: string(failure.Code()), Message: message})
 	}
-	return templates.List(values...), nil
+	return values
 }
 
 func (editor *TicketEditor) render(request *web.Request, page ticketEditorPage) (web.Response, error) {
 	set := page.set.FormSet()
 	parent, _ := page.set.ParentIdentity().AsInteger()
-	rows := make([]templates.Value, 0, set.TotalForms())
+	rows := make([]ticketEditRow, 0, set.TotalForms())
 	for _, row := range set.Forms() {
 		identity := ""
 		if value, present := page.set.Identity(row.Index()); present {
@@ -206,33 +199,16 @@ func (editor *TicketEditor) render(request *web.Request, page ticketEditorPage) 
 				selected[key] = true
 			}
 		}
-		options := make([]templates.Value, 0, len(page.choices))
+		options := make([]ticketEditOption, 0, len(page.choices))
 		for _, choice := range page.choices {
 			key, _ := choice.Value.AsInteger()
-			option, err := templates.Object(map[string]templates.Value{"value": templates.Integer(key), "label": templates.String(ticketEditorDisplay(choice.Label)), "selected": templates.Bool(selected[key])})
-			if err != nil {
-				return web.Response{}, err
-			}
-			options = append(options, option)
+			options = append(options, ticketEditOption{Value: strconv.FormatInt(key, 10), Label: ticketEditorDisplay(choice.Label), Selected: selected[key]})
 		}
-		diagnostics, err := ticketEditorErrors(row.Form().Errors())
-		if err != nil {
-			return web.Response{}, err
-		}
-		value, err := templates.Object(map[string]templates.Value{
-			"prefix": templates.String(row.Prefix()), "identity": templates.String(identity),
-			"parent":  templates.Integer(parent),
-			"subject": templates.String(ticketEditorFieldText(row.Form(), "subject")), "reference": templates.String(ticketEditorFieldText(row.Form(), "external_reference")),
-			"closed": templates.Bool(ticketEditorChecked(row.Form(), "closed")), "deleted": templates.Bool(row.DeletionRequested()), "options": templates.List(options...), "errors": diagnostics,
+		rows = append(rows, ticketEditRow{
+			Number: strconv.Itoa(len(rows) + 1), Prefix: row.Prefix(), Identity: identity, Parent: strconv.FormatInt(parent, 10),
+			Subject: ticketEditorFieldText(row.Form(), "subject"), Reference: ticketEditorFieldText(row.Form(), "external_reference"),
+			Closed: ticketEditorChecked(row.Form(), "closed"), Deleted: row.DeletionRequested(), Options: options, Errors: ticketEditorErrors(row.Form().Errors()),
 		})
-		if err != nil {
-			return web.Response{}, err
-		}
-		rows = append(rows, value)
-	}
-	nonForm, err := ticketEditorErrors(validation.Join(set.NonFormErrors(), set.Management().Errors()))
-	if err != nil {
-		return web.Response{}, err
 	}
 	previous, next := "", ""
 	if page.page > 1 {
@@ -241,25 +217,40 @@ func (editor *TicketEditor) render(request *web.Request, page ticketEditorPage) 
 	if page.next {
 		next = TicketEditorPath + "?p=" + strconv.Itoa(page.page+1)
 	}
-	values, err := templates.NewContext(map[string]templates.Value{
-		"rows": templates.List(rows...), "total": templates.Integer(int64(set.TotalForms())), "initial": templates.Integer(int64(set.InitialForms())), "errors": nonForm,
-		"action": templates.String(TicketEditorPath + "?p=" + strconv.Itoa(page.page)), "can_delete": templates.Bool(page.permissions.delete), "can_add": templates.Bool(page.permissions.add),
-		"previous": templates.String(previous), "next": templates.String(next), "page": templates.Integer(int64(page.page)),
-	})
-	if err != nil {
-		return web.Response{}, err
+	view := ticketEditView{
+		Rows: rows, Total: strconv.Itoa(set.TotalForms()), Initial: strconv.Itoa(set.InitialForms()),
+		Errors: ticketEditorErrors(validation.Join(set.NonFormErrors(), set.Management().Errors())),
+		Action: TicketEditorPath + "?p=" + strconv.Itoa(page.page), CanDelete: page.permissions.delete, CanAdd: page.permissions.add,
+		Previous: previous, Next: next, Page: strconv.Itoa(page.page),
 	}
 	token, err := editor.auth.CSRFToken(request)
 	if err != nil {
 		return web.Response{}, err
 	}
-	body, err := editor.engine.Render(request.Context(), "tickets.html", values, templates.Capabilities{CSRF: ticketEditorCSRF(token.Value())})
-	if err != nil {
-		return web.Response{}, err
-	}
-	response, err := web.NewResponse(http.StatusOK, ticketEditorHeaders("text/html; charset=utf-8"), body)
+	view.Token = token.Value()
+	response, err := renderHelpdeskPage(request, TicketEditorMaxResponseBytes, ticketEditorPageComponent(view))
 	if err != nil {
 		return web.Response{}, err
 	}
 	return token.Apply(response)
+}
+
+type ticketEditView struct {
+	Rows                                                []ticketEditRow
+	Errors                                              []ticketEditError
+	Page, Action, Total, Initial, Previous, Next, Token string
+	CanDelete, CanAdd                                   bool
+}
+type ticketEditRow struct {
+	Prefix, Number, Identity, Parent, Subject, Reference string
+	Closed, Deleted                                      bool
+	Options                                              []ticketEditOption
+	Errors                                               []ticketEditError
+}
+type ticketEditOption struct {
+	Value, Label string
+	Selected     bool
+}
+type ticketEditError struct {
+	Field, Code, Message string
 }

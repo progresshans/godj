@@ -16,7 +16,6 @@ import (
 	accountmodel "github.com/progresshans/godj/identity/model"
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 )
 
 // AccountRegistration controls presentation inside the management owner's
@@ -190,11 +189,7 @@ func RegisterAccount[M any](builder *admin.Builder, management *accountmodel.Acc
 			if err != nil {
 				return admin.Object{}, err
 			}
-			members, _ := object.Values().Members()
-			values := make(map[string]templates.Value, len(members)+2)
-			for _, member := range members {
-				values[member.Name()] = member.Value()
-			}
+			values := object.Values()
 			for _, field := range metadata.ManyToMany {
 				if keys, loaded := row.View().ReadCollection(field); loaded {
 					values[field.Name] = integerValues(keys)

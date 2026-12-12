@@ -1304,6 +1304,9 @@ func TestRunGDJ0043ReviewedProductExpectations(t *testing.T) {
 				t.Fatalf("run() code = %d; stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 			}
 			want := fmt.Sprintf("match the reviewed product expectation for %d contracts under %s", test.contracts, test.decision)
+			if test.name == "template-form" {
+				want = "5 active contracts; 7 historical template contracts are reference-only"
+			}
 			if !strings.Contains(stdout.String(), want) {
 				t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 			}

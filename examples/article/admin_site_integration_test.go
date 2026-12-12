@@ -12,7 +12,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"testing/fstest"
 	"time"
 	"unicode/utf8"
 
@@ -406,13 +405,13 @@ func newArticleAdminSiteFixtureWithBackend(t *testing.T, backend articleapp.Back
 		t.Fatal(err)
 	}
 	site, err := admin.NewSite(admin.SiteConfig{
-		Apps:              projectSettings.Apps(),
-		Namespace:         "godj_conformance",
-		BasePath:          articleAdminBasePath,
-		Registry:          registry,
-		Auth:              authRuntime,
-		PageSize:          1,
-		TemplateOverrides: fstest.MapFS{"site_title.html": &fstest.MapFile{Data: []byte("Workshop administration")}},
+		Apps:      projectSettings.Apps(),
+		Namespace: "godj_conformance",
+		BasePath:  articleAdminBasePath,
+		Registry:  registry,
+		Auth:      authRuntime,
+		PageSize:  1,
+		Title:     "Workshop administration",
 	})
 	if err != nil {
 		t.Fatal(err)

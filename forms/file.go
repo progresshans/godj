@@ -76,8 +76,8 @@ func FileField(name string, options ...FieldOption) (Field, error) {
 	return newFileField(name, FieldFile, options...)
 }
 
-// ImageField verifies supported PNG/APNG/JPEG/BMP/DIB/WebP, GIF frames and TIFF
-// pages before pure validators run. Bind performs cancellable upload I/O.
+// ImageField verifies JPEG and static PNG uploads before pure validators run.
+// Bind uses the request context for upload I/O and preserves the original bytes.
 func ImageField(name string, options ...FieldOption) (Field, error) {
 	return newFileField(name, FieldImage, options...)
 }
@@ -181,7 +181,7 @@ func cleanFile(ctx context.Context, field Field, data Data, initial Value) (Valu
 			if failure, ok := err.(*uploads.Error); ok {
 				switch failure.Code {
 				case "invalid_image", "unsupported_image":
-					return fail("invalid_image")
+					return fail(validation.Code(failure.Code))
 				case "image_bytes", "image_pixels", "image_frames":
 					return fail(validation.Code(failure.Code))
 				}
@@ -192,7 +192,7 @@ func cleanFile(ctx context.Context, field Field, data Data, initial Value) (Valu
 		// extension need not match the detected format; MIME always comes from
 		// the verified content. Client ContentType remains untrusted metadata.
 		switch strings.ToLower(path.Ext(file.Name())) {
-		case ".png", ".apng", ".jpg", ".jpeg", ".jpe", ".gif", ".webp", ".bmp", ".dib", ".tif", ".tiff":
+		case ".png", ".jpg", ".jpeg", ".jpe":
 		default:
 			extensionErrors = validation.NewErrors(validation.New(validation.Field(field.name), "invalid_extension"))
 		}

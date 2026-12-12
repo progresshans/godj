@@ -42,7 +42,15 @@ format-check:
 		exit 1; \
 	fi
 
-generate-check:
+.PHONY: templ-generate templ-check
+templ-generate:
+	go tool templ generate
+
+templ-check:
+	go tool templ generate -check
+	@test -z "$$(git ls-files --others --exclude-standard -- '*_templ.go')" || { echo "Untracked templ output"; exit 1; }
+
+generate-check: templ-check
 	python3 codegen/consumertest/testdata/calendarextraction/generate_expectations.py --check
 	python3 internal/unicode16/generate.py --check
 	python3 -m unittest discover -s internal/unicode16 -p 'test_*.py'
