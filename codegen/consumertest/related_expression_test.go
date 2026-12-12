@@ -47,6 +47,7 @@ var relatedReferenceCases = []string{
 	"forward_add", "forward_chain_add", "rhs_exact", "rhs_ordered", "rhs_not", "related_both_sides", "predicate_or_missing",
 	"case_rhs_related", "case_related_predicate", "reverse_add", "mixed_route", "related_group", "filtered_count", "order_slice", "distinct_computed", "aggregate_computed", "related_codecs",
 	"text_values", "text_filter_order", "text_groups", "text_literals",
+	"text_composed_rows", "text_composed_search", "text_composed_groups", "text_slice_groups", "text_composed_literals", "text_slice_positions",
 }
 
 func TestGeneratedRelatedExpressions(t *testing.T) {
@@ -55,7 +56,7 @@ func TestGeneratedRelatedExpressions(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := writeProjectBundleModule(t, bundle)
-	for _, name := range []string{"backend_test.go", "observations_test.go", "runtime_test.go", "text_test.go"} {
+	for _, name := range []string{"backend_test.go", "observations_test.go", "runtime_test.go", "text_test.go", "composed_text_test.go"} {
 		data, err := os.ReadFile(filepath.Join("testdata", "relatedexpression", name))
 		if err != nil {
 			t.Fatal(err)
@@ -136,7 +137,7 @@ func TestGeneratedRelatedExpressions(t *testing.T) {
 			continue
 		}
 		required = append(required, "TestRelatedRuntime/"+vendor)
-		for _, name := range []string{"typed_dynamic_and_nulls", "related_results_and_join_ownership", "result_scopes_and_page", "source_assignment_and_input_rejection", "cache_context_and_cursor_failure", "physical_target_domains_and_native_errors", "text_expressions_and_sources", "text_native_domains", "text_http_consumers"} {
+		for _, name := range []string{"typed_dynamic_and_nulls", "related_results_and_join_ownership", "result_scopes_and_page", "source_assignment_and_input_rejection", "cache_context_and_cursor_failure", "physical_target_domains_and_native_errors", "text_expressions_and_sources", "text_native_domains", "text_http_consumers", "composed_text_sources", "composed_text_native", "composed_text_http"} {
 			required = append(required, "TestRelatedRuntime/"+vendor+"/"+name)
 		}
 		if references != "" {
@@ -193,6 +194,8 @@ func TestGeneratedRelatedExpressions(t *testing.T) {
 	t.Logf("related generated consumer: runs=%d passes=%d required=%d skips=0 log_sha256=%x", len(runs), len(passes), len(required), sha256.Sum256(output))
 	for _, invalid := range []struct{ name, expression, diagnostic string }{
 		{"numeric_text_operand", `_ = orm.Text(orm.F(records.MeasureFields.Amount))`, "does not match"},
+		{"foreign_concat_operand", `_ = orm.Text(orm.F(records.MeasureFields.Code)).Concat(orm.F(records.DatumFields.Code))`, "wrong type for method scalarOperand"},
+		{"text_slice_position", `_ = orm.Text(orm.F(records.MeasureFields.Code)).Substr(orm.F(records.MeasureFields.Code))`, "wrong type for method scalarOperand"},
 		{"foreign_model_comparison", `_ = orm.ExactExpressions(orm.F(records.MeasureFields.Amount), orm.F(records.DetailFields.Bonus))`, "does not match"},
 		{"mixed_value_comparison", `_ = orm.ExactExpressions(orm.F(records.MeasureFields.Amount), relations.RecordsMeasure.Datum.Flag)`, "does not match"},
 		{"foreign_related_operand", `_ = orm.AddExpressions(orm.F(records.MeasureFields.Amount), relations.RecordsDatum.Group.Limit)`, "does not match"},

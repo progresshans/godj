@@ -11,6 +11,70 @@ import (
 	"github.com/progresshans/godj/timezone"
 )
 
+func TestComposedTextSQLPreservesParameterOrderAndBudget(t *testing.T) {
+	var values []query.ScalarExpression
+	for _, word := range []string{"first", "middle", "last"} {
+		argument, err := query.LiteralExpression(query.String(word))
+		if err != nil {
+			t.Fatal(err)
+		}
+		values = append(values, argument)
+	}
+	composition, err := query.FunctionExpression(query.FunctionConcat, values...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	dialect := ScalarDialect{
+		ParameterLimit: 3,
+		Field:          func(query.FieldRef) (string, error) { return "", errors.New("unexpected field") },
+		Value:          func(v query.Value) (any, error) { return v.DatabaseValue() },
+		Placeholder:    func(i int) string { return "$" + strconv.Itoa(i) },
+		Function: func(value query.ScalarExpression, inputs FunctionOperands, _ ScalarParameterBinder) (string, error) {
+			calls++
+			kind, _, _ := value.Function()
+			return TextFunctionSQL(kind, TextFunctionName(kind), inputs.SQL)
+		},
+	}
+	var arguments []any
+	statement, err := CompileScalar(composition, query.FieldString, &arguments, dialect)
+	first, middle, last := strings.Index(statement, "$1"), strings.Index(statement, "$2"), strings.Index(statement, "$3")
+	if err != nil || first < 0 || first >= middle || middle >= last || strings.Count(statement, "$") != 3 ||
+		!reflect.DeepEqual(arguments, []any{"first", "middle", "last"}) {
+		t.Fatal(statement, arguments, err)
+	}
+	arguments = nil
+	dialect.ParameterLimit = 2
+	if _, err := CompileScalar(composition, query.FieldString, &arguments, dialect); err == nil || calls != 1 {
+		t.Fatal("over-budget parameters reached the function compiler", err, calls)
+	}
+	dialect.ParameterLimit = 3
+	arguments = nil
+	large := strings.Repeat("x", maxScalarSQLBytes/2)
+	dialect.Literal = func(query.Value, query.FieldKind, string) (string, error) { return large, nil }
+	if _, err := CompileScalar(composition, query.FieldString, &arguments, dialect); err == nil || calls != 1 {
+		t.Fatal("over-budget operand SQL reached the function compiler", err, calls)
+	}
+	dialect.Literal = nil
+	dialect.Function = func(_ query.ScalarExpression, inputs FunctionOperands, _ ScalarParameterBinder) (string, error) {
+		again, err := inputs.Repeat(1)
+		if err != nil {
+			return "", err
+		}
+		return ScalarSQL(inputs.SQL[0], ",", inputs.SQL[1], ",", inputs.SQL[2], ",", again)
+	}
+	arguments = nil
+	if _, err := CompileScalar(composition, query.FieldString, &arguments, dialect); err == nil {
+		t.Fatal("repeated operand bypassed the parameter budget")
+	}
+	dialect.ParameterLimit = 4
+	arguments = nil
+	statement, err = CompileScalar(composition, query.FieldString, &arguments, dialect)
+	if err != nil || statement != "$1,$2,$3,$4" || !reflect.DeepEqual(arguments, []any{"first", "middle", "last", "middle"}) {
+		t.Fatal("repeated operand has the wrong binding", statement, arguments, err)
+	}
+}
+
 func TestCompileFunctionsRetainInputKindsOrderAndBackendOwnership(t *testing.T) {
 	instant, err := query.NullExpression(query.FieldDateTime)
 	if err != nil {
@@ -42,16 +106,16 @@ func TestCompileFunctionsRetainInputKindsOrderAndBackendOwnership(t *testing.T) 
 			kinds = append(kinds, kind)
 			return placeholder, nil
 		},
-		Function: func(value query.ScalarExpression, arguments []string, _ ScalarParameterBinder) (string, error) {
+		Function: func(value query.ScalarExpression, arguments FunctionOperands, _ ScalarParameterBinder) (string, error) {
 			function, _, ok := value.Function()
-			if !ok || len(arguments) != 1 {
+			if !ok || len(arguments.SQL) != 1 {
 				t.Fatal("backend received a different grammar")
 			}
 			functions = append(functions, function)
 			if function == query.FunctionDate {
-				return "date(" + arguments[0] + ")", nil
+				return "date(" + arguments.SQL[0] + ")", nil
 			}
-			return "year(" + arguments[0] + ")", nil
+			return "year(" + arguments.SQL[0] + ")", nil
 		},
 	}
 	var arguments []any
@@ -72,12 +136,14 @@ func TestCompileFunctionsRetainInputKindsOrderAndBackendOwnership(t *testing.T) 
 		t.Fatal("unsupported function was compiled by the shared traversal")
 	}
 	sentinel := errors.New("calendar compiler refused operand")
-	dialect.Function = func(query.ScalarExpression, []string, ScalarParameterBinder) (string, error) { return "", sentinel }
+	dialect.Function = func(query.ScalarExpression, FunctionOperands, ScalarParameterBinder) (string, error) {
+		return "", sentinel
+	}
 	if _, err := CompileScalar(date, query.FieldDate, &arguments, dialect); !errors.Is(err, sentinel) {
 		t.Fatal("backend function error was lost", err)
 	}
 	arguments = nil
-	dialect.Function = func(query.ScalarExpression, []string, ScalarParameterBinder) (string, error) {
+	dialect.Function = func(query.ScalarExpression, FunctionOperands, ScalarParameterBinder) (string, error) {
 		return strings.Repeat("x", (4<<20)+1), nil
 	}
 	if _, err := CompileScalar(date, query.FieldDate, &arguments, dialect); err == nil {
@@ -103,16 +169,16 @@ func TestFunctionParametersKeepZoneIdentityAndShareStatementBudget(t *testing.T)
 		Field:          func(query.FieldRef) (string, error) { return "", errors.New("fabricated field") },
 		Value:          func(value query.Value) (any, error) { return value.DatabaseValue() },
 		Placeholder:    func(index int) string { return "$" + strconv.Itoa(index) },
-		Function: func(value query.ScalarExpression, inputs []string, bind ScalarParameterBinder) (string, error) {
+		Function: func(value query.ScalarExpression, inputs FunctionOperands, bind ScalarParameterBinder) (string, error) {
 			got, explicit := value.FunctionZone()
-			if !explicit || got != zone || len(inputs) != 1 {
+			if !explicit || got != zone || len(inputs.SQL) != 1 {
 				t.Fatal("compiler lost explicit zone or argument")
 			}
 			parameter, err := bind(query.String(got.Name()))
 			if err != nil {
 				return "", err
 			}
-			return "local_date(" + inputs[0] + ", " + parameter + ")", nil
+			return "local_date(" + inputs.SQL[0] + ", " + parameter + ")", nil
 		},
 	}
 	var arguments []any

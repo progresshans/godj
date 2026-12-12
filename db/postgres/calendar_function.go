@@ -5,13 +5,25 @@ import (
 	"github.com/progresshans/godj/query"
 )
 
-func compilePostgresFunction(expression query.ScalarExpression, operands []string, bind queryplan.ScalarParameterBinder) (string, error) {
+func compilePostgresFunction(expression query.ScalarExpression, arguments queryplan.FunctionOperands, bind queryplan.ScalarParameterBinder) (string, error) {
 	function, inputs, ok := expression.Function()
-	if !ok || len(inputs) != 1 || len(operands) != 1 {
-		return "", invalidPlan("function compiler requires one validated operand")
+	operands := arguments.SQL
+	if !ok || len(inputs) != len(operands) {
+		return "", invalidPlan("function compiler requires the validated operands")
 	}
 	if name := queryplan.TextFunctionName(function); name != "" {
-		return queryplan.ScalarSQL(name, "(", operands[0], ")")
+		for index, input := range inputs {
+			if input.ResultKind() == query.FieldInteger {
+				// The ORM integer domain is int64; native text positions are int4.
+				// PostgreSQL owns range errors for literals and stored values alike.
+				position, err := queryplan.ScalarSQL("CAST(", operands[index], " AS integer)")
+				if err != nil {
+					return "", err
+				}
+				operands[index] = position
+			}
+		}
+		return queryplan.TextFunctionSQL(function, name, operands)
 	}
 	// An extract can hide a source outside the model domain (infinity, BC,
 	// year 10000 or 24:00). Bind and check its entire value before extracting.

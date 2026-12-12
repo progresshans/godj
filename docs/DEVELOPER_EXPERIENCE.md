@@ -199,6 +199,22 @@ rows, err := orm.SelectInto(ctx, models.ArticleObjects.Using(backend),
 동적 조회의 `orm.DynamicF("datum__caption").Trim().Length()`는 같은 연산을 프로젝트의 관계에 바인딩한다.
 표시 열로 정렬하거나 그룹을 묶어도 원본 제목은 보존된다. [실행한 Article 예제](../examples/article/articleapp/text_report_test.go) · [HTML·JSON과 두 DB의 사용 예](../codegen/consumertest/testdata/relatedexpression/text_test.go)
 
+검색어가 들어 있는 글에서 일치 위치부터 두 글자를 읽을 수 있다. `StrIndex`는 첫 글자를 1로 세고, 찾지 못하면 0을 반환한다. 이 예제에서 원본 제목 `  Go 한글 가이드  `의 표시값은 `[한글]`이다.
+
+```go
+title := orm.Text(orm.F(models.ArticleFields.Title)).Trim()
+at := title.StrIndex(orm.Value[models.Article]("한"))
+excerpt := title.Substr(at, orm.Value[models.Article](int64(2)))
+label := orm.Text(orm.Value[models.Article]("[")).Concat(excerpt, orm.Value[models.Article]("]"))
+rows, err := orm.SelectInto(ctx, models.ArticleObjects.Using(backend).Filter(at.GreaterThan(0)),
+	orm.Project1(label, func(value orm.Optional[string]) string {
+		text, _ := value.Get()
+		return text
+	}))
+```
+
+`Concat`은 NULL을 빈 문자열로 이어 붙인다. `Replace(old)`는 일치하는 부분을 지우고, `Replace(old, NULL)`은 SQL NULL을 반환한다. `Substr(start)`는 끝까지 읽는다. 동적 조회에서도 `orm.DynamicF("datum__caption").Replace(" ", "").Right(2)`처럼 쓴다. `Substr`의 시작이나 `Left`·`Right`의 길이에 숫자를 바로 넘길 때는 양수를 사용한다. 필드·계산식·명시적 값 표현식이 반환한 0과 음수는 해당 DB 규칙을 따른다. [DB별 위치와 오류](BACKEND_MATRIX.md) · [생성 앱의 HTTP 검색](../codegen/consumertest/testdata/relatedexpression/composed_text_test.go)
+
 ## 관계 값을 계산하고 비교하기
 
 Project binding의 단일 값 관계는 원 모델의 scalar와 같은 계산 AST를 사용한다. 다음은 Helpdesk 보고서의 완료와

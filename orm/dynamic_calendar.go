@@ -10,20 +10,12 @@ func (expression DynamicExpression) unaryFunction(function query.FunctionKind) D
 }
 
 func (expression DynamicExpression) functionInZone(function query.FunctionKind, zone timezone.Zone, explicit bool) DynamicExpression {
-	if err := expression.validate(); err != nil {
-		return DynamicExpression{err: err}
-	}
 	if explicit {
 		if err := zone.Validate(); err != nil {
 			return DynamicExpression{err: &query.Error{Category: query.CategoryQuery, Code: query.CodeInvalidValue, Detail: "calendar function requires a valid explicit time zone", Cause: err}}
 		}
 	}
-	if expression.node.depth >= query.MaximumScalarDepth || expression.node.nodes >= query.MaximumScalarNodes {
-		return DynamicExpression{err: invalidWritePlan("dynamic function exceeds its resource budget")}
-	}
-	return DynamicExpression{node: &dynamicScalarNode{
-		function: function, zone: zone, left: expression, depth: expression.node.depth + 1, nodes: expression.node.nodes + 1,
-	}}
+	return dynamicFunction(function, zone, []DynamicExpression{expression})
 }
 
 // Date and Time require a DateTime operand at binding and use UTC. Calendar

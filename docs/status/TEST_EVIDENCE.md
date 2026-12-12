@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Q2 문자열 결합과 부분 추출
+
+선행 [PR #67](https://github.com/progresshans/godj/pull/67)의 제출 커밋 `e7adae340`에서는 외부 프로그램의 `text.Concat(...).Replace(...).Right(...)`가 `text.Concat undefined`로 실패했다. [구현 커밋](https://github.com/progresshans/godj/commit/dff1041def5a21e3efa14382041ac784881ce93a)에서 같은 프로그램과 두 실제 앱을 실행했다.
+
+- Go 1.26.5 darwin/arm64의 Article은 제목에서 `한`을 찾아 `[한글]`을 반환했고 저장된 원문의 앞뒤 공백을 보존했다. 기존 표시 키 예제까지 2/2가 통과했다. 별도 생성 앱에서 `GET /search?q=É`는 같은 관계의 제목에서 두 행을 찾아 모두 `É한`을 반환했다. [Article](../../examples/article/articleapp/text_report_test.go) · [생성 앱](../../codegen/consumertest/testdata/relatedexpression/composed_text_test.go)
+- 로컬 Django 6.1·Python 3.14.3·SQLite 3.50.4·PostgreSQL 17.5에서 새 관측 6종을 DB별로 생성했다. 양 DB의 생성 앱 runtime 27개와 새 관측 비교 15개는 상위·하위 실행을 포함해 42/42, skip 0이었다. Go 실행 JSONL의 SHA-256은 `8d3f7fd47eb0822fb9e08c61c59ea29d468688abb11b975010140c9862773abe`다. 외부 소스 8개의 예상 컴파일 거부, 공통 Query·SQL compiler 패키지, CI 배정 검사도 확인했다.
+- 문자열 `ab한é`에서 위치 식이 −2, 길이가 2일 때 SQLite는 `한é`, PostgreSQL은 빈 값을 반환했다. PostgreSQL의 위치 범위 초과와 음수 부분 문자열 길이는 각각 `22003`·`22011`로 대조했다. SQLite에서 우측 절단은 같은 조회에 너비를 두 번 바인딩한다. 그룹 크기 2와 3으로 자른 `abcdef`가 각각 `ef`와 `def`인 결과와, 인자가 포함된 UPDATE 뒤 rollback을 확인했다.
+
+원격의 세 PostgreSQL 모드에서는 Django 6.1·Python 3.14.10·PostgreSQL 17.10과 SQLite를 사용한다. DB별 기준 27개, 생성 앱 84개의 run/pass, 컴파일 거부 8개를 요구한다. Linux amd64·arm64의 일반·race·CGO=0은 각각 별도 SQLite 생성 앱 14개를 실행한다. [원격 결과를 기록하는 PR](https://github.com/progresshans/godj/pulls?q=head%3Afeature%2Fquery-text-composition) · [검증 명령](../../conformance/runners/django/related_expression_reference/README.md)
+
 ## Q2 문자열 함수
 
 기준 `a39b71d9`에서 `orm.Text(orm.Value[struct{}](" ab ")).Trim().Length()`를 사용하는 외부 Go 프로그램은 `undefined: orm.Text`로 컴파일되지 않았다. [제품·소비자 커밋](https://github.com/progresshans/godj/commit/0d452c83066db1abcf1f7d1ed5ec360ab8cb4de7)에서 같은 프로그램을 실행했다.

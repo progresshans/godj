@@ -9,6 +9,7 @@
     {"key": "d3", "caption": "\t e\u0301 \t", "amount": -4, "score": null, "price": null, "elapsed": -2, "flag": true, "group": "g2"}
   ],
   "text_samples": [null, "", "   ", " Ab ", "É", "한", "e\u0301", "\t A \t", "\u00a0A\u00a0", "x'&y"],
+  "slice_positions": [[2, 2], [-2, 2], [0, 2], [2, -2], [null, 2], [1, null], [2147483648, 2], [1, 2147483648], [-2147483649, 1], [4, 0]],
   "measures": [
     {"code": "a", "amount": 5, "other": 2, "enabled": true, "datum": "d1"},
     {"code": "b", "amount": -2, "other": -3, "enabled": false, "datum": "d2"},

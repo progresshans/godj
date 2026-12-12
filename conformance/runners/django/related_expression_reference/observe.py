@@ -35,6 +35,74 @@ def canonical(value):
     raise TypeError('unsupported observed value: ' + type(value).__name__)
 
 
+def observe_composed_text(base, inputs, action):
+    from django.db import DataError, models, transaction
+    from django.db.models import Count, F, Value
+    from django.db.models.functions import Cast, Concat, Left, Replace, Right, StrIndex, Substr, Trim
+
+    def text(value):
+        return Value(value, output_field=models.TextField())
+
+    def concat(*values):
+        return Concat(*values, output_field=models.TextField())
+
+    def replace(source, *values):
+        return Replace(source, *values, output_field=models.TextField())
+
+    code, caption = F('code'), F('datum__caption')
+    width = Cast(F('other'), models.IntegerField())
+    label = concat(text('['), code, text(']'), Trim(caption), text(None))
+    fields = dict(label=label, found=StrIndex(caption, text('한')), edited=replace(caption, text(' '), code),
+                  removed=replace(caption, text(' ')), first_chars=Left(caption, width), last_chars=Right(caption, width),
+                  tail=Substr(caption, width), section=Substr(caption, width, 2))
+    action('text_composed_rows', lambda: list(base.annotate(**fields).values('code', *fields)))
+    action('text_composed_search', lambda: list(base.annotate(label=label, found=StrIndex(label, text('한')))
+           .filter(found__gt=0).order_by('label', 'id').values('code', 'label', 'found')))
+    group = concat(text('#'), replace(Trim(caption), text(' ')))
+    action('text_composed_groups', lambda: list(base.order_by().annotate(label=group).values('label')
+           .annotate(count=Count('id')).order_by('label')))
+    action('text_slice_groups', lambda: list(base.order_by().values('enabled').annotate(
+           suffix=Right(text('abcdef'), Cast(Count('*'), models.IntegerField()))).order_by('enabled')))
+
+    def literal_rows():
+        observed = []
+        for sample in inputs['text_samples']:
+            value = text(sample)
+            fields = dict(joined=concat(value, text(None), value), empty_needle=StrIndex(value, text('')),
+                          empty_search=replace(value, text(''), text('x')), null_fill=replace(value, text('A'), text(None)),
+                          suffix=Right(value, Value(2)), section=Substr(value, Value(2), Value(2)))
+            observed.append(base.annotate(**fields).values(*fields).first())
+        return observed
+
+    action('text_composed_literals', literal_rows)
+
+    def cell(expression):
+        try:
+            with transaction.atomic(using=base.db):
+                return base.annotate(cell=expression).values_list('cell', flat=True).first()
+        except DataError as error:
+            state = getattr(error.__cause__, 'sqlstate', None)
+            if state not in ('22003', '22011'):
+                raise
+            return {'sqlstate': state}
+
+    def slice_positions():
+        rows = []
+        source = text('ab한é')
+        # GoDj integer fields are signed 64-bit. PostgreSQL's native
+        # text functions take signed 32-bit positions, including fields.
+        def position(value):
+            return Cast(Value(value, output_field=models.BigIntegerField()), models.IntegerField())
+
+        for start, count in inputs['slice_positions']:
+            at, size = position(start), position(count)
+            rows.append(dict(prefix=cell(Left(source, at)), suffix=cell(Right(source, at)),
+                             tail=cell(Substr(source, at)), section=cell(Substr(source, at, size))))
+        return rows
+
+    action('text_slice_positions', slice_positions)
+
+
 def observe(vendor):
     import django
     from django.apps import AppConfig
@@ -206,6 +274,7 @@ def observe(vendor):
             .order_by(F('label').asc(nulls_last=True))))
         action('text_literals', lambda: [base.annotate(**text_values(Value(sample, output_field=models.TextField())))
             .values(*fields).first() for sample in inputs['text_samples']])
+        observe_composed_text(base, inputs, action)
         result = {'kind': 'django-related-expression-reference-v1', 'backend': vendor, 'django_commit': sources['django_commit'],
                   'observer_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   'input_sha256': hashlib.sha256(input_bytes).hexdigest(), 'source_verification_sha256': hashlib.sha256(source_bytes).hexdigest(),

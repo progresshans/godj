@@ -37,3 +37,35 @@ func TestArticleTitleReportPreservesOriginal(t *testing.T) {
 		t.Fatalf("stored title %q, found %t: %v", stored.Title, found, err)
 	}
 }
+
+func TestArticleSearchReturnsTitleExcerpts(t *testing.T) {
+	ctx, backend, repository := openArticleRepository(t, "article-title-excerpts")
+	const original = "  Go 한글 가이드  "
+	match, err := models.ArticleObjects.Create(ctx, backend, models.NewArticleCreate(original))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := models.ArticleObjects.Create(ctx, backend, models.NewArticleCreate("Go guide")); err != nil {
+		t.Fatal(err)
+	}
+	fields := models.ArticleFields
+	title := orm.Text(orm.F(fields.Title)).Trim()
+	position := title.StrIndex(orm.Value[models.Article]("한"))
+	excerpt := title.Substr(position, orm.Value[models.Article](int64(2)))
+	label := orm.Text(orm.Value[models.Article]("[")).Concat(excerpt, orm.Value[models.Article]("]"))
+	rows, err := orm.SelectInto(ctx, models.ArticleObjects.Using(backend).Filter(position.GreaterThan(0)),
+		orm.Project2(fields.ID, label, func(id int64, text orm.Optional[string]) string {
+			value, _ := text.Get()
+			if id != match.ID {
+				t.Fatalf("unexpected article %d", id)
+			}
+			return value
+		}))
+	if err != nil || len(rows) != 1 || rows[0] != "[한글]" {
+		t.Fatalf("title excerpts = %v, %v", rows, err)
+	}
+	stored, found, err := repository.Get(ctx, match.ID)
+	if err != nil || !found || stored.Title != original {
+		t.Fatalf("stored title %q, found %t: %v", stored.Title, found, err)
+	}
+}
