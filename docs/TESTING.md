@@ -10,7 +10,7 @@
 아래 명령은 필요한 로컬 재현의 예시이며 package/test를 실패 원인과 변경 영향에 맞게 좁힌다.
 
 ```sh
-go test -count=1 -run '^TestOneToOneFieldChangePreservesStorageIdentity$' ./schema/ir
+go test -trimpath -count=1 -run '^TestOneToOneFieldChangePreservesStorageIdentity$' ./schema/ir
 ```
 
 실제로 존재하는 selector를 선택하고 테스트가 하나도 실행되지 않은 성공을 근거로 사용하지 않는다.
@@ -19,17 +19,19 @@ go test -count=1 -run '^TestOneToOneFieldChangePreservesStorageIdentity$' ./sche
 
 ### 로컬 Go 캐시와 컴파일 확인
 
-같은 체크아웃과 `go env GOCACHE GOMODCACHE`에 표시된 캐시를 재사용한다. `-count=1`은 테스트 본문을 다시 실행하며 이전에 컴파일한 패키지는 계속 사용할 수 있다. `-run`은 테스트 바이너리를 만든 뒤 실행할 사례를 선택한다. 마이그레이션 하위 테스트 한 개를 지정해도 DB 패키지가 다른 테스트에서 import한 계정·관계 fixture까지 다시 빌드할 수 있다. [Go 빌드·테스트 캐시](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching)
+같은 체크아웃과 `go env GOCACHE GOMODCACHE`에 표시된 캐시를 재사용한다. 일반적인 로컬 컴파일과 재빌드 대상 점검에는 같은 `-trimpath` 옵션을 사용한다. 옵션을 바꾸면 같은 소스도 다시 컴파일할 수 있다. 전체 캐시를 주기적으로 삭제하지 않는다. 경로 자체를 진단하거나 캐시가 없는 환경을 확인할 때는 해당 검사의 옵션과 격리 조건을 따른다.
+
+`-count=1`은 테스트 본문을 다시 실행하며 이전에 컴파일한 패키지는 계속 사용할 수 있다. `-run`은 테스트 바이너리를 만든 뒤 실행할 사례를 선택한다. 마이그레이션 하위 테스트 한 개를 지정해도 DB 패키지가 다른 테스트에서 import한 계정·관계 fixture까지 다시 빌드할 수 있다. [Go 빌드·테스트 캐시](https://pkg.go.dev/cmd/go#hdr-Build_and_test_caching)
 
 ```sh
 # 재컴파일이 필요한 테스트 의존성과 이유를 확인한다.
-go list -deps -test -f '{{if .Stale}}{{.ImportPath}}  {{.StaleReason}}{{end}}' ./db/sqlite
+go list -trimpath -deps -test -f '{{if .Stale}}{{.ImportPath}}  {{.StaleReason}}{{end}}' ./db/sqlite
 
 # SQLite 공개 API의 SQL·인자 순서만 빠르게 재현한다.
-go test -count=1 -run '^TestCompilePredicatesOrderingAndLimit$' ./db/sqlitetest
+go test -trimpath -count=1 -run '^TestCompilePredicatesOrderingAndLimit$' ./db/sqlitetest
 
 # 드라이버의 제품 코드만 컴파일할 때 사용한다.
-go build ./db/sqlite ./db/postgres
+go build -trimpath ./db/sqlite ./db/postgres
 ```
 
 [SQLite 공개 동작 검사](../db/sqlitetest)는 컴파일러, 쿼리 실행, 쓰기와 트랜잭션을 공개 API로만 사용한다. 내부 상태나 저장소를 직접 다루는 검사는 [드라이버 패키지](../db/sqlite)에 둔다. 공개 동작 하나를 확인할 때 계정·연쇄 삭제용 생성 앱까지 컴파일하지 않기 위해 분리했다. 로컬 core는 두 패키지를 모두 포함하고, CI에서는 관계 제품 검증이 두 패키지의 전체 테스트를 맡는다. 특정 Darwin 경계만 실행할 때는 기존 내부 패키지의 필수 목록을 그대로 적용한다.
@@ -64,7 +66,7 @@ Apple Silicon의 project-check와 독립 Darwin 검사, Intel 일반 호환성�
 계정에 저장한 언어·시간대는 기존 Linux 생성 앱 Chromium 작업이 SQLite와 PostgreSQL에서 검증한다. 기본 User, 다른 필드명을 쓰는 custom user, 파일이 필수인 custom user를 각각 만들고 첫 프로세스와 재시작한 프로세스에서 확인한다. 독립 SQL 연결로 계정 설정·감사 이벤트와 UTC 저장값을 읽는다. Python 기준 작업에서는 실제 Django 폼의 DST 거부와 세 가지 표시 결과를 다시 생성한다. [브라우저와 DB 담당](../conformance/runserverproduct/starter_browser_linux_test.go) · [Django 관측기](../conformance/runners/django/account_locale_reference.py)
 
 일반 PR과 Draft PR은 생성·갱신·재개할 때 Linux amd64·arm64의 기존 제품 검사를 모두 실행한다. SQLite·PostgreSQL, 생성물 drift, race·CGO=0, 격리된 cold build, 브라우저와 독립 Django 대조가 여기에 포함된다.
-일반 PR은 Apple Silicon 일반 모드의 프로젝트·reload·명령, Apple Silicon race·CGO=0의 네이티브 필수 검사, Intel 일반 호환성, 고정 Darwin 참조를 실행한다. 공용 `*_unix.go` 변경은 Apple Silicon 제품을 세 모드로 확대하고 Intel CGO=0 호환성을 추가한다. 이때 필수 네이티브 검사는 같은 모드의 Apple Silicon project-check와 reload가 나누어 실행한다.
+일반 PR은 Apple Silicon 일반 모드의 프로젝트·reload·명령, Apple Silicon race·CGO=0의 네이티브 필수 검사, Intel 일반 호환성, 고정 Darwin 참조를 실행한다. 공용 Unix 변경은 Apple Silicon 제품을 세 모드로 확대하고 Intel CGO=0 호환성을 추가한다. 이때 필수 네이티브 검사는 같은 모드의 Apple Silicon project-check와 reload가 나누어 실행한다.
 
 프로젝트 번역 명령은 일반 Linux AMD64 integration과 Apple Silicon 일반 project-check에서 독립 앱으로 실행한다. 내장 계정 MO 재현, 추출·기존 번역 병합, 실패 후 기존 출력 보존, CGO=0 오프라인 빌드와 실제 HTTP 결과를 같은 CLI로 확인한다. Linux는 기존 integration 작업에 설치한 Chromium도 재사용한다. 각 담당이 `project-messages-<OS>-<아키텍처>-<attempt>` 원본을 게시한다. 디렉터리 잠금과 취소는 공용 Unix 검사 및 [Darwin 필수 목록](../scripts/ci/darwin-native-required.txt)에서 확인한다. [검증기](../scripts/ci/project_messages.py)
 
@@ -110,7 +112,13 @@ Linux ARM64 race는 catalog와 FirstAccount 프로필을 실행하는 두 작업
 
 Mac에서 생략되는 조합은 Intel race, 두 Mac에서 공통 생성 기능 전수의 교차 조합, Apple Silicon race·CGO=0의 runtime 전수다. Go 런타임·링커·DB 드라이버의 해당 조합에서만 나타나는 결함은 남을 수 있다. 해당 플랫폼 재현이나 아키텍처별 코드·의존성 변경의 구체적 위험이 있을 때 필요한 조합을 별도로 진단한다. 동적으로 생성하는 외부 모듈은 대표 네이티브 실행이 검증한다.
 
-PR이 루트 `go.mod`·`go.sum`, `*_darwin.go`·`*_darwin_*.go`를 변경하거나 삭제하면 전체 플랫폼을 자동 실행한다. 계획기는 이벤트의 base·head와 실제 병합 커밋의 양쪽 부모를 확인하고, 이름 변경 전후 경로를 포함해 비교한다. main push와 수동 실행도 전체 플랫폼을 실행한다. 릴리스 후보는 해당 소스에서 전체 결과를 확인한다. [선택 기준](../scripts/ci/platform_policy.py)
+[범위 선택기](../scripts/ci/platform_policy.py)는 이벤트의 base·head가 실제 병합 커밋의 두 부모인지 먼저 확인한다. base와 병합 트리에서 이름 변경 전후의 경로와 Go 빌드 조건을 함께 읽는다. 삭제하거나 조건을 제거한 파일도 이전 범위에 포함한다. 여러 조건이 맞으면 더 넓은 범위를 선택한다.
+
+- `native`는 `*_unix.go`·`*_unix_test.go`, 공용 `unix`·`darwin || linux` 조건(순서 반대와 기존 `+build` 포함), 새 프로젝트와 앱의 내장 템플릿 변경에 적용한다. 명령의 인자·설정·입출력 타입도 실제 명령 실행에 쓰이므로 파일명만으로 제외하지 않는다.
+- `full`은 루트 `go.mod`·`go.sum`, `*_darwin.go`·`*_darwin_*.go`, Darwin 전용 또는 단순한 공용 조건으로 판단하기 어려운 Darwin·Unix 조건과 `!linux`, [플랫폼 정책·실행 담당 파일](../scripts/ci/platform_policy.py)의 변경에 적용한다. main push와 수동 실행도 전체 플랫폼을 실행한다.
+- 분류는 작업 배정을 결정한다. 실제 실행은 담당별 필수 관측으로 확인한다. [생성 후보 취소, 경로의 심볼릭 링크, 검증 중 외부 앱 변경, 원본 경로와 크기 제한](../scripts/ci/darwin-native-required.txt)은 Apple Silicon race·CGO=0에서 일반 PR의 독립 작업 또는 확장 프로필의 reload가 실행한다. Intel 일반 모드도 같은 항목을 실행한다. 새 네이티브 동작을 추가할 때에는 담당과 필수 관측을 함께 검토한다.
+
+릴리스 후보는 해당 소스에서 전체 결과를 확인한다.
 
 일반·공용 Unix·full의 제품 좌표는 각각 7·9·9개다. 계획이 선택한 작업만 실행하고 모든 소유 작업의 성공을 요구한다. 같은 PR의 새 push는 진행 중인 이전 실행을 취소한다. 최종 집계는 같은 소스에서 범위를 다시 계산하고 모든 필수 작업의 성공을 요구한다. 일반 PR은 `profile=pr`, 공용 Unix 변경은 `profile=native`, 전체 플랫폼 성공은 `profile=full`과 `full_platform_verified=true`로 기록한다.
 

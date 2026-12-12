@@ -1,6 +1,7 @@
 """Select native CI coverage for the checked-out GitHub event."""
 from pathlib import PurePosixPath
 import os
+import re
 import subprocess
 
 
@@ -24,16 +25,63 @@ PROJECT_BUDGETS = {
 }
 
 
-def pr_profile(paths):
-    # A shared Unix command changes the native consumers on both systems.
-    # A Darwin implementation or root dependency can affect every Darwin package.
+# Changes to the selector and its native execution owners must exercise
+# the largest matrix before they become the basis for future PRs.
+PLATFORM_INPUTS = {
+    'go.mod', 'go.sum', '.github/workflows/ci.yml',
+    'scripts/ci/platform_policy.py', 'scripts/ci/workflow.py',
+    'scripts/ci/darwin-native-required.txt', 'scripts/ci/darwin-native.sh',
+    'scripts/ci/darwin_boundary.py', 'scripts/ci/darwin_compile.py',
+    'scripts/ci/native_receipts.py', 'scripts/ci/native_suites.py',
+}
+
+
+def build_constraints(paths, revisions):
+    # Inspect committed blobs, including removed files and old build tags.
+    # One grep per plan avoids checking out the base or reading generated Go
+    # files into Python. Git separates paths (which can contain newlines) with NUL.
+    pattern = '^(\ufeff)?[[:space:]]*//(go:build|[[:space:]]*\\+build)[[:space:]]'
+    proc = subprocess.run(
+        ['git', 'grep', '--no-color', '--no-textconv', '--full-name', '-H',
+         '--no-line-number', '--no-column', '-azE', '-e', pattern, *revisions, '--', '*.go'],
+        stdout=subprocess.PIPE,
+    )
+    if proc.returncode == 1:  # No matching directives.
+        return
+    proc.check_returncode()
+    start = 0
+    while start < len(proc.stdout):
+        separator = proc.stdout.index(b'\0', start)
+        end = proc.stdout.index(b'\n', separator)
+        path = os.fsdecode(proc.stdout[start:separator].split(b':', 1)[1])
+        if path in paths:
+            yield proc.stdout[separator + 1:end].decode('utf-8-sig').strip()
+        start = end + 1
+
+
+def pr_profile(paths, revisions=('HEAD',)):
+    paths = set(paths)
     profile = 'pr'
     for path in paths:
         name = PurePosixPath(path).name
-        if (path in ('go.mod', 'go.sum') or
-                name.endswith('_darwin.go') or '_darwin_' in name and name.endswith('.go')):
+        if (path in PLATFORM_INPUTS or name.endswith('_darwin.go')
+                or '_darwin_' in name and name.endswith('.go')):
             return 'full'
-        if name.endswith('_unix.go'):
+        if (name.endswith(('_unix.go', '_unix_test.go')) or
+                path.startswith(('internal/projectscaffold/templates/', 'internal/projectscaffold/app_templates/'))):
+            profile = 'native'
+
+    if any(path.endswith('.go') for path in paths):
+        for directive in build_constraints(paths, revisions):
+            # Recognize only simple, shared OS guards. A more specific or
+            # ambiguous Darwin expression must never select less coverage.
+            if not re.search(r'\b(?:darwin|unix)\b|!\s*linux\b', directive):
+                continue
+            if not re.fullmatch(
+                r'//(?:go:build\s+(?:unix|darwin\s*\|\|\s*linux|linux\s*\|\|\s*darwin)'
+                r'|\s*\+build\s+(?:unix|darwin\s+linux|linux\s+darwin))', directive
+            ):
+                return 'full'
             profile = 'native'
     return profile
 
@@ -52,7 +100,8 @@ def event_profile():
             or git('rev-parse', 'HEAD^2').decode().strip() != os.environ['GODJ_SOURCE_HEAD']):
         raise ValueError('PR checkout parents differ from the event base and head')
     paths = git('diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD')
-    return pr_profile(os.fsdecode(path) for path in paths.split(b'\0') if path)
+    changed = {os.fsdecode(path) for path in paths.split(b'\0') if path}
+    return pr_profile(changed, revisions=('HEAD^1', 'HEAD'))
 
 
 def product_coordinates(profile):

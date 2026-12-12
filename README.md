@@ -13,7 +13,7 @@ Go 버전은 [go.mod](go.mod)를 따른다. 현재 CLI는 Linux/macOS용이다. 
 
 ```sh
 godj_demo_dir="$(mktemp -d)"
-go build -o "$godj_demo_dir/godj" ./cmd/godj
+go build -trimpath -o "$godj_demo_dir/godj" ./cmd/godj
 export GODJ_ARTICLE_SQLITE_DATABASE="$godj_demo_dir/article.sqlite3"
 "$godj_demo_dir/godj" migrate --project examples/article/godj.toml
 "$godj_demo_dir/godj" createsuperuser --project examples/article/godj.toml

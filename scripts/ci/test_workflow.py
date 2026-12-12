@@ -73,6 +73,83 @@ class WorkflowTest(unittest.TestCase):
                     with patch.dict(os.environ, GODJ_SOURCE_HEAD=base), self.assertRaises(ValueError):
                         event_profile()
 
+    def test_native_scope_uses_the_committed_constraints_on_both_sides_of_the_diff(self):
+        shared = "//go:build darwin || linux\n\npackage x\n"
+        plain = "package x\n"
+        darwin = "//go:build darwin && arm64\n\npackage x\n"
+        with tempfile.TemporaryDirectory() as root:
+            def git(*args):
+                return subprocess.check_output(
+                    ['git', '-C', root, '-c', 'user.name=ci', '-c', 'user.email=ci@example.test',
+                     '-c', 'commit.gpgsign=false', *args], text=True, stderr=subprocess.PIPE,
+                ).strip()
+
+            git('init', '-b', 'base')
+            for path, body in [('shared.go', shared), ('plain.go', plain), ('platform.go', darwin)]:
+                Path(root, path).write_text(body)
+            git('add', '.')
+            git('commit', '-m', 'base')
+            base = git('rev-parse', 'HEAD')
+            cases = [
+                ('plain edit', {'plain.go': plain + 'var n int\n'}, 'pr'),
+                ('shared edit', {'shared.go': shared + 'var n int\n'}, 'native'),
+                ('add tag', {'plain.go': shared}, 'native'),
+                ('remove tag', {'shared.go': plain}, 'native'),
+                ('rename and remove', {'shared.go': None, 'new.go': plain}, 'native'),
+                ('delete', {'shared.go': None}, 'native'),
+                ('new test', {'new_test.go': '//go:build linux||darwin\n\n'+plain}, 'native'),
+                ('shared suffix', {'new_unix_test.go': plain}, 'native'),
+                ('legacy', {'legacy.go': '// +build darwin linux\n\n'+plain}, 'native'),
+                ('unix', {'path : with\nnewline.go': '//go:build unix\n\n'+plain}, 'native'),
+                ('darwin added', {'plain.go': darwin}, 'full'),
+                ('darwin removed', {'platform.go': None}, 'full'),
+                ('ambiguous', {'other.go': '//go:build !linux && cgo\n\n'+plain}, 'full'),
+                ('documentation and product', {'README.md': 'text', 'shared.go': None}, 'native'),
+                ('pure docs', {'README.md': 'text'}, 'pr'),
+                ('stronger scope', {'platform.go': shared, 'shared.go': None}, 'full'),
+            ]
+            for name, edits, expected in cases:
+                with self.subTest(name=name):
+                    git('checkout', '--detach', base)
+                    for filename, body in edits.items():
+                        path = Path(root, filename)
+                        if body is None:
+                            path.unlink()
+                        else:
+                            path.write_text(body)
+                    git('add', '-A')
+                    git('commit', '-m', name)
+                    head = git('rev-parse', 'HEAD')
+                    git('checkout', '--detach', base)
+                    git('merge', '--no-ff', '--no-edit', head)
+                    # A local edit must never decide the profile of the merge commit.
+                    Path(root, 'plain.go').write_text(darwin)
+                    with patch.dict(os.environ, GITHUB_EVENT_NAME='pull_request', GODJ_BASE_SHA=base,
+                                    GODJ_SOURCE_HEAD=head, GIT_DIR=str(Path(root, '.git')), GIT_WORK_TREE=root):
+                        observed = event_profile()
+                    git('restore', 'plain.go')
+                    self.assertEqual(expected, observed)
+
+    def test_git_read_failure_does_not_silently_reduce_the_profile(self):
+        with patch('platform_policy.subprocess.run', return_value=subprocess.CompletedProcess(['git'], 128)):
+            with self.assertRaises(subprocess.CalledProcessError):
+                pr_profile(['changed.go'])
+
+    def test_shared_sources_with_generic_filenames_and_native_owners(self):
+        for path in ('internal/projectgenerate/candidate.go', 'internal/projectgenerate/external_app.go',
+                     'internal/projectgenerate/source_namespace.go', 'internal/projectgenerate/check.go',
+                     'internal/projectcheck/runserver_types.go', 'internal/projectcheck/descriptor.go',
+                     'internal/projectscaffold/templates/README.md.tmpl',
+                     'internal/projectscaffold/app_templates/modeldef/schema.go.tmpl'):
+            with self.subTest(path=path):
+                self.assertEqual('native', pr_profile([path]))
+        for path in ('scripts/ci/platform_policy.py', 'scripts/ci/darwin-native-required.txt'):
+            self.assertEqual('full', pr_profile([path]))
+        self.assertEqual('pr', pr_profile(['go.work.example', 'docs/TESTING.md', 'query/function.go']))
+        for event in ('push', 'workflow_dispatch'):
+            with patch.dict(os.environ, GITHUB_EVENT_NAME=event):
+                self.assertEqual('full', event_profile())
+
     def test_native_command_runs_both_modes_and_rejects_a_missing_child(self):
         root = Path(__file__).resolve().parents[2]
         script = root / 'scripts/ci/darwin-native.sh'

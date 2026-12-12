@@ -242,7 +242,17 @@ class NativeObligationsTests(unittest.TestCase):
         self.assertCountEqual(check+reload, complete)
         self.assertFalse(set(check)&set(reload))
         self.assertEqual({v.split('|')[0] for v in reload}, boundary.RELOAD_PACKAGES)
-        self.assertEqual((len(check),len(reload)), (33,7))
+        self.assertEqual((len(check), len(reload)), (33, 14))
+        generate = boundary.MODULE + "internal/projectgenerate|"
+        for name in (
+            "TestCanceledCandidateCommandStopsPrivateWorkspaceWriters",
+            "TestCheckRejectsFinalAndAncestorSymlinksWithoutReadingOutside/final_file",
+            "TestCheckRejectsFinalAndAncestorSymlinksWithoutReadingOutside/ancestor_directory",
+            "TestExternalAppChangeDuringVerificationPreservesLastGoodHost",
+            "TestSourceNamespaceAuditRejectsUnsafeAndOversizedProductionSource/symlink",
+            "TestSourceNamespaceAuditRejectsUnsafeAndOversizedProductionSource/per-file_cap",
+        ):
+            self.assertIn(generate + name, reload)
         self.assertIn(boundary.MODULE + "internal/projectcheck|TestDevelopmentLiteralPathsAreIndependentOfBuildWorkspace", check)
         self.assertIn(boundary.MODULE + "internal/projectcheck|TestMessageCatalogDirectoryPublication", check)
         self.assertIn('github.com/progresshans/godj/internal/projectcheck|TestDevelopmentComponentTextReplacement', check)
