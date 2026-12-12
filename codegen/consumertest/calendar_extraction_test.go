@@ -177,7 +177,7 @@ func TestGeneratedCalendarExtraction(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := writeProjectBundleModule(t, bundle)
-	for _, name := range []string{"backend_test.go", "observations_test.go", "runtime_test.go", "truncation_test.go", "calendar_arithmetic_test.go", "zoned_calendar_test.go", "arithmetic-expectations.json"} {
+	for _, name := range []string{"backend_test.go", "observations_test.go", "runtime_test.go", "truncation_test.go", "calendar_arithmetic_test.go", "zoned_calendar_test.go", "decimal_replay_test.go", "arithmetic-expectations.json"} {
 		data, err := os.ReadFile(filepath.Join("testdata", "calendarextraction", name))
 		if err != nil {
 			t.Fatal(err)
@@ -261,7 +261,7 @@ func TestGeneratedCalendarExtraction(t *testing.T) {
 			t.Logf("calendar reference %s: sha256=%x observer=%s input=%s sources=%s cases=%d", vendor, sha256.Sum256(data), document.Observer, document.Input, document.Sources, len(names))
 		}
 	}
-	required := []string{"TestCalendarRuntime"}
+	required := []string{"TestCalendarRuntime", "TestCalendarDecimalReplay"}
 	if references != "" {
 		required = append(required, "TestCalendarReference")
 		required = append(required, prepareZonedCalendarReference(t, root, references)...)
@@ -281,7 +281,7 @@ func TestGeneratedCalendarExtraction(t *testing.T) {
 			}
 		}
 	}
-	output := runStrictGeneratedCommandWithCapture(t, generatedGoCommand(t.Context(), root, "test", "-mod=mod", "-json", "-timeout=5m", "-run", "^(TestCalendar(Reference|Runtime)|TestZonedCalendarReference)$", "./consumer"), func(output []byte) error {
+	output := runStrictGeneratedCommandWithCapture(t, generatedGoCommand(t.Context(), root, "test", "-mod=mod", "-json", "-timeout=5m", "-run", "^(TestCalendar(Reference|Runtime|DecimalReplay)|TestZonedCalendarReference)$", "./consumer"), func(output []byte) error {
 		if references == "" {
 			return nil
 		}
