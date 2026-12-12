@@ -3,6 +3,18 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Q2 문자열 함수
+
+기준 `a39b71d9`에서 `orm.Text(orm.Value[struct{}](" ab ")).Trim().Length()`를 사용하는 외부 Go 프로그램은 `undefined: orm.Text`로 컴파일되지 않았다. [제품·소비자 커밋](https://github.com/progresshans/godj/commit/0d452c83066db1abcf1f7d1ed5ec360ab8cb4de7)에서 같은 프로그램을 실행했다.
+
+Go 1.26.5 darwin/arm64에서 실제 생성기로 만든 FK·역방향 관계 앱을 SQLite와 로컬 PostgreSQL 17.5(C collation)에서 실행했다. Go로 실행한 runtime 21개와 별도 로컬 Django 비교 11개는 상위·하위 검사를 포함해 32/32로 끝났으며 skip은 0개였다. 네이티브 Go 원본 JSONL의 SHA-256은 `8b5f8536aff2fc9c3f881202b47dafa9e45f3a32c05b125faaa22b90bc57e318`이다. 로컬 비교 환경은 Django 6.1·Python 3.14.3·SQLite 3.50.4·PostgreSQL 17.5다. 각 DB에서 관계 조회·필터 정렬·그룹·문자열 리터럴 10개에 대한 Django 결과와 Go 결과를 대조했다.
+
+두 DB에서 `  Ab&É한  `을 다듬은 같은 행이 HTML에는 `Ab&amp;É한`, JSON에는 `Ab&É한`으로 표시됐다. 빈 문자열과 빠진 관계의 SQL NULL도 따로 확인했다. `a`와 NUL, `B`로 이뤄진 문자열에 대해 SQLite의 `Length`는 1을 반환하고 `Lower`·`Reverse`는 뒤쪽 문자도 처리했다. PostgreSQL은 같은 입력을 SQLSTATE `22021`로 거부했다. SQLite의 BLOB·잘못된 UTF-8 TEXT로 시도한 조회는 DTO를 만들기 전에 실패했다. 필드 값을 `Trim`·`Reverse`로 바꾼 뒤 transaction을 되돌려 두 DB의 원본이 보존됨을 확인했다.
+
+별도의 Article 모델에서 제목 `  Go 한  `을 표시 키 `go 한`과 길이 4로 읽고 저장된 원문을 재조회했다. `query`, `db/internal/queryplan`의 Go 검사와 정수 필드를 `orm.Text`에 넣은 외부 프로그램의 컴파일 거부도 확인했다. [Article 검사](../../examples/article/articleapp/text_report_test.go) · [실제 생성 앱](../../codegen/consumertest/testdata/relatedexpression/text_test.go)
+
+원격 PostgreSQL 생성 소비자 담당은 Python 3.14.10·Django 6.1에서 각 DB의 독립 관측 21개, Go의 runtime/reference 총 66개, 별도 컴파일 거부 6개를 요구한다. 필요한 원본과 재현 명령은 [관측기 안내](../../conformance/runners/django/related_expression_reference/README.md)에 있다. 최종 소스의 원격 결과는 해당 PR에서 확인한다.
+
 ## T1 firstof와 폼 오류의 main 통합
 
 폼 오류의 템플릿 대체값 작업을 [PR #42](https://github.com/progresshans/godj/pull/42)에 통합했다.
