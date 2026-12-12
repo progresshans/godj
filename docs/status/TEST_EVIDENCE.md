@@ -25,6 +25,23 @@ Go 1.26.5에서 별도 모듈로 생성한 티켓 앱을 실제 SQLite와 로컬
 고정 Python 3.14.10·PostgreSQL 17.10의 양 DB Django 비교와 Linux·Darwin CI는 PR 실행의 소스와 결과를 확인한다.
 [소비자](../../codegen/consumertest/testdata/namedannotation/collections_test.go) · [독립 기준](../../conformance/runners/django/collection_aggregate_reference/README.md)
 
+### amd64 race 소비자 실행 시간
+
+첫 [PR 실행](https://github.com/progresshans/godj/actions/runs/48893596254)에서 `fe2b669e`의 SQLite·PostgreSQL 17.10
+일반·race·CGO=0 관찰은 두 DB, 세 모드마다 명명 조회 17개와 컬렉션 134개의 run/pass가 일치했다.
+같은 소스에서 Darwin 26의 계정 CLI 외부 앱은 Go 캐시를 복원하지 못한 러너에서 `godj generate` 준비가 10분을 넘었다.
+[Mac CLI 로그](https://github.com/progresshans/godj/actions/runs/48893596254/job/150366398068)
+
+Linux amd64 race의 일반 소비자 묶음 17~21번은 각각 21분 16초, 20분 34초, 25분 13초, 30분 31초와
+35분에 도달했다. 21번은 21개 상위 테스트를 통과하고 두 테스트가 종료되기 전에 패키지 제한으로 중단됐다.
+ARM64 race에서 쓰던 가중치로 같은 118개 일반 소비자를 결정적으로 재배정한다. 완료된 116개 테스트
+시간을 새 배정에 대입한 최장 합계는 28분 8초다. 이는 실행 시간 예측이며 실패한 두 테스트의 시간을 0으로 넣은
+계산이다. 이전 [main 실행](https://github.com/progresshans/godj/actions/runs/47028547067)의 완료 시간 전체로도
+같은 배정을 대조했다. 16개 분리 계정 테스트, 다섯 일반 묶음, VM 수·순서·캐시 소유자, 35분 패키지·45분 step 제한은 유지한다.
+실패 러너에서 수집한 발견 목록으로 변경 전후의 계획을 복원했다. 상위 테스트 134개와 필수 실행 항목
+4,988개가 한 번씩 배정됐고, 여섯 Linux 환경 중 amd64 race의 17번부터 21번까지만 담당 테스트가 달라졌다.
+[첫 실행의 원본](https://github.com/progresshans/godj/actions/runs/48893596254/artifacts/16585970769)
+
 ## T1 firstof와 폼 오류의 main 통합
 
 폼 오류의 템플릿 대체값 작업을 [PR #42](https://github.com/progresshans/godj/pull/42)에 통합했다.

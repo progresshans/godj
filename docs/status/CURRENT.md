@@ -6,4 +6,4 @@
 
 ## 재개 지점
 
-현재 PR의 네이티브 생성 소비자와 고정 Django 비교 원본을 확인한다. 다음 Q2 작업은 공통 텍스트 함수의 타입·NULL·정렬 규칙과 양 DB의 실제 결과다. [실행 계획](../EXECUTION_PLAN.md)
+첫 실행에서 세 모드의 DB 비교를 확인했다. AMD64 race 소비자 시간을 재배정한 뒤 [PR #66](https://github.com/progresshans/godj/pull/66)의 최종 원본 및 macOS 계정 CLI 실행을 확인한다. 다음 Q2 작업은 공통 텍스트 함수의 타입·NULL·정렬 규칙과 양 DB의 실제 결과다. [실행 계획](../EXECUTION_PLAN.md)

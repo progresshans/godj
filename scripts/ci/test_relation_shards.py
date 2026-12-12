@@ -160,7 +160,7 @@ class RelationShardTest(unittest.TestCase):
         roots = list(ISOLATED_ACCOUNT_ROOTS) + ordinary
         required = [CONSUMER + '|' + root + '/child' for root in roots]
         count = len(ISOLATED_ACCOUNT_ROOTS) + 5
-        plans = [plan(roots, required, [CONSUMER], i, count, 'linux-arm64-race') for i in range(1, count + 1)]
+        plans = [plan(roots, required, [CONSUMER], i, count, 'linux-race') for i in range(1, count + 1)]
         self.assertEqual([p['roots'] for p in plans[:len(ISOLATED_ACCOUNT_ROOTS)]],
                          [[name] for name in ISOLATED_ACCOUNT_ROOTS])
         groups = plans[len(ISOLATED_ACCOUNT_ROOTS):]
@@ -170,11 +170,11 @@ class RelationShardTest(unittest.TestCase):
                          Counter(required + [CONSUMER + '|' + root for root in roots]))
         for p in groups:
             shard, chosen = p['shard'], p['roots']
-            self.assertEqual(chosen, partition(roots[::-1], shard, count, 'linux-arm64-race'))
+            self.assertEqual(chosen, partition(roots[::-1], shard, count, 'linux-race'))
             log = self.write('weighted.json', self.execution(chosen))
-            self.assertEqual(verify(log, roots, shard, count, [CONSUMER], 'linux-arm64-race')['consumer_roots_verified'], len(chosen))
+            self.assertEqual(verify(log, roots, shard, count, [CONSUMER], 'linux-race')['consumer_roots_verified'], len(chosen))
             with self.assertRaises(ValueError):
-                verify(self.write('missing.json', self.execution(chosen[1:])), roots, shard, count, [CONSUMER], 'linux-arm64-race')
+                verify(self.write('missing.json', self.execution(chosen[1:])), roots, shard, count, [CONSUMER], 'linux-race')
 
     def test_execution_rejects_missing_duplicate_extra_skipped_failed_and_truncated_roots(self):
         chosen = partition(self.roots, 1, 3)
@@ -219,7 +219,8 @@ class RelationShardTest(unittest.TestCase):
             first = submitted[:2]
             self.assertCountEqual([(r['platform']['runs_on'], r['mode'], r['parts']) for r in first],
                              [('ubuntu-24.04', 'race', [0]), ('ubuntu-24.04-arm', 'race', [0])])
-            early = [r for r in submitted if r.get('consumer_layout') == 'linux-arm64-race' and r['worker'] != 'runtime']
+            early = [r for r in submitted if r.get('consumer_layout') == 'linux-race'
+                     and r['platform']['expected_goarch'] == 'arm64' and r['worker'] != 'runtime']
             self.assertEqual(submitted[2:2 + len(early)], early)
         expected = {}
         seen = {}
@@ -233,7 +234,7 @@ class RelationShardTest(unittest.TestCase):
             expected[key] = list(range(count+1))
             seen.setdefault(key, []).extend(row['parts'])
             self.assertEqual(row['shards'], count)
-            layout = 'linux-arm64-race' if (arch,mode)==('arm64','race') else 'isolated-accounts'
+            layout = 'linux-race' if mode == 'race' else 'isolated-accounts'
             self.assertEqual(row['consumer_layout'], layout)
             self.assertTrue(1 <= len(row['parts']) <= 3)
             separate = mode=='race' and row['parts']==[0]
@@ -419,7 +420,7 @@ class RelationShardTest(unittest.TestCase):
         paths = {name: str(self.directory / ('path with spaces ' + name))
                  for name in ('discovery', 'required', 'expected_packages', 'shard_dir', 'log')}
         for layout, shard, shards in (('round-robin', 2, 3), ('isolated-accounts', 7, 19),
-                                      ('linux-arm64-race', 19, 21)):
+                                      ('linux-race', 19, 21)):
             with self.subTest(layout=layout):
                 script = 'set -eu\n' + capture + prefix + '\n'.join(commands) + '\n'
                 environment = dict(os.environ, **paths, PARTITION_PYTHON=sys.executable, PART=str(shard),
