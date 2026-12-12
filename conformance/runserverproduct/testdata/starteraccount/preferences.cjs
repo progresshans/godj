@@ -29,6 +29,11 @@ async function setValues(page, form, language, zone, status) {
 
 async function appointment(page, url, lang) {
     const response = await page.goto(url);
+    if (response.status() !== 200) {
+        // Report the failing representation without leaking a body, URL or session.
+        const kind = url.endsWith("/print/") ? "print" : "page";
+        process.stderr.write("appointment " + kind + " expected 200 received " + response.status() + "\n");
+    }
     assert.equal(response.status(), 200);
     assert.match(response.headers()["cache-control"], /no-store/);
     const headers = await response.headersArray();
@@ -137,6 +142,10 @@ async function exercisePreferences(admin, member, origin, phase) {
         }
     }
     evidence.views = await Promise.all(pages.map((page, i) => view(page, origin, langs[i])));
+    // Both sessions keep their own representation on a second concurrent read.
+    // A failure in either round is terminal.
+    const again = await Promise.all(pages.map((page, i) => view(page, origin, langs[i])));
+    assert.deepEqual(again, evidence.views);
     if (phase === "restart") {
         await setValues(member, await settings(member, origin), "", "", 302);
         evidence.cleared = await view(member, origin, "fr");

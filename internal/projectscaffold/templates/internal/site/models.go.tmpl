@@ -16,6 +16,8 @@ func registerProjectModels(builder *admin.Builder, runtime *accounts.Runtime, ba
 
 // Add authenticated API routes here with the same project runtime and explicit
 // per-operation permissions. API writes do not synthesize Admin audit history.
-func projectRoutes(runtime *accounts.Runtime, authentication *apisessionauth.Runtime, reader db.Queryer) ([]web.Route, []web.Middleware, error) {
+// Use db.ReadSnapshotResult for reads that share the database with session
+// updates. Finish the read before rendering a response or starting a write.
+func projectRoutes(runtime *accounts.Runtime, authentication *apisessionauth.Runtime, reader db.SnapshotReader) ([]web.Route, []web.Middleware, error) {
 	return nil, nil, nil
 }

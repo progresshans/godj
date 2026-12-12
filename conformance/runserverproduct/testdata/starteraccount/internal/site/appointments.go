@@ -31,13 +31,22 @@ func registerProjectModels(builder *admin.Builder, _ *accounts.Runtime, backend 
 	return admin.RegisterGenerated(registry, "site", models.AppointmentDescriptor{}, "title", "starts_at")
 }
 
-func projectRoutes(runtime *accounts.Runtime, authentication *apisessionauth.Runtime, reader db.Queryer) ([]web.Route, []web.Middleware, error) {
+func projectRoutes(runtime *accounts.Runtime, authentication *apisessionauth.Runtime, reader db.SnapshotReader) ([]web.Route, []web.Middleware, error) {
 	read := func(r *web.Request, _ auth.Principal) (web.Response, error) {
-		row, found, err := models.AppointmentObjects.Using(reader).OrderBy(models.AppointmentFields.ID.Asc()).First(r.Context())
+		// Session access on another request can advance its idle deadline.
+		// Coordinate the read with that writer and finish the snapshot before
+		// rendering, including when the appointment does not exist.
+		row, err := db.ReadSnapshotResult(r.Context(), reader, func(ctx context.Context, scope db.Queryer) (*models.Appointment, error) {
+			value, found, err := models.AppointmentObjects.Using(scope).OrderBy(models.AppointmentFields.ID.Asc()).First(ctx)
+			if err != nil || !found {
+				return nil, err
+			}
+			return &value, nil
+		})
 		if err != nil {
 			return web.Response{}, err
 		}
-		if !found {
+		if row == nil {
 			return web.NewResponse(http.StatusNotFound, nil, nil)
 		}
 		if r.Path() == "/api/appointment/" {
