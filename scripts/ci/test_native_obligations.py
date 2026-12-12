@@ -242,13 +242,19 @@ class NativeObligationsTests(unittest.TestCase):
         self.assertCountEqual(check+reload, complete)
         self.assertFalse(set(check)&set(reload))
         self.assertEqual({v.split('|')[0] for v in reload}, boundary.RELOAD_PACKAGES)
-        self.assertEqual((len(check),len(reload)), (18,6))
+        self.assertEqual((len(check),len(reload)), (32,7))
         self.assertIn(boundary.MODULE + "internal/projectcheck|TestMessageCatalogDirectoryPublication", check)
         self.assertIn('github.com/progresshans/godj/internal/projectcheck|TestDevelopmentComponentTextReplacement', check)
         self.assertIn(
             boundary.MODULE + "internal/projectcheck|TestDevelopmentViewsDropUnreferencedComponentsAfterDiscovery",
             check,
         )
+        module_clone = boundary.MODULE + "internal/projectcheck|TestPrivateModuleCacheClonesPinnedSources"
+        for case in ("verified", "cold", "cache_off", "replaced", "conflicting_sums", "proxy_boundaries",
+                     "partial", "no_lock", "canceled", "wrong_sum",
+                     "changed_extraction", "linked_source", "damaged_archive"):
+            self.assertIn(module_clone + "/" + case, check)
+        self.assertIn(boundary.MODULE + "internal/projectgenerate|TestCandidateWorkspaceSeedsOnlyVerifiedCompileInputs", reload)
 
     def test_intel_lifecycle_has_a_distinct_owner_from_reference_producers(self):
         from native_suites import INTEL_ROOTS, SERVER

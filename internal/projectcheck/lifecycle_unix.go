@@ -107,6 +107,16 @@ func (command *projectCommand[F]) open(cwd, explicitDescriptor string, environme
 	}
 	command.workspace = workspace
 	command.hasWorkspace = true
+	if workspace.moduleSource.CanSeed() {
+		ctx, join := commandInterruptContext(command.ctx, command.interrupt)
+		err := workspace.moduleSource.Seed(ctx, selected.root, workspace.root)
+		join()
+		if err != nil {
+			candidate := command.policy.workspace(failure("migration_project_build_error", "project_temporary_storage_failed"))
+			return command.policy.barrier(&candidate)
+		}
+		return command.ready()
+	}
 	return nil
 }
 

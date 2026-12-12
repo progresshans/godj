@@ -51,6 +51,12 @@ go build ./db/sqlite ./db/postgres
 `make ci`는 현재 소스에 맞는 실제 PostgreSQL capture를 추가로 요구하는 전체 로컬 gate다.
 Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래를 따른다. 빠른 검사의 성공은 전체 CI·다른 DB/platform의 성공이 아니다.
 
+### macOS의 임시 모듈 캐시
+
+일반 프로젝트 명령은 매번 독립된 `GOMODCACHE`를 사용한다. macOS에서는 선택한 프로젝트 디렉터리에 `go.mod`와 `go.sum`이 모두 있을 때, 의존성 목록에 적힌 버전 중 로컬 ZIP이 4 MiB 이상인 가장 큰 모듈 세 개까지 파일 단위로 복제한다. 상위 디렉터리의 다른 모듈을 추측하지 않는다. 선언 실행기와 `generate`의 게시 전 컴파일은 각각 독립된 공간을 사용한다. 외부 앱의 경로만 찾는 `go list -find`는 미리 복제하지 않는다. 복제본과 실행 파일은 작업이 끝나면 정리한다. Linux, 초기 빌드(`GODJ_COLD_BUILD=1`), 복제가 불가능하거나 무결성을 확인할 수 없는 환경에서는 기존 Go의 의존성 해석과 파일 프록시를 사용한다.
+
+Apple Silicon의 project-check와 독립 Darwin 검사, Intel 일반 호환성은 `TestPrivateModuleCacheClonesPinnedSources`에서 실제 Go의 복제본 사용, 원본 불변, 격리와 정리, 손상된 원본·잠금·링크의 거부를 관측한다. `TestCandidateWorkspaceSeedsOnlyVerifiedCompileInputs`는 게시 전 컴파일의 격리와 프로젝트 교체 거부를 검증한다. Apple Silicon race·CGO=0에서 이 검사의 담당은 PR 범위에 따라 독립 Darwin 작업 또는 reload다. 복제 여부로 실제 명령이나 생성물 검사를 생략하지 않는다. [작업 공간 경계](adr/0021-project-linked-migration-check.md)
+
 ## 원격 CI 실행 범위
 
 계정에 저장한 언어·시간대는 기존 Linux 생성 앱 Chromium 작업이 SQLite와 PostgreSQL에서 검증한다. 기본 User, 다른 필드명을 쓰는 custom user, 파일이 필수인 custom user를 각각 만들고 첫 프로세스와 재시작한 프로세스에서 확인한다. 독립 SQL 연결로 계정 설정·감사 이벤트와 UTC 저장값을 읽는다. Python 기준 작업에서는 실제 Django 폼의 DST 거부와 세 가지 표시 결과를 다시 생성한다. [브라우저와 DB 담당](../conformance/runserverproduct/starter_browser_linux_test.go) · [Django 관측기](../conformance/runners/django/account_locale_reference.py)
@@ -78,7 +84,7 @@ Admin 화면은 Linux 공통 Go의 normal·race·CGO=0에서 네 언어의 로�
 | 공통 Go conformance runner의 모든 발견 root·필수 child | Linux 두 아키텍처의 세 모드. Mac에서 Go가 선택한 소스·테스트·embed 파일이 같으면 같은 모드 Linux/arm64 결과를 참조하고, 다르면 Mac에서도 발견·실행 |
 | 관계 runtime 패키지·SQLite·compile·godjcheck·vet | Linux 전체와 Apple Silicon 일반 모드 전체 |
 | 외부 relation·mixed collection·앱 시작/정리, 실제 독립 SDK의 HTTP·DB, 첫 계정과 파일 수명 | Apple Silicon 일반·race·CGO=0. Custom 13개, Default 생성/재접속·잘못된 프로필, 실제 filesystem·SQLite·multipart·이미지·range/조건부 응답 |
-| PTY·FD·파일 공개·이전 핸들을 유지하는 개발용 templ 문구 교체·잠금·취소·다중 프로세스 SQLite | Apple Silicon 일반 모드에서 제품 패키지를 실행한다. race·CGO=0은 일반 PR에서 독립 작업, native·full에서 project-check와 reload가 [필수 목록](../scripts/ci/darwin-native-required.txt)을 [패키지별 배정](../scripts/ci/darwin_boundary.py)에 따라 실행한다. 제품 비교기는 두 원본의 합집합을 검증한다. Intel 일반 모드는 같은 파일 교체와 기존 파일 handle·pipe·잠금 경계를 실행 |
+| PTY·FD·파일 공개·격리된 모듈 복제·이전 핸들을 유지하는 개발용 templ 문구 교체·잠금·취소·다중 프로세스 SQLite | Apple Silicon 일반 모드에서 제품 패키지를 실행한다. race·CGO=0은 일반 PR에서 독립 작업, native·full에서 project-check와 reload가 [필수 목록](../scripts/ci/darwin-native-required.txt)을 [패키지별 배정](../scripts/ci/darwin_boundary.py)에 따라 실행한다. 제품 비교기는 두 원본의 합집합을 검증한다. Intel 일반 모드는 같은 파일 교체와 기존 파일 handle·pipe·잠금 경계를 실행 |
 | Intel 설치와 호환성 | 일반은 한 버전 공개 설치·첫 계정·HTTP 쓰기·재시작·reload 거부·정리, CGO=0은 CLI와 실제 생성 runner·server·command, SQLite 저장·재접속 |
 | Darwin 빌드 태그·타입·링크 | Linux 작업이 Darwin amd64·arm64 CGO=0 환경에서 각각 패키지를 발견하고 체크인된 코드와 패키지별 테스트 실행 파일을 컴파일 |
 | 고정 Python·SQLite·Django 관측 | macOS 26 Apple Silicon exact에서 oracle·고정 전용·호스트 민감·미분류 검사를 실행한다. 공통 case의 Linux 실행은 두 호스트의 실제 발견·실행 목록으로 대조 |
