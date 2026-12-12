@@ -179,4 +179,4 @@ func (_scan *teamProjectionScan) Decode() (Team, query.Value, orm.ProjectionPres
 
 type GoDjAppPart3_4ef2ff5ead1bac645b388e339a48db6096fca4c4be87399b65ad0a5726b0c704 struct{}
 
-var _ GoDjProjectSnapshot_387fdfebe91c9133658055c30554ff12482e38f3f2bcfaee0ac94bbaf510d0aa
+var _ GoDjProjectSnapshot_23652c0052ed65417112507926627aab23d23fe1b6b45c9f9658be0ef3307ca9

@@ -9,8 +9,9 @@ import (
 	"github.com/progresshans/godj/query"
 )
 
-// ResultPage contains a total and scalar rows from one statement snapshot.
-// Page is always a fresh read; a partial page never warms an All cache.
+// ResultPage contains a total and page rows from one statement snapshot.
+// Named model relations that require prefetch use subsequent statements for
+// those page rows. A page always reads afresh and never warms an All cache.
 type ResultPage[R any] struct {
 	Total int64
 	Rows  []R
@@ -25,10 +26,10 @@ func (q ResultQuery[M, R]) Page(ctx context.Context, limit, offset int) (ResultP
 	if err != nil {
 		return zero, err
 	}
-	return readResultPage(ctx, q.origin.backend, plan, q.newDecoder, limit, offset)
+	return readResultPage(ctx, q.origin.backend, plan, q.beginBatch(), limit, offset)
 }
 
-func readResultPage[R any](ctx context.Context, backend db.Queryer, plan query.Plan, newDecoder func() resultDecoder[R], limit, offset int) (ResultPage[R], error) {
+func readResultPage[R any](ctx context.Context, backend db.Queryer, plan query.Plan, batch resultBatch[R], limit, offset int) (ResultPage[R], error) {
 	var zero ResultPage[R]
 	rows, err := openQueryRows(ctx, backend, plan)
 	if err != nil {
@@ -81,7 +82,7 @@ func readResultPage[R any](ctx context.Context, backend db.Queryer, plan query.P
 			err = invalidResultBuilder("result page exceeded its bound or returned invalid presence")
 			break
 		}
-		decoder := newDecoder()
+		decoder := batch.decoder()
 		if err = decoder.err; err != nil {
 			break
 		}
@@ -115,6 +116,11 @@ func readResultPage[R any](ctx context.Context, backend db.Queryer, plan query.P
 	expected := max(int64(0), min(int64(limit), total-int64(offset)))
 	if int64(len(values)) != expected {
 		return zero, invalidResultBuilder("result page count and rows disagree")
+	}
+	if batch.finish != nil {
+		if err := batch.finish(ctx); err != nil {
+			return zero, err
+		}
 	}
 	result, err := publishResultCells(ctx, backend, values)
 	if err != nil {

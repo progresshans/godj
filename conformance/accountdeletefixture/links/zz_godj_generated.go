@@ -804,4 +804,4 @@ func grantLinkMetadata() ir.Model {
 
 type GoDjAppPart0_bec4d00d4a513ca78e447f44bf075168970bcf182f8bd74aa0945cbbcfb0b6f1 struct{}
 
-type GoDjProjectSnapshot_387fdfebe91c9133658055c30554ff12482e38f3f2bcfaee0ac94bbaf510d0aa struct{}
+type GoDjProjectSnapshot_23652c0052ed65417112507926627aab23d23fe1b6b45c9f9658be0ef3307ca9 struct{}

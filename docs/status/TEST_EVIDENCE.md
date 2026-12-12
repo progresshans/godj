@@ -3,6 +3,61 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## Q2 명명한 모델과 관계 조회
+
+지역화와 [명명 관계 조회](https://github.com/progresshans/godj/pull/66)를 합쳐 12개 선언에서 각각 두 번 생성했다. 계정·계정 검증 앱·Article·Helpdesk의 생성 파일 56개가 달라졌다. 교체 후 다시 대조한 Go 파일과 manifest 192개가 일치했다. 외부 앱을 포함한 컴파일과 DB 실행은 해당 통합 소스의 CI에서 확인한다.
+
+시작한 `main`은 `a39b71d9`다. 외부 게시글 소비자에서 작성자를 조인하고 리뷰어를 prefetch한 뒤
+`AnnotateBlogPost`에 전달하자 생성된 prefetch 조회가 annotation 원본 인터페이스를 구현하지 않아 컴파일이 실패했다.
+[제품·생성기·검사 변경](https://github.com/progresshans/godj/commit/23add2b1280d4f074ab17aa109ae29522ad85ee8)
+
+Apple Silicon의 실제 SQLite에서 작성자 Ada, 리뷰어 Grace인 첫 게시글과 리뷰어가 없는 둘째 게시글을 읽었다.
+ID에 1을 더한 값은 2·3이었다. 두 호출 순서 모두 전체 읽기와 관계 접근이 SQL 2회, 같은 조회의 두 번째 읽기가
+추가 SQL 0회였다. 둘째 글만 반환하는 페이지는 총수 2와 계산값 3을 가져왔고 빈 리뷰어용 SQL을 실행하지 않았다.
+
+Go 1.26.5에서 별도 모듈로 생성한 티켓 앱을 실제 SQLite와 로컬 PostgreSQL 17.5에서 실행했다.
+분류·역방향 상세·라벨·집계, 페이지, DTO, 실패/재시도와 세션 검사를 포함한 명명 조회의 시작/통과 이벤트는
+17/17이었다. 로컬 Django 6.1 (Python 3.14.3, SQLite 3.50.4)과 비교한 두 호출 순서는 티켓 6개 및
+중복 라벨의 개수와 쿼리 수가 일치했다. 이 대조의 시작/통과 이벤트는 두 Go DB와 상위 테스트를 포함해 7/7이었다.
+두 실행을 합친 raw JSONL의 SHA-256은 `1ef6f9ef8de870e5546879186533c167c5fbecd07d93b3151bdcb73d6ce4205e`다.
+12개 프로젝트와 생성 기준 파일을 같은 생성기로 다시 출력해 변경 0건을 확인했다.
+
+재현하려면 저장소에서 `go test -count=1 -run '^TestGeneratedNamedAnnotations$/^collections$' ./codegen/consumertest`를
+실행한다. PostgreSQL은 테스트 전용 `GODJ_TEST_POSTGRES_URL`을 제공한다.
+고정 Python 3.14.10·PostgreSQL 17.10의 양 DB Django 비교와 Linux·Darwin CI는 PR 실행의 소스와 결과를 확인한다.
+[소비자](../../codegen/consumertest/testdata/namedannotation/collections_test.go) · [독립 기준](../../conformance/runners/django/collection_aggregate_reference/README.md)
+
+### 모델 관계가 없는 결과의 컴파일 비용
+
+`c51f92ad`의 macOS 26 Apple Silicon 계정 CLI 검사에서는 Go 캐시 복원에 성공했지만 두 외부 앱에서
+`godj generate`가 각각 10분 5초와 10분 3초 만에 준비 제한에 도달했다. 직전 전역 CLI 빌드는 각각
+25.25초와 5.57초였다. [실패한 명령과 단계별 시간](https://github.com/progresshans/godj/actions/runs/48905408349/job/150407018606)
+
+결과 단계의 `ResultOf` 타입에 모델의 관계·변경 메서드까지 컴파일되던 경로를 제거했다. 모델 조회만 관계
+디코더와 접근자를 만들고 일반 DTO는 자기 열만 읽는다. 동일한 `conformance/relationfixture/project`를
+Go 1.26.5 darwin/arm64에서 전후 소스와 각각의 실제 의존성으로 비교했다. 두 모델의 Go 패키지 아카이브는
+72,688,176바이트에서 48,694,062바이트가 됐고, 결과 단계별 prefetch 심볼은 546개에서 0개가 됐다.
+같은 소스 경로·플래그·`-c=2`로 컴파일러를 전·후·후·전 순서로 실행한 시간은 전 3.333초·3.490초,
+후 2.291초·2.194초였다. 이 측정은 한 생성 패키지를 대상으로 한다. 실제 계정 앱의 준비 시간은 해당 CI 로그에서 확인한다.
+Apple Silicon의 SQLite 게시글 앱도 두 호출 순서로 다시 실행해 작성자·리뷰어·계산값·페이지와 SQL 수를 확인했다.
+
+### amd64 race 소비자 실행 시간
+
+첫 [PR 실행](https://github.com/progresshans/godj/actions/runs/48893596254)에서 `fe2b669e`의 SQLite·PostgreSQL 17.10
+일반·race·CGO=0 관찰은 두 DB, 세 모드마다 명명 조회 17개와 컬렉션 134개의 run/pass가 일치했다.
+같은 소스에서 Darwin 26의 계정 CLI 외부 앱은 Go 캐시를 복원하지 못한 러너에서 `godj generate` 준비가 10분을 넘었다.
+[Mac CLI 로그](https://github.com/progresshans/godj/actions/runs/48893596254/job/150366398068)
+
+Linux amd64 race의 일반 소비자 묶음 17~21번은 각각 21분 16초, 20분 34초, 25분 13초, 30분 31초와
+35분에 도달했다. 21번은 21개 상위 테스트를 통과하고 두 테스트가 종료되기 전에 패키지 제한으로 중단됐다.
+ARM64 race에서 쓰던 가중치로 같은 118개 일반 소비자를 결정적으로 재배정한다. 완료된 116개 테스트
+시간을 새 배정에 대입한 최장 합계는 28분 8초다. 이는 실행 시간 예측이며 실패한 두 테스트의 시간을 0으로 넣은
+계산이다. 이전 [main 실행](https://github.com/progresshans/godj/actions/runs/47028547067)의 완료 시간 전체로도
+같은 배정을 대조했다. 16개 분리 계정 테스트, 다섯 일반 묶음, VM 수·순서·캐시 소유자, 35분 패키지·45분 step 제한은 유지한다.
+실패 러너에서 수집한 발견 목록으로 변경 전후의 계획을 복원했다. 상위 테스트 134개와 필수 실행 항목
+4,988개가 한 번씩 배정됐고, 여섯 Linux 환경 중 amd64 race의 17번부터 21번까지만 담당 테스트가 달라졌다.
+[첫 실행의 원본](https://github.com/progresshans/godj/actions/runs/48893596254/artifacts/16585970769)
+
 ## L1 통합 검토와 표준 HTTP 응답
 
 [#65의 첫 main 통합 실행](https://github.com/progresshans/godj/actions/runs/48961785024/job/150594245071)에서 파일을 요구하는 계정과 SQLite의 동시 화면 조회가 실패했다. 당시 로그에는 HTTP 200 검사가 실패한 위치만 남았다. Apple Silicon에서 같은 생성 앱과 Chromium 155.0.8059.12로 두 계정의 조회를 반복해 인쇄 응답 500과 세션 처리의 `SQLITE_BUSY`를 관측했다. 다른 요청의 세션 만료 시각 갱신과 일정 조회가 겹칠 수 있어, 세션 갱신과 조율되는 읽기 스냅샷에서 일정을 읽고 응답 생성 전에 종료한다.

@@ -24,6 +24,25 @@ type queryMaterialization[M any] struct {
 	eagerNodes int
 }
 
+func (q RelatedSelectQuery[M]) modelSource() QuerySet[M] {
+	source := newQuerySet(q.backend, q.sourceDescriptor, q.plan.WithoutRelationProjections(), q.prepared)
+	source.materialization = &queryMaterialization[M]{binding: q.binding, targets: q.targets, eagerNodes: q.nodes}
+	if q.materialization != nil {
+		source.materialization.selections = q.materialization.selections
+	}
+	return source
+}
+
+func (q PrefetchQuery[M]) modelSource() QuerySet[M] {
+	source := q.source
+	source.materialization = &queryMaterialization[M]{binding: q.binding, selections: q.selections}
+	if q.related != nil {
+		source.materialization.targets = q.related.targets
+		source.materialization.eagerNodes = q.related.nodes
+	}
+	return source
+}
+
 func (m *queryMaterialization[M]) nodeBudget() int {
 	nodes := m.eagerNodes
 	for _, selection := range m.selections {

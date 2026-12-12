@@ -251,4 +251,4 @@ func (input TicketCreate) BuildManyToManyCreate(source, target ir.Field, sourceK
 
 type GoDjAppPart2_eca3d602e4ef96c08e46321306d27f4949b82be82e2faaf036c4ac43003285b9 struct{}
 
-var _ GoDjProjectSnapshot_387fdfebe91c9133658055c30554ff12482e38f3f2bcfaee0ac94bbaf510d0aa
+var _ GoDjProjectSnapshot_23652c0052ed65417112507926627aab23d23fe1b6b45c9f9658be0ef3307ca9

@@ -252,7 +252,7 @@ func (q GroupedQuery[M, R]) Page(ctx context.Context, limit, offset int) (Result
 	if err != nil {
 		return zero, err
 	}
-	return readResultPage(ctx, q.origin.backend, plan, q.newDecoder, limit, offset)
+	return readResultPage(ctx, q.origin.backend, plan, resultBatch[R]{decoder: q.newDecoder}, limit, offset)
 }
 
 // Page's outer join uses NULL cells for its empty-row sentinel. Conversion is

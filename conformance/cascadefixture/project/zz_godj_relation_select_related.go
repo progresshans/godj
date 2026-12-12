@@ -3842,4 +3842,4 @@ func (_object *ParentsRootLabelsObject) RootObject(_ctx context.Context) (*Paren
 	return _target, nil
 }
 
-var _ goDjProjectSnapshot_25a32059e81d7662fba445e8798053d51acbfa37247eb9a4d519ed1c25632295
+var _ goDjProjectSnapshot_005c2e863c68c28197969fe8f6465a2cc1380b4819e1f39062244fa116ddb1ff

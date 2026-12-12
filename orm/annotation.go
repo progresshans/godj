@@ -21,12 +21,16 @@ type namedBinding struct {
 }
 
 type annotationInput[M, R any] struct {
-	origin     resultOrigin
-	plan       query.Plan
-	base       []query.ResultExpression
-	newDecoder func() resultDecoder[R]
-	bindings   []namedBinding
-	bound      *BoundModel[M]
+	origin        resultOrigin
+	plan          query.Plan
+	base          []query.ResultExpression
+	newDecoder    func() resultDecoder[R]
+	bindings      []namedBinding
+	bound         *BoundModel[M]
+	newModelBatch func() namedBaseBatch[R]
+	// Only a persisted model source supplies a *QuerySet[M]. A DTO or derived
+	// result never needs the model's manager, relation or mutation methods.
+	model any
 }
 
 // NamedRow keeps the original result and separately owned named cells. Values
@@ -36,6 +40,7 @@ type NamedRow[M, R any] struct {
 	Value R
 	cells map[query.AnnotationRef]any
 	order []query.AnnotationRef
+	graph any // *namedModelRow[M] only when the source requested relations
 }
 
 type NamedValues[M any] interface {
@@ -65,7 +70,7 @@ func MapNamedRow[M, A, B any](row NamedRow[M, A], build func(A) (B, error)) (Nam
 	if err != nil {
 		return NamedRow[M, B]{}, err
 	}
-	return NamedRow[M, B]{Value: value, cells: row.cells, order: row.order}, nil
+	return NamedRow[M, B]{Value: value, cells: row.cells, order: row.order, graph: row.graph}, nil
 }
 
 // NamedQuery retains the original result builder and all immutable definitions.
@@ -88,6 +93,9 @@ func NamesIn[M, R any](source AnnotationSource[M, R], binding BoundModel[M]) (Na
 	input, err := namedInput(source)
 	if err != nil {
 		return NamedQuery[M, R]{}, err
+	}
+	if input.newModelBatch != nil && (input.bound.snapshot != binding.snapshot || input.bound.identity != binding.identity) {
+		return NamedQuery[M, R]{}, relationInvalidPlan("named row graph belongs to another source binding")
 	}
 	input.bound = &binding
 	if _, err := input.dynamicBinding(); err != nil {
@@ -114,8 +122,8 @@ func (source QuerySet[M]) annotationSource(M, M) (annotationInput[M, M], error) 
 	if source.prepared == nil || source.evaluation == nil || descriptorIsNil(source.descriptor) {
 		return zero, invalidResultBuilder("annotation model source is uninitialized")
 	}
-	if source.materialization != nil || len(source.plan.RelationProjections()) != 0 || source.plan.ResultShape().Kind() != query.ResultModel {
-		return zero, &query.Error{Category: query.CategoryQuery, Code: query.CodeUnsupported, Detail: "named model results require a source without eager or prefetch materialization"}
+	if len(source.plan.RelationProjections()) != 0 || source.plan.ResultShape().Kind() != query.ResultModel {
+		return zero, invalidResultBuilder("named model source requires a model query and its bound relation descriptors")
 	}
 	factory, err := namedModelDecoder(source)
 	if err != nil {
@@ -126,7 +134,26 @@ func (source QuerySet[M]) annotationSource(M, M) (annotationInput[M, M], error) 
 	for index, field := range fields {
 		base[index] = query.FieldResult(field)
 	}
-	return annotationInput[M, M]{origin: resultOriginFor(source), plan: source.plan, base: base, newDecoder: factory}, nil
+	input := annotationInput[M, M]{origin: resultOriginFor(source), plan: source.plan, base: base, newDecoder: func() resultDecoder[M] { return factory(nil) }, model: &source}
+	if source.materialization != nil {
+		if err := validateMaterializationSource(source, source.materialization.binding); err != nil {
+			return zero, err
+		}
+		related, err := source.materialization.relatedQuery(source)
+		if err != nil {
+			return zero, err
+		}
+		input.bound = &related.binding
+		input.newModelBatch = func() namedBaseBatch[M] { return namedRelationBatch(&related, factory) }
+		for _, target := range related.plan.RelationProjections() {
+			columns, err := target.TargetExpressions()
+			if err != nil {
+				return zero, err
+			}
+			input.base = append(input.base, columns...)
+		}
+	}
+	return input, nil
 }
 
 func (source ResultQuery[M, R]) annotationSource(M, R) (annotationInput[M, R], error) {
@@ -150,7 +177,8 @@ func (source ResultSource[M]) annotationSource(ResultOf[M], []query.Value) (anno
 	if err != nil {
 		return zero, err
 	}
-	return annotationInput[ResultOf[M], []query.Value]{origin: source.origin, plan: source.plan, base: values, newDecoder: factory}, nil
+	return annotationInput[ResultOf[M], []query.Value]{origin: source.origin, plan: source.plan, base: values,
+		newDecoder: factory}, nil
 }
 
 func (source NamedQuery[M, R]) annotationSource(M, R) (annotationInput[M, R], error) {
@@ -160,7 +188,7 @@ func (source NamedQuery[M, R]) annotationSource(M, R) (annotationInput[M, R], er
 	return source.input, nil
 }
 
-func namedModelDecoder[M any](source QuerySet[M]) (func() resultDecoder[M], error) {
+func namedModelDecoder[M any](source QuerySet[M]) (func(*namedModelRow[M]) resultDecoder[M], error) {
 	projection, supported := source.descriptor.(ProjectionDescriptor[M])
 	keyer, keyed := source.descriptor.(interface{ PrimaryKey(M) (query.Value, bool) })
 	if !supported || !keyed || descriptorIsNil(projection) {
@@ -168,7 +196,7 @@ func namedModelDecoder[M any](source QuerySet[M]) (func() resultDecoder[M], erro
 			Detail: "named model results require projection scanning and a model primary key; select a scalar projection for other descriptors"}
 	}
 	count := len(source.plan.SourceFields())
-	factory := func() resultDecoder[M] {
+	factory := func(row *namedModelRow[M]) resultDecoder[M] {
 		scan := projection.NewProjectionScan()
 		if interfaceIsNil(scan) {
 			return resultDecoder[M]{err: invalidResultBuilder("named model descriptor returned a nil projection scan")}
@@ -177,8 +205,18 @@ func namedModelDecoder[M any](source QuerySet[M]) (func() resultDecoder[M], erro
 		if !validProjectionDestinations(destinations, count) {
 			return resultDecoder[M]{err: invalidResultBuilder("named model projection destinations differ from source fields")}
 		}
+		var targets []relatedTargetScan[M]
+		if row != nil {
+			var err error
+			destinations, targets, err = row.owner.targetScans(destinations)
+			if err != nil {
+				return resultDecoder[M]{err: err}
+			}
+		} else {
+			destinations = slices.Clone(destinations)
+		}
 		var snapshot M
-		return resultDecoder[M]{destinations: slices.Clone(destinations), validate: func() error {
+		return resultDecoder[M]{destinations: destinations, validate: func() error {
 			value, key, presence := scan.Decode()
 			actual, present := keyer.PrimaryKey(value)
 			_, integer := key.Integer()
@@ -186,10 +224,13 @@ func namedModelDecoder[M any](source QuerySet[M]) (func() resultDecoder[M], erro
 				return invalidResultBuilder("named model projection did not decode one present model with its own primary key")
 			}
 			snapshot = projection.CloneModel(value)
+			if row != nil {
+				row.projected = projectedRelatedRow[M]{source: snapshot, key: key, presence: presence, targets: snapshotTargets(targets)}
+			}
 			return nil
 		}, decode: func() M { return projection.CloneModel(snapshot) }}
 	}
-	if probe := factory(); probe.err != nil {
+	if probe := factory(nil); probe.err != nil {
 		return nil, probe.err
 	}
 	return factory, nil
@@ -244,7 +285,7 @@ func bindNamedValue[M, R, V any](input annotationInput[M, R], name string, expre
 		// Capture the actual output before grouping. A rebind replaces its
 		// automatically published scalar, but an explicitly selected older
 		// definition in the base projection retains its own identity.
-		values, _, _, err := input.selection(name)
+		values, err := input.logicalSelection(name)
 		if err != nil {
 			return annotationInput[M, R]{}, column, err
 		}
@@ -301,8 +342,7 @@ func newNamedQuery[M, R any](input annotationInput[M, R]) (NamedQuery[M, R], err
 	if err != nil {
 		return zero, err
 	}
-	factory := func() resultDecoder[NamedRow[M, R]] {
-		base := input.newDecoder()
+	decode := func(base resultDecoder[R], graph any) resultDecoder[NamedRow[M, R]] {
 		if base.err != nil {
 			return resultDecoder[NamedRow[M, R]]{err: base.err}
 		}
@@ -334,7 +374,7 @@ func newNamedQuery[M, R any](input annotationInput[M, R]) (NamedQuery[M, R], err
 			}
 			return nil
 		}, decode: func() NamedRow[M, R] {
-			row := NamedRow[M, R]{Value: base.decode(), cells: make(map[query.AnnotationRef]any, len(bindings)), order: make([]query.AnnotationRef, len(bindings))}
+			row := NamedRow[M, R]{Value: base.decode(), cells: make(map[query.AnnotationRef]any, len(bindings)), order: make([]query.AnnotationRef, len(bindings)), graph: graph}
 			for index, expression := range selected {
 				if value, computed := expression.Scalar(); computed {
 					if ref, named := value.AnnotationReference(); named {
@@ -349,10 +389,24 @@ func newNamedQuery[M, R any](input annotationInput[M, R]) (NamedQuery[M, R], err
 			return row
 		}}
 	}
+	factory := func() resultDecoder[NamedRow[M, R]] { return decode(input.newDecoder(), nil) }
+	var newBatch func() resultBatch[NamedRow[M, R]]
+	if input.newModelBatch != nil {
+		newBatch = func() resultBatch[NamedRow[M, R]] {
+			base := input.newModelBatch()
+			return resultBatch[NamedRow[M, R]]{
+				decoder: func() resultDecoder[NamedRow[M, R]] { return decode(base.next()) },
+				finish:  base.finish,
+			}
+		}
+		factory = func() resultDecoder[NamedRow[M, R]] { return newBatch().decoder() }
+	}
 	if probe := factory(); probe.err != nil {
 		return zero, probe.err
 	}
-	return NamedQuery[M, R]{input: input, rows: newResultQuery[M](input.origin, plan, factory)}, nil
+	rows := newResultQuery[M](input.origin, plan, factory)
+	rows.newBatch = newBatch
+	return NamedQuery[M, R]{input: input, rows: rows}, nil
 }
 
 func (input annotationInput[M, R]) selection(replacing string) ([]query.ResultExpression, []namedBinding, []int, error) {
@@ -382,6 +436,14 @@ func (input annotationInput[M, R]) selection(replacing string) ([]query.ResultEx
 	return selected, bindings, indices, nil
 }
 
+func (input annotationInput[M, R]) logicalSelection(replacing string) ([]query.ResultExpression, error) {
+	if input.newModelBatch != nil {
+		input.base = input.base[:len(input.plan.SourceFields())]
+	}
+	values, _, _, err := input.selection(replacing)
+	return values, err
+}
+
 func copyNamedRaw(value any) any {
 	if bytes, ok := value.([]byte); ok {
 		return slices.Clone(bytes)
@@ -403,10 +465,11 @@ func (q NamedQuery[M, R]) All(ctx context.Context) ([]NamedRow[M, R], error) {
 	return q.rows.All(ctx)
 }
 func (q NamedQuery[M, R]) Count(ctx context.Context) (int64, error) {
-	if q.err != nil {
-		return 0, q.err
+	rows, err := q.logicalRows()
+	if err != nil {
+		return 0, err
 	}
-	return q.rows.Count(ctx)
+	return rows.Count(ctx)
 }
 func (q NamedQuery[M, R]) Page(ctx context.Context, limit, offset int) (ResultPage[NamedRow[M, R]], error) {
 	if q.err != nil {
@@ -415,10 +478,11 @@ func (q NamedQuery[M, R]) Page(ctx context.Context, limit, offset int) (ResultPa
 	return q.rows.Page(ctx, limit, offset)
 }
 func (q NamedQuery[M, R]) Exists(ctx context.Context) (bool, error) {
-	if err := q.ConfigurationError(); err != nil {
+	rows, err := q.logicalRows()
+	if err != nil {
 		return false, err
 	}
-	if err := q.rows.validate(ctx); err != nil {
+	if err := rows.validate(ctx); err != nil {
 		return false, err
 	}
 	if values, ready := q.rows.evaluation.cachedValues(); ready {
@@ -428,7 +492,7 @@ func (q NamedQuery[M, R]) Exists(ctx context.Context) (bool, error) {
 	if current, sliced := q.rows.plan.Limit(); sliced {
 		limit = min(current, limit)
 	}
-	rows, err := q.rows.Limit(limit)
+	rows, err = rows.Limit(limit)
 	if err != nil {
 		return false, err
 	}
@@ -440,7 +504,31 @@ func (q NamedQuery[M, R]) Fresh() NamedQuery[M, R] {
 	return q
 }
 func (q NamedQuery[M, R]) resultInput(M) (resultOrigin, query.Plan, error) {
-	return q.rows.origin, q.rows.plan, q.ConfigurationError()
+	rows, err := q.logicalRows()
+	return rows.origin, rows.plan, err
+}
+
+// Counts and new result stages see the model and its named cells. Joined
+// target columns belong only to materialization of the source model.
+func (q NamedQuery[M, R]) logicalRows() (ResultQuery[M, NamedRow[M, R]], error) {
+	rows := q.rows
+	if err := q.ConfigurationError(); err != nil {
+		return rows, err
+	}
+	if q.input.newModelBatch == nil || len(q.input.base) == len(q.input.plan.SourceFields()) {
+		return rows, nil
+	}
+	input := q.input
+	values, err := input.logicalSelection("")
+	if err != nil {
+		return rows, err
+	}
+	shape, err := query.NewProjectionResult(values...)
+	if err != nil {
+		return rows, err
+	}
+	rows.plan, err = input.plan.WithResultShape(shape)
+	return rows, err
 }
 
 func (q NamedQuery[M, R]) refine(plan query.Plan, err error) NamedQuery[M, R] {

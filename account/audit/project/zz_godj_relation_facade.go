@@ -12,8 +12,35 @@ import (
 	reflect "reflect"
 )
 
-const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v29"
-const GoDjProjectRelationFacadeInputSHA256 = "dd7a89f664f3162c41303d183fcffad1fc87d196ebf2f1a4364a5fd9c1c15e2b"
+const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v31"
+const GoDjProjectRelationFacadeInputSHA256 = "9412a94965ed25fe65168de5f52271724a6609d05aedd239fc3f243bb41fd648"
+
+func relationFacadeNamedRows[M, W any](ctx context.Context, state *relationFacadeState, rows []orm.NamedRow[M, M], wrap func(M, bool) (*W, error), materialize func(context.Context, *orm.RelatedSelected[M]) (*W, error)) ([]orm.NamedRow[M, *W], error) {
+	result := make([]orm.NamedRow[M, *W], len(rows))
+	for i, row := range rows {
+		wrapped, err := orm.MapNamedRow(row, func(value M) (*W, error) {
+			graph, selected, err := orm.NamedRelations(ctx, row)
+			if err != nil {
+				return nil, err
+			}
+			if selected {
+				return materialize(ctx, graph)
+			}
+			return wrap(value, false)
+		})
+		if err != nil {
+			return nil, err
+		}
+		result[i] = wrapped
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := state.validate(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
 
 type Backend interface {
 	db.Queryer
@@ -457,20 +484,7 @@ func (_query AccountauditEventNamedQuery) All(_ctx context.Context) ([]orm.Named
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query AccountauditEventNamedQuery) wrapRows(_rows []orm.NamedRow[accountaudit.Event, accountaudit.Event]) ([]orm.NamedRow[accountaudit.Event, *AccountauditEvent], error) {
-	_result := make([]orm.NamedRow[accountaudit.Event, *AccountauditEvent], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value accountaudit.Event) (*AccountauditEvent, error) {
-			return _query.state.wrapAccountauditEvent(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapAccountauditEvent, _query.state.materializeAccountauditEvent)
 }
 func (_query AccountauditEventNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[accountaudit.Event, *AccountauditEvent]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[accountaudit.Event, *AccountauditEvent]]
@@ -481,7 +495,7 @@ func (_query AccountauditEventNamedQuery) Page(_ctx context.Context, _limit, _of
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapAccountauditEvent, _query.state.materializeAccountauditEvent)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -591,6 +605,7 @@ func (_query AccountauditEventQuery) Annotate(_values ...orm.NamedExpression) (A
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query AccountauditEventQuery) Alias(_values ...orm.NamedExpression) (AccountauditEventNamedQuery, error) {
 	_source, _err := _query.relationFacadeAccountauditEventNames()
 	if _err != nil {
@@ -603,6 +618,7 @@ func (_query AccountauditEventQuery) Alias(_values ...orm.NamedExpression) (Acco
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query AccountauditEventNamedQuery) Annotate(_values ...orm.NamedExpression) (AccountauditEventNamedQuery, error) {
 	_source, _err := _query.relationFacadeAccountauditEventNames()
 	if _err != nil {
@@ -615,6 +631,7 @@ func (_query AccountauditEventNamedQuery) Annotate(_values ...orm.NamedExpressio
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query AccountauditEventNamedQuery) Alias(_values ...orm.NamedExpression) (AccountauditEventNamedQuery, error) {
 	_source, _err := _query.relationFacadeAccountauditEventNames()
 	if _err != nil {
@@ -627,6 +644,7 @@ func (_query AccountauditEventNamedQuery) Alias(_values ...orm.NamedExpression) 
 	_source.query = _rows
 	return _source, nil
 }
+
 func AnnotateAccountauditEvent[V any](_input AccountauditEventAnnotationSource, _name string, _value orm.ScalarField[accountaudit.Event, V]) (AccountauditEventNamedQuery, orm.NamedColumn[accountaudit.Event, V], error) {
 	var _column orm.NamedColumn[accountaudit.Event, V]
 	if relationFacadeNil(_input) {
@@ -876,4 +894,4 @@ func usingModels(_backend db.Queryer, _borrowed, _readOnly bool) (Models, error)
 	}, nil
 }
 
-var _ goDjProjectSnapshot_f8b99d1b7f3cff55a8fe198f7a11ec3e2a9140e024fd689d594745f73070a052
+var _ goDjProjectSnapshot_f88a88b011899172ea7d1249c1e21b5f67312994c86a059b05442cc914134050

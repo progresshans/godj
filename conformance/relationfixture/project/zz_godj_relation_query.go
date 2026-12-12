@@ -200,4 +200,4 @@ func BindRelations() (Relations, error) {
 	}, nil
 }
 
-var _ goDjProjectSnapshot_24d55e987a254cf5f060aa665ce9740818cd2879251e88759cb76b29f7ff5312
+var _ goDjProjectSnapshot_275dca8caa95932086e1581f13cf324a0d587bbc4d0c5ae6ac8dd76fbb9949eb

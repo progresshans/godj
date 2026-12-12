@@ -42,25 +42,14 @@ func (q RelatedSelectQuery[M]) UpdateOrCreate(ctx context.Context, create Create
 	if err := q.validateTerminal(ctx); err != nil {
 		return nil, false, err
 	}
-	source := newQuerySet(q.backend, q.sourceDescriptor, q.plan.WithoutRelationProjections(), q.prepared)
-	source.materialization = &queryMaterialization[M]{binding: q.binding, targets: q.targets, eagerNodes: q.nodes}
-	if q.materialization != nil {
-		source.materialization.selections = q.materialization.selections
-	}
-	return MaterializeUpdateOrCreate(ctx, source, q.binding, create, patch)
+	return MaterializeUpdateOrCreate(ctx, q.modelSource(), q.binding, create, patch)
 }
 
 func (q PrefetchQuery[M]) UpdateOrCreate(ctx context.Context, create CreateInput[M], patch PatchInput[M]) (*RelatedSelected[M], bool, error) {
 	if err := q.validate(ctx); err != nil {
 		return nil, false, err
 	}
-	source := q.source
-	source.materialization = &queryMaterialization[M]{binding: q.binding, selections: q.selections}
-	if q.related != nil {
-		source.materialization.targets = q.related.targets
-		source.materialization.eagerNodes = q.related.nodes
-	}
-	return MaterializeUpdateOrCreate(ctx, source, q.binding, create, patch)
+	return MaterializeUpdateOrCreate(ctx, q.modelSource(), q.binding, create, patch)
 }
 
 func updateOrCreate[M, R any](ctx context.Context, source QuerySet[M], create CreateInput[M], patch PatchInput[M], construct func(relatedSelectedValue[M]) (R, error)) (R, bool, error) {

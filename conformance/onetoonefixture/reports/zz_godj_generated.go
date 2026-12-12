@@ -2399,4 +2399,4 @@ func reviewMetadata() ir.Model {
 
 type GoDjAppPart0_a4c53adb16934b25c97ccf795708445120c8f8071103a96da1669d19eef9079a struct{}
 
-type GoDjProjectSnapshot_b38f3094bfa17fec7b9b06ec3c9c0e1b7c0e3986763b29148a68cd08c13b642f struct{}
+type GoDjProjectSnapshot_d33875f9901ab4ef4bd43664d238b1936540549d3fdcdd2feda8b2276688eb52 struct{}

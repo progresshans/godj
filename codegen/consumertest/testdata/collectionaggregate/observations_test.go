@@ -4,6 +4,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -234,6 +236,9 @@ func collectionCountQuery(t *testing.T, reader project.Backend) orm.GroupedQuery
 
 func observeCollection(t *testing.T, reader collectionBackend, name string) any {
 	t.Helper()
+	if name == "named_graph_before_annotation" || name == "named_graph_after_annotation" {
+		return observeNamedGraph(t, reader, name == "named_graph_before_annotation")
+	}
 	api, err := project.Using(reader)
 	check(t, err)
 	relations, err := project.BindRelations()
@@ -377,4 +382,61 @@ func observeCollection(t *testing.T, reader collectionBackend, name string) any 
 	default:
 		return observeComputedCollection(t, reader, name)
 	}
+}
+
+func observeNamedGraph(t *testing.T, reader collectionBackend, loadFirst bool) any {
+	t.Helper()
+	probe := &collectionProbe{collectionBackend: reader}
+	api, err := project.Using(probe)
+	check(t, err)
+	base := api.RecordsTicket.OrderBy(records.TicketFields.Code.Asc())
+	var source project.RecordsTicketAnnotationSource = base
+	if loadFirst {
+		eager, err := base.SelectRelatedPaths("category")
+		check(t, err)
+		source, err = eager.PrefetchRelatedPaths("labels")
+		check(t, err)
+	}
+	relations, err := project.BindRelations()
+	check(t, err)
+	named, count, err := project.AnnotateRecordsTicketAggregate(source, "label_count", orm.Count(relations.RecordsTicket.Labels.ID))
+	check(t, err)
+	if !loadFirst {
+		named, err = named.PrefetchRelated(api.RecordsTicket.Prefetch.Labels)
+		check(t, err)
+		named, err = named.SelectRelated(api.RecordsTicket.Related.Category)
+		check(t, err)
+	}
+	read := func() [][]any {
+		rows, err := named.All(t.Context())
+		check(t, err)
+		result := make([][]any, len(rows))
+		for i, row := range rows {
+			category, present, err := row.Value.Category(t.Context())
+			check(t, err)
+			var categoryCode *string
+			if present {
+				categoryCode = &category.Code
+			}
+			labels, err := row.Value.Labels()
+			check(t, err)
+			items, err := labels.All(t.Context())
+			check(t, err)
+			codes := make([]string, len(items))
+			for j, item := range items {
+				codes[j] = item.Code
+			}
+			slices.Sort(codes)
+			value, err := count.Get(row)
+			check(t, err)
+			result[i] = []any{row.Value.Code, categoryCode, codes, value}
+		}
+		return result
+	}
+	rows := read()
+	queries := len(probe.plans)
+	if !reflect.DeepEqual(rows, read()) {
+		t.Fatal("repeated named graph changed")
+	}
+	return map[string]any{"rows": rows, "queries": queries, "repeat_queries": len(probe.plans) - queries}
 }

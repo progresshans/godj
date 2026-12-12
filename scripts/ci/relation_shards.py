@@ -44,8 +44,9 @@ ISOLATED_ACCOUNT_ROOTS = (
 
 # Linux ARM64 race root times from CI 45235604044 and 45253620235, averaged
 # and rounded to 15s. Track ordinary roots averaging at least 90s and the
-# dedicated roots averaging at least 15m. Discovery supplies the inventory.
-ARM64_RACE_SECONDS = {
+# dedicated roots averaging at least 15m. The same weights spread amd64 race
+# work in runs 47028547067 and 48893596254. Discovery supplies the inventory.
+LINUX_RACE_SECONDS = {
     'TestGeneratedAccountBindingCannotMixSelectedPolicies': 120,
     'TestGeneratedAccountCatalogCreation': 945,
     'TestGeneratedAccountCatalogTransition': 930,
@@ -124,7 +125,7 @@ ARM64_RACE_CACHED_GROUPS = (
     ),
 )
 
-CONSUMER_LAYOUTS = ('round-robin', 'isolated-accounts', 'linux-arm64-race')
+CONSUMER_LAYOUTS = ('round-robin', 'isolated-accounts', 'linux-race')
 
 
 def consumer_weight(arch, mode, shard):
@@ -186,7 +187,7 @@ def matrix(profile='full'):
                     native(mode,'darwin-generated-native',100 if mode == 'race' else 75)
             continue
         for mode in ('normal', 'race', 'cgo0'):
-            layout = 'linux-arm64-race' if (goarch, mode) == ('arm64', 'race') else 'isolated-accounts'
+            layout = 'linux-race' if mode == 'race' else 'isolated-accounts'
             count = len(ISOLATED_ACCOUNT_ROOTS) + (5 if mode == 'race' else 3)
             common = {'platform': platform, 'mode': mode, 'scope': 'complete-relation', 'shards': count,
                       'consumer_layout': layout, 'test_timeout': '35m'}
@@ -201,16 +202,20 @@ def matrix(profile='full'):
     # the dependency cache. Select the Linux worker by its actual fixture.
     catalog_part = ISOLATED_ACCOUNT_ROOTS.index('TestGeneratedAccountCatalogTransition') + 1
     profile_part = ISOLATED_ACCOUNT_ROOTS.index('TestGeneratedFirstAccountUsesRequiredProfiles') + 1
+
+    def arm64_race_owner(row):
+        return row.get('consumer_layout') == 'linux-race' and row['platform']['expected_goarch'] == 'arm64'
+
     for row in rows:
         if row['scope'] == 'darwin-runtime':
             row['cache_family'] = 'darwin-runtime-normal'
-        elif row.get('consumer_layout') == 'linux-arm64-race' and catalog_part in row['parts']:
+        elif arm64_race_owner(row) and catalog_part in row['parts']:
             row['cache_family'] = 'linux-account-race'
-        elif row.get('consumer_layout') == 'linux-arm64-race' and profile_part in row['parts']:
+        elif arm64_race_owner(row) and profile_part in row['parts']:
             row['cache_family'] = 'linux-first-account-race'
     # Submit the two Linux SQLite race owners, slow ARM race groups and Mac
     # runtime owners first within their respective runner pools.
-    rows.sort(key=lambda r: (not r.get('sqlite_timeout'), r.get('consumer_layout') != 'linux-arm64-race',
+    rows.sort(key=lambda r: (not r.get('sqlite_timeout'), not arm64_race_owner(r),
                              r['worker'] != 'runtime', r['mode'] != 'race'))
     return {'include': rows}
 
@@ -221,9 +226,7 @@ def partition(roots, shard, count, layout='round-robin'):
         raise ValueError('invalid or empty consumer partition')
     if layout not in CONSUMER_LAYOUTS:
         raise ValueError('unknown consumer layout: ' + layout)
-    isolated = ()
-    if layout in ('isolated-accounts', 'linux-arm64-race'):
-        isolated = ISOLATED_ACCOUNT_ROOTS
+    isolated = () if layout == 'round-robin' else ISOLATED_ACCOUNT_ROOTS
     if isolated and (count <= len(isolated) or not set(isolated) <= set(roots)):
         raise ValueError('isolated account roots or ordinary owners are missing')
     if shard == 0:
@@ -238,7 +241,7 @@ def partition(roots, shard, count, layout='round-robin'):
     if layout in ('round-robin', 'isolated-accounts'):
         return sorted(ordered[slot::slots])
 
-    hints, default = ARM64_RACE_SECONDS, 30
+    hints, default = LINUX_RACE_SECONDS, 30
     weights = {root: hints.get(root, default) for root in ordered}
     groups = [[] for _ in range(slots)]
     seconds = [0] * slots
