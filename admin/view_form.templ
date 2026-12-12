@@ -1,0 +1,57 @@
+package admin
+
+templ adminFormPage(p *formView, n siteNavigation) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>{ p.Title }</title>
+			if len(p.Inlines) > 0 {
+				<script src={ n.InlineScriptURL } defer></script>
+			}
+			if n.HasChoiceSearch {
+				<script src={ n.ChoiceScriptURL } defer></script>
+			}
+		</head>
+		<body data-admin-view="form">
+			<header>
+				<a href={ n.IndexPath }>Administration</a>
+				@logoutForm(n.LogoutPath, n.Token)
+			</header>
+			<main>
+				<h1>{ p.Title }</h1>
+				<dl>
+					for _, field := range p.ReadOnlyFields {
+						<dt>{ field.Label }</dt>
+						<dd data-field-name={ field.Name }>{ field.Value }</dd>
+					}
+				</dl>
+				for _, command := range p.Commands {
+					<p><a href={ command.Path }>{ command.Label }</a></p>
+				}
+				<form
+					method="post"
+					action={ p.Action }
+					if p.Multipart {
+						enctype="multipart/form-data"
+					}
+					novalidate
+				>
+					@csrfInput(n.Token)
+					if p.HasRevision {
+						<input type="hidden" name="expected_revision" value={ p.Revision }/>
+					}
+					for _, error := range p.NonFieldErrors {
+						<p data-error-field="__all__" data-error-code={ error.Code }>{ error.Message }</p>
+					}
+					for _, field := range p.Fields {
+						@adminField(field, n.Widgets)
+					}
+					@adminInlines(p.Inlines, n.Widgets)
+					<button type="submit">{ p.SubmitLabel }</button>
+				</form>
+				<p><a href={ p.ListPath }>Back to list</a></p>
+			</main>
+		</body>
+	</html>
+}

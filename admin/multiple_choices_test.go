@@ -13,7 +13,6 @@ import (
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/schema"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -37,11 +36,7 @@ func multipleChoiceConfig(t *testing.T) (*Builder, ModelConfig[multipleSelection
 			return multipleSelection{1, []int64{7, 9}}, true, nil
 		},
 		Snapshot: func(row multipleSelection) (Object, error) {
-			values := make([]templates.Value, len(row.keys))
-			for i, key := range row.keys {
-				values[i] = templates.Integer(key)
-			}
-			return NewObject(row.id, "Ticket", map[string]templates.Value{"id": templates.Integer(row.id), "labels": templates.List(values...)})
+			return NewObject(row.id, "Ticket", map[string]forms.Value{"id": forms.Integer(row.id), "labels": forms.Integers(row.keys...)})
 		},
 		Initial: func(row multipleSelection) (map[string]forms.Value, error) {
 			return map[string]forms.Value{"labels": forms.Integers(row.keys...)}, nil
@@ -173,12 +168,12 @@ func TestMultipleChoicesRejectMissingSourcesAndInconsistentSnapshots(t *testing.
 	}{
 		{"scalar snapshot", func(c *ModelConfig[multipleSelection]) {
 			c.Snapshot = func(row multipleSelection) (Object, error) {
-				return NewObject(row.id, "Ticket", map[string]templates.Value{"id": templates.Integer(row.id), "labels": templates.Integer(7)})
+				return NewObject(row.id, "Ticket", map[string]forms.Value{"id": forms.Integer(row.id), "labels": forms.Integer(7)})
 			}
 		}},
 		{"noninteger key", func(c *ModelConfig[multipleSelection]) {
 			c.Snapshot = func(row multipleSelection) (Object, error) {
-				return NewObject(row.id, "Ticket", map[string]templates.Value{"id": templates.Integer(row.id), "labels": templates.List(templates.String("7"))})
+				return NewObject(row.id, "Ticket", map[string]forms.Value{"id": forms.Integer(row.id), "labels": forms.String("7")})
 			}
 		}},
 		{"null initial", func(c *ModelConfig[multipleSelection]) {
@@ -231,12 +226,8 @@ func articleMultipleChoices(t *testing.T, config *ModelConfig[registryArticle], 
 		if err != nil {
 			return Object{}, err
 		}
-		members, _ := base.Values().Members()
-		values := make(map[string]templates.Value, len(members)+1)
-		for _, member := range members {
-			values[member.Name()] = member.Value()
-		}
-		values["labels"] = templates.List(templates.Integer(7), templates.Integer(99))
+		values := base.Values()
+		values["labels"] = forms.Integers(7, 99)
 		return NewObject(base.ID(), base.Label(), values)
 	}
 	config.Initial = func(row registryArticle) (map[string]forms.Value, error) {

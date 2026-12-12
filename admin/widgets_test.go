@@ -3,29 +3,29 @@ package admin
 import (
 	"context"
 	"errors"
+	"github.com/a-h/templ"
+	"github.com/progresshans/godj/admin/internal/widgetfixture"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
-const textWidgetTestTemplate = `<input data-custom-text name="{{ field.name }}" id="{{ field.control_id }}" value="{{ field.value }}"{% if field.readonly %} disabled{% endif %}{% if field.invalid %} aria-invalid="true" aria-describedby="{{ field.error_id }}"{% endif %}{% if field.required %} required{% endif %}>`
-
 func textWidgetTestConfig() WidgetConfig {
-	return WidgetConfig{Templates: fstest.MapFS{"input.html": {Data: []byte(textWidgetTestTemplate)}}, Entries: []WidgetTemplate{{Name: "text_control", Widget: forms.TextInput, Template: "input.html"}}}
+	return WidgetConfig{Entries: []WidgetControl{{Name: "text_control", Widget: forms.TextInput, Render: func(f FieldView) templ.Component {
+		return widgetfixture.Text(f.Name, f.ControlID, f.Value, f.ErrorID, f.ReadOnly, f.Required, f.Invalid)
+	}}}}
 }
-
 func fileWidgetTestConfig() WidgetConfig {
-	return WidgetConfig{Templates: fstest.MapFS{"file.html": {Data: []byte(`<input type="file" data-custom-file="{{ field.name }}" name="{{ field.name }}" id="{{ field.control_id }}"{% if field.readonly %} disabled{% endif %}{% if field.invalid %} aria-invalid="true" aria-describedby="{{ field.error_id }}"{% endif %}{% if field.required %} required{% endif %}>`)}}, Entries: []WidgetTemplate{{Name: "file_control", Widget: forms.ClearableFileInput, Template: "file.html"}}}
+	return WidgetConfig{Entries: []WidgetControl{{Name: "file_control", Widget: forms.ClearableFileInput, Render: func(f FieldView) templ.Component {
+		return widgetfixture.File(f.Name, f.ControlID, f.ErrorID, f.ReadOnly, f.Required, f.Invalid)
+	}}}}
 }
-
 func TestAdminWidgetStartupRejectsInvalidDefinitionsAndEveryUnresolvedSurface(t *testing.T) {
 	base := siteTestRegistry(t, newSiteModelState())
 	paths, err := SiteAllowedNextPaths(base, "/admin")
@@ -41,22 +41,13 @@ func TestAdminWidgetStartupRejectsInvalidDefinitionsAndEveryUnresolvedSurface(t 
 		name   string
 		change func(*WidgetConfig)
 	}{
-		{"no_source", func(c *WidgetConfig) { c.Templates = nil }},
-		{"typed_nil_source", func(c *WidgetConfig) { c.Templates = (*fstest.MapFS)(nil) }},
-		{"no_entries", func(c *WidgetConfig) { c.Entries = nil }},
-		{"too_many", func(c *WidgetConfig) { c.Entries = make([]WidgetTemplate, MaximumWidgetTemplates+1) }},
+		{"too_many", func(c *WidgetConfig) { c.Entries = make([]WidgetControl, MaximumWidgetControls+1) }},
 		{"invalid_name", func(c *WidgetConfig) { c.Entries[0].Name = "../input" }},
 		{"duplicate", func(c *WidgetConfig) { c.Entries = append(c.Entries, c.Entries[0]) }},
 		{"unknown_kind", func(c *WidgetConfig) { c.Entries[0].Widget = forms.Widget(255) }},
 		{"password", func(c *WidgetConfig) { c.Entries[0].Widget = forms.PasswordInput }},
 		{"hidden", func(c *WidgetConfig) { c.Entries[0].Widget = forms.HiddenInput }},
-		{"missing_template", func(c *WidgetConfig) { c.Entries[0].Template = "missing.html" }},
-		{"bad_syntax", func(c *WidgetConfig) {
-			c.Templates = fstest.MapFS{"input.html": {Data: []byte(`{% if field.value %}`)}}
-		}},
-		{"include_cycle", func(c *WidgetConfig) {
-			c.Templates = fstest.MapFS{"input.html": {Data: []byte(`{% include "input.html" %}`)}}
-		}},
+		{"missing_renderer", func(c *WidgetConfig) { c.Entries[0].Render = nil }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			config := textWidgetTestConfig()
@@ -66,7 +57,7 @@ func TestAdminWidgetStartupRejectsInvalidDefinitionsAndEveryUnresolvedSurface(t 
 			}
 		})
 	}
-	field, err := forms.CharField("title", forms.WithWidgetTemplate("text_control"))
+	field, err := forms.CharField("title", forms.WithWidgetControl("text_control"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +99,7 @@ func TestAdminWidgetStartupRejectsInvalidDefinitionsAndEveryUnresolvedSurface(t 
 func TestAdminWidgetHTTPPreservesRawInputComposedValidationAndStoredPolicy(t *testing.T) {
 	config := validRegistryConfig(t)
 	config.CreateForm = &FormConfig{Definition: formmodel.Definition{Fields: []string{"title", "published", "summary"}, Overrides: []formmodel.Override{
-		formmodel.OverrideField("title", formmodel.WithWidgetTemplate("text_control"), formmodel.WithStringNormalizer(strings.ToUpper), formmodel.WithValidators(forms.FieldValidatorFunc(func(value forms.Value) validation.Errors {
+		formmodel.OverrideField("title", formmodel.WithWidgetControl("text_control"), formmodel.WithStringNormalizer(strings.ToUpper), formmodel.WithValidators(forms.FieldValidatorFunc(func(value forms.Value) validation.Errors {
 			text, _ := value.AsString()
 			if strings.Contains(text, "REJECT") {
 				return validation.NewErrors(validation.New("title", "field_rejected"))
@@ -179,17 +170,30 @@ func TestAdminWidgetHTTPPreservesRawInputComposedValidationAndStoredPolicy(t *te
 	if response.Code != 302 || calls != 1 {
 		t.Fatal("valid native input did not reach explicit writer", response.Code, calls, response.Body.String())
 	}
+	t.Run("response_limit", func(t *testing.T) {
+		oversized := textWidgetTestConfig()
+		oversized.Entries[0].Render = func(f FieldView) templ.Component {
+			return widgetfixture.Text(f.Name, f.ControlID, strings.Repeat("z", 1<<20), f.ErrorID, f.ReadOnly, f.Required, f.Invalid)
+		}
+		limited, _, _ := uploadTestSite(t, config, uploadTestPolicy(t), auth.PrincipalAuthorizer{}, oversized)
+		limited.login(t, "admin", "secret", "/admin/")
+		res := limited.do(http.MethodGet, "/admin/articles/add/", nil)
+		if res.Code != http.StatusInternalServerError || strings.Contains(res.Body.String(), "data-custom-text") {
+			t.Fatalf("oversized control published %d, %d bytes", res.Code, res.Body.Len())
+		}
+	})
 }
 
 func TestAdminWidgetSnapshotsAndContextsRetainReadOnlyAndBoundedRendering(t *testing.T) {
 	config := textWidgetTestConfig()
-	registry, err := prepareWidgets(config, Registry{}, templates.Limits{})
+	registry, err := prepareWidgets(config, Registry{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	config.Entries[0].Template = "changed"
-	config.Templates.(fstest.MapFS)["input.html"].Data = []byte(`caller-mutated`)
-	field, err := forms.CharField("title", forms.WithWidgetTemplate("text_control"))
+	config.Entries[0].Render = func(FieldView) templ.Component {
+		return widgetfixture.Text("caller-mutated", "", "", "", false, false, false)
+	}
+	field, err := forms.CharField("title", forms.WithWidgetControl("text_control"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,30 +211,13 @@ func TestAdminWidgetSnapshotsAndContextsRetainReadOnlyAndBoundedRendering(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	values := make([]templates.Value, 0, 2)
-	for _, row := range rows.Forms() {
-		value, err := formSetRowContext(row, "id", forms.Integer(11), true, 3, false)
-		if err != nil {
+	for index, row := range rows.Forms() {
+		value := formSetRowContext(row, "id", forms.Integer(11), true, 3, false)
+		var output strings.Builder
+		if err := adminField(value.Fields[0], registry).Render(t.Context(), &output); err != nil {
 			t.Fatal(err)
 		}
-		values = append(values, value)
-	}
-	group, err := templates.Object(map[string]templates.Value{"rows": templates.List(values...), "empty": templates.List()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := map[string]templates.Value{"inlines": templates.List(group), "readonly_fields": templates.List(values...), "principal": templates.String("private principal")}
-	if err := registry.apply(t.Context(), page); err != nil {
-		t.Fatal(err)
-	}
-	groups, _ := page["inlines"].Items()
-	list, _ := groups[0].Member("rows")
-	rendered, _ := list.Items()
-	for index, row := range rendered {
-		list, _ := row.Member("fields")
-		fields, _ := list.Items()
-		markup, _ := fields[0].Member("custom_widget")
-		html, _ := markup.AsString()
+		html := output.String()
 		if !strings.Contains(html, `data-custom-text`) || strings.Contains(html, "forged-secret") || strings.Contains(html, "caller-mutated") || strings.Contains(html, "private principal") {
 			t.Fatal("widget context leaked or retained caller state", html)
 		}
@@ -241,19 +228,13 @@ func TestAdminWidgetSnapshotsAndContextsRetainReadOnlyAndBoundedRendering(t *tes
 			t.Fatal("new row did not retain its input", html)
 		}
 	}
-	original, _ := page["readonly_fields"].Items()
-	list, _ = original[0].Member("fields")
-	fields, _ := list.Items()
-	if _, changed := fields[0].Member("custom_widget"); changed {
-		t.Fatal("computed presentation acquired a control")
-	}
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := registry.apply(cancelled, page); !errors.Is(err, context.Canceled) {
-		t.Fatal("render swallowed cancellation", err)
+	var output strings.Builder
+	if err := adminField(FieldView{}, registry).Render(cancelled, &output); !errors.Is(err, context.Canceled) || output.Len() != 0 {
+		t.Fatalf("cancelled control published %d bytes: %v", output.Len(), err)
 	}
-	registry.budget = 1
-	if err := registry.apply(t.Context(), page); errorCode(err) != "output_limit_exceeded" {
-		t.Fatal("per-page widget budget was not enforced", err)
+	if err := registry.control(FieldView{WidgetControl: "text_control", WidgetKind: forms.PasswordInput}).Render(t.Context(), &output); err == nil || output.Len() != 0 {
+		t.Fatal("unexpected widget kind published content")
 	}
 }

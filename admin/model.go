@@ -1,11 +1,11 @@
 package admin
 
 import (
+	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/internal/floatvalue"
 	"github.com/progresshans/godj/internal/temporal"
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 )
 
 // ModelProjector owns a resolved field allowlist and typed scalar reader.
@@ -50,7 +50,7 @@ func (projector ModelProjector[M]) Project(value M, id int64, label string) (Obj
 	if projector.read == nil {
 		return Object{}, &ConfigError{Path: "snapshot.fields", Code: "missing"}
 	}
-	values := make(map[string]templates.Value, len(projector.fields))
+	values := make(map[string]forms.Value, len(projector.fields))
 	for _, field := range projector.fields {
 		name := field.Name
 		scalar, found := projector.read(value, field.Clone())
@@ -60,31 +60,31 @@ func (projector ModelProjector[M]) Project(value M, id int64, label string) (Obj
 		if (field.Kind == ir.FieldFloat && scalar.Kind() != query.ValueFloat || field.Kind == ir.FieldDecimal && scalar.Kind() != query.ValueDecimal || field.Kind == ir.FieldBinary && scalar.Kind() != query.ValueBinary || field.Kind == ir.FieldUUID && scalar.Kind() != query.ValueUUID || field.Kind == ir.FieldJSON && scalar.Kind() != query.ValueJSON) && !scalar.IsNull() {
 			return Object{}, &ConfigError{Path: "snapshot." + name, Code: "invalid_value"}
 		}
-		var converted templates.Value
+		var converted forms.Value
 		switch scalar.Kind() {
 		case query.ValueNull:
-			converted = templates.Null()
+			converted = forms.Null()
 		case query.ValueString:
 			text, _ := scalar.String()
-			converted = templates.String(text)
+			converted = forms.String(text)
 		case query.ValueBoolean:
 			boolean, _ := scalar.Boolean()
-			converted = templates.Bool(boolean)
+			converted = forms.Boolean(boolean)
 		case query.ValueJSON:
 			document, ok := scalar.JSON()
 			if !ok {
 				return Object{}, &ConfigError{Path: "snapshot." + name, Code: "invalid_value"}
 			}
-			converted = templates.String(document.Text)
+			converted = forms.String(document.Text)
 		case query.ValueBinary:
 			data, ok := scalar.Binary()
 			if !ok {
 				return Object{}, &ConfigError{Path: "snapshot." + name, Code: "invalid_value"}
 			}
-			converted = templates.String(data.Base64())
+			converted = forms.String(data.Base64())
 		case query.ValueUUID:
 			identifier, _ := scalar.UUID()
-			converted = templates.String(identifier.String())
+			converted = forms.String(identifier.String())
 		case query.ValueDecimal:
 			number, _ := scalar.Decimal()
 			if field.Decimal == nil || !number.Fits(field.Decimal.MaxDigits, field.Decimal.DecimalPlaces) {
@@ -94,29 +94,29 @@ func (projector ModelProjector[M]) Project(value M, id int64, label string) (Obj
 			if err != nil {
 				return Object{}, &ConfigError{Path: "snapshot." + name, Code: "invalid_value"}
 			}
-			converted = templates.String(text)
+			converted = forms.String(text)
 		case query.ValueFloat:
 			number, _ := scalar.Float()
 			text, err := floatvalue.JSON(number)
 			if err != nil {
 				return Object{}, &ConfigError{Path: "snapshot." + name, Code: "invalid_value"}
 			}
-			converted = templates.String(text)
+			converted = forms.String(text)
 		case query.ValueDuration:
 			instant, _ := scalar.Duration()
-			converted = templates.String(instant.String())
+			converted = forms.String(instant.String())
 		case query.ValueTime:
 			instant, _ := scalar.Time()
-			converted = templates.String(instant.String())
+			converted = forms.String(instant.String())
 		case query.ValueDate:
 			instant, _ := scalar.Date()
-			converted = templates.String(instant.String())
+			converted = forms.String(instant.String())
 		case query.ValueDateTime:
 			instant, _ := scalar.DateTime()
-			converted = templates.String(temporal.Format(instant))
+			converted = forms.String(temporal.Format(instant))
 		case query.ValueInteger:
 			integer, _ := scalar.Integer()
-			converted = templates.Integer(integer)
+			converted = forms.Integer(integer)
 		default:
 			return Object{}, &ConfigError{Path: "snapshot." + name, Code: "invalid_value"}
 		}

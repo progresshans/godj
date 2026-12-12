@@ -73,13 +73,9 @@ var exactSourcePaths = map[string]struct{}{
 	".github/actions/go-object-update/action.yml":                                    {},
 	".github/workflows/ci.yml":                                                       {},
 	"Makefile":                                                                       {},
-	"admin/site_templates/delete.html":                                               {},
-	"admin/site_templates/form.html":                                                 {},
-	"admin/site_templates/history.html":                                              {},
-	"admin/site_templates/list.html":                                                 {},
-	"admin/site_templates/logout.html":                                               {},
-	"conformance/contracts/system-state-manifest.json":                               {},
-	"examples/article/testdata/postgres/0001_initial.godj.json":                      {},
+
+	"conformance/contracts/system-state-manifest.json":          {},
+	"examples/article/testdata/postgres/0001_initial.godj.json": {},
 	"go.mod": {},
 	"go.sum": {},
 	"systemstate/testdata/0001_initial.godj.json":             {},
@@ -170,9 +166,7 @@ var productSourcePrefixes = []string{
 	"web/",
 }
 
-var embeddedAssetPrefixes = []string{
-	"admin/site_templates/",
-}
+var componentSourcePrefixes = []string{"admin/", "identity/account/", "examples/article/", "examples/helpdesk/"}
 
 var conformanceSourcePrefixes = []string{
 	"internal/accountstoretest/",
@@ -209,8 +203,8 @@ func sourcePathOwned(path string) bool {
 	if _, exact := exactSourcePaths[path]; exact {
 		return true
 	}
-	for _, prefix := range embeddedAssetPrefixes {
-		if strings.HasPrefix(path, prefix) && filepath.Ext(path) == ".html" {
+	for _, prefix := range componentSourcePrefixes {
+		if strings.HasPrefix(path, prefix) && strings.HasSuffix(path, ".templ") && !strings.Contains(path, "/testdata/") {
 			return true
 		}
 	}
@@ -249,7 +243,7 @@ func sourceSymlinkMayHideOwnedSource(path string) bool {
 			return true
 		}
 	}
-	for _, prefix := range embeddedAssetPrefixes {
+	for _, prefix := range componentSourcePrefixes {
 		if sourceDirectoryRelated(directory, prefix) {
 			return true
 		}

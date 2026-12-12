@@ -1,0 +1,26 @@
+package admin
+
+templ adminHistoryPage(p *historyView, n siteNavigation) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>{ p.ModelName } history</title></head>
+		<body data-admin-view="history" data-object-id={ p.ObjectID }>
+			<header>
+				<a href={ n.IndexPath }>Administration</a>
+				@logoutForm(n.LogoutPath, n.Token)
+			</header>
+			<main>
+				<h1>{ p.ModelName } history</h1>
+				<ol>
+					if len(p.Entries) > 0 {
+						for _, entry := range p.Entries {
+							<li data-sequence={ entry.Sequence } data-action={ entry.Action } data-actor={ entry.Actor }>{ entry.Action } by { entry.Actor }: { entry.Label } [{ entry.Changed }]</li>
+						}
+					} else {
+						<li>No history.</li>
+					}
+				</ol><a href={ p.ListPath }>Back to list</a>
+			</main>
+		</body>
+	</html>
+}

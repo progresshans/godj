@@ -12,7 +12,6 @@ import (
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -372,11 +371,11 @@ func TestRegisteredMutationsEnforcePermissionAndValidFormBeforeCallbacks(t *test
 func TestRegisteredSnapshotMustMatchIRValueConstraints(t *testing.T) {
 	config := validRegistryConfig(t)
 	config.Snapshot = func(article registryArticle) (Object, error) {
-		return NewObject(article.id, article.title, map[string]templates.Value{
-			"id":        templates.Integer(article.id),
-			"title":     templates.Bool(true),
-			"published": templates.Bool(article.published),
-			"summary":   templates.Null(),
+		return NewObject(article.id, article.title, map[string]forms.Value{
+			"id":        forms.Integer(article.id),
+			"title":     forms.Boolean(true),
+			"published": forms.Boolean(article.published),
+			"summary":   forms.Null(),
 		})
 	}
 	builder := NewBuilder(mustApps(t))
@@ -563,14 +562,14 @@ func validRegistryConfig(t *testing.T) ModelConfig[registryArticle] {
 			return registryArticle{id: 1, title: "Go"}, true, nil
 		},
 		Snapshot: func(article registryArticle) (Object, error) {
-			summary := templates.Null()
+			summary := forms.Null()
 			if article.summary != nil {
-				summary = templates.String(*article.summary)
+				summary = forms.String(*article.summary)
 			}
-			return NewObject(article.id, article.title, map[string]templates.Value{
-				"id":        templates.Integer(article.id),
-				"title":     templates.String(article.title),
-				"published": templates.Bool(article.published),
+			return NewObject(article.id, article.title, map[string]forms.Value{
+				"id":        forms.Integer(article.id),
+				"title":     forms.String(article.title),
+				"published": forms.Boolean(article.published),
 				"summary":   summary,
 			})
 		},

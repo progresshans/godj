@@ -8,7 +8,6 @@ import (
 	"github.com/progresshans/godj/query"
 	"github.com/progresshans/godj/schema"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 )
 
 func TestJSONAdminSnapshotNullAndRawTextRevalidation(t *testing.T) {
@@ -30,17 +29,17 @@ func TestJSONAdminSnapshotNullAndRawTextRevalidation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		snapshot, _ := object.Values().Member("payload")
+		snapshot, _ := object.Value("payload")
 		text, ok := snapshot.AsString()
 		if !ok || text != value.Text || !initialMatchesSnapshot(forms.JSON(value), snapshot) {
 			t.Fatal("JSON admin snapshot lost canonical value")
 		}
-		for _, wrong := range []templates.Value{templates.Null(), templates.Integer(0), templates.String(value.Text + " ")} {
+		for _, wrong := range []forms.Value{forms.Null(), forms.Integer(0), forms.String(value.Text + " ")} {
 			if initialMatchesSnapshot(forms.JSON(value), wrong) {
 				t.Fatal("JSON snapshot matched different presence or representation")
 			}
 		}
-		if !validSnapshotValue(snapshot, metadata.Fields[1], 1) || validSnapshotValue(templates.String(value.Text+" "), metadata.Fields[1], 1) {
+		if !validSnapshotValue(snapshot, metadata.Fields[1], 1) || validSnapshotValue(forms.String(value.Text+" "), metadata.Fields[1], 1) {
 			t.Fatal("JSON snapshot canonical validation changed")
 		}
 	}

@@ -1,0 +1,88 @@
+package admin
+
+templ adminListPage(p *listView, n siteNavigation) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>{ p.ModelName } administration</title></head>
+		<body data-admin-view="list" data-result-count={ p.Total } data-page={ p.Page } data-page-count={ p.PageCount }>
+			<header>
+				<a href={ n.IndexPath }>Administration</a>
+				@logoutForm(n.LogoutPath, n.Token)
+			</header>
+			<main>
+				<h1>{ p.ModelName }</h1>
+				if p.HasNotice {
+					<p data-admin-message={ p.NoticeTag } data-affected={ p.Affected }>{ p.Notice }</p>
+				}
+				if p.InvalidPage {
+					<p data-query-error="invalid_page">Invalid page; showing page 1.</p>
+				}
+				if p.HasSearch {
+					<form method="get" action={ p.ListPath }><label>Search <input name="q" value={ p.Search }/></label><button type="submit">Search</button></form>
+				}
+				if p.CanAdd {
+					<p><a href={ p.AddPath }>Add { p.ModelName }</a></p>
+				}
+				for _, command := range p.CollectionCommands {
+					<p><a href={ command.Path }>{ command.Label }</a></p>
+				}
+				<form method="post" action="">
+					@csrfInput(n.Token)
+					<table>
+						<thead>
+							<tr>
+								<th>Select</th>
+								for _, field := range p.Fields {
+									<th data-list-field={ field }>{ field }</th>
+								}
+								<th>Operations</th>
+							</tr>
+						</thead>
+						<tbody>
+							if len(p.Objects) > 0 {
+								for _, object := range p.Objects {
+									<tr data-object-id={ object.ID }>
+										<td><input type="checkbox" name="selected" value={ object.ID }/></td>
+										for _, cell := range object.Cells {
+											<td>{ cell }</td>
+										}
+										<td>
+											if object.CanChange {
+												<a href={ object.ChangeURL }>Change</a>
+											}
+											if object.CanViewDetail {
+												<a href={ object.ChangeURL }>View</a>
+											}
+											if object.CanDelete {
+												<a href={ object.DeleteURL }>Delete</a>
+											}
+											if object.HasHistory {
+												<a href={ object.HistoryURL }>History</a>
+											}
+										</td>
+									</tr>
+								}
+							} else {
+								<tr><td>No results.</td></tr>
+							}
+						</tbody>
+					</table>
+					if p.HasActions {
+						for _, action := range p.Actions {
+							<button type="submit" formaction={ action.Path } data-action={ action.Name }>{ action.Label }</button>
+						}
+					}
+				</form>
+				<nav>
+					if p.HasPrevious {
+						<a href={ p.PreviousURL }>Previous</a>
+					}
+					<span>Page { p.Page } of { p.PageCount }</span>
+					if p.HasNext {
+						<a href={ p.NextURL }>Next</a>
+					}
+				</nav>
+			</main>
+		</body>
+	</html>
+}

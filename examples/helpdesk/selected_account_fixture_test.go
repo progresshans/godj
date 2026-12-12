@@ -310,7 +310,7 @@ func (f *selectedHelpdeskFixture) client(t *testing.T, backend helpdesk.Selected
 	if err != nil {
 		t.Fatal(err)
 	}
-	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: webAuth, AdditionalNextPaths: pages, RenderLimits: helpdesk.AdminRenderLimits()})
+	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: webAuth, AdditionalNextPaths: pages, MaxPageBytes: helpdesk.AdminMaxPageBytes})
 	if err != nil {
 		t.Fatal(err)
 	}

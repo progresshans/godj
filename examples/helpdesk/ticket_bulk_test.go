@@ -731,7 +731,7 @@ func verifyHelpdeskBulkTickets(t *testing.T, ctx context.Context, runtime *syste
 		values.Set("tickets-39-subject", strings.Repeat("x", 121))
 		counter.queries, counter.plans = 0, nil
 		response := client.request("POST", path, values.Encode(), false)
-		if response.Code != 200 || response.Body.Len() > helpdesk.AdminRenderLimits().MaxOutputBytes || !strings.Contains(response.Body.String(), `data-error-field="tickets-39-subject" data-error-code="max_length"`) || strings.Contains(response.Body.String(), `data-error-field="tickets-0-labels"`) || audits != 0 {
+		if response.Code != 200 || response.Body.Len() > helpdesk.AdminMaxPageBytes || !strings.Contains(response.Body.String(), `data-error-field="tickets-39-subject" data-error-code="max_length"`) || strings.Contains(response.Body.String(), `data-error-field="tickets-0-labels"`) || audits != 0 {
 			t.Fatal("bounded large Admin form cannot redisplay", response.Code, response.Body.Len())
 		}
 		targetReads := 0

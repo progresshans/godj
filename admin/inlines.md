@@ -51,7 +51,7 @@ Writer가 거절한 관계 key의 이전 label은 재표시 권한으로 사용�
 MinForms는 0 이상이며 min/max 검사가 필수다. AbsoluteMax는 1~100, 선언한 입력 이름과 요청의 전체 값은 최대 1,024다.
 URL-encoded 요청은 64 KiB·값당 4 KiB이며 multipart에는 명시한 `SiteConfig.Uploads` 정책도 적용한다.
 아래의 동적 추가/제거 UI와 서버 count/field allowlist 검사를 함께 사용한다.
-`SiteConfig.RenderLimits`는 template의 전체 loop/output 예산을 명시하며 0은 기존 기본값이다. 큰 선택 목록을
+`SiteConfig.MaxPageBytes`는 렌더링한 페이지의 바이트 한도를 정하며 0은 1 MiB다. 큰 선택 목록을
 여러 행에 표시하는 소비자는 `web.Config.MaxResponseBytes`도 같은 출력 정책에 맞춰 설정해야 한다.
 
 ## 부모와 자식의 inline 편집

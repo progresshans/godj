@@ -1,0 +1,31 @@
+package widgetfixture
+
+templ Text(name, id, value, errorID string, readonly, required, invalid bool) {
+	<input
+		data-custom-text
+		name={ name }
+		id={ id }
+		value={ value }
+		disabled?={ readonly }
+		if invalid {
+			aria-invalid="true"
+			aria-describedby={ errorID }
+		}
+		required?={ required }
+	/>
+}
+
+templ File(name, id, errorID string, readonly, required, invalid bool) {
+	<input
+		type="file"
+		data-custom-file={ name }
+		name={ name }
+		id={ id }
+		disabled?={ readonly }
+		if invalid {
+			aria-invalid="true"
+			aria-describedby={ errorID }
+		}
+		required?={ required }
+	/>
+}

@@ -2,10 +2,8 @@ package admin
 
 import (
 	"crypto/rand"
-	"embed"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	pathpkg "path"
 	"strings"
@@ -17,7 +15,6 @@ import (
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	authform "github.com/progresshans/godj/forms/auth"
-	"github.com/progresshans/godj/templates"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
@@ -32,9 +29,6 @@ const (
 	MaximumBasePathBytes = 128
 )
 
-//go:embed site_templates/*.html
-var siteTemplateFiles embed.FS
-
 // SiteConfig binds one immutable Registry to the static Web router and one
 // explicit session-auth runtime. The runtime's login and fallback paths must
 // be configured to BasePath/login/ and BasePath/ respectively.
@@ -45,14 +39,13 @@ type SiteConfig struct {
 	Registry  Registry
 	Auth      *sessionauth.Runtime
 	PageSize  int
-	// RenderLimits bounds the complete HTML page. Zero uses template defaults.
-	// The enclosing web.Application must allow the same output-byte budget.
-	RenderLimits templates.Limits
+	// MaxPageBytes bounds each HTML response. Zero selects 1 MiB.
+	MaxPageBytes int
 	// Title supplies plain text for the document title and default heading.
 	Title string
 	// Heading optionally replaces the home heading with a trusted component.
 	Heading func(string) templ.Component
-	// Widgets registers trusted control templates for explicitly named form fields.
+	// Widgets registers typed control components for explicitly named form fields.
 	Widgets WidgetConfig
 	// Uploads snapshots a multipart policy. nil uses uploads.DefaultConfig.
 	// Admin's text and input-count ceilings also apply; this policy may tighten
@@ -78,7 +71,6 @@ type Site struct {
 	title       string
 	heading     func(string) templ.Component
 	pageLimit   int
-	templates   *templates.Engine
 	widgets     widgetRegistry
 	routes      []web.Route
 	choicePaths map[string]bool
@@ -144,16 +136,7 @@ func NewSite(config SiteConfig) (*Site, error) {
 		len(config.Registry.bySlug) != len(config.Registry.models) {
 		return nil, &ConfigError{Path: "site.registry", Code: "invalid"}
 	}
-	templateFS, err := fs.Sub(siteTemplateFiles, "site_templates")
-	if err != nil {
-		return nil, &ConfigError{Path: "site.templates", Code: "invalid", Cause: err}
-	}
-	renderConfig := templates.Config{Limits: config.RenderLimits}
-	engine, err := templates.New(templateFS, renderConfig)
-	if err != nil {
-		return nil, &ConfigError{Path: "site.templates", Code: "invalid", Cause: err}
-	}
-	widgets, err := prepareWidgets(config.Widgets, config.Registry, config.RenderLimits)
+	widgets, err := prepareWidgets(config.Widgets, config.Registry)
 	if err != nil {
 		return nil, err
 	}
@@ -163,9 +146,12 @@ func NewSite(config SiteConfig) (*Site, error) {
 	if config.Heading == nil {
 		config.Heading = DefaultHeading
 	}
-	pageLimit := config.RenderLimits.MaxOutputBytes
+	pageLimit := config.MaxPageBytes
+	if pageLimit < 0 {
+		return nil, &ConfigError{Path: "site.max_page_bytes", Code: "invalid"}
+	}
 	if pageLimit == 0 {
-		pageLimit = templates.DefaultLimits().MaxOutputBytes
+		pageLimit = 1 << 20
 	}
 	site := &Site{title: config.Title, heading: config.Heading, pageLimit: pageLimit,
 		namespace: config.Namespace,
@@ -173,7 +159,6 @@ func NewSite(config SiteConfig) (*Site, error) {
 		registry:  config.Registry,
 		auth:      config.Auth,
 		login:     login,
-		templates: engine,
 		widgets:   widgets,
 		pageSize:  pageSize,
 		uploads:   uploadPolicy,
@@ -224,7 +209,7 @@ func (site *Site) Routes() []web.Route {
 }
 
 func (site *Site) buildRoutes() error {
-	if site == nil || site.auth == nil || site.templates == nil {
+	if site == nil || site.auth == nil {
 		return &ConfigError{Path: "site", Code: "invalid"}
 	}
 	name := func(suffix string) string { return site.namespace + ":admin-" + suffix }

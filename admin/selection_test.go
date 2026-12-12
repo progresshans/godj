@@ -11,7 +11,6 @@ import (
 	"github.com/progresshans/godj/examples/helpdesk/modeldef"
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/schema/ir"
-	"github.com/progresshans/godj/templates"
 )
 
 type selectionTicket struct {
@@ -26,12 +25,12 @@ func TestRegistrationSnapshotRequiresOnlyDisplayedAndEditableFields(t *testing.T
 			builder, config := ticketSelectionConfig(t)
 			config.Model.Fields = append(config.Model.Fields, ir.Field{Name: "internal_note", GoName: "InternalNote", Column: "internal_note", Kind: ir.FieldChar, MaxLength: 200, Nullable: true})
 			config.Snapshot = func(ticket selectionTicket) (Object, error) {
-				values := map[string]templates.Value{"subject": templates.String(ticket.subject), "category": templates.Integer(ticket.category)}
+				values := map[string]forms.Value{"subject": forms.String(ticket.subject), "category": forms.Integer(ticket.category)}
 				if outcome == "missing displayed field" {
 					delete(values, "category")
 				}
 				if outcome == "unknown field" {
-					values["unknown"] = templates.String("unmodeled")
+					values["unknown"] = forms.String("unmodeled")
 				}
 				return NewObject(ticket.id, ticket.subject, values)
 			}
@@ -65,7 +64,7 @@ func TestRegistrationSnapshotRequiresOnlyDisplayedAndEditableFields(t *testing.T
 	}
 	config := validRegistryConfig(t)
 	config.Snapshot = func(article registryArticle) (Object, error) {
-		return NewObject(article.id, article.title, map[string]templates.Value{"id": templates.Integer(article.id), "title": templates.String(article.title), "published": templates.Bool(article.published)})
+		return NewObject(article.id, article.title, map[string]forms.Value{"id": forms.Integer(article.id), "title": forms.String(article.title), "published": forms.Boolean(article.published)})
 	}
 	builder := NewBuilder(mustApps(t))
 	if err := RegisterModel(builder, config); err != nil {
@@ -97,8 +96,8 @@ func ticketSelectionConfig(t *testing.T) (*Builder, ModelConfig[selectionTicket]
 			return Page[selectionTicket]{Items: []selectionTicket{{1, "Printer", 2}}, Total: 1, Offset: request.Offset, Limit: request.Limit}, nil
 		},
 		Snapshot: func(ticket selectionTicket) (Object, error) {
-			return NewObject(ticket.id, ticket.subject, map[string]templates.Value{
-				"id": templates.Integer(ticket.id), "subject": templates.String(ticket.subject), "details": templates.Null(), "closed": templates.Bool(false), "category": templates.Integer(ticket.category),
+			return NewObject(ticket.id, ticket.subject, map[string]forms.Value{
+				"id": forms.Integer(ticket.id), "subject": forms.String(ticket.subject), "details": forms.Null(), "closed": forms.Boolean(false), "category": forms.Integer(ticket.category),
 			})
 		},
 	}
@@ -147,7 +146,7 @@ func TestReadOnlyRelationModelRequiresNoMutationOrFormAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if allowed, _ := view["can_add"].AsBool(); allowed {
+	if view.CanAdd {
 		t.Fatal("readonly add link")
 	}
 }

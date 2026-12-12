@@ -23,11 +23,11 @@ func TestModelProjectorUsesExplicitAllowlistAndValidatesTypedValues(t *testing.T
 		t.Fatal(err)
 	}
 	details = "changed"
-	values, _ := object.Values().Members()
+	values := object.Values()
 	if len(values) != 2 {
 		t.Fatal("unselected model fields were exposed")
 	}
-	detail, _ := object.Values().Member("details")
+	detail, _ := object.Value("details")
 	if text, ok := detail.AsString(); !ok || text != "original" {
 		t.Fatal("snapshot retained nullable model state")
 	}
