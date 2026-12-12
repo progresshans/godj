@@ -24,6 +24,10 @@ func RunUserEmailMigration(t *testing.T, backend TransitionBackend) {
 	runIdentityMetadataMigration(t, backend, migrations.MigrationKey{App: modeldef.AppLabel, Name: "0002_permission_revision"})
 }
 
+func RunUserLocaleMigration(t *testing.T, backend TransitionBackend) {
+	runIdentityMetadataMigration(t, backend, migrations.MigrationKey{App: modeldef.AppLabel, Name: "0004_auto_1da4dbd173ec"})
+}
+
 func runIdentityMetadataMigration(t *testing.T, backend TransitionBackend, previous migrations.MigrationKey) {
 	t.Helper()
 	f := newHistoricalIdentityFixture(t, backend, 3)
@@ -76,8 +80,9 @@ func runIdentityMetadataMigration(t *testing.T, backend TransitionBackend, previ
 	if err != nil || !found || updated.Code != permission.Code || updated.Name != permission.Name || updated.Revision != 1 {
 		t.Fatal("permission identity or revision was lost", err)
 	}
-	if !reflect.DeepEqual(f.stored(t), user) {
-		t.Fatal("upgrade changed credential or user revision")
+	upgraded := f.stored(t)
+	if !reflect.DeepEqual(upgraded, user) || upgraded.PreferredLanguage != "" || upgraded.PreferredTimeZone != "" {
+		t.Fatal("upgrade changed the account or supplied a preference that the user never selected")
 	}
 	afterSessions, afterAudit := snapshotIdentitySystemRows(t, backend)
 	if !reflect.DeepEqual(sessions, afterSessions) || !reflect.DeepEqual(audit, afterAudit) {

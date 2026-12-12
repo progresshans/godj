@@ -277,4 +277,4 @@ func NewAccountRuntime(ctx _godjaccountcontext.Context, backend _godjaccountsess
 	return _godjaccountmodel.NewRuntime(ctx, backend, binding, access.TeamDescriptor{}, access.GrantDescriptor{}, collections.PeopleMemberTeams, collections.PeopleMemberGrants, collections.AccessTeamGrants, policies.PeopleMember, policies.AccessTeam, policies.AccessGrant, hasher, overlay, config)
 }
 
-var _ goDjProjectSnapshot_387fdfebe91c9133658055c30554ff12482e38f3f2bcfaee0ac94bbaf510d0aa
+var _ goDjProjectSnapshot_750a1e1173162813afd684f1b55ab0f813e41b597624a15aeadfe27a14b799cd

@@ -23,10 +23,28 @@ type dynamicScalarNode struct {
 	left, right  DynamicExpression
 	negate       bool
 	function     query.FunctionKind
+	arguments    []DynamicExpression
 	zone         timezone.Zone
 	depth, nodes int
 	branches     []DynamicWhenExpression
 	result       query.FieldKind
+}
+
+// The builder owns the argument slice. All operands must fit the same budget
+// before binding a field, an annotation or a previous result column.
+func dynamicFunction(function query.FunctionKind, zone timezone.Zone, arguments []DynamicExpression) DynamicExpression {
+	node := dynamicScalarNode{function: function, zone: zone, arguments: arguments, nodes: 1}
+	for _, argument := range arguments {
+		if err := argument.validate(); err != nil {
+			return DynamicExpression{err: err}
+		}
+		node.depth = max(node.depth, argument.node.depth+1)
+		node.nodes += argument.node.nodes
+		if node.depth > query.MaximumScalarDepth || node.nodes > query.MaximumScalarNodes {
+			return DynamicExpression{err: invalidWritePlan("dynamic function exceeds its resource budget")}
+		}
+	}
+	return DynamicExpression{node: &node}
 }
 
 func DynamicF(name string) DynamicExpression {
@@ -105,14 +123,18 @@ func (expression DynamicExpression) bind(source dynamicBinding) (query.ScalarExp
 	}
 	node := expression.node
 	if node.function != 0 {
-		argument, err := node.left.bind(source)
-		if err != nil {
-			return query.ScalarExpression{}, err
+		arguments := make([]query.ScalarExpression, len(node.arguments))
+		for index, input := range node.arguments {
+			argument, err := input.bind(source)
+			if err != nil {
+				return query.ScalarExpression{}, err
+			}
+			arguments[index] = argument
 		}
 		if node.zone.Name() != "" {
-			return query.FunctionExpressionInZone(node.function, node.zone, argument)
+			return query.FunctionExpressionInZone(node.function, node.zone, arguments...)
 		}
-		return query.FunctionExpression(node.function, argument)
+		return query.FunctionExpression(node.function, arguments...)
 	}
 	if len(node.branches) > 0 {
 		fallback, err := node.left.bind(source)

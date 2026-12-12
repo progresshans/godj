@@ -3,7 +3,194 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## 개발 빌드와 조회 통합
+
+[#65](https://github.com/progresshans/godj/pull/65)는 화면 통합 후 같은 소스에서 지역화, Article HTTP 예제, 명명한 모델과 관계 조회, 문자열 함수 두 묶음을 검증한다. 개별 PR의 이전 실행은 해당 커밋의 근거로 남긴다. 아래는 Apple Silicon과 Go 1.26.5에서 단계별로 실행한 범위다. [통합 CI](https://github.com/progresshans/godj/pull/65/checks)
+
+- SQLite 공개 검사 16개 파일은 패키지 선언 이외의 내용이 같다. `go test -trimpath -count=1 -json ./db/sqlitetest`가 상위 86개와 하위 포함 1,997개를 통과했다. [기존 main의 관계 제품](https://github.com/progresshans/godj/actions/runs/48946762903)에서 Linux 여섯 조합과 Apple Silicon 일반 모드의 동일 이름을 확인했다. Darwin 경계의 8개 테스트 파일에서 필요한 상위 3개와 하위 포함 7개가 통과했다. [선택과 전체 컴파일 복귀 조건](../../scripts/ci/darwin_boundary.py)
+- 생성 앱의 명명한 문자열 열과 nullable 관계를 함께 읽는 검사를 추가했다. SQLite에서 [생성 소비자](../../codegen/consumertest/related_expression_test.go)의 실제 실행 15건을 확인했다. 두 DB의 고정 Django 비교는 원격 작업이 맡는다.
+- [앱별 생성 식별자](../adr/0036-project-schema-generated-bundle-and-recoverable-publication.md#앱을-다시-빌드하는-조건)를 적용한 후 12개 프로젝트의 Go와 manifest 192개를 다시 생성해 일치를 확인했다. 두 앱의 관계 예제에서 작성자 필드를 수정하자 블로그의 빌드 ID와 Go 캐시 객체가 유지됐다. 이전 단일 파일 17개, 앱 전체, 이전 패키지 이름과 첫 모델 이전의 빈 앱 파일은 각각 컴파일에서 거부됐다. 사용자 편집 거부, 게시 중 실패와 프로세스 중단 복구도 확인했다.
+- [모듈 작업 공간](../TESTING.md#macos의-임시-모듈-캐시)은 명령·생성 후보 관련 23건 중 필수 관측 15건을 포함해 통과했다. SQLite·pgx·templ·gettext의 의존성 목록과 프로젝트 체크섬이 같은 조건에서 새로 준비한 파일은 345,873,237바이트였고 복제 후 Go가 추가한 파일은 27,596,535바이트였다. 파일 크기는 SSD에 기록한 물리 바이트와 다르다.
+- [개발용 템플릿](../DEVELOPER_EXPERIENCE.md#templ-화면-개발과-배포) 26개의 문구 954개를 대조했다. 파일 필수 계정·SQLite의 첫 기동과 재시작에서 Chromium으로 두 계정의 일반·인쇄 화면과 API를 확인했다. 개별 기동 시간은 호스트와 캐시 상태에 따라 달라진다.
+
+## Q2 문자열 결합과 부분 추출
+
+선행 [PR #67](https://github.com/progresshans/godj/pull/67)의 제출 커밋 `e7adae340`에서는 외부 프로그램의 `text.Concat(...).Replace(...).Right(...)`가 `text.Concat undefined`로 실패했다. [구현 커밋](https://github.com/progresshans/godj/commit/dff1041def5a21e3efa14382041ac784881ce93a)에서 같은 프로그램과 두 실제 앱을 실행했다.
+
+- Go 1.26.5 darwin/arm64의 Article은 제목에서 `한`을 찾아 `[한글]`을 반환했고 저장된 원문의 앞뒤 공백을 보존했다. 기존 표시 키 예제까지 2/2가 통과했다. 별도 생성 앱에서 `GET /search?q=É`는 같은 관계의 제목에서 두 행을 찾아 모두 `É한`을 반환했다. [Article](../../examples/article/articleapp/text_report_test.go) · [생성 앱](../../codegen/consumertest/testdata/relatedexpression/composed_text_test.go)
+- 로컬 Django 6.1·Python 3.14.3·SQLite 3.50.4·PostgreSQL 17.5에서 새 관측 6종을 DB별로 생성했다. 양 DB의 생성 앱 runtime 27개와 새 관측 비교 15개는 상위·하위 실행을 포함해 42/42, skip 0이었다. Go 실행 JSONL의 SHA-256은 `8d3f7fd47eb0822fb9e08c61c59ea29d468688abb11b975010140c9862773abe`다. 외부 소스 8개의 예상 컴파일 거부, 공통 Query·SQL compiler 패키지, CI 배정 검사도 확인했다.
+- 문자열 `ab한é`에서 위치 식이 −2, 길이가 2일 때 SQLite는 `한é`, PostgreSQL은 빈 값을 반환했다. PostgreSQL의 위치 범위 초과와 음수 부분 문자열 길이는 각각 `22003`·`22011`로 대조했다. SQLite에서 우측 절단은 같은 조회에 너비를 두 번 바인딩한다. 그룹 크기 2와 3으로 자른 `abcdef`가 각각 `ef`와 `def`인 결과와, 인자가 포함된 UPDATE 뒤 rollback을 확인했다.
+
+원격의 세 PostgreSQL 모드에서는 Django 6.1·Python 3.14.10·PostgreSQL 17.10과 SQLite를 사용한다. DB별 기준 27개, 생성 앱 84개의 run/pass, 컴파일 거부 8개를 요구한다. Linux amd64·arm64의 일반·race·CGO=0은 각각 별도 SQLite 생성 앱 14개를 실행한다. [원격 결과를 기록하는 PR](https://github.com/progresshans/godj/pulls?q=head%3Afeature%2Fquery-text-composition) · [검증 명령](../../conformance/runners/django/related_expression_reference/README.md)
+
+## Q2 문자열 함수
+
+기준 `a39b71d9`에서 `orm.Text(orm.Value[struct{}](" ab ")).Trim().Length()`를 사용하는 외부 Go 프로그램은 `undefined: orm.Text`로 컴파일되지 않았다. [제품·소비자 커밋](https://github.com/progresshans/godj/commit/0d452c83066db1abcf1f7d1ed5ec360ab8cb4de7)에서 같은 프로그램을 실행했다.
+
+Go 1.26.5 darwin/arm64에서 실제 생성기로 만든 FK·역방향 관계 앱을 SQLite와 로컬 PostgreSQL 17.5(C collation)에서 실행했다. Go로 실행한 runtime 21개와 별도 로컬 Django 비교 11개는 상위·하위 검사를 포함해 32/32로 끝났으며 skip은 0개였다. 네이티브 Go 원본 JSONL의 SHA-256은 `8b5f8536aff2fc9c3f881202b47dafa9e45f3a32c05b125faaa22b90bc57e318`이다. 로컬 비교 환경은 Django 6.1·Python 3.14.3·SQLite 3.50.4·PostgreSQL 17.5다. 각 DB에서 관계 조회·필터 정렬·그룹·문자열 리터럴 10개에 대한 Django 결과와 Go 결과를 대조했다.
+
+두 DB에서 `  Ab&É한  `을 다듬은 같은 행이 HTML에는 `Ab&amp;É한`, JSON에는 `Ab&É한`으로 표시됐다. 빈 문자열과 빠진 관계의 SQL NULL도 따로 확인했다. `a`와 NUL, `B`로 이뤄진 문자열에 대해 SQLite의 `Length`는 1을 반환하고 `Lower`·`Reverse`는 뒤쪽 문자도 처리했다. PostgreSQL은 같은 입력을 SQLSTATE `22021`로 거부했다. SQLite의 BLOB·잘못된 UTF-8 TEXT로 시도한 조회는 DTO를 만들기 전에 실패했다. 필드 값을 `Trim`·`Reverse`로 바꾼 뒤 transaction을 되돌려 두 DB의 원본이 보존됨을 확인했다.
+
+별도의 Article 모델에서 제목 `  Go 한  `을 표시 키 `go 한`과 길이 4로 읽고 저장된 원문을 재조회했다. `query`, `db/internal/queryplan`의 Go 검사와 정수 필드를 `orm.Text`에 넣은 외부 프로그램의 컴파일 거부도 확인했다. [Article 검사](../../examples/article/articleapp/text_report_test.go) · [실제 생성 앱](../../codegen/consumertest/testdata/relatedexpression/text_test.go)
+
+원격 PostgreSQL 생성 소비자 담당은 Python 3.14.10·Django 6.1에서 각 DB의 독립 관측 21개, Go의 runtime/reference 총 66개, 별도 컴파일 거부 6개를 요구한다. 필요한 원본과 재현 명령은 [관측기 안내](../../conformance/runners/django/related_expression_reference/README.md)에 있다. 최종 소스의 원격 결과는 해당 PR에서 확인한다.
+
+## Q2 명명한 모델과 관계 조회
+
+지역화와 [명명 관계 조회](https://github.com/progresshans/godj/pull/66)를 합쳐 12개 선언에서 각각 두 번 생성했다. 계정·계정 검증 앱·Article·Helpdesk의 생성 파일 56개가 달라졌다. 교체 후 다시 대조한 Go 파일과 manifest 192개가 일치했다. 외부 앱을 포함한 컴파일과 DB 실행은 해당 통합 소스의 CI에서 확인한다.
+
+시작한 `main`은 `a39b71d9`다. 외부 게시글 소비자에서 작성자를 조인하고 리뷰어를 prefetch한 뒤
+`AnnotateBlogPost`에 전달하자 생성된 prefetch 조회가 annotation 원본 인터페이스를 구현하지 않아 컴파일이 실패했다.
+[제품·생성기·검사 변경](https://github.com/progresshans/godj/commit/23add2b1280d4f074ab17aa109ae29522ad85ee8)
+
+Apple Silicon의 실제 SQLite에서 작성자 Ada, 리뷰어 Grace인 첫 게시글과 리뷰어가 없는 둘째 게시글을 읽었다.
+ID에 1을 더한 값은 2·3이었다. 두 호출 순서 모두 전체 읽기와 관계 접근이 SQL 2회, 같은 조회의 두 번째 읽기가
+추가 SQL 0회였다. 둘째 글만 반환하는 페이지는 총수 2와 계산값 3을 가져왔고 빈 리뷰어용 SQL을 실행하지 않았다.
+
+Go 1.26.5에서 별도 모듈로 생성한 티켓 앱을 실제 SQLite와 로컬 PostgreSQL 17.5에서 실행했다.
+분류·역방향 상세·라벨·집계, 페이지, DTO, 실패/재시도와 세션 검사를 포함한 명명 조회의 시작/통과 이벤트는
+17/17이었다. 로컬 Django 6.1 (Python 3.14.3, SQLite 3.50.4)과 비교한 두 호출 순서는 티켓 6개 및
+중복 라벨의 개수와 쿼리 수가 일치했다. 이 대조의 시작/통과 이벤트는 두 Go DB와 상위 테스트를 포함해 7/7이었다.
+두 실행을 합친 raw JSONL의 SHA-256은 `1ef6f9ef8de870e5546879186533c167c5fbecd07d93b3151bdcb73d6ce4205e`다.
+12개 프로젝트와 생성 기준 파일을 같은 생성기로 다시 출력해 변경 0건을 확인했다.
+
+재현하려면 저장소에서 `go test -count=1 -run '^TestGeneratedNamedAnnotations$/^collections$' ./codegen/consumertest`를
+실행한다. PostgreSQL은 테스트 전용 `GODJ_TEST_POSTGRES_URL`을 제공한다.
+고정 Python 3.14.10·PostgreSQL 17.10의 양 DB Django 비교와 Linux·Darwin CI는 PR 실행의 소스와 결과를 확인한다.
+[소비자](../../codegen/consumertest/testdata/namedannotation/collections_test.go) · [독립 기준](../../conformance/runners/django/collection_aggregate_reference/README.md)
+
+### 모델 관계가 없는 결과의 컴파일 비용
+
+`c51f92ad`의 macOS 26 Apple Silicon 계정 CLI 검사에서는 Go 캐시 복원에 성공했지만 두 외부 앱에서
+`godj generate`가 각각 10분 5초와 10분 3초 만에 준비 제한에 도달했다. 직전 전역 CLI 빌드는 각각
+25.25초와 5.57초였다. [실패한 명령과 단계별 시간](https://github.com/progresshans/godj/actions/runs/48905408349/job/150407018606)
+
+결과 단계의 `ResultOf` 타입에 모델의 관계·변경 메서드까지 컴파일되던 경로를 제거했다. 모델 조회만 관계
+디코더와 접근자를 만들고 일반 DTO는 자기 열만 읽는다. 동일한 `conformance/relationfixture/project`를
+Go 1.26.5 darwin/arm64에서 전후 소스와 각각의 실제 의존성으로 비교했다. 두 모델의 Go 패키지 아카이브는
+72,688,176바이트에서 48,694,062바이트가 됐고, 결과 단계별 prefetch 심볼은 546개에서 0개가 됐다.
+같은 소스 경로·플래그·`-c=2`로 컴파일러를 전·후·후·전 순서로 실행한 시간은 전 3.333초·3.490초,
+후 2.291초·2.194초였다. 이 측정은 한 생성 패키지를 대상으로 한다. 실제 계정 앱의 준비 시간은 해당 CI 로그에서 확인한다.
+Apple Silicon의 SQLite 게시글 앱도 두 호출 순서로 다시 실행해 작성자·리뷰어·계산값·페이지와 SQL 수를 확인했다.
+
+### amd64 race 소비자 실행 시간
+
+첫 [PR 실행](https://github.com/progresshans/godj/actions/runs/48893596254)에서 `fe2b669e`의 SQLite·PostgreSQL 17.10
+일반·race·CGO=0 관찰은 두 DB, 세 모드마다 명명 조회 17개와 컬렉션 134개의 run/pass가 일치했다.
+같은 소스에서 Darwin 26의 계정 CLI 외부 앱은 Go 캐시를 복원하지 못한 러너에서 `godj generate` 준비가 10분을 넘었다.
+[Mac CLI 로그](https://github.com/progresshans/godj/actions/runs/48893596254/job/150366398068)
+
+Linux amd64 race의 일반 소비자 묶음 17~21번은 각각 21분 16초, 20분 34초, 25분 13초, 30분 31초와
+35분에 도달했다. 21번은 21개 상위 테스트를 통과하고 두 테스트가 종료되기 전에 패키지 제한으로 중단됐다.
+ARM64 race에서 쓰던 가중치로 같은 118개 일반 소비자를 결정적으로 재배정한다. 완료된 116개 테스트
+시간을 새 배정에 대입한 최장 합계는 28분 8초다. 이는 실행 시간 예측이며 실패한 두 테스트의 시간을 0으로 넣은
+계산이다. 이전 [main 실행](https://github.com/progresshans/godj/actions/runs/47028547067)의 완료 시간 전체로도
+같은 배정을 대조했다. 16개 분리 계정 테스트, 다섯 일반 묶음, VM 수·순서·캐시 소유자, 35분 패키지·45분 step 제한은 유지한다.
+실패 러너에서 수집한 발견 목록으로 변경 전후의 계획을 복원했다. 상위 테스트 134개와 필수 실행 항목
+4,988개가 한 번씩 배정됐고, 여섯 Linux 환경 중 amd64 race의 17번부터 21번까지만 담당 테스트가 달라졌다.
+[첫 실행의 원본](https://github.com/progresshans/godj/actions/runs/48893596254/artifacts/16585970769)
+
+## L1 통합 검토와 표준 HTTP 응답
+
+[#65의 첫 main 통합 실행](https://github.com/progresshans/godj/actions/runs/48961785024/job/150594245071)에서 파일을 요구하는 계정과 SQLite의 동시 화면 조회가 실패했다. 당시 로그에는 HTTP 200 검사가 실패한 위치만 남았다. Apple Silicon에서 같은 생성 앱과 Chromium 155.0.8059.12로 두 계정의 조회를 반복해 인쇄 응답 500과 세션 처리의 `SQLITE_BUSY`를 관측했다. 다른 요청의 세션 만료 시각 갱신과 일정 조회가 겹칠 수 있어, 세션 갱신과 조율되는 읽기 스냅샷에서 일정을 읽고 응답 생성 전에 종료한다.
+
+로컬에서 Linux용 브라우저 검사 중 파일 필수 계정과 SQLite를 선택해 macOS에서 실행했다. 수정 후 첫 기동과 재시작 각각 두 계정의 일반 화면·인쇄·API 조회 24회를 통과했다. UTC 시각이 같고 서로 다른 언어·시간대가 유지됨을 확인했다. 원격 검사에서도 두 세션의 동시 조회와 반복 결과를 대조한다. [일정 조회](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointments.go) · [브라우저 검사](../../conformance/runserverproduct/testdata/starteraccount/preferences.cjs)
+
+macOS arm64, Go 1.26.5에서 독립 도서관 HTTP 서버에 `Accept-Language: fr`로 요청했다. #64의 `8f159d64`는 한국어 HTML에 응답 언어 두 개 `["fr", "ko"]`를 보냈다. `11f18563`에서 같은 요청은 HTTP 200, `["ko"]`, 본문 `<html lang=ko>대출 현황</html>`을 반환했다. GET·HEAD·유한 스트림, 두 독자 언어를 명시한 응답, 외부 미들웨어가 지정한 언어와 반복 쿠키를 실제 HTTP 연결에서 각각 검사했다. [재현 경로와 검사](../../web/http_handler_test.go) · [수정 커밋](https://github.com/progresshans/godj/commit/11f185635b6fca6f09679cd4a726150629eb93d2)
+
+계정·언어 미들웨어의 순서를 바꿔도 표준 핸들러에서 서울 시간대, 한국어와 `12,345`를 읽었다. 영어 전용 경로에서는 영어와 서울 시간대를, 익명 방문에서는 프랑스어와 사이트의 파리 시간대를 읽었다. 같은 계정 미들웨어를 중첩한 요청에서 선호 설정을 한 번 조회했고 표준 writer의 flush가 성공했다. i18n·web·계정과 두 실행 원본 해시 패키지의 집중 검사가 통과했다. [표준 HTTP 사용자 설정 검사](../../identity/account/preferences_http_test.go)
+
+선행 #64의 PR CI에서는 같은 트리의 기본·사용자 정의·파일 필수 계정으로 초기/재시작과 SQLite/PostgreSQL을 확인했다. 인쇄 화면은 후속 통합 소스에 추가했다. 통합 CI의 Chromium 검증기는 일반 화면과 인쇄 화면에서 언어·날짜 문구·시간대·오프셋·UTC를 각각 읽어 비교하고, 별도 API 요청과 SQL로 같은 일정을 확인한다. [#64 실행](https://github.com/progresshans/godj/actions/runs/48854911263) · [#64 브라우저 원본](https://github.com/progresshans/godj/actions/runs/48854911263/artifacts/16561437133) · [통합 검사](../../conformance/runserverproduct/testdata/starteraccount/preferences.cjs)
+
+통합 head `1e123e22`에서 빌드한 도서관 바이너리를 macOS의 독립 디렉터리에서 실행했다. 4개 언어·3개 시간대의 HTTP 표시 36건과 폼 제출 16건이 기준값과 일치했다. 폴란드어 22권은 `książki`, 캐나다 프랑스어에서 같은 원문 `Open`은 문맥에 따라 `Ouvrir`와 `Ouvert`로 표시됐다. [도서관 앱](../../examples/localized/README.md)
+
+첫 통합 CI에서 생성 앱 여섯 구성의 초기 브라우저 검사가 `Vary` 개수를 세는 단계에서 실패했다. 같은 Chromium 155.0.8059.12로 재현하니 Playwright의 `headers().vary`는 실제 두 줄을 개행으로 이었고, `headersArray()`는 `Accept-Language`와 `Cookie`를 각각 반환했다. 검증기가 각 헤더 줄과 그 안의 쉼표 목록을 읽도록 고쳤다. 두 필드가 각각 정확히 한 번이어야 한다는 조건은 일반·인쇄 화면 모두에 적용한다. [실패 원본](https://github.com/progresshans/godj/actions/runs/48872391243/artifacts/16569816797)
+
+## L1 계정에 저장한 언어와 시간대
+
+12월 12일 macOS arm64의 Go 1.26.5로 `godj startproject example.com/started-site`를 실행하고 독립 모듈에서 `generate`, `makemigrations`, `generate --check`, `check`, `migrations check`, `migrate`, `createsuperuser`를 실행했다. `Appointment`의 제목과 시각을 한 번 등록한 후 프로젝트 서버를 빌드했다. SQLite와 CI가 고정한 Linux arm64 PostgreSQL 17.10 서비스에 각각 연결해 같은 바이너리를 재시작했다. [등록과 읽기 경로](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointments.go) · [HTML 화면](../../conformance/runserverproduct/testdata/starteraccount/internal/site/appointment.templ)
+
+Chromium 155.0.8059.12의 독립 로그인 두 개에서 뉴욕·영어와 서울·한국어를 저장했다. 12월 11일 뉴욕 오전 10시 4분과 12월 12일 서울 오전 12시 4분이 같은 API 값 `2026-12-11T15:04:05.123456Z`를 가리켰다. 서버 종료 후 별도 SQL 연결에서도 같은 마이크로초의 일정 하나를 읽었다. 뉴욕에서 존재하지 않는 시각과 두 번 발생하는 시각은 각각 `ambiguous_timezone`으로 거절됐고, 정상 입력을 보내기 전까지 일정은 없었다. 다른 탭에서 설정을 바꾼 뒤 오래된 설정 화면과 일정 입력 화면을 제출하면 각각 409를 받았다. 재시작 후 두 설정이 복원됐고, 서울 계정의 설정을 지우자 프랑스어 쿠키와 UTC가 적용됐다. PostgreSQL 감사 기록에는 두 번의 최초 선택과 한 번의 해제를 나타내는 세 행에 필드 이름만 있었다. [브라우저 실행 코드](../../conformance/runserverproduct/testdata/starteraccount/preferences.cjs)
+
+독립 CPython 3.14.10·Django 6.1에서 같은 순간, 지역별 표시와 시각 입력을 다시 관측했다. 새 파일의 세 표시값과 DST 검사 두 건 및 정상 변환 한 건이 일치했다. SQLite와 PostgreSQL에서는 계정 데이터가 있는 0004 스키마를 0005로 올리고 빈 선호값, 기존 로그인·권한·세션·감사 기록과 호스트 참조를 확인했다. [Django 실행](../../conformance/runners/django/account_locale_reference.py) · [관측 JSON](../../i18n/testdata/django61-account-preferences.json) · [기존 계정 이행 검사](../../internal/identitytest/permission_revision.go)
+
+첫 Hosted 실행에서 생성 프로젝트에 복사하는 `.templ` 파일을 테스트 준비 코드가 Go 소스로 포맷해 브라우저 기동 전에 실패했다. 파일을 원본 바이트로 복사하고 감사 이벤트의 필드 이름을 선언 순서로 대조하도록 수정했다. macOS arm64에서 Linux용 테스트 세 파일의 빌드 조건만 로컬 Go overlay로 바꿔 custom 및 파일 필수 계정의 SQLite 흐름을 실행했다. 두 계정 구성 모두 생성, Chromium 입력, 프로세스 재시작과 독립 DB 검사까지 통과했다. 이 로컬 실행은 323.382초였다. [첫 실패](https://github.com/progresshans/godj/actions/runs/48852013895/job/150219869697) · [검토 PR](https://github.com/progresshans/godj/pull/64)
+
+## L1 내장 Admin 화면 번역
+
+CPython 3.14.10과 Django 6.1의 Admin에 로그인한 뒤 영어·한국어·프랑스어·폴란드어로 실제 그룹 목록·편집 화면 여덟 개를 열고 응답 언어와 컨트롤을 읽었다. 모델 폼의 참·거짓·미정 옵션을 포함한 공통 문구 17개를 GoDj와 비교했다. Apple Silicon의 Go 1.26.5에서 Admin 일반·race·CGO=0 검사, web·i18n 검사와 vet를 실행했다. 같은 언어를 미들웨어와 Admin이 각각 헤더에 추가하는 오류를 실제로 재현하고, 수정 후 두 경로를 조합했을 때 `Content-Language`가 한 번만 전달되는지 확인했다. [Django 관측기](../../conformance/runners/django/admin_interface_reference.py) · [공개 경로 비교](../../admin/locale_test.go) · [수정 커밋](https://github.com/progresshans/godj/commit/8dcf699634250795dd7a08a049a044493419a2f1)
+
+같은 커밋의 Chromium 155.0.8059.12에서 SQLite에 저장된 `Choice owner` 레코드 하나를 같은 로그인 세션으로 열었다. 캐나다 프랑스어의 프로젝트 번역 `Enregistrer la fiche`, 한국어 `저장`, 영어 `Save`를 각각 읽었다. 관계 검색의 두 번째 페이지, 통신 실패와 재검색, 자바스크립트가 꺼진 화면에서 선택 키 `9007199254740993`가 유지됐다. 한국어 인라인에서 행을 추가하고 중간 행을 지우자 세 번째 행의 범례와 제거 버튼 이름이 각각 `2번 항목`, `2번 항목 제거`로 바뀌었다. 프로젝트 위젯의 프랑스어 안내와 앱이 지정한 업무 액션 이름도 대조했다. 별도 Helpdesk 예제에서 `Enregistrer`로 저장한 금액 `1234.50`과 순간 `2026-12-11T15:04:05.123456Z`를 API와 서버 종료 후 다시 연 SQLite에서 확인했다. [Admin 브라우저](../../admin/testdata/browser/interface_probe.js) · [Helpdesk 제출과 저장값 대조](../../scripts/ci/helpdesk_browser.py)
+
+네 언어의 카탈로그에 원문 77개가 각각 있고 번역된 이름 매개변수들이 일치했다. GNU gettext 0.26과 실제 `godj makemessages --check`, `compilemessages --check`로 원문·내장 MO 네 개·프로젝트 MO 한 개를 재현했다. 독립 도서관 앱을 CGO=0로 빌드한 뒤 HTTP와 Chromium 각각에서 표시 36건, 제출 16건을 실행했다. [카탈로그와 오프라인 예제 검증](../../scripts/ci/project_messages.py) · [프로젝트 번역 사용법](../../i18n/README.md#admin-화면의-언어)
+
+같은 소스로 빌드한 CLI의 `godj startproject example.com/localized-desk`로 독립 프로젝트를 생성했다. `generate --check`에서 파일 13개가 일치했다. `migrate` 후 첫 계정이 없는 SQLite에서는 홈이 200, Admin이 404였다. `createsuperuser`로 임시 운영자 한 명을 만든 뒤 같은 독립 바이너리를 재기동했다. Chromium에서 `/admin/login/`의 한국어·영어·프랑스어·폴란드어 요청 네 건이 모두 200이었다. 각 응답에 언어 헤더가 하나였고 문서 언어와 일치했다. 제목·사용자 이름·암호·제출 버튼과 실제 숨은 CSRF 입력도 확인했다. [생성 앱 실행 명령](../DEVELOPER_EXPERIENCE.md#새-프로젝트) · [SQLite·PostgreSQL 생성 앱의 브라우저 검사](../../conformance/runserverproduct/testdata/starteraccount/browser.cjs)
+
+## L1 폼 검증 오류 표시
+
+CPython 3.14.10·Django 6.1의 실제 필드와 폼셋에서 오류 코드와 문구를 관측했다. 언어 태그 112개에서 필수값·잘못된 타입·자릿수·수량 한도·복수형 등 54개 사례가 GoDj와 일치했다. GNU gettext로 Django 카탈로그를 다시 생성한 결과는 98개 파일, 428,582바이트, SHA-256 `d53adf260a56c4ddab18e9b5fd4061bcb829f750859bb517f438063c0f42bc10`이었다. [실제 Django 실행](../../conformance/runners/django/validation_message_reference.py) · [고정된 관측값](../../forms/testdata/validation-messages-django61.json) · [공개 Go 폼의 비교](../../forms/messages_test.go)
+
+독립 도서관 앱은 네 언어에서 빈 값·`book`·`-1`·`22`를 실제로 제출한다. Chromium은 입력값·오류·오류 요소와 입력칸의 연결·문구의 언어를 검사하고, 수량을 고치면 같은 시간대로 책 수를 표시하는지 확인한다. Helpdesk는 일반 Admin 폼과 일괄 편집 폼의 오류, 유효한 수정 이후의 API와 SQLite를 확인한다. [도서관 실행](../../examples/localized/README.md#수량-입력과-오류-수정) · [Helpdesk 브라우저 제출](../../examples/helpdesk/testdata/browser/localized_form_probe.js)
+
+Apple Silicon·Go 1.26.5의 [제품·예제 커밋](https://github.com/progresshans/godj/commit/a21764e087f313e171183510c3db09d68afd0a59)을 깨끗한 체크아웃에서 실행했다. 독립 도서관 앱은 오프라인 CGO=0 빌드 후 소스를 삭제하고 HTTP와 Chromium 155.0.8059.12에서 각각 기존 표시 36건과 오류·수정 제출 16건을 통과했다. 프랑스어 캐나다의 빈 값에는 프랑스어 `Indiquez le nombre de livres.`, 글자 입력에는 캐나다 프랑스어 `Saisissez un nombre entier de livres.`가 표시됐다. GoDj 기본 필드·폼셋과 Admin 명령 폼의 오류 검사는 로컬 normal·race·CGO=0에서 통과했다. [제품 비교와 실행 절차](../../scripts/ci/project_messages.py)
+
+같은 커밋의 실제 Helpdesk Admin에서 영어·프랑스어 세션에 잘못된 금액과 날짜를 동시에 제출했다. 프랑스어 일괄 편집 행의 `31/02/2026`은 `invalid`, `Saisissez une date valide.`와 연결됐다. 수정 후 API 값과 서버를 종료한 뒤 다시 연 SQLite에서 금액 `1234.50`, 날짜 `2026-12-11`, UTC 순간 `2026-12-11T15:04:05.123456Z`가 일치했다. [브라우저·DB 검증](../../scripts/ci/helpdesk_browser.py)
+
+Article의 [첫 Linux 통합 검사](https://github.com/progresshans/godj/actions/runs/48790755582/job/150002979155)에서 바뀐 화면을 예전 진단 문자열로 판정하던 검사를 발견했다. 실제 SQLite 앱에서 한글 201자를 제출해 `max_length`, 영어 문구의 한도 200과 실제 길이 201, 입력과 오류 ID 연결을 확인했다. 행과 감사 이력은 수정 전과 같았고 200자는 저장됐다. 기본 화면과 프로젝트 제목을 교체한 화면 모두 로컬에서 통과했다. [Article의 SQLite 사용자 경로](../../examples/article/admin_site_integration_test.go)
+
+## L1 읽기 화면의 날짜와 시간
+
+CPython 3.14.10·Django 6.1에서 날짜 네 형식, 시계 한 형식, 순간 두 형식의 출력을 독립적으로 관측했다. 107개 언어·지역과 대체 태그 5개에서 달력 날짜 16개, 시계 18개, 시간대를 지정한 순간 9개를 사용해 결과 11,200건을 비교했다. 윤일·연도 경계, 월 이름의 격, 정오·자정, 뉴욕의 두 01:30과 가나의 과거 오프셋 `-00:00:52`를 포함한다. Apple Silicon·Go 1.26.5에서 표시 API·폼·Admin 검사를 일반·race·CGO=0로 실행했다. [Django 관측과 데이터 생성](../../conformance/runners/django/locale_display_reference.py) · [Go 비교](../../i18n/display_test.go) · [표시 구현](https://github.com/progresshans/godj/commit/4259647bec4604b78cee9b541216fe488932b5d6)
+
+[제품·예제 커밋](https://github.com/progresshans/godj/commit/0efa98496b73844d6ddee0aff836d85b63cad8dc)에서 독립 도서관 모듈을 오프라인·CGO=0로 빌드하고 소스 디렉터리를 지운 뒤 바이너리를 실행했다. 실제 HTTP 36건과 Chromium 155.0.8059.12의 36개 화면에서 네 언어·세 시간대의 반환 기한, 페이지 언어와 기존 문맥·복수형을 함께 대조했다. UTC `2026-12-12T04:30:05.123456Z`가 프랑스어 캐나다에서 뉴욕 `11 décembre 2026, 23 h 30`, 서울 `12 décembre 2026, 13 h 30`으로 보였다. [도서관 실행](../../examples/localized/README.md) · [정규 값과 브라우저 증거 검증](../../scripts/ci/project_messages.py)
+
+같은 커밋의 Helpdesk 브라우저에서 프랑스어로 제출한 날짜는 프랑스어 목록의 `11 décembre 2026`, 영어 목록의 `Dec. 11, 2026`이었다. 두 목록의 원래 날짜와 UTC 마이크로초를 편집 폼·API·서버 종료 후 다시 연 SQLite와 대조했다. 조회 권한 계정의 Admin 상세에서는 같은 시간대와 저장값을 표시하고 NULL 필드는 비어 있었다. 지역 연도가 범위를 벗어나는 순간은 원래 UTC로 읽혔다. [실제 Admin 브라우저](../../examples/helpdesk/testdata/browser/localized_form_probe.js) · [조회 권한 HTTP 검사](../../admin/calendar_display_test.go)
+
+## L1 지역별 폼 입력과 모델 저장
+
+Django 6.1과 CPython 3.14.10을 사용해 107개 언어·지역 설정에서 입력 형식을 추출했다. 다섯 개 지역 대체·미등록 언어 사례를 더해 태그 112개를 다뤘다. 여섯 필드의 입력 36,400건과 기본 위젯 표시 2,464건을 실제 Django로 관측했다. Go 폼에서 입력 결과, 위젯 값, 바뀌지 않은 값의 재제출을 비교했다. CPython 3.12.13·3.13.15는 날짜·시각의 `24:00`과 `15.04`에서 3.14.10과 달랐다. 각 버전의 예상 결과로 두 차이도 검증한다. [기준 생성](../../conformance/runners/django/locale_format_reference.py) · [폼 결과](../../forms/localized_test.go)
+
+Apple Silicon·Go 1.26.5에서 일반·race·CGO=0 폼 검사를 실행했다. Chromium 155.0.8059.12에서 프랑스어 Admin에 `1 234,50`과 `11/12/2026`을 제출했다. 먼저 잘못된 금액과 존재하지 않는 날짜를 넣어 오류와 원문 재표시, 저장 전 값을 확인했다. 정상 입력 후 같은 세션의 영어 편집 페이지, API와 서버 종료 후 별도 SQLite 연결의 금액·날짜·시간·UTC 순간을 비교했다. 시간대 모델 폼은 뉴욕의 12월 11일 15:04:05.123456을 UTC 20:04:05.123456, 서울의 다음 날 05:04:05.123456으로 확인했다. [제품 커밋](https://github.com/progresshans/godj/commit/e8e8340ede17ad2dfdcfd6cf9cd42f964d5ee14a) · [브라우저 제출](../../examples/helpdesk/testdata/browser/localized_form_probe.js) · [저장과 재조회](../../examples/helpdesk/localized_form_test.go)
+
+## L1 프로젝트 번역 카탈로그
+
+[PR #59](https://github.com/progresshans/godj/pull/59)의 제출 `fe1d2ba0e`와 체크아웃 `5ad1a542b`에서 [full 140개 작업](https://github.com/progresshans/godj/actions/runs/48739095004)이 1시간 34분 3초에 통과했다. 독립 앱은 Linux amd64와 Apple Silicon에서 각각 36개 HTTP 결과를, Linux Chromium에서 36개 화면을 대조했다. [Linux 앱 실행](https://github.com/progresshans/godj/actions/runs/48739095004/artifacts/16497823839) · [Apple Silicon 앱 실행](https://github.com/progresshans/godj/actions/runs/48739095004/artifacts/16498561292) · [플랫폼 집계](https://github.com/progresshans/godj/actions/runs/48739095004/artifacts/16503203277)
+
+제품과 예제 커밋 `ed76bca1`의 동작을 Apple Silicon·Go 1.26.5에서 확인했다. 실제 `godj makemessages`로 독립 모듈 `example.com/librarydesk`의 Go·templ 메시지를 추출했다. 이전 생성 Go에 없는 `New shelf`를 폴란드어로 번역해 `compilemessages`로 게시했다. 기존 번역과 번역자 메모가 남고, 삭제한 항목은 PO에서 obsolete로 보존되며, fuzzy 번역은 MO에서 빠지는 것을 확인했다. 틀린 PO와 templ, 동시 쓰기와 `--check` 실패 뒤 이전 게시 파일이 보존됐다. [실행 경로](../../scripts/ci/project_messages.py)
+
+`CGO_ENABLED=0 GOPROXY=off go build -mod=readonly -trimpath` 후 독립 모듈 소스를 삭제하고 도구 없는 PATH에서 바이너리를 실행했다. 실제 HTTP 36건과 Chromium 155.0.8059.12의 36개 화면에서 영어·스페인어·프랑스어 캐나다·폴란드어의 문맥별 동작/상태, 수량과 예약 도서의 복수형, 응답 언어와 새 번역을 확인했다. 폴란드어 `9,007,199,254,740,993`권은 `książki`였고 프랑스어 캐나다 0권은 부모 카탈로그의 `livre`였다. [도서관 앱](../../examples/localized/README.md) · [Django 6.1 화면 대조](../../examples/localized/testdata/django61-catalog.json)
+
+고정 CPython 3.14.10·Django 6.1에 설치된 `django.mo` 98개의 서로 다른 25개 복수 규칙 및 산술·조건식 4개를 정수 23개에서 대조했다. 음수·int64 양 끝값을 포함한 667개 결과가 일치했다. 카탈로그·추출·계정 회귀는 로컬 일반·race·CGO=0에서 통과했다. 별도로 `godj startproject`로 만든 `example.com/accountcatalog`는 생성 파일 13개가 일치했고 오프라인·CGO=0 읽기 전용 빌드에 성공했다. [독립 관측기](../../conformance/runners/django/project_gettext_reference.py) · [규칙별 원본](../../internal/gettextcatalog/testdata/django61-plurals.json)
+
+## L1 요청 언어와 계정 화면
+
+[PR #58](https://github.com/progresshans/godj/pull/58)의 제출 `3a171d4e`와 체크아웃 `73134846`에서 [full CI 140개](https://github.com/progresshans/godj/actions/runs/48723577341)가 1시간 17분 31초에 통과했다. [플랫폼 집계](https://github.com/progresshans/godj/actions/runs/48723577341/artifacts/16495567326) · [실제 브라우저](https://github.com/progresshans/godj/actions/runs/48723577341/artifacts/16492401342)
+
+제품·브라우저 커밋 `dc1821cb`의 Apple Silicon에서 Go 1.26.5 일반·race·CGO=0로 요청 언어와 계정 패키지를 확인했다. CPython 3.14.10·Django 6.1의 실제 LocaleMiddleware로 얻은 24개 요청의 언어·응답 헤더를 대조했다. 같은 한국어 MO를 Python gettext와 Go에서 열어 로그인·필수 오류·누락 메시지 결과를 확인했다. 한 HTTP 서버에 영어·뉴욕과 한국어·서울 요청을 동시에 진입시켜 같은 UTC 순간의 두 표시값을 확인했다. [Django 관측](../../i18n/testdata/django61-language.json) · [두 시간대의 HTTP 검사](../../i18n/languages_test.go) · [Go 카탈로그 대조](../../identity/account/locale_test.go)
+
+Chromium 155.0.8059.12에서 실제 Article 앱의 계정 화면을 두 브라우저 세션으로 열었다. 한국어 화면의 “사용자 이름”, “비밀번호”, “로그인”과 영어 라벨을 읽었다. 빈 비밀번호를 실제 폼으로 제출해 언어별 오류 문구와 공통 코드 `required`, 원래 입력, `no-store`를 확인했다. CSRF 없는 POST는 양쪽에서 403이었다. 같은 브라우저가 직접 연 JSON 엔드포인트는 두 언어 모두 `403 not_authenticated`를 반환했다. 각 쿠키를 반대 언어로 바꾸자 화면 제목, HTML lang, Content-Language가 함께 바뀌었다. [브라우저 시나리오](../../examples/article/testdata/browser/account_locale_probe.js) · [원본 검증기](../../scripts/ci/article_browser.py)
+
+GNU gettext 0.26로 소스 PO를 다시 컴파일해 포함된 MO와 바이트가 일치했다. 번역 변경을 검사 모드에서 발견하고 정상 갱신을 읽었으며, 문법 오류가 난 다음 갱신에서는 이전 MO가 보존됐다. [컴파일 회귀 검사](https://github.com/progresshans/godj/blob/3a171d4e8118eef0b3e57e34c737034d70adf9f6/scripts/test_compile_catalog.py)
+
+[첫 full CI](https://github.com/progresshans/godj/actions/runs/48722334245)에서 Intel 일반·CGO=0 작업은 실행 증거를 만들기 전에 소스 변경을 감지했다. 같은 커밋의 모듈 파일을 복사해 CI 준비 명령을 실행하니 `go.sum`에 `golang.org/x/lint` 체크섬 두 줄이 추가됐다. 그 값을 기록한 뒤 Go 1.26.5로 준비 명령을 두 번 실행해 `go.mod`와 `go.sum`이 모두 유지되는 것을 확인했다. [Intel 작업 로그](https://github.com/progresshans/godj/actions/runs/48722334245/job/149771588056)
+
+같은 실행의 [Linux CGO=0 검사](https://github.com/progresshans/godj/actions/runs/48722334245/job/149771588287)에서는 운영 명령과 시스템 상태의 증거가 새 언어 패키지와 내장 MO의 변경을 감지하지 못하는 문제를 발견했다. 두 검증기에서 같은 실패를 로컬로 재현했다. 패키지, 번역 원본 PO, 배포 MO, 컴파일 스크립트를 각각 소스 목록에 넣고 네 파일을 하나씩 바꿀 때 두 증거의 해시가 달라지는지 검사한다.
+
+새 앱 `example.com/requestlocale`의 첫 생성은 번역 모듈 체크섬이 없어서 실패했다. 빈 프로젝트의 모든 실제 패키지에서 의존성을 준비한 `c603c3eb` 코드로 생성이 성공했고 `generate --check`에서 13개 일치를 확인했다. `migrate`와 터미널 `createsuperuser`로 SQLite를 준비한 뒤 `CGO_ENABLED=0 GOPROXY=off go build -mod=readonly -trimpath`로 서버를 빌드했다. 바이너리와 DB만 복사한 별도 디렉터리에서 실행 도구 없는 PATH로 기동했다. 영어·한국어 브라우저 헤더와 영어 헤더+한국어 쿠키 조합에서 각 로그인 HTML과 Content-Language가 모두 200으로 일치했다. [새 프로젝트 명령과 기동 기준](../DEVELOPER_EXPERIENCE.md#새-프로젝트)
+
+## L1 지역 시각 폼과 UTC 저장
+
+[PR #57의 원격 CI](https://github.com/progresshans/godj/actions/runs/48708387378)는 제출 `56f492f4`·체크아웃 `b79e632c`의 pr 프로필로 131개 작업을 1시간 10분 24초에 통과했다. Linux의 일반·race·CGO=0에서 필수 폼·Admin 36개와 각 모드의 실제 SQLite·PostgreSQL 티켓 저장·조회를 확인했다. [검증 원본과 DB별 링크](https://github.com/progresshans/godj/pull/57)
+
+제품 커밋 `2db50fce`의 Apple Silicon·Go 1.26.5에서 모델 폼을 확인했다. [시간대 폼](../../forms/zoned_datetime_test.go)과 공통 시각·IANA 규칙·직렬화 검사가 통과했다. 고정 CPython 3.14.10·Django 6.1의 모델 폼에 IANA 2025c 데이터를 주어 얻은 9개 시간대의 32건을 Go 결과와 대조했다. 정상 18건, 건너뛰거나 겹친 지역 시각 13건, 일반 형식 오류 1건이다. 각 정상값은 UTC와 현지 시계·오프셋을 확인한 뒤 표시값으로 재입력했다. [관측 원본](../../forms/testdata/zoned-datetime-django61.json) · [독립 관측기](../../conformance/runners/django/zoned_datetime_form_reference.py)
+
+같은 GoDj 기능을 SQLite와 전용 PostgreSQL 17.5에서 실행했다. 뉴욕의 `2024-07-15 09:12:34.123456`을 티켓 모델 폼으로 저장한 뒤 다른 연결과 로그인한 HTTP API에서 `2024-07-15T13:12:34.123456Z`를 읽었다. 서울 편집란에는 `22:12:34.123456+09:00`이 표시됐다. 거절된 폼으로 저장 준비를 할 수 없었고, JSON PATCH로 오프셋 없는 입력을 보내면 `due_at` 필드가 400 오류를 반환했다. [두 DB의 동일한 소비자 검사](../../examples/helpdesk/zoned_form_test.go)
+
+Chromium 155.0.8059.12를 로컬 HTTPS 리스너의 실제 templ Admin 명령에 연결했다. 로그인 후 가을의 두 번째 `01:30`은 `-05:00`으로 표시됐다. 오프셋을 뺀 입력에서는 `ambiguous_timezone` 안내와 원문이 남았다. 여름 오전 9시로 고쳐 제출한 뒤 목록의 변경 확인 화면으로 돌아왔고 명령 콜백은 UTC 13시를 한 번 받았다. [Admin HTTP 회귀 검사](../../admin/zoned_form_test.go) · [입력 컴포넌트](../../admin/view_field.templ)
+
 ## Typed 화면과 표준 Go 통합
+
+[#55의 full CI](https://github.com/progresshans/godj/actions/runs/48954507072)에서 제출 커밋 `b1d06746e`, 기준 커밋 `de112f27a`의 병합 트리 `7bb6c8b5cf99`를 검사했다. 140개 작업이 모두 통과했다. [병합 커밋](https://github.com/progresshans/godj/commit/eff13b49e07bae42a3ef3bbcce919d145ff50c1d)도 같은 트리다.
 
 [#55의 기존 full](https://github.com/progresshans/godj/actions/runs/48636255449)은 `a39b71d94`와 `c720964f9`의 조합에서 140개 작업을 통과했다. [#69](https://github.com/progresshans/godj/pull/69)의 검사기로 이 실행의 산출물 144개를 다시 읽었다. 같은 내용의 로그를 한 번만 센 결과, 테스트가 실행된 Go 로그 1,504개가 이전·현재 판독기의 수명 검사에 모두 통과했다. 새 기준 `de112f27a`를 합친 트리 `4352f1f5c784`에서 관련 CI 도구 테스트 29개가 통과했다. 이 재판독과 부분 검사는 [새 조합의 전체 검증](https://github.com/progresshans/godj/pull/55/checks)을 대체하지 않는다.
 
@@ -820,6 +1007,14 @@ Apple Silicon에서 제품 커밋 `60569a3d`, 트리 `97d661a3e6cd`를 Go 1.26.5
 같은 Apple Silicon에서 동일한 문서를 고정 ogen 실행 파일로 생성했다. 설정별로 한 번 예열한 후 교대로 11회 측정한 중앙값은 목록 GET 하나가 32.411ms, 전체 11개 연산이 44.159ms였다. 생성된 Go 소스는 62,599바이트에서 292,535바이트가 됐다. Go 컴파일·링크와 Hosted CI 시간은 이 측정 범위에서 제외했다.
 
 이 커밋의 Hosted 검증은 남아 있다. 기존 Linux normal·race·CGO=0 통합 작업이 각각 v2 서버 원본과 외부 소비자 결과를 검사하고, normal이 설치한 모듈과 실행 파일을 함께 검증한다. PostgreSQL의 기존 네이티브 버전 검사는 각 모드의 DB 작업이 담당한다. 위의 PostgreSQL SDK 직접 실행은 Apple Silicon의 로컬 결과다.
+
+## Article을 fetch로 호출
+
+Apple Silicon의 Go 1.26.5에서 제품 커밋 `a39b71d94`로 CLI를 빌드했다. 임시 SQLite에 `godj migrate`로 정의 11개를 적용하고 `createsuperuser`로 첫 계정을 만든 뒤 `runserver`에서 Article을 열었다. Chromium 155.0.8059.12에서 Admin에 로그인하고 README의 JavaScript를 그대로 실행했다. [시작 명령과 예제](../../README.md#sdk-없이-글-쓰고-읽기)
+
+같은 세션에서 v2 OpenAPI는 200을 반환했고 목록 경로에 GET·HEAD·OPTIONS·POST가 있었다. 예제의 세 요청은 목록 HEAD 200, 생성 POST 201, `Location`의 `/api/v2/articles/1/` GET 200이었다. 서버를 종료한 뒤 SQLite를 읽기 전용으로 다시 열어 제목이 `HTTP로 만든 초안`이고 `published`가 거짓인 행 한 건을 확인했다. CSRF 헤더를 생략한 별도 POST는 403 `csrf_rejected`였고 행을 추가하지 않았다. 로그인하지 않은 클라이언트가 v2 문서를 요청했을 때는 403 `not_authenticated`였다.
+
+[PR #55의 제품 커밋](https://github.com/progresshans/godj/commit/c720964f92fe955718df60c090d7db2bddb7764c)에서도 CLI를 새로 빌드했다. 별도 DB와 브라우저 세션에서 templ Admin으로 로그인한 뒤 [동일한 예제](https://github.com/progresshans/godj/blob/9ef1f0186907cd5e1e739358215e6bd98bd01e00/README.md#sdk-없이-글-쓰고-읽기)를 실행했다. 두 서버의 OpenAPI 버전과 메서드, 세 요청의 URL·상태, 로그인 누락과 CSRF 거절 응답, 종료 후 다시 읽은 DB 행이 일치했다.
 
 ## A2의 버전 의존성으로 설치한 Go SDK
 

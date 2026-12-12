@@ -385,8 +385,14 @@ bind한다. `NamedRow[M,R].Value`는 원래 모델·DTO이고, 명명 값은 해
 생성된 `Annotate<Model>` 함수와 `<Model>Query.Annotate`는 같은 generic runtime을 사용한다.
 모델 행의 `Value`에는 일반 generated model wrapper가 들어가므로 명명 결과와 저장 모델을 함께 사용할 수 있다.
 모델 decoder는 `ProjectionDescriptor`와 primary-key capability가 필요하다. 지원하지 않는 descriptor는
-I/O 전에 오류를 반환하며 scalar projection을 명시적으로 선택할 수 있다. Eager/prefetch가 붙은 model source는
-현재 named decoder로 처리하지 않고 오류를 반환한다.
+I/O 전에 오류를 반환하며 scalar projection을 명시적으로 선택할 수 있다.
+
+Q2에서는 같은 프로젝트의 관계가 결합된 모델을 명명 조회의 원본으로 허용한다.
+단일 관계의 대상 열을 모델 키와 함께 검사하고, 부모 커서를 닫은 뒤 반환할 부모들의 자식을 일괄 조회한다.
+두 단계가 모두 성공해야 행과 관계 캐시를 함께 게시한다. 모델마다 붙은 계산값은 독립된 셀로 보관한다.
+대상 모델 복원에 쓰이는 열은 첫 집계의 논리적 그룹 키, 명시적 projection, 다음 결과 단계의 공개 열에 추가하지 않는다.
+`Page`는 한 문장에서 총수와 부모 행을 읽는다. 자식까지 같은 트랜잭션 격리가 필요한 호출자는 적절한 읽기 세션을 전달한다.
+[생성 API와 호출 예](../DEVELOPER_EXPERIENCE.md#모델의-계산값과-관계-미리-읽기)
 
 명명 결과는 일반 ResultQuery의 cache·session·Page 경로를 사용한다. 각 행의 저장 필드와 추가 cell은 cursor가
 다음 행으로 이동하기 전에 검사하고 가변 driver bytes를 복사한다. 모델 presence/key 오류·scan/iteration/close·

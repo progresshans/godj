@@ -8,19 +8,19 @@ import (
 	"github.com/progresshans/godj/validation"
 )
 
-func inlineContext(submission InlineSubmission) []inlineGroupView {
+func inlineContext(locale pageLocale, submission InlineSubmission) []inlineGroupView {
 	groups := make([]inlineGroupView, 0, len(submission.entries))
 	for _, entry := range submission.entries {
 		rows := make([]inlineRowView, 0, entry.set.TotalForms())
 		for _, row := range entry.set.Forms() {
-			value := inlineRowContext(entry, row, entry.identities[row.Index()], entry.revisions[row.Index()])
+			value := inlineRowContext(locale, entry, row, entry.identities[row.Index()], entry.revisions[row.Index()])
 			rows = append(rows, value)
 		}
 		failures := validation.Join(entry.set.NonFormErrors(), entry.set.Management().Errors())
-		errors := violationValues(failures)
+		errors := violationValues(locale.validation, forms.Field{}, failures)
 		var empty []inlineRowView
 		if entry.empty != nil {
-			prototype := inlineRowContext(entry, *entry.empty, forms.Null(), 0)
+			prototype := inlineRowContext(locale, entry, *entry.empty, forms.Null(), 0)
 			empty = []inlineRowView{prototype}
 		}
 		value := inlineGroupView{
@@ -40,24 +40,24 @@ func inlineContext(submission InlineSubmission) []inlineGroupView {
 	return groups
 }
 
-func inlineRowContext(entry inlineBound, row forms.SetForm, identityValue forms.Value, revisionValue int64) inlineRowView {
-	return formSetRowContext(row, entry.definition.primary, identityValue, entry.definition.revision != "", revisionValue, entry.access.Add && (row.Index() < 0 || row.Index() >= entry.set.InitialForms()), entry.choiceViews[row.Index()])
+func inlineRowContext(locale pageLocale, entry inlineBound, row forms.SetForm, identityValue forms.Value, revisionValue int64) inlineRowView {
+	return formSetRowContext(locale, row, entry.definition.primary, identityValue, entry.definition.revision != "", revisionValue, entry.access.Add && (row.Index() < 0 || row.Index() >= entry.set.InitialForms()), entry.choiceViews[row.Index()])
 }
 
-func formSetRowContext(row forms.SetForm, primary string, identityValue forms.Value, hasRevision bool, revisionValue int64, canRemove bool, views ...map[string]choiceFieldView) inlineRowView {
+func formSetRowContext(locale pageLocale, row forms.SetForm, primary string, identityValue forms.Value, hasRevision bool, revisionValue int64, canRemove bool, views ...map[string]choiceFieldView) inlineRowView {
 	index, number := "__prefix__", "__prefix__"
 	if row.Index() >= 0 {
 		index = strconv.Itoa(row.Index())
 		number = strconv.Itoa(row.Index() + 1)
 	}
 	var fields []forms.Field
-	canOrder, canDelete := false, false
+	var orderField, deleteField forms.Field
 	for _, field := range row.Fields() {
 		switch field.Name() {
 		case "ORDER":
-			canOrder = true
+			orderField = field
 		case "DELETE":
-			canDelete = true
+			deleteField = field
 		default:
 			fields = append(fields, field)
 		}
@@ -68,7 +68,7 @@ func formSetRowContext(row forms.SetForm, primary string, identityValue forms.Va
 			submitted[field.Name()] = values
 		}
 	}
-	values := formFieldContext(fields, row.Form(), submitted, row.Prefix()+"-", false, views...)
+	values := formFieldContext(locale, fields, row.Form(), submitted, row.Prefix()+"-", false, views...)
 	identity := ""
 	if key, present := identityValue.AsInteger(); present {
 		identity = strconv.FormatInt(key, 10)
@@ -85,8 +85,10 @@ func formSetRowContext(row forms.SetForm, primary string, identityValue forms.Va
 	} else if number, present := row.Form().Initial().Integer("ORDER"); present {
 		order = strconv.FormatInt(number, 10)
 	}
-	failures := validation.Join(row.Form().Errors().ByField(validation.NonField), row.Form().Errors().ByField("ORDER"), row.Form().Errors().ByField("DELETE"))
-	errors := violationValues(failures)
+	rowErrors := row.Form().Errors()
+	errors := violationValues(locale.validation, forms.Field{}, rowErrors.ByField(validation.NonField))
+	errors = append(errors, violationValues(locale.validation, orderField, rowErrors.ByField("ORDER"))...)
+	errors = append(errors, violationValues(locale.validation, deleteField, rowErrors.ByField("DELETE"))...)
 	identityName := ""
 	if primary != "" {
 		identityName = row.Prefix() + "-" + primary
@@ -103,16 +105,16 @@ func formSetRowContext(row forms.SetForm, primary string, identityValue forms.Va
 		Fields:       values,
 		Errors:       errors,
 		CanRemove:    canRemove,
-		CanOrder:     canOrder,
+		CanOrder:     orderField.Name() != "",
 		Order:        order,
-		CanDelete:    canDelete,
+		CanDelete:    deleteField.Name() != "",
 		Deleted:      row.DeletionRequested(),
 	}
 	return value
 }
 
-func (context *formSections) addInlines(submission InlineSubmission) {
-	context.Inlines = inlineContext(submission)
+func (context *formSections) addInlines(locale pageLocale, submission InlineSubmission) {
+	context.Inlines = inlineContext(locale, submission)
 	for _, entry := range submission.entries {
 		if entry.access.Add || entry.access.Change {
 			for _, field := range entry.definition.fields {

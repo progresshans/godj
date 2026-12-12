@@ -317,7 +317,7 @@ func TestGoCandidateVerifierRejectsFIFOsWithoutBlocking(t *testing.T) {
 func TestCandidateCommandEnvironmentSanitizesGoControlsAndUsesExternalPaths(t *testing.T) {
 	projectRoot := filepath.Join(string(filepath.Separator), "project")
 	workspace := filepath.Join(string(filepath.Separator), "private", "candidate")
-	environment := candidateCommandEnvironment(projectRoot, workspace, []string{
+	environment, _ := candidateCommandEnvironment(projectRoot, workspace, []string{
 		"PATH=/bin", "GOFLAGS=-run=evil", "GOWORK=/project/go.work", "GOTOOLCHAIN=evil", "GOENV=/project/go.env",
 		"GOCACHE=/project/cache", "GOTMPDIR=/project/tmp", "GOMODCACHE=/project/mod", "GOPATH=/project/gopath",
 		"TEST_TELEMETRY_DIR=/outside/telemetry", "GO_TELEMETRY_CHILD=1", "GO_TELEMETRY_CHILD_UPLOAD=1",
@@ -359,7 +359,7 @@ func TestCandidateCommandEnvironmentRejectsAmbientCacheSymlinkIntoProject(t *tes
 	if err := os.Symlink(projectCache, ambientLink); err != nil {
 		t.Fatal(err)
 	}
-	environment := candidateCommandEnvironment(projectRoot, workspace, []string{
+	environment, _ := candidateCommandEnvironment(projectRoot, workspace, []string{
 		"PATH=/bin", "GOMODCACHE=" + ambientLink, "GOPROXY=off",
 	})
 	values := make(map[string]string)

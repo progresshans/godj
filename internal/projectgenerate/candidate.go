@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -23,6 +22,7 @@ import (
 
 	"github.com/progresshans/godj/codegen"
 	"github.com/progresshans/godj/internal/gobuild"
+	"github.com/progresshans/godj/internal/gobuild/modcache"
 )
 
 const (
@@ -194,6 +194,11 @@ func (verifier *goCandidateVerifier) compileOverlay(ctx context.Context, replace
 		}
 	}()
 
+	// Only the full package compile benefits from seeding. External app
+	// discovery also creates a workspace, but needs just go list -find.
+	if err := workspace.seedModules(ctx, verifier.rootSeal); err != nil {
+		return fmt.Errorf("%w: prepare candidate modules: %w", ErrCandidateVerification, err)
+	}
 	overlayData, err := json.Marshal(struct {
 		Replace map[string]string `json:"Replace"`
 	}{Replace: replacements})
@@ -284,8 +289,24 @@ func validateOverlayTarget(projectRoot, relative string) (string, error) {
 }
 
 type candidateWorkspace struct {
-	root        string
-	environment []string
+	root         string
+	environment  []string
+	moduleSource modcache.Source
+}
+
+func (workspace candidateWorkspace) seedModules(ctx context.Context, project ProjectRoot) error {
+	if !workspace.moduleSource.CanSeed() {
+		return nil
+	}
+	root, err := openPhysicalProjectRoot(project.absolute)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrGeneratedConflict, err)
+	}
+	identity, err := retainedDirectoryIdentity(root)
+	if err != nil || identity.device != project.device || identity.inode != project.inode {
+		return errors.Join(fmt.Errorf("%w: selected project root changed", ErrGeneratedConflict), err, root.Close())
+	}
+	return errors.Join(workspace.moduleSource.Seed(ctx, root, workspace.root), root.Close())
 }
 
 func createCandidateWorkspace(ctx context.Context, projectRoot string) (candidateWorkspace, error) {
@@ -317,7 +338,8 @@ func createCandidateWorkspace(ctx context.Context, projectRoot string) (candidat
 		}
 	}
 	ambient := os.Environ()
-	environment := gobuild.Environment(candidateCommandEnvironment(projectRoot, root, ambient), ambient, projectRoot)
+	private, modules := candidateCommandEnvironment(projectRoot, root, ambient)
+	environment := gobuild.Environment(private, ambient, projectRoot)
 	// Go's telemetry sidecar can outlive a successful command and recreate a
 	// removed private HOME. Disable it through the supported command before
 	// starting Go inspection/builds. The sanitized environment confines this
@@ -327,10 +349,10 @@ func createCandidateWorkspace(ctx context.Context, projectRoot string) (candidat
 			Cause: err, Diagnostic: gobuild.Summary(nil, []byte(output), environment),
 		}))
 	}
-	return candidateWorkspace{root: root, environment: environment}, nil
+	return candidateWorkspace{root: root, environment: environment, moduleSource: modules}, nil
 }
 
-func candidateCommandEnvironment(projectRoot, workspace string, ambient []string) []string {
+func candidateCommandEnvironment(projectRoot, workspace string, ambient []string) ([]string, modcache.Source) {
 	values := make(map[string]string, len(ambient)+16)
 	for _, entry := range ambient {
 		key, value, ok := strings.Cut(entry, "=")
@@ -338,7 +360,7 @@ func candidateCommandEnvironment(projectRoot, workspace string, ambient []string
 			values[key] = value
 		}
 	}
-	moduleProxy := ambientModuleDownloadProxy(projectRoot, values)
+	modules := modcache.Select(projectRoot, values)
 	for _, key := range []string{
 		"GOFLAGS", "GOWORK", "GOTOOLCHAIN", "GOENV", "GOCACHE", "GOCACHEPROG", "GOTMPDIR",
 		"TMPDIR", "HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "GOPATH", "GOMODCACHE",
@@ -358,17 +380,9 @@ func candidateCommandEnvironment(projectRoot, workspace string, ambient []string
 	values["XDG_CONFIG_HOME"] = filepath.Join(workspace, "xdg-config")
 	values["XDG_CACHE_HOME"] = filepath.Join(workspace, "xdg-cache")
 	values["GOPATH"] = filepath.Join(workspace, "gopath")
-	// All Go writes, including module download and extraction state, stay in
-	// the private candidate workspace. A safe ambient cache may only be exposed
-	// through its immutable download tree as a file proxy below.
+	// Module downloads, extractions and any cloned inputs are private.
 	values["GOMODCACHE"] = filepath.Join(workspace, "gomodcache")
-	if moduleProxy != "" {
-		upstream := values["GOPROXY"]
-		if upstream == "" {
-			upstream = "https://proxy.golang.org,direct"
-		}
-		values["GOPROXY"] = moduleProxy + "," + upstream
-	}
+	modules.ConfigureProxy(values)
 	keys := make([]string, 0, len(values))
 	for key := range values {
 		keys = append(keys, key)
@@ -378,67 +392,7 @@ func candidateCommandEnvironment(projectRoot, workspace string, ambient []string
 	for index, key := range keys {
 		result[index] = key + "=" + values[key]
 	}
-	return result
-}
-
-func ambientModuleDownloadProxy(projectRoot string, environment map[string]string) string {
-	candidates := []string{environment["GOMODCACHE"]}
-	if goPath := environment["GOPATH"]; goPath != "" {
-		first := strings.Split(goPath, string(os.PathListSeparator))[0]
-		candidates = append(candidates, filepath.Join(first, "pkg", "mod"))
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates, filepath.Join(home, "go", "pkg", "mod"))
-	}
-	for _, candidate := range candidates {
-		if candidate == "" || !filepath.IsAbs(candidate) {
-			continue
-		}
-		physicalCache, safe := externalPhysicalDirectory(candidate, projectRoot)
-		if !safe {
-			continue
-		}
-		physicalDownload, safe := externalPhysicalDirectory(filepath.Join(physicalCache, "cache", "download"), projectRoot)
-		if !safe {
-			continue
-		}
-		proxy := (&url.URL{Scheme: "file", Path: filepath.ToSlash(physicalDownload)}).String()
-		// GOPROXY uses comma and pipe as separators even when they occur in a
-		// URL path. Escape them explicitly so a valid cache path cannot alter
-		// the configured fallback chain.
-		proxy = strings.ReplaceAll(proxy, ",", "%2C")
-		proxy = strings.ReplaceAll(proxy, "|", "%7C")
-		return proxy
-	}
-	return ""
-}
-
-func externalPhysicalDirectory(candidate, projectRoot string) (string, bool) {
-	physicalProjectRoot, err := filepath.EvalSymlinks(filepath.Clean(projectRoot))
-	if err != nil {
-		return "", false
-	}
-	physicalProjectRoot, err = filepath.Abs(physicalProjectRoot)
-	if err != nil {
-		return "", false
-	}
-	physical, err := filepath.EvalSymlinks(filepath.Clean(candidate))
-	if err != nil {
-		return "", false
-	}
-	physical, err = filepath.Abs(physical)
-	if err != nil {
-		return "", false
-	}
-	info, err := os.Lstat(physical)
-	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return "", false
-	}
-	physical = filepath.Clean(physical)
-	if sameOrDescendantPath(physical, physicalProjectRoot) || sameOrDescendantPath(physicalProjectRoot, physical) {
-		return "", false
-	}
-	return physical, true
+	return result, modules
 }
 
 func listCandidatePackages(ctx context.Context, projectRoot, overlayPath string, environment []string) ([]string, error) {

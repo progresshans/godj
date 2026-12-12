@@ -6,8 +6,11 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 
+	"github.com/progresshans/godj/internal/httplanguage"
 	"github.com/progresshans/godj/settings"
 )
 
@@ -119,7 +122,7 @@ func (a *Application) ServeHTTP(writer http.ResponseWriter, rawRequest *http.Req
 			}
 			rawRequest.SetPathValue(p.name, value)
 		}
-		copyResponseHeaders(writer.Header(), response.header)
+		copyResponseHeaders(rawRequest.Context(), writer.Header(), response.header)
 		response.direct.ServeHTTP(writer, rawRequest)
 		return
 	}
@@ -150,7 +153,7 @@ func (a *Application) ServeHTTP(writer http.ResponseWriter, rawRequest *http.Req
 		response.header.Set("Cache-Control", "no-store")
 		response.header.Set("Referrer-Policy", "no-referrer")
 	}
-	writeResponse(writer, response, rawRequest.Method == http.MethodHead)
+	writeResponse(writer, response, rawRequest)
 }
 
 func (a *Application) releaseRequest(request *Request, raw *http.Request) {
@@ -194,24 +197,50 @@ func (a *Application) dispatch(request *Request) (Response, error) {
 	}
 }
 
-func copyResponseHeaders(header http.Header, source http.Header) {
+func copyResponseHeaders(ctx context.Context, header, source http.Header) {
+	defaultTag, negotiated := httplanguage.Default(ctx)
+	replaceDefault := httplanguage.Owns(defaultTag, header)
 	for name, values := range source {
+		field := http.CanonicalHeaderKey(name)
+		switch field {
+		case "Content-Language":
+			if len(values) == 0 {
+				continue
+			}
+			// Only a provisional middleware default yields to the
+			// representation. Independently authored audiences are additive.
+			if replaceDefault {
+				header.Del(name)
+				replaceDefault = false
+			} else if slices.Equal(header.Values(name), values) {
+				continue
+			}
+		case "Vary":
+			if negotiated {
+				httplanguage.AddVary(header, values...)
+				continue
+			}
+		}
 		for _, value := range values {
+			if negotiated && field == "Cache-Control" && strings.EqualFold(strings.TrimSpace(value), "no-store") {
+				httplanguage.AddNoStore(header)
+				continue
+			}
 			header.Add(name, value)
 		}
 	}
 }
 
-func writeResponse(writer http.ResponseWriter, response Response, head bool) {
+func writeResponse(writer http.ResponseWriter, response Response, request *http.Request) {
 	header := writer.Header()
-	copyResponseHeaders(header, response.header)
+	copyResponseHeaders(request.Context(), header, response.header)
 	if response.status == http.StatusNoContent || response.status == http.StatusNotModified {
 		header.Del("Content-Length")
 	} else {
 		header.Set("Content-Length", strconv.Itoa(len(response.body)))
 	}
 	writer.WriteHeader(response.status)
-	if !head {
+	if request.Method != http.MethodHead {
 		_, _ = writer.Write(response.body)
 	}
 }

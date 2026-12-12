@@ -24,7 +24,7 @@ func TestGeneratedNamedAnnotations(t *testing.T) {
 			if variant == "collections" {
 				spec = collectionAggregateProject(t)
 				backend, rootTest = "collectionaggregate", "TestNamedCollectionRuntime"
-				cases = []string{"definition_time_join_and_multiple_collections", "relation_names_and_project_authority", "aggregate_dependencies_filters_and_nulls", "model_relation_wrappers_and_storage"}
+				cases = []string{"definition_time_join_and_multiple_collections", "relation_names_and_project_authority", "aggregate_dependencies_filters_and_nulls", "model_relation_wrappers_and_storage", "named_eager_prefetch_page_and_cache", "named_group_scope_and_loading_order", "named_graph_failure_retry_and_lifetime"}
 			}
 			bundle, err := codegen.GenerateProject(spec)
 			if err != nil {

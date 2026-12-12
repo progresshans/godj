@@ -173,7 +173,7 @@ func NewCollectionFormSet[M any](config CollectionFormSetConfig[M]) (ModelCollec
 				requestPolicy.MinForms = 0
 			}
 		}
-		requestRows, err := forms.NewSetSpec(form, requestPolicy, validators...)
+		requestRows, err := forms.NewSetSpec(requestForm(ctx, form), requestPolicy, validators...)
 		if err != nil {
 			return zero, collectionFormSetBound{}, err
 		}
@@ -348,7 +348,7 @@ func NewCollectionFormSet[M any](config CollectionFormSetConfig[M]) (ModelCollec
 					return collectionFormSetBound{}, err
 				}
 			} else if access.Add {
-				prototypeRows, err := rows.WithConfig(bound.policy)
+				prototypeRows, err := forms.NewSetSpec(requestForm(ctx, form), bound.policy, validators...)
 				if err != nil {
 					return collectionFormSetBound{}, err
 				}
@@ -463,7 +463,7 @@ func collectionSetRevision[M any](manager orm.Manager[M], definition CollectionF
 }
 
 func collectionSetInputRules(definition CollectionFormSet) (inputRules, map[string]bool) {
-	rules, files := inputRules{"csrfmiddlewaretoken": MaximumInputValues}, make(map[string]bool)
+	rules, files := inputRules{"csrfmiddlewaretoken": MaximumInputValues, inputLocaleField: 1}, make(map[string]bool)
 	for _, name := range []string{"TOTAL_FORMS", "INITIAL_FORMS", "MIN_NUM_FORMS", "MAX_NUM_FORMS"} {
 		rules[definition.config.Prefix+"-"+name] = MaximumInputValues
 	}

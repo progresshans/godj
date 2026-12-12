@@ -13,6 +13,7 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	hostproject "github.com/progresshans/godj/conformance/identityfixture/project"
+	"github.com/progresshans/godj/i18n"
 	accountmodel "github.com/progresshans/godj/identity/model"
 	"github.com/progresshans/godj/identity/models"
 	"github.com/progresshans/godj/identity/project"
@@ -49,7 +50,7 @@ func TestSelectedRuntimeSharesSessionPasswordAndManagementOwners(t *testing.T) {
 	}
 	if runtime.Credentials() == nil || runtime.SessionStore() == nil || runtime.Sessions() == nil || runtime.Sessions().Store() != runtime.SessionStore() ||
 		runtime.Authenticator() == nil || runtime.LoginPersistence().Sessions() != runtime.Sessions() ||
-		runtime.PasswordChangePersistence().Sessions() != runtime.Sessions() || runtime.Accounts() == nil || runtime.Catalog() == nil {
+		runtime.PasswordChangePersistence().Sessions() != runtime.Sessions() || runtime.Accounts() == nil || runtime.Catalog() == nil || runtime.LocalePreferences() != nil {
 		t.Fatal("runtime mixed or omitted an owner")
 	}
 	keys, err := auth.NewPasswordResetKeyRing(bytes.Repeat([]byte{41}, 32))
@@ -109,7 +110,11 @@ func TestSelectedRuntimeRejectsForeignSourceAndConflictingPoliciesBeforeWork(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"nil_context", "canceled", "missing_account", "foreign_membership", "foreign_deletion", "account_grants", "group_grants", "permission_grants", "session_limits", "catalog_fields"} {
+	languages, err := i18n.NewLanguages(i18n.Config{Default: "en", Supported: []string{"en", "ko"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"nil_context", "canceled", "missing_account", "foreign_membership", "foreign_deletion", "account_grants", "group_grants", "permission_grants", "session_limits", "catalog_fields", "locale_policy", "locale_unknown", "locale_roles", "locale_same"} {
 		t.Run(mode, func(t *testing.T) {
 			config, selected, group, deletion := unitRuntimeConfig(), binding, collections.IdentityUserGroups, deletions.IdentityUser
 			ctx := t.Context()
@@ -136,6 +141,14 @@ func TestSelectedRuntimeRejectsForeignSourceAndConflictingPoliciesBeforeWork(t *
 				config.Sessions.Limits.MaxValues = 1
 			case "catalog_fields":
 				config.Catalog.Group.ReadFields = []string{"missing"}
+			case "locale_policy":
+				config.Locale = &accountmodel.LocaleFields{Language: "preferred_language", TimeZone: "preferred_timezone"}
+			case "locale_unknown":
+				config.Locale = &accountmodel.LocaleFields{Language: "unknown", TimeZone: "preferred_timezone", Languages: languages}
+			case "locale_roles":
+				config.Locale = &accountmodel.LocaleFields{Language: "email", TimeZone: "preferred_timezone", Languages: languages}
+			case "locale_same":
+				config.Locale = &accountmodel.LocaleFields{Language: "preferred_timezone", TimeZone: "preferred_timezone", Languages: languages}
 			}
 			runtime, err := accountmodel.NewRuntime(ctx, backend, selected, models.GroupDescriptor{}, models.PermissionDescriptor{}, group,
 				collections.IdentityUserPermissions, collections.IdentityGroupPermissions, deletion, deletions.IdentityGroup, deletions.IdentityPermission,

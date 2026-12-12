@@ -20,8 +20,8 @@ func collectionCommandModel(model registeredModel, command registeredCollectionC
 	return model
 }
 
-func (site *Site) collectionCommandContext(model registeredModel, command registeredCollectionCommand, form forms.Form, raw url.Values) *formView {
-	return site.formContext(model, command.label, site.collectionCommandPath(model, command), command.label, form, raw)
+func (site *Site) collectionCommandContext(ctx context.Context, model registeredModel, command registeredCollectionCommand, form forms.Form, raw url.Values) *formView {
+	return site.formContext(localeFrom(ctx), model, command.label, site.collectionCommandPath(model, command), command.label, form, raw)
 }
 
 func (site *Site) collectionCommandAllowed(ctx context.Context, principal auth.Principal, model registeredModel, command registeredCollectionCommand) (bool, error) {
@@ -53,7 +53,7 @@ func (site *Site) collectionCommandGet(model registeredModel, command registered
 		if err != nil {
 			return operationResponse(err)
 		}
-		values := site.collectionCommandContext(requestModel, command, form, nil)
+		values := site.collectionCommandContext(site.presentationContext(request), requestModel, command, form, nil)
 		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
@@ -71,7 +71,7 @@ func (site *Site) collectionCommandPost(model registeredModel, command registere
 		if err != nil {
 			return siteFormResponse(err)
 		}
-		if response, rejected, err := site.verifyCSRF(request, input.values["csrfmiddlewaretoken"]); rejected || err != nil {
+		if response, rejected, err := site.verifyEditForm(request, input.values); rejected || err != nil {
 			return response, err
 		}
 		return site.adminAuthorize(request, command.permissions[0], func(principal auth.Principal) (web.Response, error) {
@@ -107,7 +107,7 @@ func (site *Site) collectionCommandPost(model registeredModel, command registere
 					return operationResponse(err)
 				}
 			}
-			values := site.collectionCommandContext(requestModel, command, form, input.values)
+			values := site.collectionCommandContext(site.presentationContext(request), requestModel, command, form, input.values)
 			return renderSitePage(site, request, values, adminFormPage)
 		})
 	}

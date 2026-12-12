@@ -13,7 +13,10 @@ func ProjectSpec(ctx context.Context) (codegen.ProjectSpec, error) {
 	if err := ctx.Err(); err != nil {
 		return codegen.ProjectSpec{}, err
 	}
-	var profile []schema.Field
+	profile := []schema.Field{
+		schema.CharField("ui_language", "UILanguage", 64, schema.Blank(), schema.Default("")),
+		schema.CharField("home_zone", "HomeZone", 255, schema.Blank(), schema.Default("")),
+	}
 	if hostprofile.Document {
 		profile = append(profile, schema.FileField("document", "Document"))
 	}

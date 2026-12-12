@@ -40,6 +40,19 @@ func (reference FieldReference[M, V]) scalarResultField(M, Optional[V]) (query.R
 	return (ScalarExpression[M, V]{expression: expression, err: err}).scalarResultField(*new(M), Optional[V]{})
 }
 
+func orderedScalarAggregate[M, Input any](value ScalarOperand[M, Input], kind query.ResultExpressionKind) (query.ResultExpression, func() scalarCell[Optional[Input]], error) {
+	argument, err := operandExpression(value)
+	if err != nil {
+		return query.ResultExpression{}, nil, err
+	}
+	expression, err := query.ScalarAggregateResult(kind, argument)
+	if err != nil {
+		return query.ResultExpression{}, nil, err
+	}
+	cell, err := computedCell[Input](expression, true)
+	return expression, cell, err
+}
+
 func (value NumericExpression[M, N]) scalarSumField(M, N) (query.ResultExpression, func() scalarCell[Optional[N]], error) {
 	return value.numericAggregateField(query.ResultSum)
 }

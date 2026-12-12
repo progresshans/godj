@@ -13,7 +13,6 @@ import (
 
 var isoClock = regexp.MustCompile(`^T?([0-9]{2})(?::([0-9]{2})(?::([0-9]{2})(?:[.,]([0-9]+))?)?|([0-9]{2})(?:([0-9]{2})(?:[.,]([0-9]+))?)?)?$`)
 var fallbackClock = regexp.MustCompile(`^(\p{Nd}{1,2}):(\p{Nd}{1,2})(?::(\p{Nd}{1,2})(?:[.,](\p{Nd}{1,12}))?)?\n?$`)
-var formClock = regexp.MustCompile(`^(2[0-3]|[0-1]\p{Nd}|\p{Nd}| \p{Nd}):([0-5]\p{Nd}|\p{Nd})(?::(6[0-1]|[0-5]\p{Nd}|\p{Nd})(?:\.([0-9]{1,6}))?)?$`)
 
 // ISO preserves local clock components when an offset is supplied. It never
 // converts them to UTC, strips general whitespace, or extracts a datetime's
@@ -69,15 +68,6 @@ func canonicalISO(value clock.Time) (clock.Time, error) {
 	return value, nil
 }
 
-// FormEnglish implements the pinned en-us TIME_INPUT_FORMATS: hour/minute,
-// optional seconds, and one through six fractional digits after seconds.
-func FormEnglish(raw string) (clock.Time, error) {
-	raw = strings.TrimFunc(raw, func(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f })
-	if parts := formClock.FindStringSubmatch(raw); parts != nil {
-		return clock.New(number(strings.TrimSpace(parts[1])), number(parts[2]), number(parts[3]), fraction(parts[4]))
-	}
-	return clock.Time{}, clock.ErrInvalid
-}
 func fraction(raw string) int {
 	digits := []rune(raw)
 	if len(digits) > 6 {

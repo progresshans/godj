@@ -985,7 +985,7 @@ func (client *siteHTTPClient) detachedCookies() map[string]*http.Cookie {
 }
 
 func siteServeWithCookies(
-	application *web.Application,
+	application http.Handler,
 	cookies map[string]*http.Cookie,
 	method, target string,
 	values url.Values,
@@ -994,7 +994,7 @@ func siteServeWithCookies(
 }
 
 func siteServeWithAdditionalCookies(
-	application *web.Application,
+	application http.Handler,
 	cookies map[string]*http.Cookie,
 	additional []*http.Cookie,
 	method, target string,

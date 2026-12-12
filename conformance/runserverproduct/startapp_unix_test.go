@@ -108,6 +108,11 @@ func writeStartedAppSource(t *testing.T, project, relative, source string) {
 	if err != nil {
 		t.Fatal("consumer source did not format", relative, err)
 	}
+	writeStartedAppFile(t, project, relative, data)
+}
+
+func writeStartedAppFile(t *testing.T, project, relative string, data []byte) {
+	t.Helper()
 	name := filepath.Join(project, relative)
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		t.Fatal(err)

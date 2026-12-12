@@ -1,12 +1,23 @@
 package admin
 
+import "github.com/progresshans/godj/i18n"
+
 templ adminInlines(groups []inlineGroupView, widgets widgetRegistry) {
+	{{ m := InterfaceMessages(ctx) }}
 	for _, inline := range groups {
-		<fieldset data-inline-prefix={ inline.Prefix } data-inline-min={ inline.Minimum } data-inline-max={ inline.Maximum }>
+		<fieldset
+			data-inline-prefix={ inline.Prefix }
+			data-inline-min={ inline.Minimum }
+			data-inline-max={ inline.Maximum }
+			if inline.CanAdd {
+				data-inline-item-label={ i18n.Gettext(m, "Item {number}") }
+				data-inline-remove-label={ i18n.Gettext(m, "Remove item {number}") }
+			}
+		>
 			<legend>{ inline.Label }</legend>
 			<input type="hidden" name={ inline.Prefix + "-TOTAL_FORMS" } value={ inline.Total }/><input type="hidden" name={ inline.Prefix + "-INITIAL_FORMS" } value={ inline.Initial }/>
 			for _, error := range inline.Errors {
-				<p data-inline-error={ inline.Prefix } data-error-code={ error.Code }>{ error.Message }</p>
+				<p lang={ error.Language } data-inline-error={ inline.Prefix } data-error-code={ error.Code }>{ error.Message }</p>
 			}
 			<div data-inline-rows>
 				for _, row := range inline.Rows {
@@ -19,7 +30,7 @@ templ adminInlines(groups []inlineGroupView, widgets widgetRegistry) {
 						@adminInlineRow(row, widgets)
 					}
 				</template>
-				<button type="button" data-inline-add hidden>Add another item</button>
+				<button type="button" data-inline-add hidden>{ i18n.Gettext(m, "Add another item") }</button>
 			}
 		</fieldset>
 	}

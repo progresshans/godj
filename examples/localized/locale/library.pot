@@ -1,0 +1,55 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: library\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: desk.templ:16
+msgid "Book count"
+msgstr ""
+
+#: main.go:127
+msgid "Enter the number of books."
+msgstr ""
+
+#: desk.templ:8 desk.templ:11
+msgid "Library desk"
+msgstr ""
+
+#: desk.templ:42
+msgid "Return by"
+msgstr ""
+
+#: desk.templ:29
+msgid "Show books"
+msgstr ""
+
+#: main.go:103
+msgid "book"
+msgid_plural "books"
+msgstr[0] ""
+msgstr[1] ""
+
+#: main.go:100
+msgctxt "catalog action"
+msgid "Open"
+msgstr ""
+
+#: main.go:101
+msgctxt "catalog state"
+msgid "Open"
+msgstr ""
+
+#: main.go:104
+msgctxt "reserved"
+msgid "book"
+msgid_plural "books"
+msgstr[0] ""
+msgstr[1] ""

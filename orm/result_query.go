@@ -28,10 +28,25 @@ type ResultQuery[M, R any] struct {
 	origin     resultOrigin
 	plan       query.Plan
 	newDecoder func() resultDecoder[R]
+	newBatch   func() resultBatch[R]
 	evaluation *evaluationState[resultDecoder[R]]
 	err        error
 	named      []namedBinding
 	bound      *BoundModel[M]
+}
+
+// A batch belongs to one evaluation. Related model rows finish their child
+// reads after the root cursor closes and before any result enters the cache.
+type resultBatch[R any] struct {
+	decoder func() resultDecoder[R]
+	finish  func(context.Context) error
+}
+
+func (q ResultQuery[M, R]) beginBatch() resultBatch[R] {
+	if q.newBatch != nil {
+		return q.newBatch()
+	}
+	return resultBatch[R]{decoder: q.newDecoder}
 }
 
 func SelectQuery[M, R any](source QuerySet[M], projection Projection[M, R]) (ResultQuery[M, R], error) {
@@ -225,7 +240,12 @@ func (q ResultQuery[M, R]) All(ctx context.Context) ([]R, error) {
 		return nil, err
 	}
 	values, err := q.evaluation.evaluate(ctx, func(ctx context.Context) ([]resultDecoder[R], error) {
-		return scanResultCells(ctx, q.origin.backend, q.plan, q.newDecoder)
+		batch := q.beginBatch()
+		cells, err := scanResultCells(ctx, q.origin.backend, q.plan, batch.decoder)
+		if err == nil && batch.finish != nil {
+			err = batch.finish(ctx)
+		}
+		return cells, err
 	})
 	if err != nil {
 		return nil, err

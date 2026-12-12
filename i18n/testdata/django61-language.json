@@ -1,0 +1,401 @@
+{
+  "django": "6.1",
+  "supported": [
+    "en",
+    "ko",
+    "fr",
+    "pt-br",
+    "zh-hans",
+    "zh-hant",
+    "zh"
+  ],
+  "sources": {
+    "django.middleware.locale": "095f1a7ab4945a63ba70943a22b0f90734f76253b160d22a16b682aabf03a18e",
+    "django.utils.translation.trans_real": "6775b7a47508827cf210f890ac00bcdc5705e14c5bf97657f5c6fdd530622726"
+  },
+  "cases": [
+    {
+      "name": "default",
+      "header": [],
+      "cookie": "",
+      "language": "en",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "en",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "regional",
+      "header": [
+        "ko-KR, en;q=0.5"
+      ],
+      "cookie": "",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "weighted",
+      "header": [
+        "ko;q=0.2, fr;q=0.9"
+      ],
+      "cookie": "",
+      "language": "fr",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "fr",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "equal_priority",
+      "header": [
+        "fr;q=0.9",
+        "ko;q=0.9"
+      ],
+      "cookie": "",
+      "language": "fr",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "fr",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "generic",
+      "header": [
+        "fr-CA"
+      ],
+      "cookie": "",
+      "language": "fr",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "fr",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "specific_variant",
+      "header": [
+        "pt-AO"
+      ],
+      "cookie": "",
+      "language": "pt-br",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "pt-br",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "traditional",
+      "header": [
+        "zh-TW"
+      ],
+      "cookie": "",
+      "language": "zh-hant",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "zh-hant",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "simplified",
+      "header": [
+        "zh-SG"
+      ],
+      "cookie": "",
+      "language": "zh-hans",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "zh-hans",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "unsupported",
+      "header": [
+        "ja, xx"
+      ],
+      "cookie": "",
+      "language": "en",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "en",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "unknown_then_supported",
+      "header": [
+        "zz,fr"
+      ],
+      "cookie": "",
+      "language": "fr",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "fr",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "cookie_first",
+      "header": [
+        "fr"
+      ],
+      "cookie": "ko",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "cookie_variant",
+      "header": [
+        "fr"
+      ],
+      "cookie": "ko-KR",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "unknown_cookie",
+      "header": [
+        "ko"
+      ],
+      "cookie": "ja",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "invalid_cookie",
+      "header": [
+        "fr"
+      ],
+      "cookie": "../ko",
+      "language": "fr",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "fr",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "long_cookie_variant",
+      "header": [
+        "fr"
+      ],
+      "cookie": "ko-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "oversized_cookie",
+      "header": [
+        "fr"
+      ],
+      "cookie": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "language": "fr",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "fr",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "wildcard",
+      "header": [
+        "*;q=1,ko;q=0.9"
+      ],
+      "cookie": "",
+      "language": "en",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "en",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "wildcard_lower",
+      "header": [
+        "*;q=0.2,ko;q=0.9"
+      ],
+      "cookie": "",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "zero_last",
+      "header": [
+        "ko;q=0"
+      ],
+      "cookie": "",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "invalid_weight",
+      "header": [
+        "ko;q=1.001,fr"
+      ],
+      "cookie": "",
+      "language": "en",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "en",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "invalid_precision",
+      "header": [
+        "fr,ko;q=0.1234"
+      ],
+      "cookie": "",
+      "language": "en",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "en",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "bounded_last_range",
+      "header": [
+        "ko,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ],
+      "cookie": "",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "ko",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "oversized_first_range",
+      "header": [
+        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx,ko"
+      ],
+      "cookie": "",
+      "language": "en",
+      "sign_in": "Sign in",
+      "required": "This field is required.",
+      "missing": "Project label 100%",
+      "content_language": "en",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    },
+    {
+      "name": "explicit_response",
+      "header": [
+        "ko"
+      ],
+      "cookie": "",
+      "language": "ko",
+      "sign_in": "로그인",
+      "required": "필수 입력 항목입니다.",
+      "missing": "Project label 100%",
+      "content_language": "de",
+      "vary": [
+        "Origin",
+        "Accept-Language"
+      ]
+    }
+  ]
+}

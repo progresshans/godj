@@ -22,4 +22,4 @@ func (TicketDescriptor) BindRelationStorage(field ir.Field) (orm.RelationStorage
 
 type GoDjAppPart2_dca907b807c13d6e2b50fc5f4fd0856d1098e449726e5fccf74fe29cfad422b7 struct{}
 
-var _ GoDjProjectSnapshot_b38f3094bfa17fec7b9b06ec3c9c0e1b7c0e3986763b29148a68cd08c13b642f
+var _ GoDjAppSnapshot_81de00bc69130dc259049fc3cc3c7f1bcf63a445e23a5fa7ee9af5eda801c3a9

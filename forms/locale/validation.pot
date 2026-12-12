@@ -1,0 +1,260 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: validation\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: messages.go:157
+msgid "A record with these values already exists. Review the unique fields and try again."
+msgstr ""
+
+#: messages.go:159
+msgid "A record with this value already exists."
+msgstr ""
+
+#: messages.go:134
+msgid "Choose a JPEG or a static PNG image."
+msgstr ""
+
+#: messages.go:111
+msgid "Ensure that there are no more than %(max)s decimal place."
+msgid_plural "Ensure that there are no more than %(max)s decimal places."
+msgstr[0] ""
+msgstr[1] ""
+
+#: messages.go:114
+msgid "Ensure that there are no more than %(max)s digit before the decimal point."
+msgid_plural "Ensure that there are no more than %(max)s digits before the decimal point."
+msgstr[0] ""
+msgstr[1] ""
+
+#: messages.go:108
+msgid "Ensure that there are no more than %(max)s digit in total."
+msgid_plural "Ensure that there are no more than %(max)s digits in total."
+msgstr[0] ""
+msgstr[1] ""
+
+#: messages.go:79
+msgid "Ensure this value has at least %(limit_value)d character (it has %(show_value)d)."
+msgid_plural "Ensure this value has at least %(limit_value)d characters (it has %(show_value)d)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: messages.go:77
+msgid "Ensure this value has at most %(limit_value)d character (it has %(show_value)d)."
+msgid_plural "Ensure this value has at most %(limit_value)d characters (it has %(show_value)d)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: messages.go:93
+msgid "Ensure this value is greater than or equal to %(limit_value)s."
+msgstr ""
+
+#: messages.go:95
+msgid "Ensure this value is less than or equal to %(limit_value)s."
+msgstr ""
+
+#: messages.go:98
+msgid "Enter a larger number."
+msgstr ""
+
+#: messages.go:64
+msgid "Enter a list of values."
+msgstr ""
+
+#: messages.go:181
+msgid "Enter a number."
+msgstr ""
+
+#: messages.go:100
+msgid "Enter a smaller number."
+msgstr ""
+
+#: messages.go:193
+msgid "Enter a valid JSON."
+msgstr ""
+
+#: messages.go:197
+msgid "Enter a valid URL."
+msgstr ""
+
+#: messages.go:191
+msgid "Enter a valid UUID."
+msgstr ""
+
+#: messages.go:183
+msgid "Enter a valid date."
+msgstr ""
+
+#: messages.go:185
+msgid "Enter a valid date/time."
+msgstr ""
+
+#: messages.go:189
+msgid "Enter a valid duration."
+msgstr ""
+
+#: messages.go:195
+msgid "Enter a valid email address."
+msgstr ""
+
+#: messages.go:187
+msgid "Enter a valid time."
+msgstr ""
+
+#: messages.go:173 messages.go:208 messages.go:254 messages.go:262
+msgid "Enter a valid value."
+msgstr ""
+
+#: messages.go:200
+msgid "Enter a valid “slug” consisting of Unicode letters, numbers, underscores, or hyphens."
+msgstr ""
+
+#: messages.go:202
+msgid "Enter a valid “slug” consisting of letters, numbers, underscores or hyphens."
+msgstr ""
+
+#: messages.go:179
+msgid "Enter a whole number."
+msgstr ""
+
+#: messages.go:204
+msgid "Enter valid Base64 data."
+msgstr ""
+
+#: messages.go:70
+msgid "Enter valid UTF-8 text."
+msgstr ""
+
+#: messages.go:206
+msgid "No file was submitted. Check the encoding type on the form."
+msgstr ""
+
+#: messages.go:68
+msgid "Null characters are not allowed."
+msgstr ""
+
+#: messages.go:132
+msgid "Please either submit a file or check the clear checkbox, not both."
+msgstr ""
+
+#: messages.go:167
+msgid "Please submit at least %(num)d form."
+msgid_plural "Please submit at least %(num)d forms."
+msgstr[0] ""
+msgstr[1] ""
+
+#: messages.go:165
+msgid "Please submit at most %(num)d form."
+msgid_plural "Please submit at most %(num)d forms."
+msgstr[0] ""
+msgstr[1] ""
+
+#: messages.go:161
+msgid "Reload the form and review the selected rows."
+msgstr ""
+
+#: messages.go:171
+msgid "Review the form and try again."
+msgstr ""
+
+#: messages.go:62
+msgid "Select a valid choice. That choice is not one of the available choices."
+msgstr ""
+
+#: messages.go:136
+msgid "Select an undamaged JPEG or static PNG image."
+msgstr ""
+
+#: messages.go:66
+msgid "Submit this field once."
+msgstr ""
+
+#: messages.go:142
+msgid "The image dimensions or total pixels exceed the allowed limit."
+msgstr ""
+
+#: messages.go:140
+msgid "The image file is too large."
+msgstr ""
+
+#: messages.go:144
+msgid "The image has too many frames."
+msgstr ""
+
+#: messages.go:120
+msgid "The number of days must be between {min_days} and {max_days}."
+msgstr ""
+
+#: messages.go:130
+msgid "The submitted file is empty."
+msgstr ""
+
+#: messages.go:146
+msgid "The two passwords do not match."
+msgstr ""
+
+#: messages.go:56
+msgid "This field cannot be blank."
+msgstr ""
+
+#: messages.go:58
+msgid "This field cannot be null."
+msgstr ""
+
+#: messages.go:54
+msgid "This field is required."
+msgstr ""
+
+#: messages.go:123
+msgid "This local time is skipped or repeated. Enter the time with an explicit UTC offset."
+msgstr ""
+
+#: messages.go:152
+msgid "This password is entirely numeric."
+msgstr ""
+
+#: messages.go:150
+msgid "This password is too common."
+msgstr ""
+
+#: messages.go:148
+msgid "This password is too short."
+msgstr ""
+
+#: messages.go:154
+msgid "This password is too similar to your account information."
+msgstr ""
+
+#: messages.go:128
+msgid "This value is too large."
+msgstr ""
+
+#: messages.go:89
+msgid "This value is too long."
+msgstr ""
+
+#: messages.go:84
+msgid "This value is too short."
+msgstr ""
+
+#: messages.go:138
+msgid "Use a .jpg, .jpeg, .jpe or .png filename."
+msgstr ""
+
+#: messages.go:87
+msgid "Use a shorter filename."
+msgstr ""
+
+#: messages.go:126
+msgid "Use at most %(max)d byte."
+msgid_plural "Use at most %(max)d bytes."
+msgstr[0] ""
+msgstr[1] ""

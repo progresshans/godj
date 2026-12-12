@@ -185,7 +185,7 @@ func runCollectionFixture() (runErr error) {
 	}
 	uploadPolicy := uploads.DefaultConfig()
 	uploadPolicy.MemoryBytes, uploadPolicy.TempDir = 0, fixture.uploadDirectory
-	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "browser_inventory", Registry: registry, Auth: authentication, Uploads: &uploadPolicy,
+	site, err := localizedBrowserSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "browser_inventory", Registry: registry, Auth: authentication, Uploads: &uploadPolicy,
 		Widgets: admin.WidgetConfig{Entries: []admin.WidgetControl{{Name: "asset_code", Widget: forms.TextInput, Render: assetCode}, {Name: "asset_file", Widget: forms.ClearableFileInput, Render: assetFile}}},
 	})
 	if err != nil {

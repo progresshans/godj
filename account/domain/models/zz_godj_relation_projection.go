@@ -149,4 +149,4 @@ func (_scan *mappingProjectionScan) Decode() (Mapping, query.Value, orm.Projecti
 
 type GoDjAppPart3_5d4a5ee414e8dd952636670bc13cbee33d1ac3569ea49d3bf75c70111550ad3e struct{}
 
-var _ GoDjProjectSnapshot_522a226d1eb4c99c203190eedce82c31f0a24808ec4d4e10294958205025a5e6
+var _ GoDjAppSnapshot_acd30c7ddd5621ba1cff0895a026496cd00ef8a5d73ef81eaa6ce3dcc20e4d27

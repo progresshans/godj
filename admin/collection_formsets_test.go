@@ -156,7 +156,7 @@ func TestCollectionFormSetOwnsTypedCandidatesPermissionsAndResult(t *testing.T) 
 	if _, err := bound.run(ctx); !errors.Is(err, context.Canceled) || writes != 1 {
 		t.Fatal("canceled request reached writer", err)
 	}
-	row := formSetRowContext(*bound.empty, definition.View().primary, forms.Null(), false, 0, true)
+	row := formSetRowContext(pageLocale{}, *bound.empty, definition.View().primary, forms.Null(), false, 0, true)
 	if row.Identity != "" {
 		t.Fatal("new-row prototype copied a current identity")
 	}

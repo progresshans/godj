@@ -1,0 +1,14 @@
+msgid ""
+msgstr ""
+"Language: fr_CA\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Ensure this value has at most %(limit_value)d character (it has %(show_value)d)."
+msgid_plural "Ensure this value has at most %(limit_value)d characters (it has %(show_value)d)."
+msgstr[0] "%(show_value)s pour %(limit_value)d (100%%)"
+msgstr[1] "%(show_value)s pour %(limit_value)d (100%%)"
+
+#. Deliberately names a parameter the validator never provides.
+msgid "Ensure this value is less than or equal to %(limit_value)s."
+msgstr "%(unavailable)s"

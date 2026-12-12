@@ -156,6 +156,10 @@ Build만 프로젝트 밖에 이미 존재하는 안전한 Go compilation cache�
 경로 차이를 제거하며 테스트 실행이나 compiler invocation의 성공을 캐시해서 생략하지 않습니다.
 `GODJ_COLD_BUILD=1`은 private build cache를 요구하고 child runtime에는 전달하지 않습니다.
 
+macOS에서는 큰 모듈을 매번 새로 풀 때 발생하는 디스크 쓰기를 줄이기 위해, 실행기 빌드와 생성 후보의 컴파일 전에 프로젝트가 요구한 모듈의 파일을 비공개 작업 공간으로 복제할 수 있습니다. 로컬 파일 프록시와 같은 캐시에서 선택하며, 대체 경로로 지정한 모듈과 진행 중인 다운로드는 제외합니다. ZIP의 이름과 크기를 검사하고, ZIP과 복제한 소스 각각을 프로젝트 `go.sum`의 같은 해시와 대조합니다. 기존 `.ziphash`나 압축에 없는 추가 파일을 신뢰하지 않습니다.
+
+원본과 쓰기를 공유하는 하드 링크는 사용하지 않습니다. 준비가 모두 끝나야 빈 모듈 디렉터리를 교체합니다. 복제·대조 실패 시 준비한 내용을 폐기하고 원래의 파일 프록시와 Go 검증을 유지합니다. 취소 시 모든 작업자가 종료된 다음 정리하며, 정리 실패를 성공으로 처리하지 않습니다. 세부 실행 범위는 [검증 안내](../TESTING.md#macos의-임시-모듈-캐시)에 둡니다.
+
 Private HOME/XDG는 기본 설정 탐색을 redirect하는 경계이며 arbitrary user code를 sandbox하지는 않습니다.
 명시적 NETRC/GOAUTH/Git/SSH/CC 설정과 caller-owned network 인증의 범위는 여전히 caller가 정합니다.
 `-mod=readonly`는 project metadata rewrite를 막고 `-modcacherw`는 private module-cache cleanup을 가능하게 합니다.

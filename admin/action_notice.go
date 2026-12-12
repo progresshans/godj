@@ -18,7 +18,7 @@ const actionNoticePrefix = "action:"
 
 func prepareActionNotice(path string, notice ActionNotice) (ActionNotice, error) {
 	if notice == (ActionNotice{}) {
-		return ActionNotice{Tag: "action", Text: "{count} object(s) changed by the action."}, nil
+		return ActionNotice{Tag: "action"}, nil
 	}
 	if !validSlug(notice.Tag) {
 		return ActionNotice{}, &ConfigError{Path: path + ".tag", Code: "invalid"}

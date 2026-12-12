@@ -2,8 +2,6 @@ package forms
 
 import (
 	"github.com/progresshans/godj/clock"
-	"github.com/progresshans/godj/internal/timeinput"
-	"github.com/progresshans/godj/validation"
 )
 
 // Time snapshots a valid clock time. Invalid literals are not NULL.
@@ -28,7 +26,7 @@ func (values Values) Time(name string) (clock.Time, bool) {
 	return value.AsTime()
 }
 
-// TimeField uses the pinned English Form clock grammar without an offset.
+// TimeField uses the selected form clock formats without an offset.
 func TimeField(name string, options ...FieldOption) (Field, error) {
 	config := fieldConfig{label: name, required: true, widget: TimeInput}
 	for _, option := range options {
@@ -38,14 +36,4 @@ func TimeField(name string, options ...FieldOption) (Field, error) {
 		option.apply(&config)
 	}
 	return makeField(name, FieldTime, config)
-}
-func cleanTime(raw string) (Value, validation.Code) {
-	if raw == "" {
-		return Null(), ""
-	}
-	value, err := timeinput.FormEnglish(raw)
-	if err != nil {
-		return Null(), "invalid"
-	}
-	return Time(value), ""
 }

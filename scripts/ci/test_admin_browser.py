@@ -5,6 +5,12 @@ from admin_browser import CHECKS, expected_collection_state, fixture_url_matches
 
 
 class AdminBrowserEvidenceTests(unittest.TestCase):
+    def test_interface_requires_real_login_controls_widget_status_and_no_script_baseline(self):
+        from admin_browser import verify_interface
+        for rows in ({}, {"editors": []}, {"login": "Sign in", "choices": [], "inline": []}):
+            with self.assertRaises(ValueError):
+                verify_interface(rows)
+
     def test_missing_duplicate_foreign_checks_and_browser_versions_fail(self):
         for flow, checks in CHECKS.items():
             valid = {'passed': len(checks), 'cases': list(checks), 'browser_version': 'synthetic-version'}

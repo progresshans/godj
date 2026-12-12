@@ -111,7 +111,7 @@ func writeStream(ctx context.Context, writer http.ResponseWriter, response Respo
 		// Mark first: a writer that panics during headers may already have
 		// committed bytes, so a second response would be unsafe.
 		committed = true
-		copyResponseHeaders(writer.Header(), response.header)
+		copyResponseHeaders(ctx, writer.Header(), response.header)
 		if response.status == http.StatusNotModified {
 			writer.Header().Del("Content-Length")
 		} else if stream.Size >= 0 {

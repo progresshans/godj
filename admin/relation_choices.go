@@ -247,7 +247,7 @@ func prepareRelatedChoices(model ir.Model, identity ir.ModelIdentity, form forms
 				return forms.Spec{}, err
 			}
 		}
-		result := form
+		result := requestForm(ctx, form)
 		for _, source := range ordered {
 			if keys == nil {
 				return forms.Spec{}, &ConfigError{Path: "model.related_choices.keys", Code: "missing"}

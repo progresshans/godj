@@ -3,6 +3,7 @@ package zonerules
 import (
 	"cmp"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"iter"
 	"slices"
@@ -67,12 +68,30 @@ func (rules Rules) Transitions() iter.Seq[Transition] {
 	}
 }
 
-func (rules Rules) OffsetAt(utcSeconds int64) (int, error) { return rules.offset(utcSeconds, false) }
+var ErrNonUniqueCivil = errors.New("local clock time does not identify exactly one instant")
+
+type offsetLookup uint8
+
+const (
+	byInstant offsetLookup = iota
+	byCivilFoldZero
+	byUniqueCivil
+)
+
+func (rules Rules) OffsetAt(utcSeconds int64) (int, error) {
+	return rules.offset(utcSeconds, byInstant)
+}
 func (rules Rules) OffsetForCivil(civilSeconds int64) (int, error) {
-	return rules.offset(civilSeconds, true)
+	return rules.offset(civilSeconds, byCivilFoldZero)
 }
 
-func (rules Rules) offset(seconds int64, civil bool) (int, error) {
+// UniqueOffsetForCivil rejects both the skipped and the repeated interval of
+// a clock change. OffsetForCivil retains the fold=0 rule used by SQL expressions.
+func (rules Rules) UniqueOffsetForCivil(civilSeconds int64) (int, error) {
+	return rules.offset(civilSeconds, byUniqueCivil)
+}
+
+func (rules Rules) offset(seconds int64, mode offsetLookup) (int, error) {
 	if rules.data == nil || seconds < minimumEpoch {
 		return 0, ErrInvalid
 	}
@@ -80,7 +99,7 @@ func (rules Rules) offset(seconds int64, civil bool) (int, error) {
 		seconds = CycleStart + (seconds-CycleStart)%CycleSeconds
 	}
 	index, exact := slices.BinarySearchFunc(rules.data.transitions, seconds, func(transition Transition, instant int64) int {
-		if civil {
+		if mode != byInstant {
 			return cmp.Compare(transition.LocalStart, instant)
 		}
 		return cmp.Compare(transition.Start, instant)
@@ -91,7 +110,16 @@ func (rules Rules) offset(seconds int64, civil bool) (int, error) {
 	if index < 0 {
 		return 0, ErrInvalid
 	}
-	return rules.data.transitions[index].Offset, nil
+	current := rules.data.transitions[index]
+	if mode == byUniqueCivil && index+1 < len(rules.data.transitions) {
+		next := rules.data.transitions[index+1]
+		// LocalStart is the later wall-clock edge. The search already put
+		// seconds before it. At the earlier edge the clock first skips or repeats.
+		if seconds >= next.Start+int64(min(current.Offset, next.Offset)) {
+			return 0, ErrNonUniqueCivil
+		}
+	}
+	return current.Offset, nil
 }
 
 type rawTransition struct {

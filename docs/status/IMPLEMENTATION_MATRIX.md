@@ -5,12 +5,17 @@
 아래 제한·후속 범위의 우선순위와 완료 책임은 [전체 범위 실행 계획](../EXECUTION_PLAN.md)에 연결한다.
 계획의 수립이나 다른 영역으로의 전환은 이 표의 미지원 기능을 지원으로 바꾸지 않는다.
 
+Q2의 `Length`, `Lower`, `Upper`, `Trim`, `LTrim`, `RTrim`, `Reverse`가 typed/dynamic 조회와 양 DB compiler를 사용한다.
+Article과 별도 생성 모듈에서 원본·계산 열·HTTP 결과를 대조한다. [함수별 범위와 남은 작업](../../work/0144-query-functions.md) · [검증 환경](TEST_EVIDENCE.md#q2-문자열-함수)
+
+같은 AST의 `Concat`, `StrIndex`, `Replace`, `Substr`, `Left`, `Right`는 각 인자의 모델·관계·명명 열·선택 열 소유권을 보존한다. 양 DB의 검색·그룹·쓰기·NULL·위치 범위·실행 오류를 생성 앱으로 검증한다. [Article 검색과 독립 관측](TEST_EVIDENCE.md#q2-문자열-결합과-부분-추출)
+
 GDJ-0134는 query가 소유하는 명명 scalar·aggregate와 alias, 정의 순서·재정의·collection JOIN 시점 및
 명시적 결과 stage를 공통 AST·양 compiler에 연결했다. Typed/dynamic ORM과 생성 facade는 원 모델/projection과
 별도 명명 셀을 반환한다. 구조가 다른 두 생성 소비자, 고정 Django 77개 관측의 native 비교와 Helpdesk 기한
 미리보기의 HTML/API/client 경로를 연결했다. Source `82142bbf`의 양 DB·세 mode·독립 비교·생성 소비자와
 전체 CI 90개 작업의 필수 실행·원본 대조를 완료해 Q1/G-ORM을 충족했다. 후속 A1·F1·C1과 [I1의 선택 계정 수명](../../work/0138-custom-account-lifecycle.md#요구와-실제-소비자)도 수용했다.
-Named eager/prefetch 조합은 Q2, named 표현식 쓰기는 Q3의 미완료 요구로 유지한다.
+Q2의 [명명한 모델 관계 조회](../../work/0143-named-model-relations.md)는 생성 모델의 Annotate/Alias와 eager/prefetch를 양쪽 순서로 연결한다. Named 표현식 쓰기는 Q3에 남아 있다.
 이름·도메인의 명시적 차이는 [DEV-0026](../DEVIATIONS.md#dev-0026--명명-조회의-예약-이름과-식별자-경계)과
 [DEV-0021](../DEVIATIONS.md#dev-0021--query-update의-정확한-정수와-명시적-변환), 실행 상태는 TEST_EVIDENCE를 따른다.
 
@@ -337,5 +342,7 @@ Django와 다른 결과는 [DEVIATIONS](../DEVIATIONS.md)에 제한된 차이로
 GDJ-0057의 `0b8235c`는 전체 통합, GDJ-0058의 `aca9115`는 관련 ORM scope를 검증했다.
 과거 결과와 합쳐 PASS로 표시하지 않으며 Quick feedback, 관련 backend 검증과 전체 platform 검증은 각각 자신의 범위만 증명한다.
 
-Realtime, MySQL/MariaDB/Oracle, GIS/i18n/contrib와 넓은 ORM/Form/Admin/API는 [장기 범위](../CAPABILITY_CATALOG.md)이며
+L1은 프로젝트 gettext, 모델 폼 입력·읽기 표시, 계정 선호 설정과 Admin 번역을 제공한다. 생성 앱의 예약을 같은 사용자로 열어 HTML·표준 HTTP 인쇄 경로와 JSON의 UTC 값을 비교한다. 지원 언어와 화면별 경로, DB·브라우저·플랫폼별 실행 근거는 [L1 대응표](../../work/0142-request-localization.md)에 있다.
+
+Realtime, MySQL/MariaDB/Oracle, GIS/contrib와 넓은 ORM/Form/Admin/API는 [장기 범위](../CAPABILITY_CATALOG.md)이며
 현재 지원 항목이 아니다.

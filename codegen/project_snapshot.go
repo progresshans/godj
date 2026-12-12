@@ -15,7 +15,8 @@ import (
 )
 
 const (
-	projectBundleGeneratorVersion    = "godj-codegen-project-bundle-v1"
+	// ProjectBundleGeneratorVersion identifies how the complete bundle seals app and project files.
+	ProjectBundleGeneratorVersion    = "godj-codegen-project-bundle-v2"
 	maxProjectApps                   = projectspec.MaxApps
 	maxProjectGeneratedFiles         = 65536
 	maxProjectGeneratorABIEntries    = 64
@@ -70,7 +71,7 @@ type projectSnapshotDocument struct {
 
 func projectGeneratorABIRoster() []projectGeneratorABI {
 	return []projectGeneratorABI{
-		{Role: "bundle", Filename: GeneratedManifestPath, Version: projectBundleGeneratorVersion},
+		{Role: "bundle", Filename: GeneratedManifestPath, Version: ProjectBundleGeneratorVersion},
 		{Role: "app.main", Filename: "zz_godj_generated.go", Version: GeneratorVersion},
 		{Role: "app.relation_metadata", Filename: "zz_godj_relation.go", Version: RelationMetadataGeneratorVersion},
 		{Role: "app.relation_object", Filename: "zz_godj_relation_object.go", Version: RelationObjectGeneratorVersion},

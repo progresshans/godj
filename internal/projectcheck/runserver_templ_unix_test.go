@@ -48,3 +48,45 @@ func TestDevelopmentComponentTextReplacement(t *testing.T) {
 		checkCurrent()
 	}
 }
+
+func TestDevelopmentLiteralPathsAreIndependentOfBuildWorkspace(t *testing.T) {
+	root := t.TempDir()
+	name := filepath.Join(root, "nested space", "welcome.templ")
+	page := []byte("package page\n\ntempl Welcome(godj_devview string) {\n<p>templruntime.WriteString(example){ godj_devview }</p>\n}\n")
+	source := &runserverSource{root: root, components: map[string][]byte{name: page}}
+	build := func() string {
+		t.Helper()
+		workspace := t.TempDir()
+		views, err := prepareDevelopmentViews(t.Context(), source, workspace)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input, err := os.ReadFile(views.pages[name].compiled)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(input)
+		if strings.Contains(s, workspace) || strings.Contains(s, root) || !strings.Contains(s, `godj_devview1.WriteString("nested space/welcome.templ", `) || !strings.Contains(s, "templruntime.WriteString(example)") {
+			t.Fatal("compiled Go lost an authored literal or contains a workspace-dependent call")
+		}
+		env := environmentValues(views.environment([]string{"TEMPL_DEV_MODE=true"}))
+		if env["TEMPL_DEV_MODE"] != "" || env["TEMPL_DEV_MODE_ROOT"] != views.textRoot || env["TEMPL_DEV_MODE_WATCH_ROOT"] != views.codeRoot {
+			t.Fatal("development mode escaped the project overlay")
+		}
+		return s
+	}
+	if build() != build() {
+		t.Fatal("equivalent views produced different compilation inputs")
+	}
+	out, generated, err := compileView(root, name, page)
+	if err != nil || len(out.Literals) == 0 {
+		t.Fatal("missing literal fixture", err)
+	}
+	out.Literals[0] = "different text"
+	if _, err := bindViewLiterals(generated, "welcome.templ", out.Literals); err == nil {
+		t.Fatal("mismatched literal accepted")
+	}
+	if _, err := bindViewLiterals(generated, "../outside.templ", out.Literals); err == nil {
+		t.Fatal("nonlocal component accepted")
+	}
+}

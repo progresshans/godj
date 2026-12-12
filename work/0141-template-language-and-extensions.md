@@ -14,4 +14,4 @@
 
 TOML의 선언 runner는 독립 패키지이며 웹 서버와 관리 명령은 하나의 런타임 패키지를 공유할 수 있다. 새 프로젝트 준비 시 공식 렌더러의 런타임을 함께 해석한 다음 생성 후보를 읽기 전용으로 검사한다. Intel 설치 검사는 생성 앱의 welcome.templ에 Go 표현식을 넣어 새 후보를 실제 HTTP로 확인한다. [설치형 소비자](../conformance/runserverproduct/compatibility_darwin_amd64_test.go)
 
-통합 PR #55에 #69가 포함된 main `de112f27a`를 반영했다. 두 변경을 함께 검증하고, 병합된 소스의 전체 결과를 확인한 뒤 지역화 PR #65로 이어간다. Linux의 두 아키텍처와 normal·race·CGO=0, Apple Silicon 네이티브, Intel 설치·CGO=0 호환, Darwin 교차 컴파일과 PostgreSQL·S3 증거는 각 실행의 담당 job이 게시한다. 실제 실행한 로컬 예제와 소스 식별자는 [검증 이력](../docs/status/TEST_EVIDENCE.md#typed-화면과-표준-go-통합)에 기록했다.
+[화면 통합 PR #55](https://github.com/progresshans/godj/pull/55)는 #69의 회귀 검사와 축약한 검증 이력을 포함한다. [검증 이력](../docs/status/TEST_EVIDENCE.md#typed-화면과-표준-go-통합) · [후속 지역화](0142-request-localization.md)

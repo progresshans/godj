@@ -6,6 +6,13 @@
 
 ## Django와 DRF
 
+지역별 폼 설정은 Django 6.1의 공개 포맷 값을 추출했다. Python 참조 관측기는 실제 필드의 입력·오류·표시를 기록하며, Go 런타임은 생성된 설정으로 숫자와 달력을 해석한다. [관측기](../conformance/runners/django/locale_format_reference.py) · [Django 형식 지역화](https://docs.djangoproject.com/en/6.1/topics/i18n/formatting/) · [라이선스](../LICENSE.django)
+
+[요청 언어 관측기](../conformance/runners/django/request_language_reference.py)는 고정 Django 6.1의 LocaleMiddleware와 번역 언어 선택을 실행하고, Python gettext가 같은 GoDj 카탈로그에서 읽은 문구를 기록한다. 언어 쿠키가 구성된 응답의 Cookie Vary와 계정 선호값의 no-store는 GoDj 정책이다. [Django 미들웨어](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/middleware/locale.py) · [Django 언어 선택](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/utils/translation/trans_real.py) · [카탈로그 라이선스](../NOTICE.md#account-translations)
+
+[프로젝트 번역 관측기](../conformance/runners/django/project_gettext_reference.py)는 GoDj 예제의 MO 바이트를 Django 6.1의 표준 `django` 도메인 이름으로 제공해 공개 `gettext`·`pgettext`·`ngettext`·`npgettext` 결과를 기록한다. 별도 관측은 같은 배포본의 전체 `django.mo`에서 복수 규칙을 읽어 CPython gettext로 계산한다. GoDj는 `go/constant`로 큰 수량과 음수의 나눗셈·나머지를 계산한다. 예를 들어 CPython의 폴란드어 `-8`은 `książki`이며, 수량을 양수로 바꾸거나 32비트·부동소수점으로 변환하면 같은 규칙을 보존하지 못한다. [Django 번역 구현](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/utils/translation/trans_real.py) · [CPython 3.14.10 gettext](https://github.com/python/cpython/blob/v3.14.10/Lib/gettext.py) · [GNU gettext 형식·도구](https://www.gnu.org/software/gettext/manual/gettext.html)
+
+
 - [Django 6.1 source](https://github.com/django/django/tree/fe0a859f537d4238cf49fca39073513206f83122)
 - [QuerySet API](https://docs.djangoproject.com/en/6.1/ref/models/querysets/), [Model fields](https://docs.djangoproject.com/en/6.1/ref/models/fields/)
 - [Model save와 relation descriptor](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/db/models/base.py),
@@ -124,6 +131,8 @@ TextField와 Form widget·빈 문자열 정책은 같은 고정 Django의 CharFi
 DateTimeField는 고정 Django 6.1의 model/form field·dateparse와 SQLite/PostgreSQL adapter를 참조한다(BSD-3-Clause).
 [ADR-0061](adr/0061-datetime-field-and-canonical-instant-values.md#출처와-남은-범위), [UTC 관찰 runner](../conformance/runners/django/datetime_field_reference.py)에
 Python 3.14.3 환경·지원 입력·정규화 정책·NUL 결과 차이를 명시한다.
+
+모델 폼의 지역 시각은 별도로 고정 Django 6.1·Python 3.14.10에서 관찰했다. Django의 모델 폼 필드와 CPython ZoneInfo에 GoDj가 제공하는 IANA 2025c 데이터를 입력해 시계 전환과 명시적 오프셋의 UTC 결과를 비교한다. [비교 코드](../conformance/runners/django/zoned_datetime_form_reference.py) · [Django 폼의 시간대 변환](https://github.com/django/django/blob/fe0a859f537d4238cf49fca39073513206f83122/django/forms/utils.py) · [IANA 원본](../internal/zonerules/source.json)
 
 Calendar Date는 같은 고정 Django의 model/form DateField·dateparse·en-us date input formats와 DRF 3.18.0 DateField를
 참조한다(BSD-3-Clause). [ADR-0065](adr/0065-calendar-date-field-and-input-boundaries.md#출처와-검증-경계)와

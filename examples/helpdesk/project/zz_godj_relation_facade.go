@@ -14,8 +14,35 @@ import (
 	strings "strings"
 )
 
-const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v29"
-const GoDjProjectRelationFacadeInputSHA256 = "7328388c8f5ed454cf60a1e0a22128999fd17d24266a0a2acc2c1b2d5b7cad3a"
+const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v31"
+const GoDjProjectRelationFacadeInputSHA256 = "c4ecece5fa5b5bc431280e1f0eff78cc7dcb1be7e52cbf8e3a4389cfd63d0d3f"
+
+func relationFacadeNamedRows[M, W any](ctx context.Context, state *relationFacadeState, rows []orm.NamedRow[M, M], wrap func(M, bool) (*W, error), materialize func(context.Context, *orm.RelatedSelected[M]) (*W, error)) ([]orm.NamedRow[M, *W], error) {
+	result := make([]orm.NamedRow[M, *W], len(rows))
+	for i, row := range rows {
+		wrapped, err := orm.MapNamedRow(row, func(value M) (*W, error) {
+			graph, selected, err := orm.NamedRelations(ctx, row)
+			if err != nil {
+				return nil, err
+			}
+			if selected {
+				return materialize(ctx, graph)
+			}
+			return wrap(value, false)
+		})
+		if err != nil {
+			return nil, err
+		}
+		result[i] = wrapped
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := state.validate(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
 
 type Backend interface {
 	db.Queryer
@@ -87,6 +114,19 @@ type relationFacadeSelection[S, T any] struct {
 	selection orm.RelatedSelect[S, T]
 }
 
+func relationFacadeSelectInputs[S any](state *relationFacadeState, selectors []relationFacadeSelectionInput[S]) ([]orm.RelatedSelection[S], error) {
+	if len(selectors) > orm.MaximumRelatedSelectionNodes {
+		return nil, relationFacadeQueryInvalid("relation selection budget exceeded")
+	}
+	inputs := make([]orm.RelatedSelection[S], len(selectors))
+	for i, selector := range selectors {
+		if relationFacadeNil(selector) || selector.relationFacadeSelectionOwner() != state {
+			return nil, relationFacadeQueryInvalid("relation selector does not belong to this query")
+		}
+		inputs[i] = selector.relationFacadeSelectionValue()
+	}
+	return inputs, nil
+}
 func (_selector relationFacadeSelection[S, T]) relationFacadeSelectionOwner() *relationFacadeState {
 	return _selector.state
 }
@@ -229,6 +269,35 @@ func (_selector relationFacadeReversePrefetch[S, T, W]) Offset(_value int) (rela
 type relationFacadePrefetchInput[S any] interface {
 	relationFacadePrefetchOwner() *relationFacadeState
 	relationFacadePrefetchValue() orm.PrefetchSelection[S]
+}
+
+func relationFacadePrefetchInputs[S any](state *relationFacadeState, selectors []relationFacadePrefetchInput[S]) ([]orm.PrefetchSelection[S], error) {
+	if len(selectors) > orm.MaximumRelatedSelectionNodes {
+		return nil, relationFacadeQueryInvalid("prefetch selection budget exceeded")
+	}
+	inputs := make([]orm.PrefetchSelection[S], len(selectors))
+	for i, selector := range selectors {
+		if relationFacadeNil(selector) || selector.relationFacadePrefetchOwner() != state {
+			return nil, relationFacadeQueryInvalid("prefetch selector belongs to another query origin")
+		}
+		inputs[i] = selector.relationFacadePrefetchValue()
+	}
+	return inputs, nil
+}
+func relationFacadePrefetchPaths[S any](paths []string, resolve func(string, int, *int) (orm.PrefetchSelection[S], error)) ([]orm.PrefetchSelection[S], error) {
+	if len(paths) > orm.MaximumRelatedSelectionNodes {
+		return nil, relationFacadeQueryInvalid("prefetch selection budget exceeded")
+	}
+	remaining := orm.MaximumRelatedSelectionNodes
+	inputs := make([]orm.PrefetchSelection[S], len(paths))
+	for i, path := range paths {
+		selection, err := resolve(path, 1, &remaining)
+		if err != nil {
+			return nil, err
+		}
+		inputs[i] = selection
+	}
+	return inputs, nil
 }
 
 type relationFacadeManyPrefetch[S, T, L, W any] struct {
@@ -810,20 +879,7 @@ func (_query IdentityGroupNamedQuery) All(_ctx context.Context) ([]orm.NamedRow[
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query IdentityGroupNamedQuery) wrapRows(_rows []orm.NamedRow[identity.Group, identity.Group]) ([]orm.NamedRow[identity.Group, *IdentityGroup], error) {
-	_result := make([]orm.NamedRow[identity.Group, *IdentityGroup], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value identity.Group) (*IdentityGroup, error) {
-			return _query.state.wrapIdentityGroup(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapIdentityGroup, _query.state.materializeIdentityGroup)
 }
 func (_query IdentityGroupNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[identity.Group, *IdentityGroup]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[identity.Group, *IdentityGroup]]
@@ -834,7 +890,7 @@ func (_query IdentityGroupNamedQuery) Page(_ctx context.Context, _limit, _offset
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapIdentityGroup, _query.state.materializeIdentityGroup)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -932,6 +988,44 @@ func (_query IdentityGroupNamedQuery) Offset(_value int) (IdentityGroupNamedQuer
 	_query.query = _rows
 	return _query, nil
 }
+func (_query IdentityGroupPrefetchQuery) relationFacadeIdentityGroupNames() (IdentityGroupNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.IdentityGroup)
+	if err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	return IdentityGroupNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityGroupNamedQuery) PrefetchRelated(_values ...IdentityGroupPrefetchSelector) (IdentityGroupNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityGroupNamedQuery) PrefetchRelatedPaths(_values ...string) (IdentityGroupNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchIdentityGroupPath)
+	if err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityGroupNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query IdentityGroupQuery) Annotate(_values ...orm.NamedExpression) (IdentityGroupNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupNames()
 	if _err != nil {
@@ -944,6 +1038,7 @@ func (_query IdentityGroupQuery) Annotate(_values ...orm.NamedExpression) (Ident
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityGroupQuery) Alias(_values ...orm.NamedExpression) (IdentityGroupNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupNames()
 	if _err != nil {
@@ -956,6 +1051,7 @@ func (_query IdentityGroupQuery) Alias(_values ...orm.NamedExpression) (Identity
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityGroupNamedQuery) Annotate(_values ...orm.NamedExpression) (IdentityGroupNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupNames()
 	if _err != nil {
@@ -968,6 +1064,7 @@ func (_query IdentityGroupNamedQuery) Annotate(_values ...orm.NamedExpression) (
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityGroupNamedQuery) Alias(_values ...orm.NamedExpression) (IdentityGroupNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupNames()
 	if _err != nil {
@@ -980,6 +1077,33 @@ func (_query IdentityGroupNamedQuery) Alias(_values ...orm.NamedExpression) (Ide
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query IdentityGroupPrefetchQuery) Annotate(_values ...orm.NamedExpression) (IdentityGroupNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityGroupNames()
+	if _err != nil {
+		return IdentityGroupNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityGroupNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityGroupPrefetchQuery) Alias(_values ...orm.NamedExpression) (IdentityGroupNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityGroupNames()
+	if _err != nil {
+		return IdentityGroupNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityGroupNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateIdentityGroup[V any](_input IdentityGroupAnnotationSource, _name string, _value orm.ScalarField[identity.Group, V]) (IdentityGroupNamedQuery, orm.NamedColumn[identity.Group, V], error) {
 	var _column orm.NamedColumn[identity.Group, V]
 	if relationFacadeNil(_input) {
@@ -1499,13 +1623,10 @@ func (_query IdentityGroupQuery) PrefetchRelated(_selectors ...IdentityGroupPref
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[identity.Group], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -1514,17 +1635,9 @@ func (_query IdentityGroupQuery) PrefetchRelatedPaths(_paths ...string) (Identit
 	if _err := _query.validate(); _err != nil {
 		return IdentityGroupPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return IdentityGroupPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[identity.Group], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchIdentityGroupPath(_path, 1, &_remaining)
-		if _err != nil {
-			return IdentityGroupPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchIdentityGroupPath)
+	if _err != nil {
+		return IdentityGroupPrefetchQuery{}, _err
 	}
 	_result := IdentityGroupPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -2210,20 +2323,7 @@ func (_query IdentityGroupPermissionsLinkNamedQuery) All(_ctx context.Context) (
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query IdentityGroupPermissionsLinkNamedQuery) wrapRows(_rows []orm.NamedRow[identity.GroupPermissionsLink, identity.GroupPermissionsLink]) ([]orm.NamedRow[identity.GroupPermissionsLink, *IdentityGroupPermissionsLink], error) {
-	_result := make([]orm.NamedRow[identity.GroupPermissionsLink, *IdentityGroupPermissionsLink], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value identity.GroupPermissionsLink) (*IdentityGroupPermissionsLink, error) {
-			return _query.state.wrapIdentityGroupPermissionsLink(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapIdentityGroupPermissionsLink, _query.state.materializeIdentityGroupPermissionsLink)
 }
 func (_query IdentityGroupPermissionsLinkNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[identity.GroupPermissionsLink, *IdentityGroupPermissionsLink]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[identity.GroupPermissionsLink, *IdentityGroupPermissionsLink]]
@@ -2234,7 +2334,7 @@ func (_query IdentityGroupPermissionsLinkNamedQuery) Page(_ctx context.Context, 
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapIdentityGroupPermissionsLink, _query.state.materializeIdentityGroupPermissionsLink)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -2332,6 +2432,83 @@ func (_query IdentityGroupPermissionsLinkNamedQuery) Offset(_value int) (Identit
 	_query.query = _rows
 	return _query, nil
 }
+func (_query IdentityGroupPermissionsLinkEagerQuery) relationFacadeIdentityGroupPermissionsLinkNames() (IdentityGroupPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	source := orm.SelectRelated(_query.source, _query.selections...).WithSourceBinding(_query.state.models.IdentityGroupPermissionsLink)
+	named, err := orm.NamesIn(source, _query.state.models.IdentityGroupPermissionsLink)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	return IdentityGroupPermissionsLinkNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityGroupPermissionsLinkNamedQuery) SelectRelated(_values ...IdentityGroupPermissionsLinkRelationSelector) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadeSelectInputs(_query.state, _values)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityGroupPermissionsLinkNamedQuery) SelectRelatedPaths(_values ...string) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := _query.state.objects.IdentityGroupPermissionsLink.selectionInputs(_values)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityGroupPermissionsLinkPrefetchQuery) relationFacadeIdentityGroupPermissionsLinkNames() (IdentityGroupPermissionsLinkNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.IdentityGroupPermissionsLink)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	return IdentityGroupPermissionsLinkNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityGroupPermissionsLinkNamedQuery) PrefetchRelated(_values ...IdentityGroupPermissionsLinkPrefetchSelector) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityGroupPermissionsLinkNamedQuery) PrefetchRelatedPaths(_values ...string) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchIdentityGroupPermissionsLinkPath)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query IdentityGroupPermissionsLinkQuery) Annotate(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
 	if _err != nil {
@@ -2344,6 +2521,7 @@ func (_query IdentityGroupPermissionsLinkQuery) Annotate(_values ...orm.NamedExp
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityGroupPermissionsLinkQuery) Alias(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
 	if _err != nil {
@@ -2356,6 +2534,7 @@ func (_query IdentityGroupPermissionsLinkQuery) Alias(_values ...orm.NamedExpres
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityGroupPermissionsLinkNamedQuery) Annotate(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
 	if _err != nil {
@@ -2368,6 +2547,7 @@ func (_query IdentityGroupPermissionsLinkNamedQuery) Annotate(_values ...orm.Nam
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityGroupPermissionsLinkNamedQuery) Alias(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
 	if _err != nil {
@@ -2380,6 +2560,59 @@ func (_query IdentityGroupPermissionsLinkNamedQuery) Alias(_values ...orm.NamedE
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query IdentityGroupPermissionsLinkEagerQuery) Annotate(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityGroupPermissionsLinkEagerQuery) Alias(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityGroupPermissionsLinkPrefetchQuery) Annotate(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityGroupPermissionsLinkPrefetchQuery) Alias(_values ...orm.NamedExpression) (IdentityGroupPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityGroupPermissionsLinkNames()
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityGroupPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateIdentityGroupPermissionsLink[V any](_input IdentityGroupPermissionsLinkAnnotationSource, _name string, _value orm.ScalarField[identity.GroupPermissionsLink, V]) (IdentityGroupPermissionsLinkNamedQuery, orm.NamedColumn[identity.GroupPermissionsLink, V], error) {
 	var _column orm.NamedColumn[identity.GroupPermissionsLink, V]
 	if relationFacadeNil(_input) {
@@ -3069,13 +3302,10 @@ func (_query IdentityGroupPermissionsLinkQuery) PrefetchRelated(_selectors ...Id
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[identity.GroupPermissionsLink], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -3084,17 +3314,9 @@ func (_query IdentityGroupPermissionsLinkQuery) PrefetchRelatedPaths(_paths ...s
 	if _err := _query.validate(); _err != nil {
 		return IdentityGroupPermissionsLinkPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return IdentityGroupPermissionsLinkPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[identity.GroupPermissionsLink], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchIdentityGroupPermissionsLinkPath(_path, 1, &_remaining)
-		if _err != nil {
-			return IdentityGroupPermissionsLinkPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchIdentityGroupPermissionsLinkPath)
+	if _err != nil {
+		return IdentityGroupPermissionsLinkPrefetchQuery{}, _err
 	}
 	_result := IdentityGroupPermissionsLinkPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -3399,12 +3621,9 @@ func (_query IdentityGroupPermissionsLinkQuery) SelectRelated(_selectors ...Iden
 	if _err := _query.validate(); _err != nil {
 		return IdentityGroupPermissionsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
-	_inputs := make([]orm.RelatedSelection[identity.GroupPermissionsLink], 0, len(_selectors))
-	for _, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadeSelectionOwner() != _query.state {
-			return IdentityGroupPermissionsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: relationFacadeQueryInvalid("relation selector does not belong to this query")}
-		}
-		_inputs = append(_inputs, _selector.relationFacadeSelectionValue())
+	_inputs, _err := relationFacadeSelectInputs(_query.state, _selectors)
+	if _err != nil {
+		return IdentityGroupPermissionsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
 	return _query.state.newIdentityGroupPermissionsLinkEagerQuery(_query.query, _inputs)
 }
@@ -4134,20 +4353,7 @@ func (_query IdentityPermissionNamedQuery) All(_ctx context.Context) ([]orm.Name
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query IdentityPermissionNamedQuery) wrapRows(_rows []orm.NamedRow[identity.Permission, identity.Permission]) ([]orm.NamedRow[identity.Permission, *IdentityPermission], error) {
-	_result := make([]orm.NamedRow[identity.Permission, *IdentityPermission], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value identity.Permission) (*IdentityPermission, error) {
-			return _query.state.wrapIdentityPermission(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapIdentityPermission, _query.state.materializeIdentityPermission)
 }
 func (_query IdentityPermissionNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[identity.Permission, *IdentityPermission]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[identity.Permission, *IdentityPermission]]
@@ -4158,7 +4364,7 @@ func (_query IdentityPermissionNamedQuery) Page(_ctx context.Context, _limit, _o
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapIdentityPermission, _query.state.materializeIdentityPermission)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -4256,6 +4462,44 @@ func (_query IdentityPermissionNamedQuery) Offset(_value int) (IdentityPermissio
 	_query.query = _rows
 	return _query, nil
 }
+func (_query IdentityPermissionPrefetchQuery) relationFacadeIdentityPermissionNames() (IdentityPermissionNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.IdentityPermission)
+	if err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	return IdentityPermissionNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityPermissionNamedQuery) PrefetchRelated(_values ...IdentityPermissionPrefetchSelector) (IdentityPermissionNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityPermissionNamedQuery) PrefetchRelatedPaths(_values ...string) (IdentityPermissionNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchIdentityPermissionPath)
+	if err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityPermissionNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query IdentityPermissionQuery) Annotate(_values ...orm.NamedExpression) (IdentityPermissionNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityPermissionNames()
 	if _err != nil {
@@ -4268,6 +4512,7 @@ func (_query IdentityPermissionQuery) Annotate(_values ...orm.NamedExpression) (
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityPermissionQuery) Alias(_values ...orm.NamedExpression) (IdentityPermissionNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityPermissionNames()
 	if _err != nil {
@@ -4280,6 +4525,7 @@ func (_query IdentityPermissionQuery) Alias(_values ...orm.NamedExpression) (Ide
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityPermissionNamedQuery) Annotate(_values ...orm.NamedExpression) (IdentityPermissionNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityPermissionNames()
 	if _err != nil {
@@ -4292,6 +4538,7 @@ func (_query IdentityPermissionNamedQuery) Annotate(_values ...orm.NamedExpressi
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityPermissionNamedQuery) Alias(_values ...orm.NamedExpression) (IdentityPermissionNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityPermissionNames()
 	if _err != nil {
@@ -4304,6 +4551,33 @@ func (_query IdentityPermissionNamedQuery) Alias(_values ...orm.NamedExpression)
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query IdentityPermissionPrefetchQuery) Annotate(_values ...orm.NamedExpression) (IdentityPermissionNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityPermissionNames()
+	if _err != nil {
+		return IdentityPermissionNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityPermissionNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityPermissionPrefetchQuery) Alias(_values ...orm.NamedExpression) (IdentityPermissionNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityPermissionNames()
+	if _err != nil {
+		return IdentityPermissionNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityPermissionNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateIdentityPermission[V any](_input IdentityPermissionAnnotationSource, _name string, _value orm.ScalarField[identity.Permission, V]) (IdentityPermissionNamedQuery, orm.NamedColumn[identity.Permission, V], error) {
 	var _column orm.NamedColumn[identity.Permission, V]
 	if relationFacadeNil(_input) {
@@ -4823,13 +5097,10 @@ func (_query IdentityPermissionQuery) PrefetchRelated(_selectors ...IdentityPerm
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[identity.Permission], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -4838,17 +5109,9 @@ func (_query IdentityPermissionQuery) PrefetchRelatedPaths(_paths ...string) (Id
 	if _err := _query.validate(); _err != nil {
 		return IdentityPermissionPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return IdentityPermissionPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[identity.Permission], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchIdentityPermissionPath(_path, 1, &_remaining)
-		if _err != nil {
-			return IdentityPermissionPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchIdentityPermissionPath)
+	if _err != nil {
+		return IdentityPermissionPrefetchQuery{}, _err
 	}
 	_result := IdentityPermissionPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -5527,18 +5790,7 @@ func (_query IdentityUserNamedQuery) All(_ctx context.Context) ([]orm.NamedRow[i
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query IdentityUserNamedQuery) wrapRows(_rows []orm.NamedRow[identity.User, identity.User]) ([]orm.NamedRow[identity.User, *IdentityUser], error) {
-	_result := make([]orm.NamedRow[identity.User, *IdentityUser], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value identity.User) (*IdentityUser, error) { return _query.state.wrapIdentityUser(_value, false) })
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapIdentityUser, _query.state.materializeIdentityUser)
 }
 func (_query IdentityUserNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[identity.User, *IdentityUser]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[identity.User, *IdentityUser]]
@@ -5549,7 +5801,7 @@ func (_query IdentityUserNamedQuery) Page(_ctx context.Context, _limit, _offset 
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapIdentityUser, _query.state.materializeIdentityUser)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -5647,6 +5899,44 @@ func (_query IdentityUserNamedQuery) Offset(_value int) (IdentityUserNamedQuery,
 	_query.query = _rows
 	return _query, nil
 }
+func (_query IdentityUserPrefetchQuery) relationFacadeIdentityUserNames() (IdentityUserNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.IdentityUser)
+	if err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	return IdentityUserNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityUserNamedQuery) PrefetchRelated(_values ...IdentityUserPrefetchSelector) (IdentityUserNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityUserNamedQuery) PrefetchRelatedPaths(_values ...string) (IdentityUserNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchIdentityUserPath)
+	if err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query IdentityUserQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserNames()
 	if _err != nil {
@@ -5659,6 +5949,7 @@ func (_query IdentityUserQuery) Annotate(_values ...orm.NamedExpression) (Identi
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserQuery) Alias(_values ...orm.NamedExpression) (IdentityUserNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserNames()
 	if _err != nil {
@@ -5671,6 +5962,7 @@ func (_query IdentityUserQuery) Alias(_values ...orm.NamedExpression) (IdentityU
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserNamedQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserNames()
 	if _err != nil {
@@ -5683,6 +5975,7 @@ func (_query IdentityUserNamedQuery) Annotate(_values ...orm.NamedExpression) (I
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserNamedQuery) Alias(_values ...orm.NamedExpression) (IdentityUserNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserNames()
 	if _err != nil {
@@ -5695,6 +5988,33 @@ func (_query IdentityUserNamedQuery) Alias(_values ...orm.NamedExpression) (Iden
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query IdentityUserPrefetchQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserNames()
+	if _err != nil {
+		return IdentityUserNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityUserPrefetchQuery) Alias(_values ...orm.NamedExpression) (IdentityUserNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserNames()
+	if _err != nil {
+		return IdentityUserNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateIdentityUser[V any](_input IdentityUserAnnotationSource, _name string, _value orm.ScalarField[identity.User, V]) (IdentityUserNamedQuery, orm.NamedColumn[identity.User, V], error) {
 	var _column orm.NamedColumn[identity.User, V]
 	if relationFacadeNil(_input) {
@@ -6214,13 +6534,10 @@ func (_query IdentityUserQuery) PrefetchRelated(_selectors ...IdentityUserPrefet
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[identity.User], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -6229,17 +6546,9 @@ func (_query IdentityUserQuery) PrefetchRelatedPaths(_paths ...string) (Identity
 	if _err := _query.validate(); _err != nil {
 		return IdentityUserPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return IdentityUserPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[identity.User], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchIdentityUserPath(_path, 1, &_remaining)
-		if _err != nil {
-			return IdentityUserPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchIdentityUserPath)
+	if _err != nil {
+		return IdentityUserPrefetchQuery{}, _err
 	}
 	_result := IdentityUserPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -6925,20 +7234,7 @@ func (_query IdentityUserGroupsLinkNamedQuery) All(_ctx context.Context) ([]orm.
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query IdentityUserGroupsLinkNamedQuery) wrapRows(_rows []orm.NamedRow[identity.UserGroupsLink, identity.UserGroupsLink]) ([]orm.NamedRow[identity.UserGroupsLink, *IdentityUserGroupsLink], error) {
-	_result := make([]orm.NamedRow[identity.UserGroupsLink, *IdentityUserGroupsLink], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value identity.UserGroupsLink) (*IdentityUserGroupsLink, error) {
-			return _query.state.wrapIdentityUserGroupsLink(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapIdentityUserGroupsLink, _query.state.materializeIdentityUserGroupsLink)
 }
 func (_query IdentityUserGroupsLinkNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[identity.UserGroupsLink, *IdentityUserGroupsLink]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[identity.UserGroupsLink, *IdentityUserGroupsLink]]
@@ -6949,7 +7245,7 @@ func (_query IdentityUserGroupsLinkNamedQuery) Page(_ctx context.Context, _limit
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapIdentityUserGroupsLink, _query.state.materializeIdentityUserGroupsLink)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -7047,6 +7343,83 @@ func (_query IdentityUserGroupsLinkNamedQuery) Offset(_value int) (IdentityUserG
 	_query.query = _rows
 	return _query, nil
 }
+func (_query IdentityUserGroupsLinkEagerQuery) relationFacadeIdentityUserGroupsLinkNames() (IdentityUserGroupsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	source := orm.SelectRelated(_query.source, _query.selections...).WithSourceBinding(_query.state.models.IdentityUserGroupsLink)
+	named, err := orm.NamesIn(source, _query.state.models.IdentityUserGroupsLink)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	return IdentityUserGroupsLinkNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityUserGroupsLinkNamedQuery) SelectRelated(_values ...IdentityUserGroupsLinkRelationSelector) (IdentityUserGroupsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadeSelectInputs(_query.state, _values)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityUserGroupsLinkNamedQuery) SelectRelatedPaths(_values ...string) (IdentityUserGroupsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	inputs, err := _query.state.objects.IdentityUserGroupsLink.selectionInputs(_values)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityUserGroupsLinkPrefetchQuery) relationFacadeIdentityUserGroupsLinkNames() (IdentityUserGroupsLinkNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.IdentityUserGroupsLink)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	return IdentityUserGroupsLinkNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityUserGroupsLinkNamedQuery) PrefetchRelated(_values ...IdentityUserGroupsLinkPrefetchSelector) (IdentityUserGroupsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityUserGroupsLinkNamedQuery) PrefetchRelatedPaths(_values ...string) (IdentityUserGroupsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchIdentityUserGroupsLinkPath)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query IdentityUserGroupsLinkQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
 	if _err != nil {
@@ -7059,6 +7432,7 @@ func (_query IdentityUserGroupsLinkQuery) Annotate(_values ...orm.NamedExpressio
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserGroupsLinkQuery) Alias(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
 	if _err != nil {
@@ -7071,6 +7445,7 @@ func (_query IdentityUserGroupsLinkQuery) Alias(_values ...orm.NamedExpression) 
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserGroupsLinkNamedQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
 	if _err != nil {
@@ -7083,6 +7458,7 @@ func (_query IdentityUserGroupsLinkNamedQuery) Annotate(_values ...orm.NamedExpr
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserGroupsLinkNamedQuery) Alias(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
 	if _err != nil {
@@ -7095,6 +7471,59 @@ func (_query IdentityUserGroupsLinkNamedQuery) Alias(_values ...orm.NamedExpress
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query IdentityUserGroupsLinkEagerQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityUserGroupsLinkEagerQuery) Alias(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityUserGroupsLinkPrefetchQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityUserGroupsLinkPrefetchQuery) Alias(_values ...orm.NamedExpression) (IdentityUserGroupsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserGroupsLinkNames()
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserGroupsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateIdentityUserGroupsLink[V any](_input IdentityUserGroupsLinkAnnotationSource, _name string, _value orm.ScalarField[identity.UserGroupsLink, V]) (IdentityUserGroupsLinkNamedQuery, orm.NamedColumn[identity.UserGroupsLink, V], error) {
 	var _column orm.NamedColumn[identity.UserGroupsLink, V]
 	if relationFacadeNil(_input) {
@@ -7784,13 +8213,10 @@ func (_query IdentityUserGroupsLinkQuery) PrefetchRelated(_selectors ...Identity
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[identity.UserGroupsLink], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -7799,17 +8225,9 @@ func (_query IdentityUserGroupsLinkQuery) PrefetchRelatedPaths(_paths ...string)
 	if _err := _query.validate(); _err != nil {
 		return IdentityUserGroupsLinkPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return IdentityUserGroupsLinkPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[identity.UserGroupsLink], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchIdentityUserGroupsLinkPath(_path, 1, &_remaining)
-		if _err != nil {
-			return IdentityUserGroupsLinkPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchIdentityUserGroupsLinkPath)
+	if _err != nil {
+		return IdentityUserGroupsLinkPrefetchQuery{}, _err
 	}
 	_result := IdentityUserGroupsLinkPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -8114,12 +8532,9 @@ func (_query IdentityUserGroupsLinkQuery) SelectRelated(_selectors ...IdentityUs
 	if _err := _query.validate(); _err != nil {
 		return IdentityUserGroupsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
-	_inputs := make([]orm.RelatedSelection[identity.UserGroupsLink], 0, len(_selectors))
-	for _, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadeSelectionOwner() != _query.state {
-			return IdentityUserGroupsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: relationFacadeQueryInvalid("relation selector does not belong to this query")}
-		}
-		_inputs = append(_inputs, _selector.relationFacadeSelectionValue())
+	_inputs, _err := relationFacadeSelectInputs(_query.state, _selectors)
+	if _err != nil {
+		return IdentityUserGroupsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
 	return _query.state.newIdentityUserGroupsLinkEagerQuery(_query.query, _inputs)
 }
@@ -8858,20 +9273,7 @@ func (_query IdentityUserPermissionsLinkNamedQuery) All(_ctx context.Context) ([
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query IdentityUserPermissionsLinkNamedQuery) wrapRows(_rows []orm.NamedRow[identity.UserPermissionsLink, identity.UserPermissionsLink]) ([]orm.NamedRow[identity.UserPermissionsLink, *IdentityUserPermissionsLink], error) {
-	_result := make([]orm.NamedRow[identity.UserPermissionsLink, *IdentityUserPermissionsLink], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value identity.UserPermissionsLink) (*IdentityUserPermissionsLink, error) {
-			return _query.state.wrapIdentityUserPermissionsLink(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapIdentityUserPermissionsLink, _query.state.materializeIdentityUserPermissionsLink)
 }
 func (_query IdentityUserPermissionsLinkNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[identity.UserPermissionsLink, *IdentityUserPermissionsLink]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[identity.UserPermissionsLink, *IdentityUserPermissionsLink]]
@@ -8882,7 +9284,7 @@ func (_query IdentityUserPermissionsLinkNamedQuery) Page(_ctx context.Context, _
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapIdentityUserPermissionsLink, _query.state.materializeIdentityUserPermissionsLink)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -8980,6 +9382,83 @@ func (_query IdentityUserPermissionsLinkNamedQuery) Offset(_value int) (Identity
 	_query.query = _rows
 	return _query, nil
 }
+func (_query IdentityUserPermissionsLinkEagerQuery) relationFacadeIdentityUserPermissionsLinkNames() (IdentityUserPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	source := orm.SelectRelated(_query.source, _query.selections...).WithSourceBinding(_query.state.models.IdentityUserPermissionsLink)
+	named, err := orm.NamesIn(source, _query.state.models.IdentityUserPermissionsLink)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	return IdentityUserPermissionsLinkNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityUserPermissionsLinkNamedQuery) SelectRelated(_values ...IdentityUserPermissionsLinkRelationSelector) (IdentityUserPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadeSelectInputs(_query.state, _values)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityUserPermissionsLinkNamedQuery) SelectRelatedPaths(_values ...string) (IdentityUserPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := _query.state.objects.IdentityUserPermissionsLink.selectionInputs(_values)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityUserPermissionsLinkPrefetchQuery) relationFacadeIdentityUserPermissionsLinkNames() (IdentityUserPermissionsLinkNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.IdentityUserPermissionsLink)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	return IdentityUserPermissionsLinkNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query IdentityUserPermissionsLinkNamedQuery) PrefetchRelated(_values ...IdentityUserPermissionsLinkPrefetchSelector) (IdentityUserPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query IdentityUserPermissionsLinkNamedQuery) PrefetchRelatedPaths(_values ...string) (IdentityUserPermissionsLinkNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchIdentityUserPermissionsLinkPath)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query IdentityUserPermissionsLinkQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
 	if _err != nil {
@@ -8992,6 +9471,7 @@ func (_query IdentityUserPermissionsLinkQuery) Annotate(_values ...orm.NamedExpr
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserPermissionsLinkQuery) Alias(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
 	if _err != nil {
@@ -9004,6 +9484,7 @@ func (_query IdentityUserPermissionsLinkQuery) Alias(_values ...orm.NamedExpress
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserPermissionsLinkNamedQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
 	if _err != nil {
@@ -9016,6 +9497,7 @@ func (_query IdentityUserPermissionsLinkNamedQuery) Annotate(_values ...orm.Name
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query IdentityUserPermissionsLinkNamedQuery) Alias(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
 	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
 	if _err != nil {
@@ -9028,6 +9510,59 @@ func (_query IdentityUserPermissionsLinkNamedQuery) Alias(_values ...orm.NamedEx
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query IdentityUserPermissionsLinkEagerQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityUserPermissionsLinkEagerQuery) Alias(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityUserPermissionsLinkPrefetchQuery) Annotate(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query IdentityUserPermissionsLinkPrefetchQuery) Alias(_values ...orm.NamedExpression) (IdentityUserPermissionsLinkNamedQuery, error) {
+	_source, _err := _query.relationFacadeIdentityUserPermissionsLinkNames()
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return IdentityUserPermissionsLinkNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateIdentityUserPermissionsLink[V any](_input IdentityUserPermissionsLinkAnnotationSource, _name string, _value orm.ScalarField[identity.UserPermissionsLink, V]) (IdentityUserPermissionsLinkNamedQuery, orm.NamedColumn[identity.UserPermissionsLink, V], error) {
 	var _column orm.NamedColumn[identity.UserPermissionsLink, V]
 	if relationFacadeNil(_input) {
@@ -9717,13 +10252,10 @@ func (_query IdentityUserPermissionsLinkQuery) PrefetchRelated(_selectors ...Ide
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[identity.UserPermissionsLink], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -9732,17 +10264,9 @@ func (_query IdentityUserPermissionsLinkQuery) PrefetchRelatedPaths(_paths ...st
 	if _err := _query.validate(); _err != nil {
 		return IdentityUserPermissionsLinkPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return IdentityUserPermissionsLinkPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[identity.UserPermissionsLink], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchIdentityUserPermissionsLinkPath(_path, 1, &_remaining)
-		if _err != nil {
-			return IdentityUserPermissionsLinkPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchIdentityUserPermissionsLinkPath)
+	if _err != nil {
+		return IdentityUserPermissionsLinkPrefetchQuery{}, _err
 	}
 	_result := IdentityUserPermissionsLinkPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -10047,12 +10571,9 @@ func (_query IdentityUserPermissionsLinkQuery) SelectRelated(_selectors ...Ident
 	if _err := _query.validate(); _err != nil {
 		return IdentityUserPermissionsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
-	_inputs := make([]orm.RelatedSelection[identity.UserPermissionsLink], 0, len(_selectors))
-	for _, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadeSelectionOwner() != _query.state {
-			return IdentityUserPermissionsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: relationFacadeQueryInvalid("relation selector does not belong to this query")}
-		}
-		_inputs = append(_inputs, _selector.relationFacadeSelectionValue())
+	_inputs, _err := relationFacadeSelectInputs(_query.state, _selectors)
+	if _err != nil {
+		return IdentityUserPermissionsLinkEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
 	return _query.state.newIdentityUserPermissionsLinkEagerQuery(_query.query, _inputs)
 }
@@ -10782,20 +11303,7 @@ func (_query ModelsCategoryNamedQuery) All(_ctx context.Context) ([]orm.NamedRow
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query ModelsCategoryNamedQuery) wrapRows(_rows []orm.NamedRow[models.Category, models.Category]) ([]orm.NamedRow[models.Category, *ModelsCategory], error) {
-	_result := make([]orm.NamedRow[models.Category, *ModelsCategory], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value models.Category) (*ModelsCategory, error) {
-			return _query.state.wrapModelsCategory(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapModelsCategory, _query.state.materializeModelsCategory)
 }
 func (_query ModelsCategoryNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[models.Category, *ModelsCategory]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[models.Category, *ModelsCategory]]
@@ -10806,7 +11314,7 @@ func (_query ModelsCategoryNamedQuery) Page(_ctx context.Context, _limit, _offse
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapModelsCategory, _query.state.materializeModelsCategory)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -10904,6 +11412,44 @@ func (_query ModelsCategoryNamedQuery) Offset(_value int) (ModelsCategoryNamedQu
 	_query.query = _rows
 	return _query, nil
 }
+func (_query ModelsCategoryPrefetchQuery) relationFacadeModelsCategoryNames() (ModelsCategoryNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.ModelsCategory)
+	if err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	return ModelsCategoryNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsCategoryNamedQuery) PrefetchRelated(_values ...ModelsCategoryPrefetchSelector) (ModelsCategoryNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsCategoryNamedQuery) PrefetchRelatedPaths(_values ...string) (ModelsCategoryNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchModelsCategoryPath)
+	if err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsCategoryNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query ModelsCategoryQuery) Annotate(_values ...orm.NamedExpression) (ModelsCategoryNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsCategoryNames()
 	if _err != nil {
@@ -10916,6 +11462,7 @@ func (_query ModelsCategoryQuery) Annotate(_values ...orm.NamedExpression) (Mode
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsCategoryQuery) Alias(_values ...orm.NamedExpression) (ModelsCategoryNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsCategoryNames()
 	if _err != nil {
@@ -10928,6 +11475,7 @@ func (_query ModelsCategoryQuery) Alias(_values ...orm.NamedExpression) (ModelsC
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsCategoryNamedQuery) Annotate(_values ...orm.NamedExpression) (ModelsCategoryNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsCategoryNames()
 	if _err != nil {
@@ -10940,6 +11488,7 @@ func (_query ModelsCategoryNamedQuery) Annotate(_values ...orm.NamedExpression) 
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsCategoryNamedQuery) Alias(_values ...orm.NamedExpression) (ModelsCategoryNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsCategoryNames()
 	if _err != nil {
@@ -10952,6 +11501,33 @@ func (_query ModelsCategoryNamedQuery) Alias(_values ...orm.NamedExpression) (Mo
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query ModelsCategoryPrefetchQuery) Annotate(_values ...orm.NamedExpression) (ModelsCategoryNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsCategoryNames()
+	if _err != nil {
+		return ModelsCategoryNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsCategoryNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsCategoryPrefetchQuery) Alias(_values ...orm.NamedExpression) (ModelsCategoryNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsCategoryNames()
+	if _err != nil {
+		return ModelsCategoryNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsCategoryNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateModelsCategory[V any](_input ModelsCategoryAnnotationSource, _name string, _value orm.ScalarField[models.Category, V]) (ModelsCategoryNamedQuery, orm.NamedColumn[models.Category, V], error) {
 	var _column orm.NamedColumn[models.Category, V]
 	if relationFacadeNil(_input) {
@@ -11321,13 +11897,10 @@ func (_query ModelsCategoryQuery) PrefetchRelated(_selectors ...ModelsCategoryPr
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[models.Category], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -11336,17 +11909,9 @@ func (_query ModelsCategoryQuery) PrefetchRelatedPaths(_paths ...string) (Models
 	if _err := _query.validate(); _err != nil {
 		return ModelsCategoryPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return ModelsCategoryPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[models.Category], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchModelsCategoryPath(_path, 1, &_remaining)
-		if _err != nil {
-			return ModelsCategoryPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchModelsCategoryPath)
+	if _err != nil {
+		return ModelsCategoryPrefetchQuery{}, _err
 	}
 	_result := ModelsCategoryPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -12029,18 +12594,7 @@ func (_query ModelsLabelNamedQuery) All(_ctx context.Context) ([]orm.NamedRow[mo
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query ModelsLabelNamedQuery) wrapRows(_rows []orm.NamedRow[models.Label, models.Label]) ([]orm.NamedRow[models.Label, *ModelsLabel], error) {
-	_result := make([]orm.NamedRow[models.Label, *ModelsLabel], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value models.Label) (*ModelsLabel, error) { return _query.state.wrapModelsLabel(_value, false) })
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapModelsLabel, _query.state.materializeModelsLabel)
 }
 func (_query ModelsLabelNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[models.Label, *ModelsLabel]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[models.Label, *ModelsLabel]]
@@ -12051,7 +12605,7 @@ func (_query ModelsLabelNamedQuery) Page(_ctx context.Context, _limit, _offset i
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapModelsLabel, _query.state.materializeModelsLabel)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -12149,6 +12703,83 @@ func (_query ModelsLabelNamedQuery) Offset(_value int) (ModelsLabelNamedQuery, e
 	_query.query = _rows
 	return _query, nil
 }
+func (_query ModelsLabelEagerQuery) relationFacadeModelsLabelNames() (ModelsLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	source := orm.SelectRelated(_query.source, _query.selections...).WithSourceBinding(_query.state.models.ModelsLabel)
+	named, err := orm.NamesIn(source, _query.state.models.ModelsLabel)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	return ModelsLabelNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsLabelNamedQuery) SelectRelated(_values ...ModelsLabelRelationSelector) (ModelsLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	inputs, err := relationFacadeSelectInputs(_query.state, _values)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsLabelNamedQuery) SelectRelatedPaths(_values ...string) (ModelsLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	inputs, err := _query.state.objects.ModelsLabel.selectionInputs(_values)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsLabelPrefetchQuery) relationFacadeModelsLabelNames() (ModelsLabelNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.ModelsLabel)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	return ModelsLabelNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsLabelNamedQuery) PrefetchRelated(_values ...ModelsLabelPrefetchSelector) (ModelsLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsLabelNamedQuery) PrefetchRelatedPaths(_values ...string) (ModelsLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchModelsLabelPath)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query ModelsLabelQuery) Annotate(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsLabelNames()
 	if _err != nil {
@@ -12161,6 +12792,7 @@ func (_query ModelsLabelQuery) Annotate(_values ...orm.NamedExpression) (ModelsL
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsLabelQuery) Alias(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsLabelNames()
 	if _err != nil {
@@ -12173,6 +12805,7 @@ func (_query ModelsLabelQuery) Alias(_values ...orm.NamedExpression) (ModelsLabe
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsLabelNamedQuery) Annotate(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsLabelNames()
 	if _err != nil {
@@ -12185,6 +12818,7 @@ func (_query ModelsLabelNamedQuery) Annotate(_values ...orm.NamedExpression) (Mo
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsLabelNamedQuery) Alias(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsLabelNames()
 	if _err != nil {
@@ -12197,6 +12831,59 @@ func (_query ModelsLabelNamedQuery) Alias(_values ...orm.NamedExpression) (Model
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query ModelsLabelEagerQuery) Annotate(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsLabelNames()
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsLabelEagerQuery) Alias(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsLabelNames()
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsLabelPrefetchQuery) Annotate(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsLabelNames()
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsLabelPrefetchQuery) Alias(_values ...orm.NamedExpression) (ModelsLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsLabelNames()
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateModelsLabel[V any](_input ModelsLabelAnnotationSource, _name string, _value orm.ScalarField[models.Label, V]) (ModelsLabelNamedQuery, orm.NamedColumn[models.Label, V], error) {
 	var _column orm.NamedColumn[models.Label, V]
 	if relationFacadeNil(_input) {
@@ -12922,13 +13609,10 @@ func (_query ModelsLabelQuery) PrefetchRelated(_selectors ...ModelsLabelPrefetch
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[models.Label], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -12937,17 +13621,9 @@ func (_query ModelsLabelQuery) PrefetchRelatedPaths(_paths ...string) (ModelsLab
 	if _err := _query.validate(); _err != nil {
 		return ModelsLabelPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return ModelsLabelPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[models.Label], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchModelsLabelPath(_path, 1, &_remaining)
-		if _err != nil {
-			return ModelsLabelPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchModelsLabelPath)
+	if _err != nil {
+		return ModelsLabelPrefetchQuery{}, _err
 	}
 	_result := ModelsLabelPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -13251,12 +13927,9 @@ func (_query ModelsLabelQuery) SelectRelated(_selectors ...ModelsLabelRelationSe
 	if _err := _query.validate(); _err != nil {
 		return ModelsLabelEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
-	_inputs := make([]orm.RelatedSelection[models.Label], 0, len(_selectors))
-	for _, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadeSelectionOwner() != _query.state {
-			return ModelsLabelEagerQuery{state: _query.state, source: _query.query, configurationErr: relationFacadeQueryInvalid("relation selector does not belong to this query")}
-		}
-		_inputs = append(_inputs, _selector.relationFacadeSelectionValue())
+	_inputs, _err := relationFacadeSelectInputs(_query.state, _selectors)
+	if _err != nil {
+		return ModelsLabelEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
 	return _query.state.newModelsLabelEagerQuery(_query.query, _inputs)
 }
@@ -14002,20 +14675,7 @@ func (_query ModelsServiceReportNamedQuery) All(_ctx context.Context) ([]orm.Nam
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query ModelsServiceReportNamedQuery) wrapRows(_rows []orm.NamedRow[models.ServiceReport, models.ServiceReport]) ([]orm.NamedRow[models.ServiceReport, *ModelsServiceReport], error) {
-	_result := make([]orm.NamedRow[models.ServiceReport, *ModelsServiceReport], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value models.ServiceReport) (*ModelsServiceReport, error) {
-			return _query.state.wrapModelsServiceReport(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapModelsServiceReport, _query.state.materializeModelsServiceReport)
 }
 func (_query ModelsServiceReportNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[models.ServiceReport, *ModelsServiceReport]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[models.ServiceReport, *ModelsServiceReport]]
@@ -14026,7 +14686,7 @@ func (_query ModelsServiceReportNamedQuery) Page(_ctx context.Context, _limit, _
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapModelsServiceReport, _query.state.materializeModelsServiceReport)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -14124,6 +14784,83 @@ func (_query ModelsServiceReportNamedQuery) Offset(_value int) (ModelsServiceRep
 	_query.query = _rows
 	return _query, nil
 }
+func (_query ModelsServiceReportEagerQuery) relationFacadeModelsServiceReportNames() (ModelsServiceReportNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	source := orm.SelectRelated(_query.source, _query.selections...).WithSourceBinding(_query.state.models.ModelsServiceReport)
+	named, err := orm.NamesIn(source, _query.state.models.ModelsServiceReport)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	return ModelsServiceReportNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsServiceReportNamedQuery) SelectRelated(_values ...ModelsServiceReportRelationSelector) (ModelsServiceReportNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	inputs, err := relationFacadeSelectInputs(_query.state, _values)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsServiceReportNamedQuery) SelectRelatedPaths(_values ...string) (ModelsServiceReportNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	inputs, err := _query.state.objects.ModelsServiceReport.selectionInputs(_values)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsServiceReportPrefetchQuery) relationFacadeModelsServiceReportNames() (ModelsServiceReportNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.ModelsServiceReport)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	return ModelsServiceReportNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsServiceReportNamedQuery) PrefetchRelated(_values ...ModelsServiceReportPrefetchSelector) (ModelsServiceReportNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsServiceReportNamedQuery) PrefetchRelatedPaths(_values ...string) (ModelsServiceReportNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchModelsServiceReportPath)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsServiceReportNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query ModelsServiceReportQuery) Annotate(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsServiceReportNames()
 	if _err != nil {
@@ -14136,6 +14873,7 @@ func (_query ModelsServiceReportQuery) Annotate(_values ...orm.NamedExpression) 
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsServiceReportQuery) Alias(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsServiceReportNames()
 	if _err != nil {
@@ -14148,6 +14886,7 @@ func (_query ModelsServiceReportQuery) Alias(_values ...orm.NamedExpression) (Mo
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsServiceReportNamedQuery) Annotate(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsServiceReportNames()
 	if _err != nil {
@@ -14160,6 +14899,7 @@ func (_query ModelsServiceReportNamedQuery) Annotate(_values ...orm.NamedExpress
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsServiceReportNamedQuery) Alias(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsServiceReportNames()
 	if _err != nil {
@@ -14172,6 +14912,59 @@ func (_query ModelsServiceReportNamedQuery) Alias(_values ...orm.NamedExpression
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query ModelsServiceReportEagerQuery) Annotate(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsServiceReportNames()
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsServiceReportEagerQuery) Alias(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsServiceReportNames()
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsServiceReportPrefetchQuery) Annotate(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsServiceReportNames()
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsServiceReportPrefetchQuery) Alias(_values ...orm.NamedExpression) (ModelsServiceReportNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsServiceReportNames()
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsServiceReportNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateModelsServiceReport[V any](_input ModelsServiceReportAnnotationSource, _name string, _value orm.ScalarField[models.ServiceReport, V]) (ModelsServiceReportNamedQuery, orm.NamedColumn[models.ServiceReport, V], error) {
 	var _column orm.NamedColumn[models.ServiceReport, V]
 	if relationFacadeNil(_input) {
@@ -14683,13 +15476,10 @@ func (_query ModelsServiceReportQuery) PrefetchRelated(_selectors ...ModelsServi
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[models.ServiceReport], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -14698,17 +15488,9 @@ func (_query ModelsServiceReportQuery) PrefetchRelatedPaths(_paths ...string) (M
 	if _err := _query.validate(); _err != nil {
 		return ModelsServiceReportPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return ModelsServiceReportPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[models.ServiceReport], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchModelsServiceReportPath(_path, 1, &_remaining)
-		if _err != nil {
-			return ModelsServiceReportPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchModelsServiceReportPath)
+	if _err != nil {
+		return ModelsServiceReportPrefetchQuery{}, _err
 	}
 	_result := ModelsServiceReportPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -15012,12 +15794,9 @@ func (_query ModelsServiceReportQuery) SelectRelated(_selectors ...ModelsService
 	if _err := _query.validate(); _err != nil {
 		return ModelsServiceReportEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
-	_inputs := make([]orm.RelatedSelection[models.ServiceReport], 0, len(_selectors))
-	for _, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadeSelectionOwner() != _query.state {
-			return ModelsServiceReportEagerQuery{state: _query.state, source: _query.query, configurationErr: relationFacadeQueryInvalid("relation selector does not belong to this query")}
-		}
-		_inputs = append(_inputs, _selector.relationFacadeSelectionValue())
+	_inputs, _err := relationFacadeSelectInputs(_query.state, _selectors)
+	if _err != nil {
+		return ModelsServiceReportEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
 	return _query.state.newModelsServiceReportEagerQuery(_query.query, _inputs)
 }
@@ -15732,18 +16511,7 @@ func (_query ModelsTicketNamedQuery) All(_ctx context.Context) ([]orm.NamedRow[m
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query ModelsTicketNamedQuery) wrapRows(_rows []orm.NamedRow[models.Ticket, models.Ticket]) ([]orm.NamedRow[models.Ticket, *ModelsTicket], error) {
-	_result := make([]orm.NamedRow[models.Ticket, *ModelsTicket], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value models.Ticket) (*ModelsTicket, error) { return _query.state.wrapModelsTicket(_value, false) })
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapModelsTicket, _query.state.materializeModelsTicket)
 }
 func (_query ModelsTicketNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[models.Ticket, *ModelsTicket]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[models.Ticket, *ModelsTicket]]
@@ -15754,7 +16522,7 @@ func (_query ModelsTicketNamedQuery) Page(_ctx context.Context, _limit, _offset 
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapModelsTicket, _query.state.materializeModelsTicket)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -15852,6 +16620,83 @@ func (_query ModelsTicketNamedQuery) Offset(_value int) (ModelsTicketNamedQuery,
 	_query.query = _rows
 	return _query, nil
 }
+func (_query ModelsTicketEagerQuery) relationFacadeModelsTicketNames() (ModelsTicketNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	source := orm.SelectRelated(_query.source, _query.selections...).WithSourceBinding(_query.state.models.ModelsTicket)
+	named, err := orm.NamesIn(source, _query.state.models.ModelsTicket)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	return ModelsTicketNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsTicketNamedQuery) SelectRelated(_values ...ModelsTicketRelationSelector) (ModelsTicketNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	inputs, err := relationFacadeSelectInputs(_query.state, _values)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsTicketNamedQuery) SelectRelatedPaths(_values ...string) (ModelsTicketNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	inputs, err := _query.state.objects.ModelsTicket.selectionInputs(_values)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsTicketPrefetchQuery) relationFacadeModelsTicketNames() (ModelsTicketNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.ModelsTicket)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	return ModelsTicketNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsTicketNamedQuery) PrefetchRelated(_values ...ModelsTicketPrefetchSelector) (ModelsTicketNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsTicketNamedQuery) PrefetchRelatedPaths(_values ...string) (ModelsTicketNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchModelsTicketPath)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query ModelsTicketQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketNames()
 	if _err != nil {
@@ -15864,6 +16709,7 @@ func (_query ModelsTicketQuery) Annotate(_values ...orm.NamedExpression) (Models
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsTicketQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketNames()
 	if _err != nil {
@@ -15876,6 +16722,7 @@ func (_query ModelsTicketQuery) Alias(_values ...orm.NamedExpression) (ModelsTic
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsTicketNamedQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketNames()
 	if _err != nil {
@@ -15888,6 +16735,7 @@ func (_query ModelsTicketNamedQuery) Annotate(_values ...orm.NamedExpression) (M
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsTicketNamedQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketNames()
 	if _err != nil {
@@ -15900,6 +16748,59 @@ func (_query ModelsTicketNamedQuery) Alias(_values ...orm.NamedExpression) (Mode
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query ModelsTicketEagerQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketNames()
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsTicketEagerQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketNames()
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsTicketPrefetchQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketNames()
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsTicketPrefetchQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketNames()
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateModelsTicket[V any](_input ModelsTicketAnnotationSource, _name string, _value orm.ScalarField[models.Ticket, V]) (ModelsTicketNamedQuery, orm.NamedColumn[models.Ticket, V], error) {
 	var _column orm.NamedColumn[models.Ticket, V]
 	if relationFacadeNil(_input) {
@@ -16764,13 +17665,10 @@ func (_query ModelsTicketQuery) PrefetchRelated(_selectors ...ModelsTicketPrefet
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[models.Ticket], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -16779,17 +17677,9 @@ func (_query ModelsTicketQuery) PrefetchRelatedPaths(_paths ...string) (ModelsTi
 	if _err := _query.validate(); _err != nil {
 		return ModelsTicketPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return ModelsTicketPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[models.Ticket], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchModelsTicketPath(_path, 1, &_remaining)
-		if _err != nil {
-			return ModelsTicketPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchModelsTicketPath)
+	if _err != nil {
+		return ModelsTicketPrefetchQuery{}, _err
 	}
 	_result := ModelsTicketPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -17094,12 +17984,9 @@ func (_query ModelsTicketQuery) SelectRelated(_selectors ...ModelsTicketRelation
 	if _err := _query.validate(); _err != nil {
 		return ModelsTicketEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
-	_inputs := make([]orm.RelatedSelection[models.Ticket], 0, len(_selectors))
-	for _, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadeSelectionOwner() != _query.state {
-			return ModelsTicketEagerQuery{state: _query.state, source: _query.query, configurationErr: relationFacadeQueryInvalid("relation selector does not belong to this query")}
-		}
-		_inputs = append(_inputs, _selector.relationFacadeSelectionValue())
+	_inputs, _err := relationFacadeSelectInputs(_query.state, _selectors)
+	if _err != nil {
+		return ModelsTicketEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
 	return _query.state.newModelsTicketEagerQuery(_query.query, _inputs)
 }
@@ -17866,20 +18753,7 @@ func (_query ModelsTicketLabelNamedQuery) All(_ctx context.Context) ([]orm.Named
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query ModelsTicketLabelNamedQuery) wrapRows(_rows []orm.NamedRow[models.TicketLabel, models.TicketLabel]) ([]orm.NamedRow[models.TicketLabel, *ModelsTicketLabel], error) {
-	_result := make([]orm.NamedRow[models.TicketLabel, *ModelsTicketLabel], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value models.TicketLabel) (*ModelsTicketLabel, error) {
-			return _query.state.wrapModelsTicketLabel(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapModelsTicketLabel, _query.state.materializeModelsTicketLabel)
 }
 func (_query ModelsTicketLabelNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[models.TicketLabel, *ModelsTicketLabel]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[models.TicketLabel, *ModelsTicketLabel]]
@@ -17890,7 +18764,7 @@ func (_query ModelsTicketLabelNamedQuery) Page(_ctx context.Context, _limit, _of
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapModelsTicketLabel, _query.state.materializeModelsTicketLabel)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -17988,6 +18862,83 @@ func (_query ModelsTicketLabelNamedQuery) Offset(_value int) (ModelsTicketLabelN
 	_query.query = _rows
 	return _query, nil
 }
+func (_query ModelsTicketLabelEagerQuery) relationFacadeModelsTicketLabelNames() (ModelsTicketLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	source := orm.SelectRelated(_query.source, _query.selections...).WithSourceBinding(_query.state.models.ModelsTicketLabel)
+	named, err := orm.NamesIn(source, _query.state.models.ModelsTicketLabel)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	return ModelsTicketLabelNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsTicketLabelNamedQuery) SelectRelated(_values ...ModelsTicketLabelRelationSelector) (ModelsTicketLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	inputs, err := relationFacadeSelectInputs(_query.state, _values)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsTicketLabelNamedQuery) SelectRelatedPaths(_values ...string) (ModelsTicketLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	inputs, err := _query.state.objects.ModelsTicketLabel.selectionInputs(_values)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.SelectRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsTicketLabelPrefetchQuery) relationFacadeModelsTicketLabelNames() (ModelsTicketLabelNamedQuery, error) {
+	if err := _query.state.validate(); err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	named, err := orm.NamesIn(_query.prefetch, _query.state.models.ModelsTicketLabel)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	return ModelsTicketLabelNamedQuery{state: _query.state, query: named}, nil
+}
+func (_query ModelsTicketLabelNamedQuery) PrefetchRelated(_values ...ModelsTicketLabelPrefetchSelector) (ModelsTicketLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchInputs(_query.state, _values)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
+func (_query ModelsTicketLabelNamedQuery) PrefetchRelatedPaths(_values ...string) (ModelsTicketLabelNamedQuery, error) {
+	if err := _query.validate(); err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	inputs, err := relationFacadePrefetchPaths(_values, _query.state.prefetchModelsTicketLabelPath)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	_query.query, err = orm.PrefetchRelatedNamed(_query.query, inputs...)
+	if err != nil {
+		return ModelsTicketLabelNamedQuery{}, err
+	}
+	return _query, nil
+}
 func (_query ModelsTicketLabelQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketLabelNames()
 	if _err != nil {
@@ -18000,6 +18951,7 @@ func (_query ModelsTicketLabelQuery) Annotate(_values ...orm.NamedExpression) (M
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsTicketLabelQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketLabelNames()
 	if _err != nil {
@@ -18012,6 +18964,7 @@ func (_query ModelsTicketLabelQuery) Alias(_values ...orm.NamedExpression) (Mode
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsTicketLabelNamedQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketLabelNames()
 	if _err != nil {
@@ -18024,6 +18977,7 @@ func (_query ModelsTicketLabelNamedQuery) Annotate(_values ...orm.NamedExpressio
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query ModelsTicketLabelNamedQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
 	_source, _err := _query.relationFacadeModelsTicketLabelNames()
 	if _err != nil {
@@ -18036,6 +18990,59 @@ func (_query ModelsTicketLabelNamedQuery) Alias(_values ...orm.NamedExpression) 
 	_source.query = _rows
 	return _source, nil
 }
+
+func (_query ModelsTicketLabelEagerQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketLabelNames()
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsTicketLabelEagerQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketLabelNames()
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsTicketLabelPrefetchQuery) Annotate(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketLabelNames()
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AnnotateDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
+func (_query ModelsTicketLabelPrefetchQuery) Alias(_values ...orm.NamedExpression) (ModelsTicketLabelNamedQuery, error) {
+	_source, _err := _query.relationFacadeModelsTicketLabelNames()
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_rows, _err := orm.AliasDynamic(_source.query, _values...)
+	if _err != nil {
+		return ModelsTicketLabelNamedQuery{}, _err
+	}
+	_source.query = _rows
+	return _source, nil
+}
+
 func AnnotateModelsTicketLabel[V any](_input ModelsTicketLabelAnnotationSource, _name string, _value orm.ScalarField[models.TicketLabel, V]) (ModelsTicketLabelNamedQuery, orm.NamedColumn[models.TicketLabel, V], error) {
 	var _column orm.NamedColumn[models.TicketLabel, V]
 	if relationFacadeNil(_input) {
@@ -18725,13 +19732,10 @@ func (_query ModelsTicketLabelQuery) PrefetchRelated(_selectors ...ModelsTicketL
 		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
 		return _result
 	}
-	_inputs := make([]orm.PrefetchSelection[models.TicketLabel], len(_selectors))
-	for _index, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadePrefetchOwner() != _query.state {
-			_result.prefetch = _result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"))
-			return _result
-		}
-		_inputs[_index] = _selector.relationFacadePrefetchValue()
+	_inputs, _err := relationFacadePrefetchInputs(_query.state, _selectors)
+	if _err != nil {
+		_result.prefetch = _result.prefetch.WithConfigurationError(_err)
+		return _result
 	}
 	_result.prefetch = orm.PrefetchRelated(_query.query, _inputs...)
 	return _result
@@ -18740,17 +19744,9 @@ func (_query ModelsTicketLabelQuery) PrefetchRelatedPaths(_paths ...string) (Mod
 	if _err := _query.validate(); _err != nil {
 		return ModelsTicketLabelPrefetchQuery{}, _err
 	}
-	if len(_paths) > orm.MaximumRelatedSelectionNodes {
-		return ModelsTicketLabelPrefetchQuery{}, relationFacadeQueryInvalid("prefetch selection budget exceeded")
-	}
-	_remaining := orm.MaximumRelatedSelectionNodes
-	_inputs := make([]orm.PrefetchSelection[models.TicketLabel], len(_paths))
-	for _index, _path := range _paths {
-		_selection, _err := _query.state.prefetchModelsTicketLabelPath(_path, 1, &_remaining)
-		if _err != nil {
-			return ModelsTicketLabelPrefetchQuery{}, _err
-		}
-		_inputs[_index] = _selection
+	_inputs, _err := relationFacadePrefetchPaths(_paths, _query.state.prefetchModelsTicketLabelPath)
+	if _err != nil {
+		return ModelsTicketLabelPrefetchQuery{}, _err
 	}
 	_result := ModelsTicketLabelPrefetchQuery{state: _query.state, prefetch: orm.PrefetchRelated(_query.query, _inputs...)}
 	if _err := _result.prefetch.ConfigurationError(); _err != nil {
@@ -19055,12 +20051,9 @@ func (_query ModelsTicketLabelQuery) SelectRelated(_selectors ...ModelsTicketLab
 	if _err := _query.validate(); _err != nil {
 		return ModelsTicketLabelEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
-	_inputs := make([]orm.RelatedSelection[models.TicketLabel], 0, len(_selectors))
-	for _, _selector := range _selectors {
-		if relationFacadeNil(_selector) || _selector.relationFacadeSelectionOwner() != _query.state {
-			return ModelsTicketLabelEagerQuery{state: _query.state, source: _query.query, configurationErr: relationFacadeQueryInvalid("relation selector does not belong to this query")}
-		}
-		_inputs = append(_inputs, _selector.relationFacadeSelectionValue())
+	_inputs, _err := relationFacadeSelectInputs(_query.state, _selectors)
+	if _err != nil {
+		return ModelsTicketLabelEagerQuery{state: _query.state, source: _query.query, configurationErr: _err}
 	}
 	return _query.state.newModelsTicketLabelEagerQuery(_query.query, _inputs)
 }
@@ -19579,4 +20572,4 @@ func usingModels(_backend db.Queryer, _borrowed, _readOnly bool) (Models, error)
 	}, nil
 }
 
-var _ goDjProjectSnapshot_f70e16231dbabc9d8d1775936aa4ee52c1115c5d12c3ee55fa65a2668f51a450
+var _ goDjProjectSnapshot_e9ebe73f73a20b9ef5ee3eaa0e54dcf2fff47896ac00e5cec80e81706c6e189e

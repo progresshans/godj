@@ -76,7 +76,7 @@ B0는 GDJ-0133 이후 Q1을 재개할 기준을 확인한 단계다. 이후 수�
 | C03 | Schema/Model | 정규화 IR, generated type/FieldSet/codec, 모델별 Go method, 현재 metadata | custom field/options/default/validator 확장, 모델 구성·상속 요구의 Go 표현, introspection과 더 넓은 key/관계 의미 | S1, S2, M2 |
 | C04 | Fields | Auto/Integer/Float/Decimal/Boolean, Char/Text/Slug/Email/URL/UUID, Date/DateTime/Time/Duration, Binary/JSON, File/Image, choices의 현재 단면 | 기존 타입의 미지원 연산·default/constraint 조합, backend array/range/generated field, spatial 타입의 전 계층 연결 | Q2, Q3, S1, S2, G1 |
 | C05 | Relation | FK/OneToOne/ManyToMany, forward/reverse manager, eager/prefetch, 할당·삭제와 유한 graph | AutoField 이외 target·relation-as-PK, 남은 cyclic/cross-app 조합, collection 값 projection/정렬·표현식과 관계 UI | S1, Q2, Q3, F1 |
-| C06 | QuerySet | lazy/cache/iterator, Q/F, lookup/order/limit/distinct, projection/group/having/aggregate, 결과 stage, Q1의 named annotation/alias | named 결과와 eager/prefetch 조합, named 표현식 쓰기, 남은 function·lookup·JSON/tuple/집합 연산, subquery/상관 참조/window, 각 조합의 평가·cache 수명 | Q1, Q2, Q3 |
+| C06 | QuerySet | lazy/cache/iterator, Q/F, lookup/order/limit/distinct, projection/group/having/aggregate, 결과 stage, Q1의 named annotation/alias, [명명한 모델의 eager/prefetch](../work/0143-named-model-relations.md) | named 표현식 쓰기, 남은 function·lookup·JSON/tuple/집합 연산, subquery/상관 참조/window, 각 조합의 평가·cache 수명 | Q1, Q2, Q3 |
 | C07 | ORM writes | create/save/update/delete, get-or-create/update-or-create, bulk, 행 잠금·transaction/savepoint | Save/BulkUpdate expression, subquery 기반 쓰기, 넓어진 key/관계/잠금 target·batch와 실패/retry의 조합 | Q3, S1 |
 | C08 | Migration | writer/autodetector·graph/history/state, 제한된 schema 변경·reverse·revision fence·재개 | 일반 schema/custom/data operation, populated 변경·복구/adoption, fake/squash/optimizer, multi-DB와 introspection | M1, M2 |
 | C09 | Database | SQLite/PostgreSQL의 현재 compiler/editor·연결/transaction·schema 검사 | MySQL/MariaDB/Oracle, introspection, 확장 constraints/indexes, 새 기능별 capability와 각 DB의 실제 검증 | M2, D1, D2, S1, S2, O1 |
@@ -84,10 +84,10 @@ B0는 GDJ-0133 이후 Q1을 재개할 기준을 확인한 단계다. 이후 수�
 | C11 | 서버 화면 | Admin·계정과 예제 앱의 typed templ 컴포넌트, 문맥별 이스케이프, 제목·입력 컨트롤 교체, 렌더 실패와 출력 한도 | T1에서 생성물 재현·개발 서버의 변경과 복구를 지원 환경에서 확인한다. L1에서 요청별 번역과 지역화된 표시를 연결한다. | T1, L1 |
 | C12 | Admin | metadata 등록, list/search/filter/order/page, A1의 기본 CRUD 조립, actions/history, F1의 권한·관계 선택·inline·파일 UI | 더 넓은 관계 UI·선택과 안전한 확장점, 새 모델·locale·사용자 정의 계정·GIS 연결과 범용성 검증 | A1, F1, I1, L1, S1, S2, G1 |
 | C13 | Identity/security | 선택 모델의 인증·직접/그룹 권한·관리, password/session/CSRF, login/logout/reset/revocation·audit, injected Bearer, 새 앱과 채운 DB의 명시적 계정 전환 | token 발급/갱신/JWT/OAuth/OIDC, 넓은 사용자 수명·policy/key 분배, security header·운영 통합 | I1, I2, S1, C2, O1 |
-| C14 | API | serializer/model serializer, A1의 모델 CRUD 조립, typed 입력/출력/endpoint, JSON·filter/page, Session/Bearer, OpenAPI·고정 Go client | 일반 viewset/router를 통한 CRUD 구성, 출력 optional omission, browsable API/docs UI, 배포형·다언어 client, throttling/versioning, 새 인증 profile | A1, A2, I2, L1, O1 |
+| C14 | API | 모델 CRUD와 typed viewset·router, 출력 생략·null, 필터·페이지·요청 제한·경로 버전, Session/Bearer, OpenAPI와 문서 UI, [Go·브라우저 TypeScript 클라이언트](../work/0140-api-clients-and-routing.md#a2-수용-범위) | [추가 언어와 배포 대상](OPEN_QUESTIONS.md), 외부 인증, 운영 환경에서의 요청 제한과 배포 검증 | A1, A2, I2, L1, O1 |
 | C15 | Realtime | 유한 HTTP streaming은 존재; Realtime 완료 증거 없음 | WebSocket/SSE, consumer, groups/channel layer, presence, backpressure/cancel, 다중 process 전달 | C2, R1, R2, O1 |
 | C16 | GIS | 현재 일반 scalar/관계 기반; GIS 완료 증거 없음 | spatial fields/lookups/geometry, capability 협상, projection/distance, GeoJSON·Admin/map과 migration | S2, G1 |
-| C17 | i18n/지역화 | 고정 IANA timezone·지역 달력 계산 | gettext/catalog·locale, 표시/입력 format, 번역 validation/template/Admin, 사용자별 시간대와 naive/wall-time 입력 정책 | T1, L1, I1 |
+| C17 | i18n/지역화 | 고정 IANA 시간대와 모델 폼, 프로젝트 gettext·문맥·복수형, 지역별 폼 왕복, 화면·오류·Admin 번역. 계정의 표시 설정을 생성 앱의 GoDj 화면과 표준 HTTP 핸들러에 연결 | [L1 통합 검토](../work/0142-request-localization.md)에서 생성 앱·독립 프로젝트와 지원 환경별 실행 원본 대조 | T1, L1, I1 |
 | C18 | Contrib | storage·mail, query/API pagination과 일부 모델 serialization | content types·generic relation, sites/redirects/messages/cache, storage/mail 잔여, 공통 pagination, syndication/sitemaps, serialization/fixtures | K1, K2, K3, A2, O1 |
 | C19 | Django 데이터 이행 | 일부 이름·password hash·operator 이전의 명시된 단면 | table/column/relation mapping, auth/content types, inspectdb, 기존 schema/data의 전체 이행·검증·복구 도구 | M2, I1, K1, S2, G1, X1 |
 | C20 | 품질/운영 | differential/invariant/race·DB/process/security/failure 및 현재 플랫폼 CI | 확장 기능의 contract/property/fuzz, profiling/benchmark·관측·재현 가능한 packaging, 새 환경·운영 검증과 전체 조합 감사 | 모든 묶음, O1, Z1 |
@@ -208,6 +208,13 @@ A1 이후 실제 결함이 나타나면 소비자·재현·영향 기능·필요
 상위 묶음으로 돌아간다. 새 ORM 요구는 Q2/Q3/S1/S2 중 담당을 정해 추적한다.
 이 규칙은 Form/Admin/API의 기본 연결을 위해 ORM 전체를 선행 구현하는 반복을 막는다.
 
+### Q2 함수의 작업 순서
+
+명명한 모델과 eager/prefetch의 조합은 [PR #66](https://github.com/progresshans/godj/pull/66)에서 구현했다.
+문자열 길이·대소문자·공백 제거·뒤집기는 [PR #67](https://github.com/progresshans/godj/pull/67)에서 검증했다.
+그 위에 결합·위치 검색·치환·부분 추출을 추가한다. 다음은 반복·패딩의 결과 크기와 DB별 경계다.
+남은 문자열 연산, 수치·형 변환·NULL·JSON·통계 함수의 목록과 완료 조건은 [함수 작업](../work/0144-query-functions.md)에서 이어간다.
+
 ## 모든 묶음에 적용할 품질·완료 기준
 
 다음 조건을 빠뜨린 작업은 구현 중 또는 검증 대기로 남긴다.
@@ -245,7 +252,7 @@ PR과 main push에는 [원격 CI 실행 범위](TESTING.md#원격-ci-실행-범�
 | Q-012 custom/data·repair | M1, M2 | native DDL/transaction 특성과 historical 상태·재개/복구 수용 사례 확정 |
 | Q-016 API·client 언어/배포·routing | A2, C2 | 지원 언어·generator·문서 UI·version/throttle·경로 확장 목록과 각 client의 실제 실행 기준 확정 |
 | Q-019 quarantine·Q-020 topology/policy/key | O1, R2 | 실제 장애 후 durable outcome 확인·복구 절차와 topology별 보장·권한 모델 검증 |
-| Q-021 token/provider·Q-022 사용자 수명 | I1, I2 | custom 모델·issuer/provider·계정 연결/폐기·session 관계를 확정하고 독립 상호 운용 환경 준비 |
+| Q-021 token/provider | I2 | issuer/provider·계정 연결/폐기·세션 관계를 확정하고 독립 상호 운용 환경 준비. 선택 계정의 기존 수명은 [I1 요구표](../work/0138-custom-account-lifecycle.md#요구와-실제-소비자)를 따른다. |
 | DB 버전/실행 환경·Oracle 의존성 | D1, D2, G1 | 구현 전에 version·권한·driver/extension·CI 제공 방법·필요한 라이선스를 확인. 환경 부재는 blocker이며 완료 아님 |
 | AWS/추가 storage·mail·channel provider | K2, R2 | 필요한 provider 목록·test account/endpoint·CI secret 소유자를 확정. 실제 값은 문서/로그에 기록하지 않음 |
 | locale/catalog·GIS 지원 좌표 | L1, G1 | locale/format과 spatial backend/extension 목록·공식 기준·native 검증 대상을 확정 |

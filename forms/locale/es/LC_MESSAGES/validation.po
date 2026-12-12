@@ -1,0 +1,87 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: GoDj validation\n"
+"Language: es\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
+
+msgid "A record with these values already exists. Review the unique fields and try again."
+msgstr "Ya existe un registro con estos valores. Revise los campos que deben ser únicos."
+
+msgid "A record with this value already exists."
+msgstr "Ya existe un registro con este valor."
+
+msgid "Choose a JPEG or a static PNG image."
+msgstr "Seleccione una imagen JPEG o PNG estática."
+
+msgid "Enter a larger number."
+msgstr "Introduzca un número mayor."
+
+msgid "Enter a smaller number."
+msgstr "Introduzca un número menor."
+
+msgid "Enter valid Base64 data."
+msgstr "Introduzca datos Base64 válidos."
+
+msgid "Enter valid UTF-8 text."
+msgstr "Introduzca texto UTF-8 válido."
+
+msgid "Reload the form and review the selected rows."
+msgstr "Vuelva a cargar el formulario y revise las filas seleccionadas."
+
+msgid "Review the form and try again."
+msgstr "Revise el formulario y vuelva a intentarlo."
+
+msgid "Select an undamaged JPEG or static PNG image."
+msgstr "Seleccione una imagen JPEG o PNG estática que no esté dañada."
+
+msgid "Submit this field once."
+msgstr "Envíe este campo una sola vez."
+
+msgid "The image dimensions or total pixels exceed the allowed limit."
+msgstr "Las dimensiones de la imagen o el número de píxeles superan el límite permitido."
+
+msgid "The image file is too large."
+msgstr "El archivo de imagen es demasiado grande."
+
+msgid "The image has too many frames."
+msgstr "La imagen tiene demasiados fotogramas."
+
+msgid "The two passwords do not match."
+msgstr "Las dos contraseñas no coinciden."
+
+msgid "This local time is skipped or repeated. Enter the time with an explicit UTC offset."
+msgstr "Esta hora local se omite o se repite. Indique el desfase respecto a UTC."
+
+msgid "This password is entirely numeric."
+msgstr "Esta contraseña solo contiene números."
+
+msgid "This password is too common."
+msgstr "Esta contraseña es demasiado común."
+
+msgid "This password is too short."
+msgstr "Esta contraseña es demasiado corta."
+
+msgid "This password is too similar to your account information."
+msgstr "Esta contraseña se parece demasiado a los datos de la cuenta."
+
+msgid "This value is too large."
+msgstr "Este valor es demasiado grande."
+
+msgid "This value is too long."
+msgstr "Este valor es demasiado largo."
+
+msgid "This value is too short."
+msgstr "Este valor es demasiado corto."
+
+msgid "Use a .jpg, .jpeg, .jpe or .png filename."
+msgstr "Utilice un archivo con la extensión .jpg, .jpeg, .jpe o .png."
+
+msgid "Use a shorter filename."
+msgstr "Utilice un nombre de archivo más corto."
+
+msgid "Use at most %(max)d byte."
+msgid_plural "Use at most %(max)d bytes."
+msgstr[0] "Utilice como máximo %(max)d byte."
+msgstr[1] "Utilice como máximo %(max)d bytes."
+msgstr[2] "Utilice como máximo %(max)d bytes."

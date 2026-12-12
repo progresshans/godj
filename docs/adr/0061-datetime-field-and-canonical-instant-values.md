@@ -35,10 +35,10 @@ due_at을 0004로 추가하며 기존 행은 NULL로 남긴다. 이 정책은 �
 
 ## Form/Admin과 JSON
 
-Form의 DateTimeInput은 UTC 의미를 표시하는 text input이다. ISO calendar date-only·offset-free datetime은 UTC로 해석하며 explicit
+Form의 DateTimeInput은 기본적으로 UTC를 표시하는 text input이다. ISO calendar date-only·offset-free datetime은 기본 UTC이고 explicit
 offset은 실제 순간으로 변환한다. 정확히 빈 입력은 nullable field의 NULL이고 공백만 있는 입력은 invalid다. 고정 Django/Python에서
 관찰한 `24:00:00`은 다음 날 자정으로 처리한다. 날짜·시간이 실제로 유효한지 확인하고 지원 연도 밖으로 넘기지 않는다.
-Admin initial value·list·snapshot은 canonical 문자열을 사용하고 raw invalid input은 기존 HTML escaping을 유지한다.
+앱이 `Spec.InTimeZone`으로 파생한 폼은 오프셋 없는 입력에서 등록한 IANA 시간대의 유일한 순간을 구한다. 지역 시계의 건너뜀과 겹침은 Django의 `ambiguous_timezone` 필드 오류와 같다. 편집란에는 오프셋까지 표시해 겹치는 두 시각을 각각 재입력할 수 있다. 역사적 오프셋은 필요하면 초까지 표시한다. 모델 범위 끝에서 현지 연도가 1~9999 밖이면 편집란에 UTC를 사용한다. Admin 목록과 snapshot은 기존 canonical 값을 쓰고 폼 오류에는 원래 입력을 다시 표시한다. [사용 방법](../../forms/model/README.md#사용자-시간대로-날짜와-시간-입력)
 
 JSON은 explicit offset을 가진 RFC3339 문자열을 요구한다. Date-only·naive datetime·앞뒤 공백·24시·NUL을 받아들이지 않는다.
 Typed serializer 값으로 cleaning한 뒤 UTC 고정 여섯 자리 소수초 문자열을 출력한다. 생략·null·default와 partial update 정책은 기존
@@ -55,7 +55,7 @@ nullable 값은 별도 null branch를 가진다. 고정 ogen v1.24.0의 기본 e
 24시 입력 2개를 거부하는 버전별 결과도 명시적으로 비교하며, Go의 기준 결과는 계속 고정 Python 3.14.3이다. 이 중 NUL 뒤 입력을 버리는 Python parser 결과 2개와의 차이는
 [DEV-0011](../DEVIATIONS.md#dev-0011--datetime-입력의-nul을-거부하고-문자열-전체를-해석)로 명시한다. 이를 compatibility PASS로 세지 않는다.
 
-모든 locale 입력·ISO week/basic 표기·named-zone/DST 정책, USE_TZ=false에 해당하는 별도 local-time 저장, date extraction/transform,
+모든 locale 입력·ISO week/basic 표기·사용자별 시간대 선택 정책, USE_TZ=false에 해당하는 별도 local-time 저장, date extraction/transform,
 임의 timezone query, auto_now/auto_now_add, TimeField/DurationField는 미완료 범위다. DateField의 별도 달력 의미는
 [ADR-0065](0065-calendar-date-field-and-input-boundaries.md)에서 추가했다. 지원하지 않는 Form 표현은 오류로
 남기며 임의 local timezone이나 서버 설정으로 추측하지 않는다. 기능 카탈로그의 완성 목표는 유지한다. 실행 결과와 환경은

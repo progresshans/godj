@@ -459,8 +459,8 @@ func prepareRunserverArticleDatabase(t *testing.T, repository, databasePath stri
 	if err != nil {
 		t.Fatalf("load Article and system initial migrations: %v", err)
 	}
-	if report.DocumentsReceived != 9 || report.HeadersValidated != 9 || report.OperationsDecoded != 19 ||
-		report.PlannerConstruction != 1 || report.DefinitionsPublished != 9 || report.DefinitionSetsPublished != 1 {
+	if report.DocumentsReceived != 10 || report.HeadersValidated != 10 || report.OperationsDecoded != 21 ||
+		report.PlannerConstruction != 1 || report.DefinitionsPublished != 10 || report.DefinitionSetsPublished != 1 {
 		t.Fatalf("Article and system initial migration load report = %+v", report)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -748,6 +748,7 @@ func assertRunserverMigrationHistory(t *testing.T, history []migrationbackend.Ap
 		{App: "godj_identity", Name: "0002_permission_revision"},
 		{App: "godj_identity", Name: "0003_alter_user_email"},
 		{App: "godj_identity", Name: "0004_auto_1da4dbd173ec"},
+		{App: "godj_identity", Name: "0005_auto_98f4e66c8da6"},
 		{App: "godj_sessions", Name: "0001_initial"},
 	}
 	if !reflect.DeepEqual(history, want) {

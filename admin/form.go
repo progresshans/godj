@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
@@ -15,6 +16,12 @@ import (
 type FormConfig struct {
 	Definition     formmodel.Definition
 	RelatedChoices []RelatedChoices
+}
+
+// requestForm applies the same request-owned formats at presentation, initial
+// validation and the final authorized rebind. A registered spec is immutable.
+func requestForm(ctx context.Context, spec forms.Spec) forms.Spec {
+	return spec.ForRequest(ctx)
 }
 
 func prepareModelForm(model ir.Model, config FormConfig) (forms.Spec, error) {

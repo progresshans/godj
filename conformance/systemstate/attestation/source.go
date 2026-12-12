@@ -18,6 +18,10 @@ var exactSourcePaths = map[string]struct{}{
 	"examples/article/webapp/articles.templ":                                         {},
 	"admin/pages.templ":                                                              {},
 	"examples/article/internal/siteapp/heading.templ":                                {},
+	"forms/locale/validation-django61.zip":                                           {},
+	"identity/account/locale/ko/LC_MESSAGES/account.po":                              {},
+	"identity/account/locale/ko/LC_MESSAGES/account.mo":                              {},
+	"internal/projectcheck/messages_unix.go":                                         {},
 	"identity/account/account.templ":                                                 {},
 	"api/openapi/browse/page.html":                                                   {},
 	"sessions/database/migrations/godj_sessions_0001_initial.godj.json":              {},
@@ -30,6 +34,7 @@ var exactSourcePaths = map[string]struct{}{
 	"admin/site_assets/inlines.js":                                                   {},
 	"identity/migrations/godj_identity_0003_alter_user_email.godj.json":              {},
 	"identity/migrations/godj_identity_0004_auto_1da4dbd173ec.godj.json":             {},
+	"identity/migrations/godj_identity_0005_auto_98f4e66c8da6.godj.json":             {},
 	"auth/passwordpolicy/data/common-passwords.txt.gz":                               {},
 	"identity/migrations/godj_identity_0002_permission_revision.godj.json":           {},
 	"scripts/conformance.py":                                                         {},
@@ -89,6 +94,10 @@ var productSourcePrefixes = []string{
 	"internal/systemstatehandoff/",
 	"account/",
 	"timezone/",
+	"i18n/",
+	"internal/gettextcatalog/",
+	"internal/httplanguage/",
+	"internal/messagecatalog/",
 	"internal/zonerules/",
 	"uploads/",
 	"storage/",
@@ -201,6 +210,11 @@ func ComputeSourceBinding(repositoryRoot string) (SourceBinding, error) {
 
 func sourcePathOwned(path string) bool {
 	if _, exact := exactSourcePaths[path]; exact {
+		return true
+	}
+	// The Admin embeds every shipped language and the editable GNU source
+	// identifies the catalog from which its runtime bytes were produced.
+	if strings.HasPrefix(path, "admin/locale/") && (strings.HasSuffix(path, "/LC_MESSAGES/admin.mo") || strings.HasSuffix(path, "/LC_MESSAGES/admin.po")) {
 		return true
 	}
 	for _, prefix := range componentSourcePrefixes {

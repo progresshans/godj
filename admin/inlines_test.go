@@ -78,7 +78,7 @@ func TestInlineAdmissionOwnershipReadOnlyAndDiagnostics(t *testing.T) {
 	if !row.ReadOnly() || value != "Server report" {
 		t.Fatal("readonly form trusted input", value)
 	}
-	view := inlineContext(InlineSubmission{entries: []inlineBound{bound}})
+	view := inlineContext(pageLocale{}, InlineSubmission{entries: []inlineBound{bound}})
 	_ = view
 	// New parents and add-only rights do not read existing children.
 	before := loads

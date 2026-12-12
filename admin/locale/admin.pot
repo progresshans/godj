@@ -1,0 +1,330 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: admin\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: site_render.go:261
+msgid "Add"
+msgstr ""
+
+#: view_inlines.templ:33
+msgid "Add another item"
+msgstr ""
+
+#: site_render.go:260 view_list.templ:27
+msgid "Add {model}"
+msgstr ""
+
+#: view_delete.templ:12 view_detail.templ:12 view_form.templ:22 view_history.templ:12 view_list.templ:12
+msgid "Administration"
+msgstr ""
+
+#: view_detail.templ:24 view_form.templ:60 view_history.templ:25
+msgid "Back to list"
+msgstr ""
+
+#: view_delete.templ:29
+msgid "Cancel"
+msgstr ""
+
+#: view_list.templ:54
+msgid "Change"
+msgstr ""
+
+#: site_render.go:266
+msgid "Change {object}"
+msgstr ""
+
+#: view_field.templ:38
+msgid "Clear selection"
+msgstr ""
+
+#: view_field.templ:53
+msgid "Clear {field}"
+msgstr ""
+
+#: locale.go:142
+msgid "Could not load choices. Your selection is unchanged. Try Search again."
+msgstr ""
+
+#: view_field.templ:50
+msgid "Currently: {name}"
+msgstr ""
+
+#: view_inline_row.templ:24 view_list.templ:60
+msgid "Delete"
+msgstr ""
+
+#: view_delete.templ:9 view_delete.templ:16
+msgid "Delete {model}"
+msgstr ""
+
+#: view_delete.templ:20
+msgid "Delete {object}?"
+msgstr ""
+
+#: locale.go:104
+msgid "Email"
+msgstr ""
+
+#: locale.go:106
+msgid "Email address"
+msgstr ""
+
+#: site_render.go:234
+msgid "Existing object reused."
+msgstr ""
+
+#: choices.go:95
+msgid "False"
+msgstr ""
+
+#: locale.go:96
+msgid "GoDj administration"
+msgstr ""
+
+#: view_list.templ:63
+msgid "History"
+msgstr ""
+
+#: pages.templ:58
+msgid "Invalid credentials."
+msgstr ""
+
+#: view_list.templ:21
+msgid "Invalid page; showing page 1."
+msgstr ""
+
+#: view_inline_row.templ:8 view_inlines.templ:13
+msgid "Item {number}"
+msgstr ""
+
+#: locale.go:139
+msgid "Loading choices…"
+msgstr ""
+
+#: pages.templ:20
+msgid "Log out"
+msgstr ""
+
+#: view_list.templ:85
+msgid "Next"
+msgstr ""
+
+#: view_field.templ:36
+msgid "Next choices"
+msgstr ""
+
+#: choices.go:130
+msgid "No"
+msgstr ""
+
+#: view_history.templ:23
+msgid "No history."
+msgstr ""
+
+#: pages.templ:38
+msgid "No permitted models."
+msgstr ""
+
+#: view_list.templ:69
+msgid "No results."
+msgstr ""
+
+#: site_render.go:232
+msgid "Object added."
+msgstr ""
+
+#: site_render.go:236
+msgid "Object changed."
+msgstr ""
+
+#: site_render.go:238
+msgid "Object deleted."
+msgstr ""
+
+#: view_list.templ:41
+msgid "Operations"
+msgstr ""
+
+#: view_inline_row.templ:21
+msgid "Order"
+msgstr ""
+
+#: view_list.templ:83
+msgid "Page {page} of {pages}"
+msgstr ""
+
+#: locale.go:137
+msgid "Page {page}. Choices shown: {choices}. Selected: {selected}."
+msgstr ""
+
+#: locale.go:138
+msgid "Page {page}. Choices shown: {choices}. Selected: {selected}. More choices available."
+msgstr ""
+
+#: pages.templ:64
+msgid "Password"
+msgstr ""
+
+#: view_list.templ:81
+msgid "Previous"
+msgstr ""
+
+#: view_field.templ:35
+msgid "Previous choices"
+msgstr ""
+
+#: view_inline_row.templ:30
+msgid "Remove item"
+msgstr ""
+
+#: view_inline_row.templ:30 view_inlines.templ:14
+msgid "Remove item {number}"
+msgstr ""
+
+#: site_render.go:268
+msgid "Save"
+msgstr ""
+
+#: view_field.templ:34 view_list.templ:24
+msgid "Search"
+msgstr ""
+
+#: locale.go:141
+msgid "Search text is too long or contains an unsupported character."
+msgstr ""
+
+#: view_field.templ:43
+msgid "Search unavailable."
+msgstr ""
+
+#: view_field.templ:33
+msgid "Search {field}"
+msgstr ""
+
+#: view_list.templ:37
+msgid "Select"
+msgstr ""
+
+#: view_field.templ:56
+msgid "Select the file again before submitting."
+msgstr ""
+
+#: view_field.templ:45
+msgid "Showing the current selection and first page of choices."
+msgstr ""
+
+#: pages.templ:56 pages.templ:65
+msgid "Sign in"
+msgstr ""
+
+#: pages.templ:32
+msgid "Signed in as {principal}"
+msgstr ""
+
+#: view_delete.templ:18
+msgid "This object cannot be deleted while protected related objects exist."
+msgstr ""
+
+#: choices.go:93
+msgid "True"
+msgstr ""
+
+#: choices.go:128
+msgid "Unknown"
+msgstr ""
+
+#: locale.go:102
+msgid "Username"
+msgstr ""
+
+#: view_list.templ:57
+msgid "View"
+msgstr ""
+
+#: site_render.go:581
+msgid "View {object}"
+msgstr ""
+
+#: locale.go:140
+msgid "Waiting to search…"
+msgstr ""
+
+#: choices.go:129
+msgid "Yes"
+msgstr ""
+
+#: view_delete.templ:26
+msgid "Yes, delete"
+msgstr ""
+
+#: site_request.go:31
+msgid "Your language or time zone changed. Reload the form and review the values before saving."
+msgstr ""
+
+#: view_field.templ:116
+msgid "[days] HH:MM:SS"
+msgstr ""
+
+#: view_history.templ:20
+msgid "{action} by {actor}: {label} [{fields}]"
+msgstr ""
+
+#: site_commands.go:23
+msgid "{command}: {object}"
+msgstr ""
+
+#: site_render.go:105
+msgid "{count} object changed by the action."
+msgid_plural "{count} objects changed by the action."
+msgstr[0] ""
+msgstr[1] ""
+
+#: view_list.templ:9
+msgid "{model} administration"
+msgstr ""
+
+#: view_history.templ:9 view_history.templ:16
+msgid "{model} history"
+msgstr ""
+
+#: pages.templ:53
+msgid "{site} login"
+msgstr ""
+
+#: choices.go:183
+msgid "{value} (not a current choice)"
+msgstr ""
+
+#: view_field.templ:122
+msgid "{zone} if no offset is provided."
+msgstr ""
+
+#: locale.go:120
+msgctxt "audit operation"
+msgid "add"
+msgstr ""
+
+#: locale.go:122
+msgctxt "audit operation"
+msgid "change"
+msgstr ""
+
+#: locale.go:124
+msgctxt "audit operation"
+msgid "delete"
+msgstr ""
+
+#: locale.go:126
+msgctxt "audit operation"
+msgid "publish"
+msgstr ""

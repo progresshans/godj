@@ -239,6 +239,26 @@ def observe(vendor):
         positive = grouped(amount=Sum(adjusted)).filter(amount__gt=0)
         action('computed_having_page', lambda: {'total': positive.count(), 'rows': list(positive[1:4])})
         action('computed_derived', lambda: base.annotate(adjusted=Sum(adjusted)).aggregate(amount=Sum('adjusted'), maximum=Max('adjusted')))
+
+        def named_graph(load_first):
+            tickets = Ticket.objects.order_by('code')
+            if load_first:
+                tickets = tickets.select_related('category').prefetch_related('labels').annotate(label_count=Count('labels__id'))
+            else:
+                tickets = tickets.annotate(label_count=Count('labels__id')).prefetch_related('labels').select_related('category')
+
+            def read():
+                return [[ticket.code, ticket.category.code if ticket.category else None,
+                         sorted(label.code for label in ticket.labels.all()), ticket.label_count] for ticket in tickets]
+
+            with CaptureQueriesContext(connection) as first:
+                rows = read()
+            with CaptureQueriesContext(connection) as repeated:
+                assert rows == read()
+            return {'rows': rows, 'queries': len(first), 'repeat_queries': len(repeated)}
+
+        action('named_graph_before_annotation', lambda: named_graph(True))
+        action('named_graph_after_annotation', lambda: named_graph(False))
         result = {'kind': 'django-collection-aggregate-reference-v1', 'backend': vendor, 'django_commit': sources['django_commit'],
                   'observer_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   'input_sha256': hashlib.sha256(input_bytes).hexdigest(), 'source_verification_sha256': hashlib.sha256(source_bytes).hexdigest(),

@@ -64,6 +64,12 @@ func execute(
 			Stdout: stdout, Stderr: stderr, Interrupt: interrupt,
 		}).ExitCode
 	}
+	if len(args) != 0 && (args[0] == "makemessages" || args[0] == "compilemessages") {
+		brokenPipe := make(chan os.Signal, 1)
+		signal.Notify(brokenPipe, syscall.SIGPIPE)
+		defer signal.Stop(brokenPipe)
+		return projectcheck.RunMessages(ctx, cwd, args, stdout, stderr, interrupt)
+	}
 	if len(args) != 0 && args[0] == "version" {
 		// Preserve the explicit output-failure exit for a closed stdout pipe.
 		brokenPipe := make(chan os.Signal, 1)

@@ -56,43 +56,6 @@ func ISO(raw string) (calendar.Date, error) {
 	return calendar.Date{}, calendar.ErrInvalid
 }
 
-const formDay = `(3[01]|[012]\p{Nd}|\p{Nd}| [1-9])`
-const formMonth = `(1[012]|0[1-9]|[1-9])`
-const formSpace = `[\p{Z}\t\n\v\f\r\x{001c}-\x{001f}\x{0085}]+`
-
-var formCalendar = regexp.MustCompile(`^(\p{Nd}{4})-` + formMonth + `-` + formDay + `$`)
-var formSlash = regexp.MustCompile(`^` + formMonth + `/` + formDay + `/(\p{Nd}{4}|\p{Nd}{2})$`)
-var formMonthFirst = regexp.MustCompile(`(?i)^([a-z]+)` + formSpace + formDay + `,?` + formSpace + `(\p{Nd}{4})$`)
-var formDayFirst = regexp.MustCompile(`(?i)^` + formDay + formSpace + `([a-z]+),?` + formSpace + `(\p{Nd}{4})$`)
-
-// FormEnglish implements the pinned en-us DATE_INPUT_FORMATS. Locale selection
-// is not inferred from the process locale. Blank input presence is handled by
-// forms; whitespace-only input remains invalid after stripping.
-func FormEnglish(raw string) (calendar.Date, error) {
-	raw = strings.TrimFunc(raw, func(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f })
-	if parts := formCalendar.FindStringSubmatch(raw); parts != nil {
-		return calendar.New(number(parts[1]), time.Month(number(parts[2])), number(strings.TrimSpace(parts[3])))
-	}
-	if parts := formSlash.FindStringSubmatch(raw); parts != nil {
-		year := number(parts[3])
-		if len([]rune(parts[3])) == 2 {
-			if year <= 68 {
-				year += 2000
-			} else {
-				year += 1900
-			}
-		}
-		return calendar.New(year, time.Month(number(parts[1])), number(strings.TrimSpace(parts[2])))
-	}
-	if parts := formMonthFirst.FindStringSubmatch(raw); parts != nil {
-		return calendar.New(number(parts[3]), englishMonth(parts[1]), number(strings.TrimSpace(parts[2])))
-	}
-	if parts := formDayFirst.FindStringSubmatch(raw); parts != nil {
-		return calendar.New(number(parts[3]), englishMonth(parts[2]), number(strings.TrimSpace(parts[1])))
-	}
-	return calendar.Date{}, calendar.ErrInvalid
-}
-
 func englishMonth(raw string) time.Month {
 	for month := time.January; month <= time.December; month++ {
 		name := month.String()

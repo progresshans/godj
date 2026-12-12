@@ -27,6 +27,27 @@ func renderProjectFacadePrefetchFoundation(output *bytes.Buffer) {
  relationFacadePrefetchValue() orm.PrefetchSelection[S]
 }
 
+func relationFacadePrefetchInputs[S any](state *relationFacadeState, selectors []relationFacadePrefetchInput[S]) ([]orm.PrefetchSelection[S],error) {
+ if len(selectors)>orm.MaximumRelatedSelectionNodes { return nil,relationFacadeQueryInvalid("prefetch selection budget exceeded") }
+ inputs:=make([]orm.PrefetchSelection[S],len(selectors))
+ for i,selector:=range selectors {
+  if relationFacadeNil(selector)||selector.relationFacadePrefetchOwner()!=state { return nil,relationFacadeQueryInvalid("prefetch selector belongs to another query origin") }
+  inputs[i]=selector.relationFacadePrefetchValue()
+ }
+ return inputs,nil
+}
+func relationFacadePrefetchPaths[S any](paths []string, resolve func(string,int,*int)(orm.PrefetchSelection[S],error)) ([]orm.PrefetchSelection[S],error) {
+ if len(paths)>orm.MaximumRelatedSelectionNodes { return nil,relationFacadeQueryInvalid("prefetch selection budget exceeded") }
+ remaining:=orm.MaximumRelatedSelectionNodes
+ inputs:=make([]orm.PrefetchSelection[S],len(paths))
+ for i,path:=range paths {
+  selection,err:=resolve(path,1,&remaining)
+  if err!=nil { return nil,err }
+  inputs[i]=selection
+ }
+ return inputs,nil
+}
+
 type relationFacadeManyPrefetch[S,T,L,W any] struct {
  state *relationFacadeState
  selection orm.ManyPrefetch[S,T,L]
@@ -159,22 +180,15 @@ func (_query %[1]sPrefetchQuery) SelectForUpdatePaths(_options orm.RowLockOption
 func (_query %[1]sQuery) PrefetchRelated(_selectors ...%[1]sPrefetchSelector) %[1]sPrefetchQuery {
  _result:=%[1]sPrefetchQuery{state:_query.state}
  if _err:=_query.validate();_err!=nil{_result.prefetch=_result.prefetch.WithConfigurationError(_err);return _result}
- _inputs:=make([]orm.PrefetchSelection[%[2]s],len(_selectors))
- for _index,_selector:=range _selectors {
-  if relationFacadeNil(_selector)||_selector.relationFacadePrefetchOwner()!=_query.state {_result.prefetch=_result.prefetch.WithConfigurationError(relationFacadeQueryInvalid("prefetch selector belongs to another query origin"));return _result}
-  _inputs[_index]=_selector.relationFacadePrefetchValue()
- }
+ _inputs,_err:=relationFacadePrefetchInputs(_query.state,_selectors)
+ if _err!=nil {_result.prefetch=_result.prefetch.WithConfigurationError(_err);return _result}
  _result.prefetch=orm.PrefetchRelated(_query.query,_inputs...)
  return _result
 }
 func (_query %[1]sQuery) PrefetchRelatedPaths(_paths ...string)(%[1]sPrefetchQuery,error){
  if _err:=_query.validate();_err!=nil{return %[1]sPrefetchQuery{},_err}
- if len(_paths)>orm.MaximumRelatedSelectionNodes{return %[1]sPrefetchQuery{},relationFacadeQueryInvalid("prefetch selection budget exceeded")}
- _remaining:=orm.MaximumRelatedSelectionNodes
- _inputs:=make([]orm.PrefetchSelection[%[2]s],len(_paths))
- for _index,_path:=range _paths {
-  _selection,_err:=_query.state.prefetch%[1]sPath(_path,1,&_remaining);if _err!=nil{return %[1]sPrefetchQuery{},_err};_inputs[_index]=_selection
- }
+ _inputs,_err:=relationFacadePrefetchPaths(_paths,_query.state.prefetch%[1]sPath)
+ if _err!=nil {return %[1]sPrefetchQuery{},_err}
  _result:=%[1]sPrefetchQuery{state:_query.state,prefetch:orm.PrefetchRelated(_query.query,_inputs...)}
  if _err:=_result.prefetch.ConfigurationError();_err!=nil{return %[1]sPrefetchQuery{},_err};return _result,nil
 }

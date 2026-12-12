@@ -13,7 +13,7 @@ type siteNavigation struct {
 }
 
 func renderSitePage[P any](site *Site, request *web.Request, view P, screen func(P, siteNavigation) templ.Component) (web.Response, error) {
-	return site.componentPage(request, func(token string) templ.Component {
+	return site.componentPage(request, func(token string, _ pageLocale) templ.Component {
 		return screen(view, siteNavigation{IndexPath: site.basePath + "/", LogoutPath: site.basePath + "/logout/",
 			InlineScriptURL: site.inlineScriptPath(), ChoiceScriptURL: site.choiceScriptPath(), Token: token, HasChoiceSearch: site.hasChoiceSearch(), Widgets: site.widgets})
 	})
@@ -26,7 +26,7 @@ type formSections struct {
 type listRowView struct {
 	ID            string
 	Label         string
-	Cells         []string
+	Cells         []displayCell
 	ChangeURL     string
 	DeleteURL     string
 	HistoryURL    string
@@ -115,6 +115,8 @@ type FieldView struct {
 	ChoiceMore      bool
 	ChoiceDisabled  bool
 	DateTime        bool
+	DateTimeZone    string
+	InputHint       string
 	Time            bool
 	Duration        bool
 	Number          bool
@@ -128,6 +130,26 @@ type FieldView struct {
 	Checked         bool
 	Errors          []FieldError
 }
+
+// The searchable select already describes its choice status. Keep both references
+// when that same control also has a validation error.
+func (f FieldView) validationAttributes() templ.Attributes {
+	description := ""
+	if f.ChoiceSearch {
+		description = f.Name + "-choice-status"
+	}
+	if !f.Invalid {
+		if description == "" {
+			return nil
+		}
+		return templ.Attributes{"aria-describedby": description}
+	}
+	if description != "" {
+		description += " "
+	}
+	return templ.Attributes{"aria-invalid": "true", "aria-describedby": description + f.ErrorID}
+}
+
 type FieldOption struct {
 	Value    string
 	Label    string
@@ -135,13 +157,18 @@ type FieldOption struct {
 	Page     bool
 }
 type FieldError struct {
-	Code    string
-	Message string
+	Language string
+	Code     string
+	Message  string
 }
+type displayCell struct {
+	Text, DateTime, Canonical, Language, Zone, Offset string
+}
+
 type readOnlyFieldView struct {
 	Name  string
 	Label string
-	Value string
+	Value displayCell
 }
 type detailView struct {
 	formSections

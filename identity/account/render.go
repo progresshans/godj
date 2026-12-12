@@ -12,11 +12,13 @@ import (
 )
 
 type accountPageData struct {
-	Title, Kind, Message, Action, Submit, Next, Token string
-	LoginPath, PasswordPath, LogoutPath, ResetPath    string
-	Login, Done, SignedIn, ResetEnabled               bool
-	Fields                                            []accountField
-	Errors                                            []accountError
+	Language, ChangePassword, SignIn, SignOut, RequestReset string
+	Title, Kind, Message, Action, Submit, Next, Token       string
+	LoginPath, PasswordPath, LogoutPath, ResetPath          string
+	PreferencesPath, PreferencesLabel                       string
+	Login, Done, SignedIn, ResetEnabled                     bool
+	Fields                                                  []accountField
+	Errors                                                  []accountError
 }
 
 type accountField struct {
@@ -32,6 +34,8 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 	if err != nil {
 		return web.Response{}, err
 	}
+	locale := a.pageLanguage(request.HTTP())
+	text := a.catalogs.text(locale.Tag())
 	var fields []accountField
 	for _, field := range spec.Fields() {
 		value := ""
@@ -46,8 +50,8 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 		} else if field.Name() == "old_password" || field.Name() == "password" {
 			autocomplete = "current-password"
 		}
-		fields = append(fields, accountField{Name: field.Name(), Label: field.Label(), Value: value, Autocomplete: autocomplete,
-			Password: field.Widget() == forms.PasswordInput, Email: field.Widget() == forms.EmailInput, Required: field.Required(), Errors: errorValues(failures.ByField(validation.Field(field.Name())))})
+		fields = append(fields, accountField{Name: field.Name(), Label: text(field.Label()), Value: value, Autocomplete: autocomplete,
+			Password: field.Widget() == forms.PasswordInput, Email: field.Widget() == forms.EmailInput, Required: field.Required(), Errors: errorValues(failures.ByField(validation.Field(field.Name())), text)})
 	}
 	title, action, submit := "Change password", a.basePath+"/password/", "Change password"
 	if kind == "login" {
@@ -74,14 +78,18 @@ func (a *Application) render(request *web.Request, kind string, spec forms.Spec,
 			return web.Response{}, err
 		}
 	}
-	page := accountPageData{Title: title, Kind: kind, Login: kind == "login", Done: done, SignedIn: signedIn, Message: message, ResetEnabled: a.resetMailer != nil,
+	page := accountPageData{Language: locale.Tag().String(), ChangePassword: text("Change password"), SignIn: text("Sign in"), SignOut: text("Sign out"), RequestReset: text("Request a password reset"),
+		Title: text(title), Kind: kind, Login: kind == "login", Done: done, SignedIn: signedIn, Message: text(message), ResetEnabled: a.resetMailer != nil,
 		ResetPath: a.basePath + "/reset/", LoginPath: a.basePath + "/login/", PasswordPath: a.basePath + "/password/", LogoutPath: a.basePath + "/logout/",
-		Action: action, Submit: submit, Next: next, Token: token.Value(), Fields: fields, Errors: errorValues(failures.ByField(validation.NonField))}
+		Action: action, Submit: text(submit), Next: next, Token: token.Value(), Fields: fields, Errors: errorValues(failures.ByField(validation.NonField), text)}
+	if a.preferences != nil && signedIn {
+		page.PreferencesPath, page.PreferencesLabel = a.basePath+"/preferences/", text("Language and time zone")
+	}
 	response, err := request.RenderHTML(http.StatusOK, accountPage(page).Render)
 	if err != nil {
 		return web.Response{}, err
 	}
-	header := securityHeaders()
+	header := locale.Headers(securityHeaders())
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	response, err = response.WithHeaders(header)
 	if err != nil {
@@ -99,7 +107,7 @@ func safeText(value string) string {
 	}, strings.ToValidUTF8(value, "\uFFFD"))
 }
 
-func errorValues(failures validation.Errors) []accountError {
+func errorValues(failures validation.Errors, text func(string) string) []accountError {
 	var result []accountError
 	for _, failure := range failures.All() {
 		message := "Check this value."
@@ -112,6 +120,12 @@ func errorValues(failures validation.Errors) []accountError {
 			message = "Submit this field once."
 		case "max_length":
 			message = "This value is too long."
+		case "unsupported_language":
+			message = "Choose a language supported by this site."
+		case "invalid_timezone":
+			message = "Choose a time zone from the list."
+		case "revision_conflict":
+			message = "Your account changed. Review the current settings and save again."
 		case "invalid_login":
 			message = "Please enter a correct username and password."
 		case "password_incorrect":
@@ -127,7 +141,7 @@ func errorValues(failures validation.Errors) []accountError {
 		case "password_too_similar":
 			message = "This password is too similar to your account information."
 		}
-		result = append(result, accountError{Field: string(failure.Field()), Code: string(failure.Code()), Message: message})
+		result = append(result, accountError{Field: string(failure.Field()), Code: string(failure.Code()), Message: text(message)})
 	}
 	return result
 }

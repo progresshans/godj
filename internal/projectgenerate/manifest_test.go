@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -262,11 +261,13 @@ func writeProjectGenerateTestBundle(t *testing.T, root string, bundle codegen.Ge
 
 func projectGenerateRepositoryRoot(t *testing.T) string {
 	t.Helper()
-	_, filename, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve repository root")
+	// go test starts in this package. With -trimpath the compiler's
+	// source name is a module path and cannot be a go.mod replacement.
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return filepath.Clean(filepath.Join(filepath.Dir(filename), "..", ".."))
+	return root
 }
 
 func projectGenerateModuleFile(t *testing.T) []byte {

@@ -211,7 +211,7 @@ func NewInline[P, C any](config InlineConfig[P, C]) (ModelInline[P, C], error) {
 				policy.MinForms = 0
 			}
 		}
-		requestRows, err := forms.NewSetSpec(currentForm, policy, validators...)
+		requestRows, err := forms.NewSetSpec(requestForm(ctx, currentForm), policy, validators...)
 		if err != nil {
 			return formmodel.InlineSet[P, C]{}, inlineBound{}, err
 		}
@@ -418,7 +418,7 @@ func NewInline[P, C any](config InlineConfig[P, C]) (ModelInline[P, C], error) {
 				}
 				result.choiceViews = views
 			} else if access.Add {
-				prototypeRows, prototypeErr := rows.WithConfig(result.policy)
+				prototypeRows, prototypeErr := forms.NewSetSpec(requestForm(ctx, currentForm), result.policy, validators...)
 				if prototypeErr != nil {
 					return inlineBound{}, prototypeErr
 				}

@@ -1,0 +1,141 @@
+# Korean translations for GoDj's built-in account screens.
+msgid ""
+msgstr ""
+"Project-Id-Version: GoDj\n"
+"PO-Revision-Date: 2026-12-11 00:00+0000\n"
+"Last-Translator: GoDj contributors\n"
+"Language-Team: Korean\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Sign in"
+msgstr "로그인"
+
+msgid "Sign out"
+msgstr "로그아웃"
+
+msgid "Username"
+msgstr "사용자 이름"
+
+msgid "Password"
+msgstr "비밀번호"
+
+msgid "Email address"
+msgstr "이메일 주소"
+
+msgid "Old password"
+msgstr "기존 비밀번호"
+
+msgid "New password"
+msgstr "새 비밀번호"
+
+msgid "New password confirmation"
+msgstr "새 비밀번호 확인"
+
+msgid "Change password"
+msgstr "비밀번호 변경"
+
+msgid "Password changed"
+msgstr "비밀번호 변경 완료"
+
+msgid "Your password has been changed."
+msgstr "비밀번호를 변경했습니다."
+
+msgid "Request a password reset"
+msgstr "비밀번호 재설정 요청"
+
+msgid "Reset password"
+msgstr "비밀번호 재설정"
+
+msgid "Send reset link"
+msgstr "재설정 링크 보내기"
+
+msgid "Choose a new password"
+msgstr "새 비밀번호 입력"
+
+msgid "Check your email"
+msgstr "이메일을 확인해 주세요"
+
+msgid "If an eligible account uses that email address, you will receive a password reset link."
+msgstr "해당 이메일 주소로 비밀번호를 재설정할 수 있는 계정이 있으면 재설정 링크를 보내드립니다."
+
+msgid "Password reset"
+msgstr "비밀번호 재설정 완료"
+
+msgid "Your password has been reset. You can now sign in with your new password."
+msgstr "비밀번호를 재설정했습니다. 새 비밀번호로 로그인할 수 있습니다."
+
+msgid "Reset link unavailable"
+msgstr "사용할 수 없는 재설정 링크"
+
+msgid "This reset link is invalid or has expired. Request a new link to continue."
+msgstr "재설정 링크가 올바르지 않거나 만료되었습니다. 새 링크를 요청해 주세요."
+
+msgid "Check this value."
+msgstr "입력값을 확인해 주세요."
+
+msgid "Enter a valid value."
+msgstr "올바른 값을 입력해 주세요."
+
+msgid "This field is required."
+msgstr "필수 입력 항목입니다."
+
+msgid "Submit this field once."
+msgstr "이 항목의 값은 하나만 입력해 주세요."
+
+msgid "This value is too long."
+msgstr "입력값이 너무 깁니다."
+
+msgid "Please enter a correct username and password."
+msgstr "사용자 이름과 비밀번호를 확인해 주세요."
+
+msgid "Your old password was entered incorrectly. Please enter it again."
+msgstr "기존 비밀번호가 올바르지 않습니다. 다시 입력해 주세요."
+
+msgid "The two passwords do not match."
+msgstr "두 비밀번호가 일치하지 않습니다."
+
+msgid "This password is too short."
+msgstr "비밀번호가 너무 짧습니다."
+
+msgid "This password is too common."
+msgstr "너무 흔한 비밀번호입니다."
+
+msgid "This password is entirely numeric."
+msgstr "비밀번호가 숫자로만 이루어져 있습니다."
+
+msgid "This password is too similar to your account information."
+msgstr "비밀번호가 계정 정보와 너무 비슷합니다."
+
+msgid "Language and time zone"
+msgstr "언어 및 시간대"
+
+msgid "Language"
+msgstr "언어"
+
+msgid "Time zone"
+msgstr "시간대"
+
+msgid "Use browser language"
+msgstr "브라우저 언어 사용"
+
+msgid "Use site time zone"
+msgstr "사이트 시간대 사용"
+
+msgid "Save"
+msgstr "저장"
+
+msgid "Current local time"
+msgstr "현재 현지 시각"
+
+msgid "Choose a language supported by this site."
+msgstr "이 사이트에서 지원하는 언어를 선택하세요."
+
+msgid "Choose a time zone from the list."
+msgstr "목록에서 시간대를 선택하세요."
+
+msgid "Your account changed. Review the current settings and save again."
+msgstr "계정이 변경되었습니다. 현재 설정을 확인한 후 다시 저장하세요."

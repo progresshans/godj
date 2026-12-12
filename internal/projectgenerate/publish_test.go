@@ -80,6 +80,55 @@ func TestPublishAdoptsExactUnownedFilesWithoutReplacingThem(t *testing.T) {
 	assertPublicationControlClean(t, root)
 }
 
+func TestPublishReusesUnchangedAppAndStillChecksItsFiles(t *testing.T) {
+	root := t.TempDir()
+	before, after := projectGenerateTestBundle(t), changedProjectGenerateTestBundle(t)
+	if err := Publish(t.Context(), root, before, publicationTestVerifier(t, before, nil)); err != nil {
+		t.Fatal(err)
+	}
+	reused := map[string]os.FileInfo{}
+	for _, file := range before.Files() {
+		if file.Owner != "app:blog" {
+			continue
+		}
+		name := filepath.Join(root, filepath.FromSlash(file.Path))
+		info, err := os.Stat(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reused[name] = info
+	}
+	if len(reused) != len(currentAppFilenames) {
+		t.Fatal("unrelated app fixture is incomplete")
+	}
+	if err := Publish(t.Context(), root, after, publicationTestVerifier(t, after, nil)); err != nil {
+		t.Fatal(err)
+	}
+	assertPublishedBundle(t, root, after)
+	assertPublicationControlClean(t, root)
+	for name, info := range reused {
+		now, err := os.Stat(name)
+		if err != nil || !os.SameFile(info, now) || !info.ModTime().Equal(now.ModTime()) {
+			t.Fatalf("unrelated file replaced: %s: %v", name, err)
+		}
+	}
+	// The reverse transition changes only the author again. Tampering with
+	// a reusable blog file must still stop publication and preserve the edit.
+	name := filepath.Join(root, "blog", "zz_godj_relation.go")
+	edit := []byte("package blog\n// user edit\n")
+	if err := os.WriteFile(name, edit, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Publish(t.Context(), root, before, publicationTestVerifier(t, before, nil)); !errors.Is(err, ErrGeneratedConflict) {
+		t.Fatalf("modified file was accepted: %v", err)
+	}
+	got, err := os.ReadFile(name)
+	if err != nil || !bytes.Equal(got, edit) {
+		t.Fatal("user edit changed", err)
+	}
+	assertPublicationControlClean(t, root)
+}
+
 func TestPublishVerificationFailureLeavesExactPriorBundle(t *testing.T) {
 	root := t.TempDir()
 	prior := projectGenerateTestBundle(t)

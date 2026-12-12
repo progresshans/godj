@@ -35,11 +35,11 @@ func TestExternalAppSeparatesFileOwnershipFromProjectRelations(t *testing.T) {
 			t.Fatal("external companion is not required by host compilation")
 		}
 	}
-	if bytes.Contains(bridge, []byte(spec.Apps[0].Alias+".GoDjProjectSnapshot_")) {
-		t.Fatal("external app is tied to host project snapshot")
+	if bytes.Contains(bridge, []byte(spec.Apps[0].Alias+".GoDjAppSnapshot_")) {
+		t.Fatal("external app incorrectly requires the local bundle marker")
 	}
-	if !bytes.Contains(bridge, []byte(spec.Apps[1].Alias+".GoDjProjectSnapshot_")) {
-		t.Fatal("owned app lost whole-project seal")
+	if !bytes.Contains(bridge, []byte(spec.Apps[1].Alias+".GoDjAppSnapshot_")) {
+		t.Fatal("project binding lost the owned app seal")
 	}
 	before := spec.Apps[0].Schema.Clone()
 	permuted := spec

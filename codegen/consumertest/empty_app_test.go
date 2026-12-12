@@ -147,7 +147,7 @@ func TestGeneratedFirstModelRejectsStaleEmptyAppCompanions(t *testing.T) {
 			break
 		}
 	}
-	if output, err := compileProjectBundleModule(t.Context(), root); err == nil || !bytes.Contains(output, []byte("GoDjProjectSnapshot_")) {
+	if output, err := compileProjectBundleModule(t.Context(), root); err == nil || !bytes.Contains(output, []byte("GoDjAppSnapshot_")) {
 		t.Fatalf("stale empty metadata was not rejected by the snapshot boundary: %v\n%s", err, output)
 	}
 }

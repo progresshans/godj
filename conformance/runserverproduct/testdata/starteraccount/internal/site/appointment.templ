@@ -1,0 +1,13 @@
+package site
+
+import "github.com/progresshans/godj/i18n"
+
+templ appointmentPage(title, language string, value i18n.InstantDisplay) {
+	<!DOCTYPE html>
+	<html lang={ language }>
+		<head><title>{ title }</title></head>
+		<body><main><h1>{ title }</h1>
+			<time datetime={ value.HTMLDateTime } data-value={ value.UTC } data-zone={ value.Zone } data-offset={ value.Offset }>{ value.Text }</time>
+		</main></body>
+	</html>
+}

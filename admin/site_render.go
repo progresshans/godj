@@ -14,9 +14,8 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/internal/booleaninput"
-	"github.com/progresshans/godj/internal/floatvalue"
-	"github.com/progresshans/godj/internal/temporal"
 	"github.com/progresshans/godj/validation"
 )
 
@@ -42,16 +41,21 @@ func (site *Site) listContext(
 	if err != nil {
 		return nil, err
 	}
+	formats := i18n.FormatsFromContext(ctx)
 	fields := model.listFields
 	objects := make([]listRowView, len(page.objects))
 	for index, object := range page.objects {
-		cells := make([]string, len(model.listFields))
+		cells := make([]displayCell, len(model.listFields))
 		for fieldIndex, field := range model.listFields {
 			value, ok := object.Value(field)
 			if !ok {
 				return nil, &ConfigError{Path: "site.list." + field, Code: "missing_snapshot_value"}
 			}
-			cells[fieldIndex] = choiceDisplayValue(model.choiceLabels[field], value)
+			cell, err := model.displayValue(formats, localeFrom(ctx).messages, field, value)
+			if err != nil {
+				return nil, err
+			}
+			cells[fieldIndex] = cell
 		}
 		item := listRowView{
 			ID:            strconv.FormatInt(object.id, 10),
@@ -91,10 +95,17 @@ func (site *Site) listContext(
 	if pageNumber < int(^uint(0)>>1) && int64(page.offset)+int64(len(page.objects)) < page.total {
 		nextURL = listPageURL(site.modelPath(model), search, pageNumber+1)
 	}
-	notice := noticeText(query.Get("notice"))
+	messages := localeFrom(ctx).messages
+	notice := noticeText(messages, query.Get("notice"))
 	noticeTag := query.Get("notice")
 	if action, ok := model.actionNotice(noticeTag); ok {
-		notice = strings.Replace(action.Text, "{count}", query.Get("count"), 1)
+		count := query.Get("count")
+		if action.Text == "" {
+			n, _ := strconv.ParseInt(count, 10, 64) // validateNotice checked the signed, canonical count.
+			notice = replaceText(i18n.Ngettext(messages, "{count} object changed by the action.", "{count} objects changed by the action.", n), "{count}", count)
+		} else {
+			notice = strings.Replace(action.Text, "{count}", count, 1)
+		}
 		noticeTag = action.Tag
 	}
 	collectionCommands, err := site.collectionCommandLinks(ctx, principal, model)
@@ -215,16 +226,16 @@ func (site *Site) noticeSignature(model registeredModel, notice, count string) [
 	return mac.Sum(nil)
 }
 
-func noticeText(notice string) string {
+func noticeText(m i18n.Messages, notice string) string {
 	switch notice {
 	case "added":
-		return "Object added."
+		return i18n.Gettext(m, "Object added.")
 	case "existing":
-		return "Existing object reused."
+		return i18n.Gettext(m, "Existing object reused.")
 	case "changed":
-		return "Object changed."
+		return i18n.Gettext(m, "Object changed.")
 	case "deleted":
-		return "Object deleted."
+		return i18n.Gettext(m, "Object deleted.")
 	default:
 		return ""
 	}
@@ -244,14 +255,28 @@ func listPageURL(base, search string, page int) string {
 	return base + "?" + query.Encode()
 }
 
+func (site *Site) addFormContext(locale pageLocale, model registeredModel, form forms.Form, raw url.Values) *formView {
+	m := locale.messages
+	title := replaceText(i18n.Gettext(m, "Add {model}"), "{model}", model.model.GoName)
+	return site.formContext(locale, model, title, site.modelPath(model)+"add/", i18n.Gettext(m, "Add"), form, raw)
+}
+
+func (site *Site) changeFormContext(locale pageLocale, model registeredModel, object Object, form forms.Form, raw url.Values) *formView {
+	m := locale.messages
+	title := replaceText(i18n.Gettext(m, "Change {object}"), "{object}", object.label)
+	path := site.modelPath(model) + "change/?id=" + strconv.FormatInt(object.id, 10)
+	return site.formContext(locale, model, title, path, i18n.Gettext(m, "Save"), form, raw)
+}
+
 func (site *Site) formContext(
+	locale pageLocale,
 	model registeredModel,
 	title, action, submit string,
 	form forms.Form,
 	submitted url.Values,
 ) *formView {
-	fieldValues := formFieldContext(model.form.Fields(), form, submitted, "", true, model.choiceViews)
-	nonField := violationValues(form.Errors().ByField(validation.NonField))
+	fieldValues := formFieldContext(locale, model.form.Fields(), form, submitted, "", true, model.choiceViews)
+	nonField := violationValues(locale.validation, forms.Field{}, form.Errors().ByField(validation.NonField))
 	return &formView{
 		Title:          title,
 		Action:         action,
@@ -264,7 +289,7 @@ func (site *Site) formContext(
 	}
 }
 
-func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) []FieldView {
+func formFieldContext(locale pageLocale, fields []forms.Field, form forms.Form, submitted url.Values, prefix string, require bool, views ...map[string]choiceFieldView) []FieldView {
 	fieldValues := make([]FieldView, len(fields))
 	for index, field := range fields {
 		value, checked := renderedFieldValue(field, form, submitted)
@@ -322,9 +347,9 @@ func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Value
 		if searchable || discardLabels {
 			options = searchedChoiceOptionValues(field, view, selected, discardLabels)
 		} else {
-			options = choiceOptionValues(field, selected...)
+			options = choiceOptionValues(locale.messages, field, selected...)
 		}
-		errors := violationValues(form.Errors().ByField(validation.Field(field.Name())))
+		errors := violationValues(locale.validation, field, form.Errors().ByField(validation.Field(field.Name())))
 		item := FieldView{
 			Name:            prefix + field.Name(),
 			WidgetControl:   field.WidgetControl(),
@@ -359,6 +384,8 @@ func formFieldContext(fields []forms.Field, form forms.Form, submitted url.Value
 			ChoiceMore:      view.More,
 			ChoiceDisabled:  view.Disabled || form.ReadOnly(),
 			DateTime:        field.Kind() == forms.FieldDateTime,
+			DateTimeZone:    field.DateTimeZoneName(),
+			InputHint:       field.InputHint(),
 			Time:            field.Kind() == forms.FieldTime,
 			Duration:        field.Kind() == forms.FieldDuration,
 			Number:          (field.Kind() == forms.FieldFloat || field.Kind() == forms.FieldDecimal) && field.Widget() == forms.NumberInput,
@@ -498,41 +525,12 @@ func renderedFieldValue(field forms.Field, form forms.Form, submitted url.Values
 		value, _ := initial.AsUUID()
 		return value.String(), false
 	}
-	if field.Kind() == forms.FieldDecimal {
-		value, _ := initial.AsDecimal()
-		_, places, _ := field.DecimalPrecision()
-		text, err := value.Fixed(places)
-		if err != nil {
-			// A displayed initial may have more fractional digits than the
-			// current input allows. Never erase it or round it into a new value.
-			text = value.String()
-		}
-		return text, false
-	}
-	if field.Kind() == forms.FieldFloat {
-		value, _ := initial.AsFloat()
-		text, _ := floatvalue.JSON(value)
+	if text, ok := field.InputText(initial); ok {
 		return text, false
 	}
 	if field.Kind() == forms.FieldDuration {
 		value, _ := initial.AsDuration()
 		return value.String(), false
-	}
-	if field.Kind() == forms.FieldTime {
-		value, _ := initial.AsTime()
-		return value.String(), false
-	}
-	if field.Kind() == forms.FieldDate {
-		value, _ := initial.AsDate()
-		return value.String(), false
-	}
-	if field.Kind() == forms.FieldDateTime {
-		value, _ := initial.AsDateTime()
-		return temporal.Format(value), false
-	}
-	if field.Kind() == forms.FieldInteger {
-		value, _ := initial.AsInteger()
-		return strconv.FormatInt(value, 10), false
 	}
 	if field.IsFile() {
 		value, _ := initial.AsFile()
@@ -542,56 +540,21 @@ func renderedFieldValue(field forms.Field, form forms.Form, submitted url.Values
 	return safeDisplayText(value), false
 }
 
-func violationValues(errors validation.Errors) []FieldError {
-	violations := errors.All()
-	result := make([]FieldError, len(violations))
-	for index, violation := range violations {
-		message := string(violation.Code())
-		switch violation.Code() {
-		case "unsupported_image":
-			message = "Choose a JPEG or a static PNG image."
-		case "invalid_image":
-			message = "Select an undamaged JPEG or static PNG image."
-		case "invalid_extension":
-			message = "Use a .jpg, .jpeg, .jpe or .png filename."
-		case "image_bytes":
-			message = "The image file is too large."
-		case "image_pixels":
-			message = "The image dimensions or total pixels exceed the allowed limit."
-		case "image_frames":
-			message = "The image has too many frames."
-		}
-		if violation.Code() == "password_mismatch" {
-			message = "The two passwords do not match."
-		}
-		if violation.Code() == validation.CodeUnique || violation.Code() == validation.CodeUniqueTogether {
-			message = "A record with this value already exists."
-			if violation.Field() == validation.NonField {
-				message = "A record with these values already exists. Review the unique fields and try again."
-			}
-		}
-		params := violation.Params()
-		if len(params) > 0 {
-			parts := make([]string, len(params))
-			for paramIndex, param := range params {
-				parts[paramIndex] = param.Key() + "=" + param.Value()
-			}
-			message += " (" + strings.Join(parts, ", ") + ")"
-		}
-		item := FieldError{
-			Code:    string(violation.Code()),
-			Message: message,
-		}
-		result[index] = item
+func violationValues(messages i18n.Messages, field forms.Field, errors validation.Errors) []FieldError {
+	values := make([]FieldError, 0, errors.Len())
+	for _, v := range errors.All() {
+		shown := field.ErrorMessage(messages, v)
+		values = append(values, FieldError{Code: string(v.Code()), Message: shown.Text, Language: shown.Language.String()})
 	}
-	return result
+	return values
 }
 
 // detailContext projects only the configured form fields from the authorized
 // object snapshot. It does not load selectable catalogs for a view-only actor.
 // Relation keys are displayed as stored identifiers, without inventing labels
 // or granting access to unselected target objects.
-func (site *Site) detailContext(model registeredModel, object Object) (*detailView, error) {
+func (site *Site) detailContext(ctx context.Context, model registeredModel, object Object) (*detailView, error) {
+	formats := i18n.FormatsFromContext(ctx)
 	fields := make([]readOnlyFieldView, 0, len(model.form.Fields()))
 	for _, field := range model.form.Fields() {
 		if field.Widget() == forms.PasswordInput {
@@ -601,17 +564,21 @@ func (site *Site) detailContext(model registeredModel, object Object) (*detailVi
 		if !ok {
 			return nil, &ConfigError{Path: "site.detail." + field.Name(), Code: "missing_snapshot_value"}
 		}
+		cell, err := model.displayValue(formats, localeFrom(ctx).messages, field.Name(), value)
+		if err != nil {
+			return nil, err
+		}
 		entry := readOnlyFieldView{
 			Name:  field.Name(),
 			Label: field.Label(),
-			Value: choiceDisplayValue(model.choiceLabels[field.Name()], value),
+			Value: cell,
 		}
 		fields = append(fields, entry)
 	}
 	readOnly := object.readOnlyValues
 	fields = append(fields, readOnly...)
 	return &detailView{
-		Title:          "View " + object.label,
+		Title:          replaceText(i18n.Gettext(localeFrom(ctx).messages, "View {object}"), "{object}", object.label),
 		ReadOnlyFields: fields,
 		ListPath:       site.modelPath(model),
 	}, nil

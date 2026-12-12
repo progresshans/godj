@@ -1,0 +1,51 @@
+package main
+
+import loc "github.com/progresshans/godj/i18n"
+
+templ deskPage(messages loc.Messages, desk deskView) {
+	<!DOCTYPE html>
+	<html lang={ desk.Language }>
+		<head><meta charset="utf-8"/><title>{ loc.Gettext(messages, "Library desk") }</title></head>
+		<body>
+			<main>
+				<h1>{ loc.Gettext(messages, "Library desk") }</h1>
+				<a id="action" href="#inventory">{ desk.Action }</a>
+				<p id="state">{ desk.State }</p>
+				<form method="get" action="/" data-book-count>
+					<label>
+						{ loc.Gettext(messages, "Book count") }
+						<input
+							name="count"
+							type="text"
+							inputmode="numeric"
+							value={ desk.Input }
+							if len(desk.Errors) > 0 {
+								aria-invalid="true"
+								aria-describedby="count-errors"
+							}
+						/>
+					</label>
+					<input type="hidden" name="tz" value={ desk.Due.Zone }/>
+					<button type="submit">{ loc.Gettext(messages, "Show books") }</button>
+				</form>
+				if len(desk.Errors) > 0 {
+					<div id="count-errors" role="alert">
+						for _, issue := range desk.Errors {
+							<p lang={ issue.Language } data-count-error={ issue.Code }>{ issue.Text }</p>
+						}
+					</div>
+				} else {
+					<section id="inventory">
+						<p><span id="count">{ desk.Count }</span> <span id="books">{ desk.Books }</span></p>
+						<p>{ desk.Count } <span id="reserved">{ desk.Reserved }</span></p>
+						<p>
+							<span id="due-label">{ loc.Gettext(messages, "Return by") }</span>
+							<time id="due" datetime={ desk.Due.HTMLDateTime } data-value={ desk.Due.UTC } data-time-zone={ desk.Due.Zone } data-utc-offset={ desk.Due.Offset }>{ desk.Due.Text }</time>
+							{ " " + desk.Due.Zone + " (" + desk.Due.Offset + ")" }
+						</p>
+					</section>
+				}
+			</main>
+		</body>
+	</html>
+}

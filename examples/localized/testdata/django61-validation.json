@@ -1,0 +1,102 @@
+{
+  "django": "6.1",
+  "catalog_sha256": {
+    "fr/LC_MESSAGES/validation.mo": "d17b0bf55f7ea1c8a181cc81fbf5863f181f55cd648d546312a5b18f64904f7a",
+    "fr_CA/LC_MESSAGES/validation.mo": "025eb6fd08d164fca599259e1e77be08c8be75e1228ac4b91f365869871bb338",
+    "pl/LC_MESSAGES/validation.mo": "023f34108642b6ef30ff6f913caffcb55fa7858ce22ad4a1f29b0c18658ccd56"
+  },
+  "cases": [
+    {
+      "locale": "en",
+      "input": "",
+      "code": "required",
+      "message": "Enter the number of books."
+    },
+    {
+      "locale": "en",
+      "input": "book",
+      "code": "invalid",
+      "message": "Enter a whole number."
+    },
+    {
+      "locale": "en",
+      "input": "-1",
+      "code": "min_value",
+      "message": "Ensure this value is greater than or equal to 0."
+    },
+    {
+      "locale": "en",
+      "input": "22",
+      "count": "22"
+    },
+    {
+      "locale": "fr-ca",
+      "input": "",
+      "code": "required",
+      "message": "Indiquez le nombre de livres."
+    },
+    {
+      "locale": "fr-ca",
+      "input": "book",
+      "code": "invalid",
+      "message": "Saisissez un nombre entier de livres."
+    },
+    {
+      "locale": "fr-ca",
+      "input": "-1",
+      "code": "min_value",
+      "message": "Assurez-vous que cette valeur est supérieure ou égale à 0."
+    },
+    {
+      "locale": "fr-ca",
+      "input": "22",
+      "count": "22"
+    },
+    {
+      "locale": "pl",
+      "input": "",
+      "code": "required",
+      "message": "Podaj liczbę książek."
+    },
+    {
+      "locale": "pl",
+      "input": "book",
+      "code": "invalid",
+      "message": "Wpisz liczbę całkowitą."
+    },
+    {
+      "locale": "pl",
+      "input": "-1",
+      "code": "min_value",
+      "message": "Upewnij się, że ta wartość jest większa lub równa 0."
+    },
+    {
+      "locale": "pl",
+      "input": "22",
+      "count": "22"
+    },
+    {
+      "locale": "es",
+      "input": "",
+      "code": "required",
+      "message": "Enter the number of books."
+    },
+    {
+      "locale": "es",
+      "input": "book",
+      "code": "invalid",
+      "message": "Introduzca un número entero."
+    },
+    {
+      "locale": "es",
+      "input": "-1",
+      "code": "min_value",
+      "message": "Asegúrese de que este valor es mayor o igual a 0."
+    },
+    {
+      "locale": "es",
+      "input": "22",
+      "count": "22"
+    }
+  ]
+}

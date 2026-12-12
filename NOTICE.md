@@ -4,6 +4,22 @@
 
 GoDj imports the MIT-licensed [templ v0.3.1118](https://github.com/a-h/templ/tree/v0.3.1118) runtime for generated views and the same version of its generator for development. The CLI reads descriptors using [go-toml/v2 v2.4.3](https://github.com/pelletier/go-toml/tree/v2.4.3). ImageField uses the pure-Go PNG animation classifier from [pngn v0.1.3](https://github.com/gen2brain/pngn/tree/v0.1.3) alongside the Go standard library JPEG and PNG decoders. go-toml and pngn also use the MIT license.
 
+## Account translations
+
+The account and application runtimes decode GNU MO catalogs with gettext-go v1.0.3 (BSD-3-Clause). The authoring CLI writes PO templates with spreak v1.0.0 (MIT). GoDj supplies its Korean account messages and the library-desk example translations. GNU msginit, msgmerge and msgfmt run during development. [gettext-go source](https://github.com/chai2010/gettext-go/tree/v1.0.3) · [gettext-go license](LICENSE.gettext-go) · [spreak source](https://github.com/vorlif/spreak/tree/v1.0.0) · [spreak license](LICENSE.spreak)
+
+## Admin interface translations
+
+The Admin ships English, Korean, French and Polish GNU catalogs. Seventeen common captions use the translations from the pinned Django 6.1 distribution, including the labels of its nullable Boolean widget. GoDj supplies the other interface sentences. The independent Django observer opens authenticated Admin pages and records their visible controls. GNU gettext is used when authoring the catalogs. The Go application embeds the compiled MO files. [GoDj catalogs](admin/locale/admin.pot) · [Django Admin translations](https://github.com/django/django/tree/6.1/django/contrib/admin/locale) · [Django license](LICENSE.django) · [Observer](conformance/runners/django/admin_interface_reference.py)
+
+## Form locale data
+
+The generated Go form-format table records the public input layouts, decimal separators and grouping settings of Django 6.1. The reference runner exercises Django with Python's C locale for month and weekday names. GoDj parses inputs and renders editable values in Go. [Django 6.1 locale data](https://github.com/django/django/tree/6.1/django/conf/locale) · [Django license](LICENSE.django) · [Reproduction](conformance/runners/django/locale_format_reference.py)
+
+The read-only calendar table records the seven named date and time presets and their translated vocabulary from the same Django 6.1 distribution. The runner independently records `date_format` and `time_format` results with the pinned IANA archive. [Display data and reproduction](conformance/runners/django/locale_display_reference.py) · [Django BSD-3-Clause license](LICENSE.django)
+
+The validation archive bundles the form, field and formset messages selected from the 98 compiled Django 6.1 locale catalogs. The archive retains each locale’s plural rule. GoDj supplies English source messages and additional Korean, French, Polish and Spanish translations for its own validation behavior. GNU gettext filters and compiles the archive at development time. Go programs embed the compiled data. [Django source catalogs](https://github.com/django/django/tree/6.1/django/conf/locale) · [BSD-3-Clause license](LICENSE.django) · [Reproducible archive builder](conformance/runners/django/validation_catalog.py)
+
 ## IANA time zone data
 
 `internal/zonerules/zoneinfo.zip` contains the public-domain IANA Time Zone

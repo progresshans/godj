@@ -29,7 +29,7 @@ const (
 )
 
 var currentManifestABI = []manifestABI{
-	{Role: "bundle", Filename: codegen.GeneratedManifestPath, Version: "godj-codegen-project-bundle-v1"},
+	{Role: "bundle", Filename: codegen.GeneratedManifestPath, Version: codegen.ProjectBundleGeneratorVersion},
 	{Role: "app.main", Filename: "zz_godj_generated.go", Version: codegen.GeneratorVersion},
 	{Role: "app.relation_metadata", Filename: "zz_godj_relation.go", Version: codegen.RelationMetadataGeneratorVersion},
 	{Role: "app.relation_object", Filename: "zz_godj_relation_object.go", Version: codegen.RelationObjectGeneratorVersion},

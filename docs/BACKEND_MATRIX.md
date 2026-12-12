@@ -7,6 +7,8 @@
 |---|---|---|
 | Driver | modernc.org/sqlite, database/sql | pgx database/sql adapter |
 | Query/CRUD | current scalar/FK AST와 typed write | current scalar/FK AST와 typed write |
+| 문자열 함수 | `Length`는 첫 NUL까지, 대소문자는 SQLite 규칙. 원본 TEXT·UTF-8을 확인하고 `Reverse`는 코드 포인트를 뒤집는다. | `Length`는 문자 수, `Lower`·`Upper`는 DB collation을 따른다. text는 NUL 저장을 거부한다. 양 DB의 `Trim` 계열은 U+0020을 제거한다. [검증](status/TEST_EVIDENCE.md#q2-문자열-함수) |
+| 문자열 결합·검색·치환·절단 | 각 문자열의 TEXT·UTF-8을 검사한다. `INSTR`·`REPLACE`는 NUL 뒤도 처리하고 `SUBSTR`는 첫 NUL까지의 문자를 사용한다. `Right`의 위치·길이는 같은 조회 범위에 바인딩한다. | `STRPOS`·`REPLACE`·`SUBSTR`·`LEFT`·`RIGHT`를 사용한다. 위치와 길이의 int64→int4 변환은 범위 초과 시 `22003`, 음수 부분 문자열 길이는 `22011`이다. 양 DB에서 결합은 NULL을 빈 문자열로 취급한다. [위치별 비교](status/TEST_EVIDENCE.md#q2-문자열-결합과-부분-추출) |
 | Read snapshot | pinned BEGIN의 첫 읽기 snapshot, 읽기 전용 callback·기존 retention/quarantine | REPEATABLE READ READ ONLY, 읽기 전용 callback·실패 연결 discard |
 | Conflict insert | nullable column의 non-NULL 값을 포함한 명시적 unique tuple의 native no-op·0/1행 결과, ordinary/relation/coordinated session | 같은 AST·결과·session 계약, schema-qualified target |
 | 행 잠금 | 명시적 SelectForUpdate는 빈 query에서도 unsupported | writable transaction의 UPDATE/NO KEY UPDATE·NOWAIT/SKIP LOCKED·명시적 root/관계 OF; nullable outer target·DISTINCT/window 제한 |

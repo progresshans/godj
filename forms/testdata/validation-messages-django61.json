@@ -1,0 +1,468 @@
+{
+  "django": "6.1",
+  "cases": [
+    {
+      "kind": "required",
+      "input": "",
+      "code": "required"
+    },
+    {
+      "kind": "integer",
+      "input": "book",
+      "code": "invalid"
+    },
+    {
+      "kind": "float",
+      "input": "many",
+      "code": "invalid"
+    },
+    {
+      "kind": "decimal",
+      "input": "amount",
+      "code": "invalid"
+    },
+    {
+      "kind": "date",
+      "input": "February 30",
+      "code": "invalid"
+    },
+    {
+      "kind": "time",
+      "input": "32:12",
+      "code": "invalid"
+    },
+    {
+      "kind": "datetime",
+      "input": "tomorrow afternoon",
+      "code": "invalid"
+    },
+    {
+      "kind": "duration",
+      "input": "forever",
+      "code": "invalid"
+    },
+    {
+      "kind": "duration",
+      "input": "1000000000 00:00:00",
+      "code": "overflow"
+    },
+    {
+      "kind": "uuid",
+      "input": "ticket",
+      "code": "invalid"
+    },
+    {
+      "kind": "json",
+      "input": "not json",
+      "code": "invalid"
+    },
+    {
+      "kind": "email",
+      "input": "missing-at",
+      "code": "invalid"
+    },
+    {
+      "kind": "url",
+      "input": "http://",
+      "code": "invalid"
+    },
+    {
+      "kind": "slug",
+      "input": "has spaces",
+      "code": "invalid"
+    },
+    {
+      "kind": "unicode_slug",
+      "input": "한국어 공백",
+      "code": "invalid"
+    },
+    {
+      "kind": "char",
+      "input": "a\u0000b",
+      "code": "null_characters_not_allowed"
+    },
+    {
+      "kind": "minimum",
+      "input": "-1",
+      "code": "min_value"
+    },
+    {
+      "kind": "maximum",
+      "input": "11",
+      "code": "max_value"
+    },
+    {
+      "kind": "length",
+      "limit": 1,
+      "input": "도도",
+      "code": "max_length"
+    },
+    {
+      "kind": "digits",
+      "digits": 1,
+      "places": 0,
+      "input": "99",
+      "code": "max_digits"
+    },
+    {
+      "kind": "places",
+      "digits": 4,
+      "places": 1,
+      "input": "0.99",
+      "code": "max_decimal_places"
+    },
+    {
+      "kind": "whole",
+      "digits": 3,
+      "places": 2,
+      "input": "99",
+      "code": "max_whole_digits"
+    },
+    {
+      "kind": "too_many",
+      "limit": 1,
+      "code": "too_many_forms"
+    },
+    {
+      "kind": "too_few",
+      "limit": 1,
+      "code": "too_few_forms"
+    },
+    {
+      "kind": "length",
+      "limit": 2,
+      "input": "도도도",
+      "code": "max_length"
+    },
+    {
+      "kind": "digits",
+      "digits": 2,
+      "places": 0,
+      "input": "999",
+      "code": "max_digits"
+    },
+    {
+      "kind": "places",
+      "digits": 5,
+      "places": 2,
+      "input": "0.999",
+      "code": "max_decimal_places"
+    },
+    {
+      "kind": "whole",
+      "digits": 4,
+      "places": 2,
+      "input": "999",
+      "code": "max_whole_digits"
+    },
+    {
+      "kind": "too_many",
+      "limit": 2,
+      "code": "too_many_forms"
+    },
+    {
+      "kind": "too_few",
+      "limit": 2,
+      "code": "too_few_forms"
+    },
+    {
+      "kind": "length",
+      "limit": 5,
+      "input": "도도도도도도",
+      "code": "max_length"
+    },
+    {
+      "kind": "digits",
+      "digits": 5,
+      "places": 0,
+      "input": "999999",
+      "code": "max_digits"
+    },
+    {
+      "kind": "places",
+      "digits": 8,
+      "places": 5,
+      "input": "0.999999",
+      "code": "max_decimal_places"
+    },
+    {
+      "kind": "whole",
+      "digits": 7,
+      "places": 2,
+      "input": "999999",
+      "code": "max_whole_digits"
+    },
+    {
+      "kind": "too_many",
+      "limit": 5,
+      "code": "too_many_forms"
+    },
+    {
+      "kind": "too_few",
+      "limit": 5,
+      "code": "too_few_forms"
+    },
+    {
+      "kind": "length",
+      "limit": 11,
+      "input": "도도도도도도도도도도도도",
+      "code": "max_length"
+    },
+    {
+      "kind": "digits",
+      "digits": 11,
+      "places": 0,
+      "input": "999999999999",
+      "code": "max_digits"
+    },
+    {
+      "kind": "places",
+      "digits": 14,
+      "places": 11,
+      "input": "0.999999999999",
+      "code": "max_decimal_places"
+    },
+    {
+      "kind": "whole",
+      "digits": 13,
+      "places": 2,
+      "input": "999999999999",
+      "code": "max_whole_digits"
+    },
+    {
+      "kind": "too_many",
+      "limit": 11,
+      "code": "too_many_forms"
+    },
+    {
+      "kind": "too_few",
+      "limit": 11,
+      "code": "too_few_forms"
+    },
+    {
+      "kind": "length",
+      "limit": 21,
+      "input": "도도도도도도도도도도도도도도도도도도도도도도",
+      "code": "max_length"
+    },
+    {
+      "kind": "digits",
+      "digits": 21,
+      "places": 0,
+      "input": "9999999999999999999999",
+      "code": "max_digits"
+    },
+    {
+      "kind": "places",
+      "digits": 24,
+      "places": 21,
+      "input": "0.9999999999999999999999",
+      "code": "max_decimal_places"
+    },
+    {
+      "kind": "whole",
+      "digits": 23,
+      "places": 2,
+      "input": "9999999999999999999999",
+      "code": "max_whole_digits"
+    },
+    {
+      "kind": "too_many",
+      "limit": 21,
+      "code": "too_many_forms"
+    },
+    {
+      "kind": "too_few",
+      "limit": 21,
+      "code": "too_few_forms"
+    },
+    {
+      "kind": "length",
+      "limit": 22,
+      "input": "도도도도도도도도도도도도도도도도도도도도도도도",
+      "code": "max_length"
+    },
+    {
+      "kind": "digits",
+      "digits": 22,
+      "places": 0,
+      "input": "99999999999999999999999",
+      "code": "max_digits"
+    },
+    {
+      "kind": "places",
+      "digits": 25,
+      "places": 22,
+      "input": "0.99999999999999999999999",
+      "code": "max_decimal_places"
+    },
+    {
+      "kind": "whole",
+      "digits": 24,
+      "places": 2,
+      "input": "99999999999999999999999",
+      "code": "max_whole_digits"
+    },
+    {
+      "kind": "too_many",
+      "limit": 22,
+      "code": "too_many_forms"
+    },
+    {
+      "kind": "too_few",
+      "limit": 22,
+      "code": "too_few_forms"
+    }
+  ],
+  "sha256_by_language": {
+    "af": "e7f12dc478e5218cb49ca14a761720a1afa41658317a3ab3da28a6eb5a7ad2a4",
+    "ar": "2f1dba6b0020b75f5e5bab3491cd317524356312cac241704972e442f01ccfbd",
+    "ar-dz": "a2801bacf78261b9765a0a7259b5cacb9ba5f09e4b66a33710cdcc475214b913",
+    "ast": "557f18749d35200e0b6b8cfcb92cef81dfe6e02023fde52d0d2db34a6d493672",
+    "az": "ae06c271ceb2d16f0be5a93955210056566b73f6a1ee9393ab0052c6ebcf4687",
+    "be": "d521358a196d894d565cd671b4b75ed5a9f93e138588b104e3a99e0f7b20fed1",
+    "bg": "a1455814d80f3ea61818445a96dcc88da50b57e254a6af5cfbb12061490175d4",
+    "bn": "158914e1d38ac29a9138eda859c14c8deb825440c4800800aefcb558f8ef10ff",
+    "br": "d238de2a8a420384b3912bb838890f34c7ab5ac2685413abecb85b601e6301e8",
+    "bs": "f9ed55748fdc99027f4b144dc641f98c607f968681b11c7e4b48d03fdf2d39ee",
+    "ca": "ff5926c8863940c366567221db89bbd0840059a5e533d4b6affdc80351eced04",
+    "ckb": "fd34665d91c39921fb2156468943e7e68e79ee0d5ca815d459697cfaa57067ee",
+    "cs": "68732daea86faface9f4877aaa5517feda7b7db66b9d2a149f930016b54dd4c7",
+    "cy": "07ce545271828ca0ad56336004ce8fd914d4879f48956196ee5fe8c2678182a5",
+    "da": "18f7d5bbd37d6eaec0633bad0e427e8061c202bd40cb2272c196e7408fe1d4c9",
+    "de": "817c233c6fa0c6ebe0a13216b1e8ab346c9bc63779cb785a83a3412243ed447f",
+    "de-at": "817c233c6fa0c6ebe0a13216b1e8ab346c9bc63779cb785a83a3412243ed447f",
+    "de-ch": "817c233c6fa0c6ebe0a13216b1e8ab346c9bc63779cb785a83a3412243ed447f",
+    "dsb": "d0c075f15dd5dbb3f389d3749674f6d59ae20354f85b441faa3df1d0fe8ffeb1",
+    "el": "5b880dd1f035b96b76861c8dec102fa3f6cb124fca81b9b62fe5eb747bf5303f",
+    "en": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "en-au": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "en-ca": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "en-gb": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "en-ie": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "en-us": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "eo": "3054e87c1b3c16b5f1f15d5c83bd469dd6e630eb73e249498697f6ce3cec7c3b",
+    "es": "b32897e60c2fae7f3a98fccbd7f8f16b157248c84716c9bc303e1fca3030cdc5",
+    "es-ar": "b2390eb95f6cd012e255c868c49dca7ca06bfa5b960bc20671df8d9387253051",
+    "es-co": "a329461ea117f49aaa80d95dc45ff8cc15af1a999a4bc4c2929fb5d98b121b59",
+    "es-mx": "deafcb840d4f6c821d3d88fb7efbf7ab04b254dcdc024fc531001f74e37b33d1",
+    "es-ni": "b32897e60c2fae7f3a98fccbd7f8f16b157248c84716c9bc303e1fca3030cdc5",
+    "es-pr": "b32897e60c2fae7f3a98fccbd7f8f16b157248c84716c9bc303e1fca3030cdc5",
+    "es-ve": "6a658c41982f3031a04b50f56ace5fee5b3dd827c0efc331067e20379ee23f40",
+    "et": "e3b9ff81e2eb382112f6983a3ccea16027cfbb77158a7696d65c65d673cc710a",
+    "eu": "f6752c5ece02d9f770ae791cd5ef913eee5be6087cf61a152d964963c148a7a5",
+    "fa": "8af352a68b2e3836ebd3e7b1128dda593b7f4fa33efcae15f045611e24254a41",
+    "fi": "3ad05af4c9064b6397672232f8bd40456ed1a6dfba868bac608a314ea5118a87",
+    "fr": "20be42b9aef205109dfa0df81888d227f4586c14d282444f8a5367bc163a57fb",
+    "fr-be": "20be42b9aef205109dfa0df81888d227f4586c14d282444f8a5367bc163a57fb",
+    "fr-ca": "20be42b9aef205109dfa0df81888d227f4586c14d282444f8a5367bc163a57fb",
+    "fr-ch": "20be42b9aef205109dfa0df81888d227f4586c14d282444f8a5367bc163a57fb",
+    "fr-fr": "20be42b9aef205109dfa0df81888d227f4586c14d282444f8a5367bc163a57fb",
+    "fr-ma": "20be42b9aef205109dfa0df81888d227f4586c14d282444f8a5367bc163a57fb",
+    "fy": "764ddc0d27e626cce82a872e36a18f017cbfd303ed5ce844790c424437858ac1",
+    "ga": "bc480178baa878e6b5a1da3b7e24a2b56376199d0f867e3b3365cdd468061387",
+    "gd": "dd188e05c935130dfc2dcebf1f134195e2f3900f7a73b92b510f3d678f768b79",
+    "gl": "35920d25b63ff62422100bce69965f176d0c71f11a42c79c761ca3bc41c252a5",
+    "he": "abddd0c85d05facc49776d5f007d8eca1509518c1bd8beb55e5de1c439a53297",
+    "hi": "255f120edae0dab8ee74e494ff04430d12fea4c90d9521440e0bad1727b73659",
+    "hr": "1ab89920c0327d0388f7861d97e23335bb65f0b44d29f30421455b8135b410ad",
+    "hsb": "5872e1c212cb15485b602d18bf6f6f73dcbc3221316e52f31a7a6a6a557f1516",
+    "ht": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "hu": "fd4898f55df0e750dbe4b7ad46bbc73226a061bf1f4903486a6a6e24931096f7",
+    "hy": "f4da47141cace7ce5e957ea7a29faae8fc8c1cdeee0eddade1340df4a4eb122e",
+    "ia": "da8eb9860234c1babbb7275fd6a6cb2d7ddeb5f5effcb78a35ec31b411dc4ca3",
+    "id": "5ffc4f94ca96152ca0e329aae09a15918b06e63396fad3dd2b5fc9d6101380e5",
+    "ig": "866860db4ed87692f4e13c757e454a4efad9cb48b017e46592f150466030edca",
+    "io": "571118ce4fbfd160bdeb9b3a421e42a94b7cc2ca2585cd070caf46019e08969d",
+    "is": "616b32bfc4d64ad6014fcd4a529238fa6b804a31c94250c882735b5fb18d4a5d",
+    "it": "cb887b392e8a905620f0b1ed68760438cc49739f573c83335690bb06d54ff30e",
+    "ja": "47a59c73fb9cd0860d41709b9216ac80c2ae956672ac92f0b70bb89d9e52c721",
+    "ka": "ab033d4cabd80c0374d7fccaa8236e5b016c54b685965255a2902677a6d232a3",
+    "kab": "471fb25e731de3019ab029d07eadd7b46d4f1b7dfa5c9949a75438d0a972a21a",
+    "kk": "a9e0a5cc8f7d3c85718fff545df8fd1784d812e418b9b48a393234019f934775",
+    "km": "a25568b02d4567a8c92ad8c2dc31ab7fb18f64ff9a49456056d7db459a1318aa",
+    "kn": "5a040aca050ca00db973ceab7ddecfa326752d356a90adaca64540f912f5dc76",
+    "ko": "50fabadc9451e0946ed90f9e38dde2ec3b543af5350932eec632b13462d84da9",
+    "ky": "5cc4cc0da8ae78210a42f302c9628c43b50639d3b06b55053302e88875cb9a75",
+    "lb": "39b149aaa8b6da99d671359af1df83824f92f65bde5d5ba9c9b3280409e4100e",
+    "lt": "7375463c29e1c36407deea66c56d33ad577bbeabff8567f7f4830423549fbc07",
+    "lv": "4548d4644ab6fdfa9657e0a40f0b13b564e98a2dfed8528fd923ba123751e5d4",
+    "mk": "5c85b57940796ee0784e3f5cd2ee3e45f7107f0a41b96783d0b41638eddd7046",
+    "ml": "9bbcdc8610cc0a7606dec70d6b9af408029b6fecc06dc92a312d7750f2fedbee",
+    "mn": "be5d4e6e60d82a224e3c9b1c43cd1bdec650a7101c879aa080ed8ccef00a8b5b",
+    "mr": "392492b7ecc3df37a83ced9281050d87c13b3824d4eed7adeddbeb972dd84b95",
+    "ms": "f53010761931b6ddaba68b56178300ece14e30ea92c15850204715ecc0318516",
+    "my": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "nb": "43f962fc90e475fd7579ee2831d37628919e66b6c0f560a6371ef2f56b57074c",
+    "ne": "d41460e7277b3fdcf24cb1082c55640f0d95ecbbf08f299a85807ba4bb937270",
+    "nl": "e27c4bdfae2bdfba59eda8b48ef635b5bf656a72258c56fb060a0e7a7b55e876",
+    "nn": "57ed347e50b2e83a4a824155684969bde5721cc8dfa9d3711472906766d9f08a",
+    "os": "5ce40743519becf2d022cd1bcf09a25ce5753193dd73a714282fbe225859f395",
+    "pa": "7c365410a7c2f9ef7fe4a7f7a6688c6c2732ff2ba1f14a61befb74cac09749f5",
+    "pl": "a78af817b19ced08fb311cfd13d4eac8c5577fcf358b5acce0e4131c53700dc4",
+    "pt": "fbf9658f77d7f7e348657b9c1ac2da5d1ed29f6fca68d8f2fb6c2781fa7f8276",
+    "pt-br": "516f6e1dc1e0748048fa7774be6a92a3e885849fbf57721b2b86cf05282a7423",
+    "qaa": "3d1485e445cef70169729d262c9b18921d10cfcd07dea5de1170411d2ad225c7",
+    "ro": "d1a66f14a7bb8b4868d28fd08ca42259bee6b956dfe79699c3ec9831a605aef0",
+    "ru": "2d37ac6a386090daca260a310e0f694f1deb855f8a052abab0c3f5bcaf435aaa",
+    "sk": "c1aeb684656e1bd4ab93d899bc97ea290327891cdfd9a275ac561cf185da41b7",
+    "sl": "d678cad63290c2852dd551f4c0760d988dfdb536e98bbebe8f9ee58fdb1d8a0c",
+    "sq": "60e47cd4a075850d1c87d9f6f6d274cab0a41386dd1fe0b32e58a88c978c7464",
+    "sr": "31882fd044b226c2fcce72418ea1638347c67fcbe80055fc424326552ad958fb",
+    "sr-latn": "24211d43fbed70d06fc101a014844faa1477c7ddef3338601f88faed6616038f",
+    "sv": "b30a3ba746474584e3c254cc2fbf39c5203a6c5d80d687c206402a91660f8a5a",
+    "sw": "8c6266041065b0f4b4bbea1944a105e2cd92bd714dcb2dfaab0e1fc28fa8c91f",
+    "ta": "65b8b56aec61f215335142331e51e91e42fe311f7c58342f317d974ddf6a486b",
+    "te": "cf389554b7f4e3b4543d56b190de34e8ef9c1fd32ec7c4e89929abf8bd221143",
+    "tg": "88d1a496a273ab90f07113caea915265ef5feafd32d24a7bfb06756c17366862",
+    "th": "a2b0380da20137715b76acfbe997cc08e7a3c4839f2ce199c7479545e1942985",
+    "tk": "00a95dc76b7f4dbae01a9a08ca34bdfebcdd5d38e0e87c7292473b472c1d4ce7",
+    "tr": "ba7226c289af2c24491a3c0b7bb10419a793e176cd4693294bdf7502e38b9756",
+    "tt": "2ab2d3ea860f0302b18f9df12a6b26cd9a5a9c93a2a3223b360d8433b2355bfd",
+    "udm": "7e71117d21ea3c50385ba1aab6d842598d959822402105702b279837415c5011",
+    "ug": "0b52eead5ebda34b3b741363ee6cc39b0ad84accd695df0c1955b2cadbccd0cf",
+    "uk": "ba3f5b058de0a3909bce52b6f057f5d9483c629d424a12d6cf7971a76d7355e3",
+    "ur": "b8024864be574fab220eacb84b1e8dae656cc3de4f3778a309faf65bc9ad15ec",
+    "uz": "0d7657def44e1a20152f739616d6394405c74e5b9ed2189a61bcd5e612d8ee52",
+    "vi": "711fd1b467f66022b4b7dc4163a395684e37fa29760a0600d33fa50e4e140c2e",
+    "zh-hans": "95c0f872e530a1508935392b570e13522389e2bd30af9c195091957787b77ea5",
+    "zh-hant": "7007e687d8835f0f839e68932ce64a7291848aa5587ed2083668f4e68fef8fc5"
+  },
+  "samples": {
+    "en": {
+      "required": "This field is required.",
+      "integer": "Enter a whole number.",
+      "decimal": "Enter a number.",
+      "date": "Enter a valid date.",
+      "minimum": "Ensure this value is greater than or equal to 0."
+    },
+    "es": {
+      "required": "Este campo es obligatorio.",
+      "integer": "Introduzca un número entero.",
+      "decimal": "Introduzca un número.",
+      "date": "Introduzca una fecha válida.",
+      "minimum": "Asegúrese de que este valor es mayor o igual a 0."
+    },
+    "fr": {
+      "required": "Ce champ est obligatoire.",
+      "integer": "Saisissez un nombre entier.",
+      "decimal": "Saisissez un nombre.",
+      "date": "Saisissez une date valide.",
+      "minimum": "Assurez-vous que cette valeur est supérieure ou égale à 0."
+    },
+    "ko": {
+      "required": "필수 항목입니다.",
+      "integer": "정수를 입력하세요.",
+      "decimal": "숫자를 입력하세요.",
+      "date": "올바른 날짜를 입력하세요.",
+      "minimum": "값이 0 이상이어야 합니다."
+    },
+    "pl": {
+      "required": "To pole jest wymagane.",
+      "integer": "Wpisz liczbę całkowitą.",
+      "decimal": "Wpisz liczbę.",
+      "date": "Wpisz poprawną datę.",
+      "minimum": "Upewnij się, że ta wartość jest większa lub równa 0."
+    }
+  }
+}

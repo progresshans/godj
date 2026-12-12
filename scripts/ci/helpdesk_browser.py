@@ -21,6 +21,7 @@ import time
 from urllib.parse import parse_qsl, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
+VALIDATION_REFERENCE = ROOT / "forms/testdata/validation-messages-django61.json"
 FIXTURE = ROOT / 'examples/helpdesk/testdata/browser'
 TYPESCRIPT_CHECKS = {
     'session response headers', 'optional next label page', 'exact decimal and floating metric',
@@ -656,6 +657,38 @@ def exercise_explorer(browser, scope=None):
     return result_document(browser('explorer', 'run-code', f'page => ({probe})(page, {json.dumps(scope)})'))
 
 
+def verify_localized_form(result, native):
+    clock = "15:04:05.123456"
+    wire = ["1234.50", "2026-12-11", clock, "2026-12-11T15:04:05.123456Z"]
+    samples = json.loads(VALIDATION_REFERENCE.read_bytes())["samples"]
+    expected = {
+        "chrome": [["fr", "Administration", "Déconnexion", "Enregistrer"], ["en", "Administration", "Log out", "Save"]],
+        "validation": [
+            [["expected_cost", "invalid", samples[tag]["decimal"], tag, True],
+             ["service_on", "invalid", samples[tag]["date"], tag, True]] for tag in ("fr", "en")
+        ],
+        "englishRejected": ["many", "2026-02-31"],
+        "rowValidation": [["tickets-0-service_on", "invalid", samples["fr"]["date"], "fr", True]],
+        "rowInput": "31/02/2026",
+        "languages": ["fr", "en"],
+        "errors": [["expected_cost", "invalid"], ["service_on", "invalid"]],
+        "rejected": ["1\u202f234,50", "31/02/2026"],
+        "french": ["1\u00a0234,50", "11/12/2026", clock, "11/12/2026 " + clock],
+        "english": ["1,234.50", "2026-12-11", clock, "2026-12-11 " + clock],
+        "wire": wire,
+        "read": [
+            [["fr", "11 décembre 2026", wire[1], wire[1], "", ""], ["fr", "15:04", "15:04:05.123", clock, "", ""],
+             ["fr", "11 décembre 2026 15:04", "2026-12-11T15:04:05.123Z", wire[3], "UTC", "+00:00"]],
+            [["en", "Dec. 11, 2026", wire[1], wire[1], "", ""], ["en", "3:04 p.m.", "15:04:05.123", clock, "", ""],
+             ["en", "Dec. 11, 2026, 3:04 p.m.", "2026-12-11T15:04:05.123Z", wire[3], "UTC", "+00:00"]],
+        ],
+        "formset": ["1\u00a0234,50", "11/12/2026", "1"],
+    }
+    if result != expected or native.get("localized_form") != wire:
+        raise ValueError("localized forms, canonical API and reopened SQLite differ: " + repr(result))
+    return result
+
+
 def exercise_writing_client(binary, environment, assets, config, expected_browser, output, browser, reference):
     with tempfile.TemporaryDirectory(prefix='helpdesk-client-writes-', dir=binary.parent) as directory:
         directory = Path(directory)
@@ -677,6 +710,9 @@ def exercise_writing_client(binary, environment, assets, config, expected_browse
                 raise ValueError('write fixture login or Chromium version differs')
             result = result_document(browser('client', 'run-code', '--filename', str(FIXTURE / 'typescript_probe.js')))
             explorer = exercise_explorer(browser)
+            probe = (FIXTURE / 'localized_form_probe.js').read_text().strip()
+            ticket_id = json.dumps(result['tickets']['id'])
+            localized = result_document(browser('localized-form', 'run-code', f'page => ({probe})(page, {ticket_id})'))
         finally:
             try:
                 if opened:
@@ -690,7 +726,7 @@ def exercise_writing_client(binary, environment, assets, config, expected_browse
         verify_explorer_writes(explorer, (assets / 'openapi.json').read_bytes(), native, proof, reference)
         return {'browser_closed': True, 'fixture_database_removed': True, 'fixture_exit_code': code,
                 'schema_sha256': explorer['schema_sha256'],
-                'bundle_sha256': hashlib.sha256((client / 'consumer.js').read_bytes()).hexdigest(), **proof}, explorer
+                'bundle_sha256': hashlib.sha256((client / 'consumer.js').read_bytes()).hexdigest(), **proof}, explorer, verify_localized_form(localized, native)
 
 
 def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
@@ -715,6 +751,8 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                'typescript_probe_sha256': hashlib.sha256((FIXTURE / 'typescript_probe.js').read_bytes()).hexdigest(),
                'explorer_probe_sha256': hashlib.sha256((FIXTURE / 'explorer_probe.js').read_bytes()).hexdigest(),
                'explorer_reference_sha256': hashlib.sha256(reference_bytes).hexdigest(),
+               'validation_reference_sha256': hashlib.sha256(VALIDATION_REFERENCE.read_bytes()).hexdigest(),
+               'localized_form_probe_sha256': hashlib.sha256((FIXTURE / 'localized_form_probe.js').read_bytes()).hexdigest(),
                'cost_preview_probe_sha256': hashlib.sha256((FIXTURE / 'cost_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_preview_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_preview_probe.js').read_bytes()).hexdigest(),
                'deadline_calendar_probe_sha256': hashlib.sha256((FIXTURE / 'deadline_calendar_probe.js').read_bytes()).hexdigest(),
@@ -780,7 +818,8 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
             config = temporary / 'cli.json'
             config.write_text(json.dumps({'browser': {'browserName': 'chromium', 'isolated': True,
                                                        'launchOptions': {'executablePath': browser_path, 'headless': True},
-                                                       'contextOptions': {'viewport': {'width': 1440, 'height': 1100}}},
+                                                       'contextOptions': {'extraHTTPHeaders': {'Accept-Language': 'en-US'},
+                                                                          'viewport': {'width': 1440, 'height': 1100}}},
                                           'outputDir': str(output), 'outputMode': 'stdout',
                                           'timeouts': {'action': 10000, 'navigation': 20000}}))
             stdout, stderr = output / 'fixture.stdout', output / 'fixture.stderr'
@@ -883,7 +922,7 @@ def run(node_tools, output, typescript_tools=ROOT / 'api/openapi/typescript'):
                 failure = failure or error
         if failure is None:
             try:
-                receipt['typescript_writes'], receipt['explorer_writes'] = exercise_writing_client(binary, environment, client_assets, config,
+                receipt['typescript_writes'], receipt['explorer_writes'], receipt['localized_form'] = exercise_writing_client(binary, environment, client_assets, config,
                     expected_browser, output, write_browser, reference)
             except Exception as error:
                 failure = error

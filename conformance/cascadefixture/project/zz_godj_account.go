@@ -4,4 +4,4 @@ package project
 
 const GoDjProjectAccountGeneratorVersion = "godj-codegen-account-project-v19"
 
-var _ goDjProjectSnapshot_25a32059e81d7662fba445e8798053d51acbfa37247eb9a4d519ed1c25632295
+var _ goDjProjectSnapshot_bcacfd7d21800b4ce6de66481585406ed4d218ce04e31cf3d3572f84c1daf3cb

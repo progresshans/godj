@@ -12,8 +12,35 @@ import (
 	reflect "reflect"
 )
 
-const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v29"
-const GoDjProjectRelationFacadeInputSHA256 = "5619fc461d1e8b5bd952585df7201dd1cddcf6dfd0b8980c11f4a18a7bfabd7a"
+const GoDjProjectRelationFacadeGeneratorVersion = "godj-codegen-rel-facade-project-current-v31"
+const GoDjProjectRelationFacadeInputSHA256 = "c55d7b83d08eba2a5ed5ce549041c14ea777197be750ef2c684f6865c5e030f7"
+
+func relationFacadeNamedRows[M, W any](ctx context.Context, state *relationFacadeState, rows []orm.NamedRow[M, M], wrap func(M, bool) (*W, error), materialize func(context.Context, *orm.RelatedSelected[M]) (*W, error)) ([]orm.NamedRow[M, *W], error) {
+	result := make([]orm.NamedRow[M, *W], len(rows))
+	for i, row := range rows {
+		wrapped, err := orm.MapNamedRow(row, func(value M) (*W, error) {
+			graph, selected, err := orm.NamedRelations(ctx, row)
+			if err != nil {
+				return nil, err
+			}
+			if selected {
+				return materialize(ctx, graph)
+			}
+			return wrap(value, false)
+		})
+		if err != nil {
+			return nil, err
+		}
+		result[i] = wrapped
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := state.validate(); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
 
 type Backend interface {
 	db.Queryer
@@ -457,20 +484,7 @@ func (_query SessiondataSessionNamedQuery) All(_ctx context.Context) ([]orm.Name
 	if _err != nil {
 		return nil, _err
 	}
-	return _query.wrapRows(_rows)
-}
-func (_query SessiondataSessionNamedQuery) wrapRows(_rows []orm.NamedRow[sessiondata.Session, sessiondata.Session]) ([]orm.NamedRow[sessiondata.Session, *SessiondataSession], error) {
-	_result := make([]orm.NamedRow[sessiondata.Session, *SessiondataSession], len(_rows))
-	for _index, _row := range _rows {
-		_wrapped, _err := orm.MapNamedRow(_row, func(_value sessiondata.Session) (*SessiondataSession, error) {
-			return _query.state.wrapSessiondataSession(_value, false)
-		})
-		if _err != nil {
-			return nil, _err
-		}
-		_result[_index] = _wrapped
-	}
-	return _result, nil
+	return relationFacadeNamedRows(_ctx, _query.state, _rows, _query.state.wrapSessiondataSession, _query.state.materializeSessiondataSession)
 }
 func (_query SessiondataSessionNamedQuery) Page(_ctx context.Context, _limit, _offset int) (orm.ResultPage[orm.NamedRow[sessiondata.Session, *SessiondataSession]], error) {
 	var _zero orm.ResultPage[orm.NamedRow[sessiondata.Session, *SessiondataSession]]
@@ -481,7 +495,7 @@ func (_query SessiondataSessionNamedQuery) Page(_ctx context.Context, _limit, _o
 	if _err != nil {
 		return _zero, _err
 	}
-	_rows, _err := _query.wrapRows(_page.Rows)
+	_rows, _err := relationFacadeNamedRows(_ctx, _query.state, _page.Rows, _query.state.wrapSessiondataSession, _query.state.materializeSessiondataSession)
 	if _err != nil {
 		return _zero, _err
 	}
@@ -591,6 +605,7 @@ func (_query SessiondataSessionQuery) Annotate(_values ...orm.NamedExpression) (
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query SessiondataSessionQuery) Alias(_values ...orm.NamedExpression) (SessiondataSessionNamedQuery, error) {
 	_source, _err := _query.relationFacadeSessiondataSessionNames()
 	if _err != nil {
@@ -603,6 +618,7 @@ func (_query SessiondataSessionQuery) Alias(_values ...orm.NamedExpression) (Ses
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query SessiondataSessionNamedQuery) Annotate(_values ...orm.NamedExpression) (SessiondataSessionNamedQuery, error) {
 	_source, _err := _query.relationFacadeSessiondataSessionNames()
 	if _err != nil {
@@ -615,6 +631,7 @@ func (_query SessiondataSessionNamedQuery) Annotate(_values ...orm.NamedExpressi
 	_source.query = _rows
 	return _source, nil
 }
+
 func (_query SessiondataSessionNamedQuery) Alias(_values ...orm.NamedExpression) (SessiondataSessionNamedQuery, error) {
 	_source, _err := _query.relationFacadeSessiondataSessionNames()
 	if _err != nil {
@@ -627,6 +644,7 @@ func (_query SessiondataSessionNamedQuery) Alias(_values ...orm.NamedExpression)
 	_source.query = _rows
 	return _source, nil
 }
+
 func AnnotateSessiondataSession[V any](_input SessiondataSessionAnnotationSource, _name string, _value orm.ScalarField[sessiondata.Session, V]) (SessiondataSessionNamedQuery, orm.NamedColumn[sessiondata.Session, V], error) {
 	var _column orm.NamedColumn[sessiondata.Session, V]
 	if relationFacadeNil(_input) {
@@ -876,4 +894,4 @@ func usingModels(_backend db.Queryer, _borrowed, _readOnly bool) (Models, error)
 	}, nil
 }
 
-var _ goDjProjectSnapshot_2c1e3e9bcc2c4a51210dad64ffc22c779f9e03b29b7f372f695ba74d7fc71d64
+var _ goDjProjectSnapshot_ec8bc5aeca12408282966c5dc490e98c50184d6b447442fff436a9bd119e27d5

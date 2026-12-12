@@ -1204,6 +1204,7 @@ func assertRestartMigrationHistory(t *testing.T, ctx context.Context, backend mi
 		{App: "godj_identity", Name: "0002_permission_revision"}:     true,
 		{App: "godj_identity", Name: "0003_alter_user_email"}:        true,
 		{App: "godj_identity", Name: "0004_auto_1da4dbd173ec"}:       true,
+		{App: "godj_identity", Name: "0005_auto_98f4e66c8da6"}:       true,
 		{App: "godj_account_domain", Name: "0001_initial"}:           true,
 		{App: "godj_account_domain", Name: "0002_auto_fe206c392ab4"}: true,
 		{App: "godj_account_audit", Name: "0001_initial"}:            true,
@@ -1324,7 +1325,7 @@ func assertPostgresArtifactsExcludeSensitive(
 		}
 	}()
 	columns := map[string][]string{
-		"godj_identity_user":             {"principal_id", "username", "encoded_password", "first_name", "last_name", "email"},
+		"godj_identity_user":             {"principal_id", "username", "encoded_password", "first_name", "last_name", "email", "preferred_language", "preferred_timezone"},
 		"godj_identity_group":            {"name"},
 		"godj_identity_permission":       {"code", "name"},
 		"godj_account_domain_mapping":    {"payload"},

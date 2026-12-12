@@ -139,4 +139,4 @@ func BindReverseObjectsIn(_binding orm.ProjectBinding) (ReverseObjects, error) {
 	}, nil
 }
 
-var _ goDjProjectSnapshot_24d55e987a254cf5f060aa665ce9740818cd2879251e88759cb76b29f7ff5312
+var _ goDjProjectSnapshot_6c5bacb103177ae6b4932bbd5283115b6158a572ab7c61f065a5a11af67fadd7

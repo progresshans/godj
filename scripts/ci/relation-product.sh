@@ -143,5 +143,5 @@ else
   python3 scripts/ci/relation_shards.py verify --discovery "$discovery" --packages "$expected_packages" --log "$log" "${partition_args[@]}"
 fi
 if [ "$mode" = normal ] && [ "$runtime_owner" = true ] && [ "$PORTABLE_COVERED" != true ]; then
-  go vet ./migrations ./db/sqlite
+  go vet ./migrations ./db/sqlite ./db/sqlitetest
 fi

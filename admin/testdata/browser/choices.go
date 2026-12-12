@@ -159,7 +159,7 @@ func runChoiceFixture() (runErr error) {
 	if err != nil {
 		return err
 	}
-	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: authentication})
+	site, err := localizedBrowserSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: authentication})
 	if err != nil {
 		return err
 	}

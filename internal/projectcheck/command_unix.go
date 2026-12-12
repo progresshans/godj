@@ -64,9 +64,9 @@ func buildProjectPackage(
 		Env: environment,
 	}
 	if workspace.overlay != "" && binaryName == "godj-project-server" {
-		// templ's development runtime resolves caller filenames, including
-		// components outside the watch root. Production builds keep trimpath.
-		command.Argv = slices.Insert(command.Argv, 2, "-overlay="+workspace.overlay, "-trimpath=false")
+		// Live text uses project-relative names in the overlay. A new private
+		// workspace must not force dependencies to be recompiled.
+		command.Argv = slices.Insert(command.Argv, 2, "-overlay="+workspace.overlay, "-trimpath")
 	}
 	report.BuildCalls++
 	result := backend.Execute(ctx, interrupt, BuildStage, cloneCommand(command))

@@ -71,52 +71,12 @@ func (owner *accountPasswordChange[M]) Sessions() *sessions.Manager {
 	return owner.manager
 }
 
-type passwordAccount[M any] struct {
-	row        M
-	id         int64
-	domain     auth.CredentialDomain
-	credential auth.Credential
-	valid      bool
-}
-
-// Absence and stale authentication stay data until the read scope has closed.
-func (owner *accountPasswordChange[M]) accountIn(ctx context.Context, scope db.Queryer, principalID, stamp string) (passwordAccount[M], error) {
-	var zero passwordAccount[M]
-	if err := validateAccountSessionScope(ctx, scope); err != nil {
-		return zero, err
-	}
-	store := owner.store.state.credentials
-	binding := store.state.binding
-	ownership, err := binding.RequireDomainIn(ctx, scope)
+func (owner *accountPasswordChange[M]) accountIn(ctx context.Context, scope db.Queryer, principalID, stamp string) (sessionAccount[M], error) {
+	domain, err := owner.store.domainIn(ctx, scope)
 	if err != nil {
-		return zero, err
+		return sessionAccount[M]{}, err
 	}
-	namespace, err := binding.CredentialDomain(ownership.Generation())
-	if err != nil {
-		return zero, err
-	}
-	objects := binding.state.objects
-	row, present, err := objects.Using(scope).Filter(store.state.principal.Exact(principalID)).OrderBy(store.state.key.Asc()).First(ctx)
-	if err != nil || !present {
-		return zero, err
-	}
-	key, present, err := objects.PrimaryKey(row)
-	id, integer := key.Integer()
-	if err != nil || !present || !integer {
-		return zero, invalidAccountCredential()
-	}
-	permissions, err := store.state.permissions(ctx, scope, id)
-	if err != nil {
-		return zero, err
-	}
-	credential, err := binding.prepareCredentialForDomain(namespace, row, permissions)
-	if err != nil {
-		return zero, err
-	}
-	if !credential.Principal().Authenticated() || credential.Principal().ID() != principalID || !credential.MatchesSessionStamp(stamp) {
-		return zero, nil
-	}
-	return passwordAccount[M]{row, id, namespace, credential, true}, nil
+	return owner.store.state.credentials.accountForStamp(ctx, scope, domain, principalID, stamp)
 }
 
 func (owner *accountPasswordChange[M]) validate(ctx context.Context, raw string, row M) error {
@@ -129,8 +89,8 @@ func (owner *accountPasswordChange[M]) validate(ctx context.Context, raw string,
 	return validateAccountPassword(ctx, owner.store.state.credentials.state.binding, owner.config.ValidatePassword, raw, row)
 }
 
-func (owner *accountPasswordChange[M]) check(ctx context.Context, id sessions.ID, oldPassword, newPassword *string) (sessions.Record, passwordAccount[M], error) {
-	var zero passwordAccount[M]
+func (owner *accountPasswordChange[M]) check(ctx context.Context, id sessions.ID, oldPassword, newPassword *string) (sessions.Record, sessionAccount[M], error) {
+	var zero sessionAccount[M]
 	if owner == nil || owner.store == nil || owner.manager == nil || owner.authenticator == nil {
 		return sessions.Record{}, zero, managementError(CodeInvalidConfig, nil)
 	}
@@ -149,7 +109,7 @@ func (owner *accountPasswordChange[M]) check(ctx context.Context, id sessions.ID
 	if !found || !hasID || principalID == "" || !hasStamp || stamp == "" {
 		return sessions.Record{}, zero, auth.ErrInvalidCredentials
 	}
-	before, err := db.ReadSnapshotResult(ctx, owner.store.state.backend, func(work context.Context, scope db.Queryer) (passwordAccount[M], error) {
+	before, err := db.ReadSnapshotResult(ctx, owner.store.state.backend, func(work context.Context, scope db.Queryer) (sessionAccount[M], error) {
 		return owner.accountIn(work, scope, principalID, stamp)
 	})
 	if err != nil {
@@ -196,7 +156,7 @@ func (owner *accountPasswordChange[M]) CheckPasswordChange(ctx context.Context, 
 }
 
 type accountPasswordPreparation[M any] struct {
-	before       passwordAccount[M]
+	before       sessionAccount[M]
 	after        auth.Credential
 	raw, encoded string
 }

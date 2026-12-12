@@ -17,10 +17,17 @@ import (
 
 var errCalendarOperand = errors.New("godj: calendar function requires a canonical date, clock or UTC instant")
 
-func compileSQLiteFunction(expression query.ScalarExpression, operands []string, bind queryplan.ScalarParameterBinder) (string, error) {
+func compileSQLiteFunction(expression query.ScalarExpression, arguments queryplan.FunctionOperands, bind queryplan.ScalarParameterBinder) (string, error) {
 	function, inputs, ok := expression.Function()
-	if !ok || len(inputs) != 1 || len(operands) != 1 {
-		return "", invalidPlan("calendar compiler requires one validated function operand")
+	operands := arguments.SQL
+	if !ok || len(inputs) != len(operands) {
+		return "", invalidPlan("function compiler requires the validated operands")
+	}
+	if function == query.FunctionReverse {
+		return queryplan.ScalarSQL("godj_reverse(", operands[0], ")")
+	}
+	if name := queryplan.TextFunctionName(function); name != "" {
+		return compileSQLiteText(function, name, inputs, arguments)
 	}
 	zoneSQL := "''"
 	if zone, explicit := expression.FunctionZone(); explicit {

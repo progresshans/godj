@@ -180,7 +180,7 @@ func TestNewRejectsCorruptSelectedAccountStorage(t *testing.T) {
 		provision       bool
 		want            error
 	}{
-		{"unowned_row", `INSERT INTO "godj_identity_user" ("principal_id","username","encoded_password","active","staff","superuser","revision","date_joined","first_name","last_name","email") VALUES ('unowned','unowned','!',1,0,0,1,'2026-10-27T00:00:00Z','','','')`, false, &accountmodel.Error{Code: accountmodel.CodeNotFresh}},
+		{"unowned_row", `INSERT INTO "godj_identity_user" ("principal_id","username","encoded_password","active","staff","superuser","revision","date_joined","first_name","last_name","email","preferred_language","preferred_timezone") VALUES ('unowned','unowned','!',1,0,0,1,'2026-10-27T00:00:00Z','','','','','')`, false, &accountmodel.Error{Code: accountmodel.CodeNotFresh}},
 		{"history_gap", `UPDATE "godj_account_domain_transition" SET "sequence" = 2`, true, domain.ErrCorrupt},
 		{"invalid_generation", `UPDATE "godj_account_domain_transition" SET "generation" = 'invalid'`, true, domain.ErrCorrupt},
 		{"foreign_role", `UPDATE "godj_account_domain_transition" SET "role_fingerprint" = '` + strings.Repeat("a", 64) + `'`, true, domain.ErrMismatch},

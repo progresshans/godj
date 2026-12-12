@@ -142,12 +142,14 @@ func runArticleAdminSiteUserFlow(t *testing.T, fixture articleAdminSiteFixture) 
 	invalidEdit.requireMarkers(t,
 		`data-admin-view="form"`,
 		`data-field-name="title"`,
-		`data-error-field="title" data-error-code="max_length"`,
-		`max_length (limit=200, actual=201)`,
+		`aria-describedby="title-errors"`,
+		`id="title-errors"`,
+		`lang="en" data-error-field="title" data-error-code="max_length">Ensure this value has at most 200 characters (it has 201).</p>`,
 		`data-field-name="summary"`,
 		`sticky &lt;summary&gt;`,
 		tooLongTitle,
 	)
+	invalidEdit.rejectMarkers(t, `max_length (limit=`)
 	afterInvalid, found, err := fixture.service.Get(context.Background(), auth.Anonymous(), 2)
 	if err != nil || !found {
 		t.Fatalf("Get(2) after invalid edit = %#v, %t, %v", afterInvalid, found, err)

@@ -18,6 +18,10 @@ var exactSourcePaths = map[string]struct{}{
 	"examples/article/webapp/articles.templ":                                   {},
 	"admin/pages.templ":                                                        {},
 	"examples/article/internal/siteapp/heading.templ":                          {},
+	"forms/locale/validation-django61.zip":                                     {},
+	"identity/account/locale/ko/LC_MESSAGES/account.po":                        {},
+	"identity/account/locale/ko/LC_MESSAGES/account.mo":                        {},
+	"internal/projectcheck/messages_unix.go":                                   {},
 	"identity/account/account.templ":                                           {},
 	"api/openapi/browse/page.html":                                             {},
 	"internal/zonerules/zoneinfo.zip":                                          {},
@@ -83,6 +87,10 @@ var productSourcePrefixes = []string{
 	"internal/systemstatehandoff/",
 	"account/",
 	"timezone/",
+	"i18n/",
+	"internal/gettextcatalog/",
+	"internal/httplanguage/",
+	"internal/messagecatalog/",
 	"internal/zonerules/",
 	"uploads/",
 	"storage/",
@@ -213,6 +221,11 @@ func sourcePathOwned(path string) bool {
 		return false
 	}
 	if (strings.HasPrefix(path, "internal/projectscaffold/templates/") || strings.HasPrefix(path, "internal/projectscaffold/app_templates/")) && (strings.HasSuffix(path, ".tmpl") || strings.HasSuffix(path, ".templ") || strings.HasSuffix(path, "_templ.go")) {
+		return true
+	}
+	// The Admin embeds every shipped language and the editable GNU source
+	// identifies the catalog from which its runtime bytes were produced.
+	if strings.HasPrefix(path, "admin/locale/") && (strings.HasSuffix(path, "/LC_MESSAGES/admin.mo") || strings.HasSuffix(path, "/LC_MESSAGES/admin.po")) {
 		return true
 	}
 	for _, prefix := range componentSourcePrefixes {

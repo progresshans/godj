@@ -108,6 +108,7 @@ CHECKS['choices'] = (
 
 
 CHECKS['collections'] = (
+    'typed project widget uses the regional catalog and preserves its app action',
     'existing collection renders a multipart cohort without a parent identity',
     'stored identities revisions and server scope are separate from editable fields',
     'registered text and file controls keep current stored file references',
@@ -147,6 +148,28 @@ CHECKS['collections'] = (
     'view-only permission cannot enter the collection mutation form',
     'permission-only navigation leaves the complete stored cohort unchanged',
 )
+
+
+def verify_interface(observed):
+    shared = json.loads((ROOT / "admin/testdata/django61-interface.json").read_bytes())["languages"]
+    expected = {
+        "login": "Se connecter", "invalid": "Identifiants incorrects.", "home": "Administration de GoDj",
+        "editors": [
+            [200, "fr-CA", "fr-CA", "Modifier Choice owner", "Enregistrer la fiche", shared["fr"]["stock"]["Log out"], "Choice owner"],
+            [200, "ko", "ko", "Choice owner 수정", shared["ko"]["stock"]["Save"], shared["ko"]["stock"]["Log out"], "Choice owner"],
+            [200, "en", "en", "Change Choice owner", shared["en"]["stock"]["Save"], shared["en"]["stock"]["Log out"], "Choice owner"],
+        ],
+        "choices": ["Page 2. Options affichées : 15. Options sélectionnées : 1.",
+                    "Impossible de charger les options. Votre sélection est conservée. Relancez la recherche.",
+                    "Page 1. Options affichées : 20. Options sélectionnées : 1. D’autres options sont disponibles.",
+                    "9007199254740993", "9007199254740993"],
+        "inline": ["3번 항목", "2번 항목", "2번 항목 제거", "2", "Choice owner"],
+        "baseline": ["La sélection actuelle et la première page d’options sont affichées.", True,
+                     "Enregistrer la fiche", "9007199254740993"],
+    }
+    if json.dumps(observed, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError("localized Admin browser results differ: " + repr(observed))
+    return observed
 
 
 def verify_probe(flow, value, browser_version):
@@ -317,7 +340,8 @@ def run_flow(flow, binary, cli, browser_path, browser_version, environment, outp
         config = temporary / 'cli.json'
         config.write_text(json.dumps({'browser': {'browserName': 'chromium', 'isolated': True,
                                                    'launchOptions': {'executablePath': browser_path, 'headless': True},
-                                                   'contextOptions': {'viewport': {'width': 1440, 'height': 1100}}},
+                                                   'contextOptions': {'extraHTTPHeaders': {'Accept-Language': 'en-US'},
+                                                                      'viewport': {'width': 1440, 'height': 1100}}},
                                       'outputDir': str(output), 'outputMode': 'stdout',
                                       'timeouts': {'action': 10000, 'navigation': 20000}}))
         stdout, stderr = output / 'fixture.stdout', output / 'fixture.stderr'
@@ -342,6 +366,13 @@ def run_flow(flow, binary, cli, browser_path, browser_version, environment, outp
             browser('open', 'open', lines[0], '--config=' + str(config))
             phase = 'initial-snapshot'
             browser('initial-snapshot', 'snapshot')
+            if flow == "choices":
+                phase = "localized-interface"
+                probe = FIXTURE / "interface_probe.js"
+                receipt["interface_probe_sha256"] = digest(probe)
+                receipt["interface_reference_sha256"] = digest(ROOT / "admin/testdata/django61-interface.json")
+                raw = result_document(browser("localized-interface", "run-code", "--filename", str(probe)))
+                receipt["interface"] = verify_interface(raw)
             phase = 'probe'
             receipt['probe'] = verify_probe(flow, result_document(browser('probe', 'run-code', '--filename', str(FIXTURE / PROBES[flow]))), browser_version)
             phase = 'final-snapshot'
@@ -420,6 +451,7 @@ def run(node_tools, output):
                         'source_checkout': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                         'source_tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip(),
                         'fixture_source_sha256': digest(FIXTURE / 'main.go'),
+                        'interface_project_mo_sha256': digest(FIXTURE / 'locale/fr_CA/LC_MESSAGES/admin.mo'),
                         'fixture_sources_sha256': {str(path.relative_to(FIXTURE)): digest(path) for path in sorted(FIXTURE.rglob('*.go'))},
                         'fixture_widgets_sha256': {name: digest(FIXTURE / name) for name in ('widgets.templ', 'widgets_templ.go')},
                         'fixture_manifest_sha256': digest(FIXTURE / '.godj/generated-manifest.json')})

@@ -17,6 +17,7 @@ import (
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	"github.com/progresshans/godj/identity"
+	accountmodel "github.com/progresshans/godj/identity/model"
 	"github.com/progresshans/godj/serializers"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
@@ -35,8 +36,9 @@ type Config struct {
 	Namespace     string
 	BasePath      string
 	APIBasePath   string
-	Auth          *sessionauth.Runtime `json:"-"`
-	PasswordReset *PasswordResetConfig `json:"-"`
+	Auth          *sessionauth.Runtime           `json:"-"`
+	PasswordReset *PasswordResetConfig           `json:"-"`
+	Preferences   accountmodel.LocalePreferences `json:"-"`
 }
 
 func (Config) Format(state fmt.State, _ rune) {
@@ -46,6 +48,7 @@ func (Config) MarshalJSON() ([]byte, error) { return []byte(`"identityaccount.Co
 
 type Application struct {
 	basePath, apiBasePath, namespace  string
+	catalogs                          *accountCatalogs
 	auth                              *sessionauth.Runtime
 	apiAuth                           *apisession.Runtime
 	login, password                   forms.Spec
@@ -58,6 +61,8 @@ type Application struct {
 	policy                            api.JSONPolicy
 	document                          openapi.Document
 	routes                            []web.Route
+	preferences                       accountmodel.LocalePreferences
+	preferenceForm                    forms.Spec
 }
 
 func (*Application) Format(state fmt.State, _ rune) {
@@ -122,6 +127,10 @@ func New(config Config) (*Application, error) {
 		return nil, err
 	}
 	a := &Application{basePath: base, apiBasePath: apiBase, namespace: config.Namespace, auth: config.Auth, apiAuth: apiAuth, policy: policy, parser: parser}
+	a.catalogs, err = loadAccountCatalogs()
+	if err != nil {
+		return nil, err
+	}
 	if err := a.prepareReset(config.PasswordReset); err != nil {
 		return nil, err
 	}
@@ -140,6 +149,11 @@ func New(config Config) (*Application, error) {
 		{Name: a.namespace + ":account-password-done", Method: http.MethodGet, Path: base + "/password/done/", Handler: a.passwordDone},
 	}
 	a.routes = append(a.routes, a.resetRoutes()...)
+	if config.Preferences != nil {
+		if err := a.addPreferences(config.Preferences); err != nil {
+			return nil, err
+		}
+	}
 	a.routes = append(a.routes, a.document.Routes()...)
 	var schema web.Handler
 	if a.resetMailer != nil {
@@ -172,6 +186,9 @@ func (a *Application) Middleware() []web.Middleware {
 		return nil
 	}
 	middleware := a.policy.Middleware()
+	if a.preferences != nil {
+		middleware = append(middleware, a.localeHeaders)
+	}
 	if a.resetMailer != nil {
 		middleware = append([]web.Middleware{a.resetPrivacy}, middleware...)
 	}

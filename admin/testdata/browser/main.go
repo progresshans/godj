@@ -5,10 +5,12 @@ package main
 
 import (
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"log/slog"
 	"net"
@@ -28,6 +30,7 @@ import (
 	"github.com/progresshans/godj/examples/helpdesk/project"
 	"github.com/progresshans/godj/forms"
 	formmodel "github.com/progresshans/godj/forms/model"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/migrations"
 	"github.com/progresshans/godj/migrations/definition"
 	"github.com/progresshans/godj/orm"
@@ -37,6 +40,22 @@ import (
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
+
+//go:embed locale/fr_CA/LC_MESSAGES/admin.mo
+var translations embed.FS
+
+func localizedBrowserSite(config admin.SiteConfig) (*admin.Site, error) {
+	languages, err := i18n.NewLanguages(i18n.Config{Default: "en", Supported: []string{"en", "ko", "fr-CA", "pl"}, CookieName: "godj_language"})
+	if err != nil {
+		return nil, err
+	}
+	locales, err := fs.Sub(translations, "locale")
+	if err != nil {
+		return nil, err
+	}
+	config.Languages, config.LocaleFS = languages, locales
+	return admin.NewSite(config)
+}
 
 func main() {
 	if err := run(); err != nil {
@@ -288,7 +307,7 @@ func run() (runErr error) {
 	if err != nil {
 		return err
 	}
-	site, err := admin.NewSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: authentication})
+	site, err := localizedBrowserSite(admin.SiteConfig{Apps: configured.Apps(), Namespace: "helpdesk", Registry: registry, Auth: authentication})
 	if err != nil {
 		return err
 	}

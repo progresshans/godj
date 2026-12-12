@@ -7,6 +7,7 @@ import (
 
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
 )
@@ -15,10 +16,12 @@ func (site *Site) commandPath(model registeredModel, command registeredCommand, 
 	return site.modelPath(model) + "command/" + command.name + "/?id=" + strconv.FormatInt(id, 10)
 }
 
-func (site *Site) commandContext(model registeredModel, command registeredCommand, record registeredRecord, form forms.Form, raw url.Values, revision int64) *formView {
+func (site *Site) commandContext(ctx context.Context, model registeredModel, command registeredCommand, record registeredRecord, form forms.Form, raw url.Values, revision int64) *formView {
 	commandModel := model
 	commandModel.form = command.form
-	values := site.formContext(commandModel, command.label+": "+record.object.label, site.commandPath(model, command, record.object.id), command.label, form, raw)
+	locale := localeFrom(ctx)
+	title := replaceText(i18n.Gettext(locale.messages, "{command}: {object}"), "{command}", command.label, "{object}", record.object.label)
+	values := site.formContext(locale, commandModel, title, site.commandPath(model, command, record.object.id), command.label, form, raw)
 	values.setRevision(revision)
 	return values
 }
@@ -52,7 +55,9 @@ func (site *Site) modelCommandGet(model registeredModel, command registeredComma
 		if !found {
 			return siteNotFound()
 		}
-		form, err := command.form.Unbound(nil)
+		requestCommand := command
+		requestCommand.form = requestForm(request.Context(), command.form)
+		form, err := requestCommand.form.Unbound(nil)
 		if err != nil {
 			return operationResponse(err)
 		}
@@ -60,7 +65,7 @@ func (site *Site) modelCommandGet(model registeredModel, command registeredComma
 		if err != nil {
 			return operationResponse(err)
 		}
-		values := site.commandContext(model, command, record, form, nil, revision)
+		values := site.commandContext(site.presentationContext(request), model, requestCommand, record, form, nil, revision)
 		return renderSitePage(site, request, values, adminFormPage)
 	}
 }
@@ -85,7 +90,7 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 			return siteFormResponse(err)
 		}
 		values := input.values
-		if response, rejected, err := site.verifyCSRF(request, values["csrfmiddlewaretoken"]); rejected || err != nil {
+		if response, rejected, err := site.verifyEditForm(request, values); rejected || err != nil {
 			return response, err
 		}
 		return site.adminAuthorize(request, command.permissions[0], func(principal auth.Principal) (web.Response, error) {
@@ -108,7 +113,9 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 			if err := model.checkObservedMutation(mutation, record.object); err != nil {
 				return operationResponse(err)
 			}
-			form, err := command.form.Bind(request.Context(), modelData(commandModel, input), nil)
+			requestCommand := command
+			requestCommand.form = requestForm(request.Context(), command.form)
+			form, err := requestCommand.form.Bind(request.Context(), modelData(commandModel, input), nil)
 			if err != nil {
 				return operationResponse(err)
 			}
@@ -122,7 +129,7 @@ func (site *Site) modelCommandPost(model registeredModel, command registeredComm
 					return operationResponse(err)
 				}
 			}
-			context := site.commandContext(model, command, record, form, values, mutation.Revision)
+			context := site.commandContext(site.presentationContext(request), model, requestCommand, record, form, values, mutation.Revision)
 			return renderSitePage(site, request, context, adminFormPage)
 		})
 	}

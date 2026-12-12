@@ -122,22 +122,9 @@ func (value TimeExpression[M]) Second() NumericExpression[M, int64] {
 	return calendarPart(query.FunctionSecond, value)
 }
 
-func calendarAggregate[M, Input any](value ScalarOperand[M, Input], kind query.ResultExpressionKind) (query.ResultExpression, func() scalarCell[Optional[Input]], error) {
-	argument, err := operandExpression(value)
-	if err != nil {
-		return query.ResultExpression{}, nil, err
-	}
-	expression, err := query.ScalarAggregateResult(kind, argument)
-	if err != nil {
-		return query.ResultExpression{}, nil, err
-	}
-	cell, err := computedCell[Input](expression, true)
-	return expression, cell, err
-}
-
 func (value DateExpression[M]) scalarOrderedField(_ M, _ calendar.Date, kind query.ResultExpressionKind) (query.ResultExpression, func() scalarCell[Optional[calendar.Date]], error) {
-	return calendarAggregate(value, kind)
+	return orderedScalarAggregate(value, kind)
 }
 func (value TimeExpression[M]) scalarOrderedField(_ M, _ clock.Time, kind query.ResultExpressionKind) (query.ResultExpression, func() scalarCell[Optional[clock.Time]], error) {
-	return calendarAggregate(value, kind)
+	return orderedScalarAggregate(value, kind)
 }

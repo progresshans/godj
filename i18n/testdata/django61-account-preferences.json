@@ -1,0 +1,32 @@
+{
+  "django": "6.1",
+  "utc": "2026-12-11T15:04:05.123456Z",
+  "read": {
+    "en": {
+      "zone": "America/New_York",
+      "offset": "-05:00",
+      "text": "Dec. 11, 2026, 10:04 a.m."
+    },
+    "ko": {
+      "zone": "Asia/Seoul",
+      "offset": "+09:00",
+      "text": "2026년 12월 12일 12:04 오전"
+    },
+    "fr": {
+      "zone": "UTC",
+      "offset": "+00:00",
+      "text": "11 décembre 2026 15:04"
+    }
+  },
+  "inputs": {
+    "2026-03-08 02:30:00": {
+      "error": "ambiguous_timezone"
+    },
+    "2026-11-01 01:30:00": {
+      "error": "ambiguous_timezone"
+    },
+    "2026-12-11 10:04:05.123456": {
+      "utc": "2026-12-11T15:04:05.123456Z"
+    }
+  }
+}

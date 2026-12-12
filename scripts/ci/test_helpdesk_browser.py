@@ -21,6 +21,38 @@ def selected_account():
 
 
 class BrowserEvidenceTest(unittest.TestCase):
+    def test_localized_inputs_require_reopened_canonical_values(self):
+        from helpdesk_browser import verify_localized_form
+        clock = "15:04:05.123456"
+        wire = ["1234.50", "2026-12-11", clock, "2026-12-11T15:04:05.123456Z"]
+        browser = {
+            "chrome": [["fr", "Administration", "Déconnexion", "Enregistrer"], ["en", "Administration", "Log out", "Save"]],
+            "validation": [
+                [["expected_cost", "invalid", "Saisissez un nombre.", "fr", True], ["service_on", "invalid", "Saisissez une date valide.", "fr", True]],
+                [["expected_cost", "invalid", "Enter a number.", "en", True], ["service_on", "invalid", "Enter a valid date.", "en", True]],
+            ],
+            "englishRejected": ["many", "2026-02-31"],
+            "rowValidation": [["tickets-0-service_on", "invalid", "Saisissez une date valide.", "fr", True]],
+            "rowInput": "31/02/2026",
+            "languages": ["fr", "en"], "errors": [["expected_cost", "invalid"], ["service_on", "invalid"]],
+            "rejected": ["1\u202f234,50", "31/02/2026"],
+            "french": ["1\u00a0234,50", "11/12/2026", clock, "11/12/2026 " + clock],
+            "english": ["1,234.50", "2026-12-11", clock, "2026-12-11 " + clock],
+            "read": [
+                [["fr", "11 décembre 2026", wire[1], wire[1], "", ""], ["fr", "15:04", "15:04:05.123", clock, "", ""],
+                 ["fr", "11 décembre 2026 15:04", "2026-12-11T15:04:05.123Z", wire[3], "UTC", "+00:00"]],
+                [["en", "Dec. 11, 2026", wire[1], wire[1], "", ""], ["en", "3:04 p.m.", "15:04:05.123", clock, "", ""],
+                 ["en", "Dec. 11, 2026, 3:04 p.m.", "2026-12-11T15:04:05.123Z", wire[3], "UTC", "+00:00"]],
+            ],
+            "formset": ["1\u00a0234,50", "11/12/2026", "1"], "wire": wire,
+        }
+        self.assertEqual(verify_localized_form(browser, {"localized_form": wire}), browser)
+        for change in ({"chrome": []}, {"validation": list(reversed(browser["validation"]))}, {"rowValidation": []}, {"rowInput": ""}, {"read": []}, {"read": list(reversed(browser["read"]))}, {"errors": []}, {"wire": browser["french"]}, {"formset": []}, {"english": browser["french"]}):
+            with self.assertRaises(ValueError):
+                verify_localized_form(browser | change, {"localized_form": wire})
+        with self.assertRaises(ValueError):
+            verify_localized_form(browser, {"localized_form": ["123450", *wire[1:]]})
+
     def test_ticket_editor_keeps_decimal_row_identities_and_checks_the_redisplayed_form(self):
         keys = [2**53, 2**53 + 1, 2**63 - 2, 2**63 - 1]
         committed = {'committed_tickets': [{'id': key} for key in keys]}

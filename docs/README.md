@@ -8,7 +8,7 @@
 | 기능 선택과 개발 사용성 기준 | [DEVELOPMENT_CRITERIA](DEVELOPMENT_CRITERIA.md) |
 | 실제 사용 시작 | [저장소 README](../README.md), [개발 흐름](DEVELOPER_EXPERIENCE.md) |
 | 계층·소유권·공개 경계 | [ARCHITECTURE](ARCHITECTURE.md), [CONCURRENCY](CONCURRENCY.md) |
-| 현재 기능과 제한 | [IMPLEMENTATION_MATRIX](status/IMPLEMENTATION_MATRIX.md), [BACKEND_MATRIX](BACKEND_MATRIX.md) |
+| 현재 기능과 제한 | [IMPLEMENTATION_MATRIX](status/IMPLEMENTATION_MATRIX.md#기능), [BACKEND_MATRIX](BACKEND_MATRIX.md) |
 | Django 비교 기준과 의도적 차이 | [COMPATIBILITY](COMPATIBILITY.md), [DEVIATIONS](DEVIATIONS.md) |
 | 테스트 선택·실행 | [TESTING](TESTING.md), [conformance 안내](../conformance/README.md) |
 | 실제 실행 증거 | [TEST_EVIDENCE](status/TEST_EVIDENCE.md) |

@@ -37,9 +37,9 @@
             row.dataset.inlineRow = String(index);
             row.dataset.inlineRowPrefix = after;
             const number = row.querySelector("[data-inline-number]");
-            if (number) number.textContent = String(index + 1);
+            if (number) number.textContent = group.dataset.inlineItemLabel.replaceAll("{number}", String(index + 1));
             const remove = row.querySelector("[data-inline-remove]");
-            if (remove) remove.setAttribute("aria-label", "Remove item " + (index + 1));
+            if (remove) remove.setAttribute("aria-label", group.dataset.inlineRemoveLabel.replaceAll("{number}", String(index + 1)));
         };
         const refresh = () => {
             const current = rows();

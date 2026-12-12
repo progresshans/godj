@@ -10,7 +10,18 @@ import (
 // The shared traversal owns the immutable grammar and parameter order for
 // reads and writes alike. Field must resolve the original source metadata.
 type ScalarParameterBinder func(query.Value) (string, error)
-type FunctionCompiler func(query.ScalarExpression, []string, ScalarParameterBinder) (string, error)
+
+// FunctionOperands contains the SQL for each argument in source order.
+// Repeat renders a subsequent occurrence in the same query scope, binding
+// its parameters again in SQL order and charging the same resource budgets.
+type FunctionOperands struct {
+	SQL    []string
+	Repeat func(index int) (string, error)
+}
+
+type FunctionCompiler func(query.ScalarExpression, FunctionOperands, ScalarParameterBinder) (string, error)
+
+const maxScalarSQLBytes = 4 << 20
 
 type ScalarDialect struct {
 	ParameterLimit int
@@ -142,13 +153,29 @@ func CompileScalar(expression query.ScalarExpression, expected query.FieldKind, 
 				return "", invalidPlan("scalar compiler does not provide functions")
 			}
 			operands := make([]string, len(inputs))
-			for index, input := range inputs {
-				operands[index], err = render(input, input.ResultKind())
+			remaining := maxScalarSQLBytes
+			renderOperand := func(index int) (string, error) {
+				if index < 0 || index >= len(inputs) {
+					return "", invalidPlan("function operand index is out of range")
+				}
+				input := inputs[index]
+				sql, err := render(input, input.ResultKind())
+				if err != nil {
+					return "", err
+				}
+				remaining -= len(sql)
+				if remaining < 0 {
+					return "", invalidPlan("function operands exceed the scalar SQL budget")
+				}
+				return sql, nil
+			}
+			for index := range inputs {
+				operands[index], err = renderOperand(index)
 				if err != nil {
 					return "", err
 				}
 			}
-			statement, err = dialect.Function(expression, operands, bindParameter)
+			statement, err = dialect.Function(expression, FunctionOperands{SQL: operands, Repeat: renderOperand}, bindParameter)
 			if err != nil {
 				return "", err
 			}
@@ -174,7 +201,7 @@ func CompileScalar(expression query.ScalarExpression, expected query.FieldKind, 
 					}
 				}
 				selected.WriteString(" WHEN " + condition + " THEN " + value)
-				if selected.Len() > 4<<20 {
+				if selected.Len() > maxScalarSQLBytes {
 					return "", invalidPlan("scalar expression exceeds its SQL budget")
 				}
 			}
@@ -202,7 +229,7 @@ func CompileScalar(expression query.ScalarExpression, expected query.FieldKind, 
 		return ScalarSQL(statement)
 	}
 	statement, err := render(expression, expected)
-	if err == nil && (len(*arguments) > dialect.ParameterLimit || len(statement) > 4<<20) {
+	if err == nil && (len(*arguments) > dialect.ParameterLimit || len(statement) > maxScalarSQLBytes) {
 		err = invalidPlan("scalar expression exceeds its SQL or parameter budget")
 	}
 	return statement, err
@@ -213,7 +240,7 @@ func CompileScalar(expression query.ScalarExpression, expected query.FieldKind, 
 func ScalarSQL(parts ...string) (string, error) {
 	size := 0
 	for _, part := range parts {
-		if len(part) > (4<<20)-size {
+		if len(part) > maxScalarSQLBytes-size {
 			return "", invalidPlan("scalar expression exceeds its SQL budget")
 		}
 		size += len(part)

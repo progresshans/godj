@@ -60,13 +60,7 @@ func (q PrefetchQuery[M]) IterateBatches(ctx context.Context, size int, callback
 	if err := q.validate(ctx); err != nil {
 		return err
 	}
-	source := q.source
-	source.materialization = &queryMaterialization[M]{binding: q.binding, selections: q.selections}
-	if q.related != nil {
-		source.materialization.targets = q.related.targets
-		source.materialization.eagerNodes = q.related.nodes
-	}
-	return MaterializeBatches(ctx, source, q.binding, size, callback)
+	return MaterializeBatches(ctx, q.modelSource(), q.binding, size, callback)
 }
 
 // IterateBatches bounds decoded graph storage by the current batch. Reverse

@@ -1,0 +1,330 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: admin\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: \n"
+"PO-Revision-Date: 2026-12-12 00:00+0000\n"
+"Last-Translator: GoDj contributors\n"
+"Language-Team: GoDj\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: site_render.go:261
+msgid "Add"
+msgstr "추가"
+
+#: view_inlines.templ:33
+msgid "Add another item"
+msgstr "항목 추가"
+
+#: site_render.go:260 view_list.templ:27
+msgid "Add {model}"
+msgstr "{model} 추가"
+
+#: view_delete.templ:12 view_detail.templ:12 view_form.templ:22 view_history.templ:12 view_list.templ:12
+msgid "Administration"
+msgstr "관리"
+
+#: view_detail.templ:24 view_form.templ:60 view_history.templ:25
+msgid "Back to list"
+msgstr "목록으로 돌아가기"
+
+#: view_delete.templ:29
+msgid "Cancel"
+msgstr "취소"
+
+#: view_list.templ:54
+msgid "Change"
+msgstr "변경"
+
+#: site_render.go:266
+msgid "Change {object}"
+msgstr "{object} 수정"
+
+#: view_field.templ:38
+msgid "Clear selection"
+msgstr "선택 해제"
+
+#: view_field.templ:53
+msgid "Clear {field}"
+msgstr "{field} 지우기"
+
+#: locale.go:142
+msgid "Could not load choices. Your selection is unchanged. Try Search again."
+msgstr "선택 항목을 불러올 수 없습니다. 기존 선택은 유지됩니다. 다시 검색해 주세요."
+
+#: view_field.templ:50
+msgid "Currently: {name}"
+msgstr "현재 파일: {name}"
+
+#: view_inline_row.templ:24 view_list.templ:60
+msgid "Delete"
+msgstr "삭제"
+
+#: view_delete.templ:9 view_delete.templ:16
+msgid "Delete {model}"
+msgstr "{model} 삭제"
+
+#: view_delete.templ:20
+msgid "Delete {object}?"
+msgstr "{object} 항목을 삭제할까요?"
+
+#: locale.go:104
+msgid "Email"
+msgstr "이메일"
+
+#: locale.go:106
+msgid "Email address"
+msgstr "이메일 주소"
+
+#: site_render.go:234
+msgid "Existing object reused."
+msgstr "기존 항목을 사용했습니다."
+
+#: choices.go:95
+msgid "False"
+msgstr "거짓"
+
+#: locale.go:96
+msgid "GoDj administration"
+msgstr "GoDj 관리"
+
+#: view_list.templ:63
+msgid "History"
+msgstr "이력"
+
+#: pages.templ:58
+msgid "Invalid credentials."
+msgstr "로그인 정보를 확인해 주세요."
+
+#: view_list.templ:21
+msgid "Invalid page; showing page 1."
+msgstr "페이지 번호가 올바르지 않아 첫 페이지를 표시합니다."
+
+#: view_inline_row.templ:8 view_inlines.templ:13
+msgid "Item {number}"
+msgstr "{number}번 항목"
+
+#: locale.go:139
+msgid "Loading choices…"
+msgstr "선택 항목을 불러오는 중…"
+
+#: pages.templ:20
+msgid "Log out"
+msgstr "로그아웃"
+
+#: view_list.templ:85
+msgid "Next"
+msgstr "다음"
+
+#: view_field.templ:36
+msgid "Next choices"
+msgstr "다음 선택 항목"
+
+#: choices.go:130
+msgid "No"
+msgstr "아니오"
+
+#: view_history.templ:23
+msgid "No history."
+msgstr "변경 이력이 없습니다."
+
+#: pages.templ:38
+msgid "No permitted models."
+msgstr "접근할 수 있는 모델이 없습니다."
+
+#: view_list.templ:69
+msgid "No results."
+msgstr "검색 결과가 없습니다."
+
+#: site_render.go:232
+msgid "Object added."
+msgstr "항목을 추가했습니다."
+
+#: site_render.go:236
+msgid "Object changed."
+msgstr "항목을 수정했습니다."
+
+#: site_render.go:238
+msgid "Object deleted."
+msgstr "항목을 삭제했습니다."
+
+#: view_list.templ:41
+msgid "Operations"
+msgstr "작업"
+
+#: view_inline_row.templ:21
+msgid "Order"
+msgstr "순서"
+
+#: view_list.templ:83
+msgid "Page {page} of {pages}"
+msgstr "전체 {pages}페이지 중 {page}페이지"
+
+#: locale.go:137
+msgid "Page {page}. Choices shown: {choices}. Selected: {selected}."
+msgstr "{page}페이지. 표시된 항목 {choices}개, 선택한 항목 {selected}개."
+
+#: locale.go:138
+msgid "Page {page}. Choices shown: {choices}. Selected: {selected}. More choices available."
+msgstr "{page}페이지. 표시된 항목 {choices}개, 선택한 항목 {selected}개. 다음 페이지에 선택 항목이 더 있습니다."
+
+#: pages.templ:64
+msgid "Password"
+msgstr "비밀번호"
+
+#: view_list.templ:81
+msgid "Previous"
+msgstr "이전"
+
+#: view_field.templ:35
+msgid "Previous choices"
+msgstr "이전 선택 항목"
+
+#: view_inline_row.templ:30
+msgid "Remove item"
+msgstr "항목 제거"
+
+#: view_inline_row.templ:30 view_inlines.templ:14
+msgid "Remove item {number}"
+msgstr "{number}번 항목 제거"
+
+#: site_render.go:268
+msgid "Save"
+msgstr "저장"
+
+#: view_field.templ:34 view_list.templ:24
+msgid "Search"
+msgstr "검색"
+
+#: locale.go:141
+msgid "Search text is too long or contains an unsupported character."
+msgstr "검색어가 너무 길거나 지원하지 않는 문자가 포함되어 있습니다."
+
+#: view_field.templ:43
+msgid "Search unavailable."
+msgstr "검색을 사용할 수 없습니다."
+
+#: view_field.templ:33
+msgid "Search {field}"
+msgstr "{field} 검색"
+
+#: view_list.templ:37
+msgid "Select"
+msgstr "선택"
+
+#: view_field.templ:56
+msgid "Select the file again before submitting."
+msgstr "제출하기 전에 파일을 다시 선택해 주세요."
+
+#: view_field.templ:45
+msgid "Showing the current selection and first page of choices."
+msgstr "현재 선택한 항목과 선택 목록의 첫 페이지를 표시합니다."
+
+#: pages.templ:56 pages.templ:65
+msgid "Sign in"
+msgstr "로그인"
+
+#: pages.templ:32
+msgid "Signed in as {principal}"
+msgstr "{principal} 계정으로 로그인했습니다."
+
+#: view_delete.templ:18
+msgid "This object cannot be deleted while protected related objects exist."
+msgstr "보호된 관련 항목이 있어 이 항목을 삭제할 수 없습니다."
+
+#: choices.go:93
+msgid "True"
+msgstr "참"
+
+#: choices.go:128
+msgid "Unknown"
+msgstr "알 수 없음"
+
+#: locale.go:102
+msgid "Username"
+msgstr "사용자 이름"
+
+#: view_list.templ:57
+msgid "View"
+msgstr "보기"
+
+#: site_render.go:581
+msgid "View {object}"
+msgstr "{object} 보기"
+
+#: locale.go:140
+msgid "Waiting to search…"
+msgstr "검색 대기 중…"
+
+#: choices.go:129
+msgid "Yes"
+msgstr "예"
+
+#: view_delete.templ:26
+msgid "Yes, delete"
+msgstr "삭제 확인"
+
+#: view_field.templ:116
+msgid "[days] HH:MM:SS"
+msgstr "[일] HH:MM:SS"
+
+#: site_request.go:31
+msgid "Your language or time zone changed. Reload the form and review the values before saving."
+msgstr "언어 또는 시간대가 변경되었습니다. 양식을 새로 고친 후 값을 확인하고 저장하세요."
+
+#: view_history.templ:20
+msgid "{action} by {actor}: {label} [{fields}]"
+msgstr "{actor} · {action} · {label} [{fields}]"
+
+#: site_commands.go:23
+msgid "{command}: {object}"
+msgstr "{object} · {command}"
+
+#: site_render.go:105
+msgid "{count} object changed by the action."
+msgid_plural "{count} objects changed by the action."
+msgstr[0] "{count}개 항목을 변경했습니다."
+
+#: view_list.templ:9
+msgid "{model} administration"
+msgstr "{model} 관리"
+
+#: view_history.templ:9 view_history.templ:16
+msgid "{model} history"
+msgstr "{model} 변경 이력"
+
+#: pages.templ:53
+msgid "{site} login"
+msgstr "{site} 로그인"
+
+#: choices.go:183
+msgid "{value} (not a current choice)"
+msgstr "{value} (현재 선택할 수 없음)"
+
+#: view_field.templ:122
+msgid "{zone} if no offset is provided."
+msgstr "오프셋을 입력하지 않으면 {zone}을 사용합니다."
+
+#: locale.go:120
+msgctxt "audit operation"
+msgid "add"
+msgstr "추가"
+
+#: locale.go:122
+msgctxt "audit operation"
+msgid "change"
+msgstr "수정"
+
+#: locale.go:124
+msgctxt "audit operation"
+msgid "delete"
+msgstr "삭제"
+
+#: locale.go:126
+msgctxt "audit operation"
+msgid "publish"
+msgstr "게시"

@@ -76,3 +76,11 @@ func TestPostgresIdentityUserEmailMigration(t *testing.T) {
 	backend.database.SetMaxOpenConns(1)
 	identitytest.RunUserEmailMigration(t, backend)
 }
+
+func TestPostgresIdentityUserLocaleMigration(t *testing.T) {
+	url := postgresIntegrationURL(t)
+	namespace := postgresMigrationIntegrationSchema(t, t.Context(), url)
+	backend := openPostgresMigrationIntegrationBackend(t, t.Context(), url, namespace)
+	backend.database.SetMaxOpenConns(1)
+	identitytest.RunUserLocaleMigration(t, backend)
+}

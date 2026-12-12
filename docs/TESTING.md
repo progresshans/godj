@@ -25,9 +25,14 @@ go test -count=1 -run '^TestOneToOneFieldChangePreservesStorageIdentity$' ./sche
 # 재컴파일이 필요한 테스트 의존성과 이유를 확인한다.
 go list -deps -test -f '{{if .Stale}}{{.ImportPath}}  {{.StaleReason}}{{end}}' ./db/sqlite
 
+# SQLite 공개 API의 SQL·인자 순서만 빠르게 재현한다.
+go test -count=1 -run '^TestCompilePredicatesOrderingAndLimit$' ./db/sqlitetest
+
 # 드라이버의 제품 코드만 컴파일할 때 사용한다.
 go build ./db/sqlite ./db/postgres
 ```
+
+[SQLite 공개 동작 검사](../db/sqlitetest)는 컴파일러, 쿼리 실행, 쓰기와 트랜잭션을 공개 API로만 사용한다. 내부 상태나 저장소를 직접 다루는 검사는 [드라이버 패키지](../db/sqlite)에 둔다. 공개 동작 하나를 확인할 때 계정·연쇄 삭제용 생성 앱까지 컴파일하지 않기 위해 분리했다. 로컬 core는 두 패키지를 모두 포함하고, CI에서는 관계 제품 검증이 두 패키지의 전체 테스트를 맡는다. 특정 Darwin 경계만 실행할 때는 기존 내부 패키지의 필수 목록을 그대로 적용한다.
 
 컴파일 결과와 실제 DB 실행 결과는 따로 기록한다. 소스 트리가 같은 rebase에서도 DB·외부 CLI의 네이티브 결과는 해당 커밋의 원격 CI에서 확인한다. 실패를 로컬에서 재현할 때는 필요한 환경과 패키지를 골라 다시 빌드한다.
 
@@ -46,10 +51,30 @@ go build ./db/sqlite ./db/postgres
 `make ci`는 현재 소스에 맞는 실제 PostgreSQL capture를 추가로 요구하는 전체 로컬 gate다.
 Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래를 따른다. 빠른 검사의 성공은 전체 CI·다른 DB/platform의 성공이 아니다.
 
+모델 필드를 바꿨을 때 [생성 앱 캐시 검사](../codegen/consumertest/cache_test.go)는 수정한 앱의 Go 빌드 ID와 객체 경로가 바뀌고 다른 앱은 같은 객체를 쓰는지 확인한다. 프로젝트 전체의 생성 후보 검사는 그대로 실행한다. [앱과 프로젝트의 검증 범위](adr/0036-project-schema-generated-bundle-and-recoverable-publication.md#앱을-다시-빌드하는-조건)
+
+### macOS의 임시 모듈 캐시
+
+일반 프로젝트 명령은 매번 독립된 `GOMODCACHE`를 사용한다. [프록시 선택](../internal/gobuild/modcache/modules_unix.go)과 [복제 및 검증](../internal/gobuild/modcache/modulecache_darwin.go)은 실행기와 생성 후보가 공유한다. macOS에서는 선택한 프로젝트 디렉터리에 `go.mod`와 `go.sum`이 모두 있을 때, 의존성 목록에 적힌 버전 중 로컬 ZIP이 4 MiB 이상인 가장 큰 모듈 세 개까지 파일 단위로 복제한다. 상위 디렉터리의 다른 모듈을 추측하지 않는다. 선언 실행기와 `generate`의 게시 전 컴파일은 각각 독립된 공간을 사용한다. 외부 앱의 경로만 찾는 `go list -find`는 미리 복제하지 않는다. 복제본과 실행 파일은 작업이 끝나면 정리한다. Linux, 초기 빌드(`GODJ_COLD_BUILD=1`), 복제가 불가능하거나 무결성을 확인할 수 없는 환경에서는 기존 Go의 의존성 해석과 파일 프록시를 사용한다.
+
+Apple Silicon의 project-check와 독립 Darwin 검사, Intel 일반 호환성은 `TestPrivateModuleCacheClonesPinnedSources`에서 실제 Go의 복제본 사용, 원본 불변, 격리와 정리, 손상된 원본·잠금·링크의 거부를 관측한다. `TestCandidateWorkspaceSeedsOnlyVerifiedCompileInputs`는 게시 전 컴파일의 격리와 프로젝트 교체 거부를 검증한다. Apple Silicon race·CGO=0에서 이 검사의 담당은 PR 범위에 따라 독립 Darwin 작업 또는 reload다. 복제 여부로 실제 명령이나 생성물 검사를 생략하지 않는다. [작업 공간 경계](adr/0021-project-linked-migration-check.md)
+
 ## 원격 CI 실행 범위
+
+계정에 저장한 언어·시간대는 기존 Linux 생성 앱 Chromium 작업이 SQLite와 PostgreSQL에서 검증한다. 기본 User, 다른 필드명을 쓰는 custom user, 파일이 필수인 custom user를 각각 만들고 첫 프로세스와 재시작한 프로세스에서 확인한다. 독립 SQL 연결로 계정 설정·감사 이벤트와 UTC 저장값을 읽는다. Python 기준 작업에서는 실제 Django 폼의 DST 거부와 세 가지 표시 결과를 다시 생성한다. [브라우저와 DB 담당](../conformance/runserverproduct/starter_browser_linux_test.go) · [Django 관측기](../conformance/runners/django/account_locale_reference.py)
 
 일반 PR과 Draft PR은 생성·갱신·재개할 때 Linux amd64·arm64의 기존 제품 검사를 모두 실행한다. SQLite·PostgreSQL, 생성물 drift, race·CGO=0, 격리된 cold build, 브라우저와 독립 Django 대조가 여기에 포함된다.
 일반 PR은 Apple Silicon 일반 모드의 프로젝트·reload·명령, Apple Silicon race·CGO=0의 네이티브 필수 검사, Intel 일반 호환성, 고정 Darwin 참조를 실행한다. 공용 `*_unix.go` 변경은 Apple Silicon 제품을 세 모드로 확대하고 Intel CGO=0 호환성을 추가한다. 이때 필수 네이티브 검사는 같은 모드의 Apple Silicon project-check와 reload가 나누어 실행한다.
+
+프로젝트 번역 명령은 일반 Linux AMD64 integration과 Apple Silicon 일반 project-check에서 독립 앱으로 실행한다. 내장 계정 MO 재현, 추출·기존 번역 병합, 실패 후 기존 출력 보존, CGO=0 오프라인 빌드와 실제 HTTP 결과를 같은 CLI로 확인한다. Linux는 기존 integration 작업에 설치한 Chromium도 재사용한다. 각 담당이 `project-messages-<OS>-<아키텍처>-<attempt>` 원본을 게시한다. 디렉터리 잠금과 취소는 공용 Unix 검사 및 [Darwin 필수 목록](../scripts/ci/darwin-native-required.txt)에서 확인한다. [검증기](../scripts/ci/project_messages.py)
+
+지역별 폼의 공통 의미는 Linux 일반·race·CGO=0에서 실제 Django 입력 결과, 위젯 표시와 변경 감지를 확인한다. 고정 Python의 날짜·시계 동작은 Linux와 Darwin의 Python 기준 작업이 맡는다. 두 이전 Python의 호환성 작업은 해당 인터프리터에서 실제로 다른 ISO 입력 두 건을 포함해 비교한다. PostgreSQL core의 SQLite·PostgreSQL Helpdesk 소비자는 각각 모델 폼 저장 뒤 두 번째 DB 연결과 JSON API를 조회한다. 기존 Helpdesk Chromium 쓰기 세션에서 프랑스어 오류·수정, 영어 재조회, 지역별 폼셋과 종료 뒤 SQLite 값을 `helpdesk-summary-browser-<attempt>`에 남긴다. [Django 관측](../conformance/runners/django/locale_format_reference.py) · [브라우저 검증](../scripts/ci/helpdesk_browser.py)
+
+읽기 화면의 날짜·시간도 기존 작업에서 검증한다. Linux 공통 Go 검사는 언어 태그 112개의 결과를 Django 관측과 비교하고 조회 권한의 Admin 상세·목록을 연다. 도서관 앱은 Linux amd64에서 HTTP와 Chromium으로, Apple Silicon의 project-check 일반 모드에서 HTTP로 같은 네 언어·세 시간대의 반납 기한을 대조한다. Helpdesk 쓰기 세션은 프랑스어·영어 목록의 날짜·시각·정규 값을 폼 입력과 별도로 읽는다. [기준값 생성](../conformance/runners/django/locale_display_reference.py) · [도서관 실행과 증거 검증](../scripts/ci/project_messages.py)
+
+일반 폼 오류는 기존 Linux 공통 Go 검사에서 normal·race·CGO=0별로 Django의 필드·폼셋 결과 54건을 언어 태그 112개에서 대조한다. Python 3.12·3.13·3.14 작업은 설치한 Django로 기준 결과를 재현하고 Linux 일반 기준 작업은 GNU gettext로 내장 카탈로그 98개의 바이트까지 재생성한다. 도서관 앱의 네 언어별 오류·복구 제출 16건은 Linux amd64 HTTP·Chromium과 Apple Silicon 일반 HTTP가 담당한다. Helpdesk 브라우저는 같은 오류 코드의 영어·프랑스어 문구, 일괄 편집 행의 오류 연결, 재제출 후 API와 SQLite를 대조한다. [Django 관측](../conformance/runners/django/validation_message_reference.py) · [공통 Go 검사](../forms/messages_test.go) · [Helpdesk 검증](../scripts/ci/helpdesk_browser.py)
+
+Admin 화면은 Linux 공통 Go의 normal·race·CGO=0에서 네 언어의 로그인·모델 화면, 프로젝트별 대체 문구와 동작 결과의 복수형을 확인한다. Python 기준 작업은 설치한 Django 6.1의 Admin 목록과 편집 화면을 실제로 연다. Linux amd64와 Apple Silicon의 번역 명령 검사는 내장 네 언어와 프로젝트 지역 번역을 다시 컴파일하고 MO 해시를 기록한다. Linux의 Admin Chromium은 세 언어로 같은 레코드를 열어 동적 행·관계 검색과 자바스크립트가 꺼진 화면을 검사한다. Helpdesk에서는 번역한 버튼으로 저장한 값을 API와 다시 연 SQLite에서 읽는다. 생성 앱의 Chromium 작업은 기본·사용자 정의·파일 필수 계정의 SQLite와 PostgreSQL에서 기동·재기동 후 한국어 로그인 화면을 확인한다. [Django 기준](../conformance/runners/django/admin_interface_reference.py) · [Admin 브라우저 검사](../admin/testdata/browser/interface_probe.js) · [생성 앱 검사](../conformance/runserverproduct/starter_browser_linux_test.go)
 
 `platform-obligations-v5`의 full은 다음 실행을 요구한다. [실행 계획](../scripts/ci/workflow.py) · [네이티브 선택 목록](../scripts/ci/native_suites.py)
 
@@ -61,7 +86,7 @@ Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래�
 | 공통 Go conformance runner의 모든 발견 root·필수 child | Linux 두 아키텍처의 세 모드. Mac에서 Go가 선택한 소스·테스트·embed 파일이 같으면 같은 모드 Linux/arm64 결과를 참조하고, 다르면 Mac에서도 발견·실행 |
 | 관계 runtime 패키지·SQLite·compile·godjcheck·vet | Linux 전체와 Apple Silicon 일반 모드 전체 |
 | 외부 relation·mixed collection·앱 시작/정리, 실제 독립 SDK의 HTTP·DB, 첫 계정과 파일 수명 | Apple Silicon 일반·race·CGO=0. Custom 13개, Default 생성/재접속·잘못된 프로필, 실제 filesystem·SQLite·multipart·이미지·range/조건부 응답 |
-| PTY·FD·파일 공개·이전 핸들을 유지하는 개발용 templ 문구 교체·잠금·취소·다중 프로세스 SQLite | Apple Silicon의 14개 root. 일반 PR의 race·CGO=0은 독립 작업이 전부 실행한다. native·full에서는 같은 모드의 project-check가 9개, reload가 5개를 맡고 제품 비교기가 두 봉인 원본의 합집합을 검증한다. Intel 일반 모드는 같은 파일 교체와 기존 파일 handle·pipe·잠금 경계를 실행 |
+| PTY·FD·파일 공개·격리된 모듈 복제·이전 핸들을 유지하는 개발용 templ 문구 교체·잠금·취소·다중 프로세스 SQLite | Apple Silicon 일반 모드에서 제품 패키지를 실행한다. race·CGO=0은 일반 PR에서 독립 작업, native·full에서 project-check와 reload가 [필수 목록](../scripts/ci/darwin-native-required.txt)을 [패키지별 배정](../scripts/ci/darwin_boundary.py)에 따라 실행한다. 제품 비교기는 두 원본의 합집합을 검증한다. Intel 일반 모드는 같은 파일 교체와 기존 파일 handle·pipe·잠금 경계를 실행 |
 | Intel 설치와 호환성 | 일반은 한 버전 공개 설치·첫 계정·HTTP 쓰기·재시작·reload 거부·정리, CGO=0은 CLI와 실제 생성 runner·server·command, SQLite 저장·재접속 |
 | Darwin 빌드 태그·타입·링크 | Linux 작업이 Darwin amd64·arm64 CGO=0 환경에서 각각 패키지를 발견하고 체크인된 코드와 패키지별 테스트 실행 파일을 컴파일 |
 | 고정 Python·SQLite·Django 관측 | macOS 26 Apple Silicon exact에서 oracle·고정 전용·호스트 민감·미분류 검사를 실행한다. 공통 case의 Linux 실행은 두 호스트의 실제 발견·실행 목록으로 대조 |
@@ -100,6 +125,8 @@ locked project에서 새 process로 관측하며 Go actual·expected를 공통 �
 외부 프로젝트의 오프라인 테스트에 필요한 모듈은 `make project-command-dependencies`로 준비한다. 같은 Go 캐시 키를 복원해도 추가 모듈 다운로드가 필요할 수 있다. 확인된 일시적 전송 오류에는 같은 `go mod download all`을 최대 두 번 더 실행한다. 체크섬·권한 오류와 중단 신호는 즉시 실패로 처리한다. `cmd/godj`의 외부 프로젝트 fixture는 최초 준비와 DB backend 추가 시마다 저장소의 `go.sum`을 복사한 뒤 실제 `go mod tidy`로 필요한 의존성을 결정한다. 고정된 모듈은 임시 HOME에서도 같은 체크섬으로 검증한다.
 
 Linux 32비트 컴파일과 관계 테스트는 일반 Portable core에서 한 번 실행한다. PostgreSQL 원본을 기다리는 비교 작업과 병렬로 진행하며 두 작업의 성공을 모두 요구한다.
+
+[Darwin의 SQLite 전용 실행](../scripts/ci/darwin_boundary.py)은 필수 테스트와 도우미가 있는 8개 원본을 쓴다. 해당 대상의 활성 테스트 파일 목록과 내용이 검토한 값과 일치할 때만 다른 테스트를 컴파일에서 제외한다. 파일 추가·수정·삭제 시에는 전체를 컴파일한다. 다시 범위를 좁히기 전에 패키지 초기화와 도우미 의존성을 검토하고, 제품 파일·import의 일치 및 필수 테스트의 실제 실행을 확인한다. 관계 제품의 전체 실행에는 이 제한을 적용하지 않는다.
 
 Darwin 필수 검사는 패키지 하나씩 실행하고 매번 시작·종료 시각, Go 이벤트와 stderr를 남긴다. SQLite는 마지막에 실행한다. `-p=1`로 동시 빌드 도구 수를 제한하고 외부 프로젝트와 같은 `-trimpath`를 사용한다. 각 패키지 테스트의 15분 제한, race·CGO=0, 하위 검사 필수 통과 조건을 유지한다. Apple Silicon의 필수 네이티브 단계 제한은 80분이다. Intel 호환성 작업은 패키지별 바이너리와 실제 실행·종료 기록을 별도로 검증한다.
 
@@ -226,7 +253,7 @@ PostgreSQL capture producer, exact reference, cold build와 32-bit 경계는 각
 Linux의 각 아키텍처·모드는 자체 바이너리의 `go test -list .` 결과로 Test·Example·Fuzz를 배정한다. Runtime 전용 러너가 생성 소비자를 제외한 관계 패키지를 담당한다. 소비자 러너는 checkout, Go 캐시, 모듈 다운로드와 발견을 한 번 수행하고 최대 세 묶음을 독립 Go 프로세스와 제한으로 실행한다. [관계 실행기](../scripts/ci/relation-product.sh) · [배정 함수](../scripts/ci/relation_shards.py)
 Linux/x64 race에서는 이름이 고정된 전용 root와 발견 목록에 따라 구성되는 일반 그룹의 관측 비용으로 part를 러너에 배분한다. x64의 일반 그룹에는 같은 가중치를 적용한다. ARM64 race의 21개 part 중 FirstAccount(2·8·11)와 Catalog(5·6·16)는 각각 같은 러너에서 같은 순서로 실행해 객체 캐시를 재사용한다. 나머지 15개 part는 같은 테스트 목록을 실행했던 다섯 번의 실측으로 다섯 러너에 배분한다. 제품 root·child의 소유권과 실행 제한은 각 part가 유지한다.
 
-Linux에서는 오래 걸리는 계정 테스트 16개를 각각 단독 Go 프로세스에서 실행한다. ARM64 race의 나머지 상위 테스트는 예상 시간으로 균형을 맞춘 다섯 묶음에 배정한다. 관계 matrix는 동시 실행을 32개로 제한한다. 두 Linux race runtime과 양 아키텍처의 race 소비자 14개가 처음 21개 행에 들어가며, 나머지 행도 같은 발견 목록·프로세스·제한으로 모두 실행한다. [Linux 시간 측정](status/TEST_EVIDENCE.md#linux-arm64-race-소비자-작업-시간)
+Linux에서는 오래 걸리는 계정 테스트 16개를 각각 단독 Go 프로세스에서 실행한다. Linux amd64·arm64 race의 나머지 상위 테스트는 관측 시간에 따라 다섯 묶음에 배정한다. 관계 matrix는 동시 실행을 32개로 제한한다. 두 Linux race runtime과 양 아키텍처의 race 소비자 14개가 처음 21개 행에 들어가며, 나머지 행도 같은 발견 목록·프로세스·제한으로 모두 실행한다. [Linux 시간 측정](status/TEST_EVIDENCE.md#linux-arm64-race-소비자-작업-시간)
 
 Apple Silicon 일반 runtime은 소비자를 제외한 전체 패키지 목록과 필수 테스트를 대조하고 큰 패키지를 `-p=1`로 빌드한다. 대표 생성 검사는 각 root·child의 정확한 실행과 종료, 실제 자식의 좌표와 SDK의 잠금 파일·HTTP·DB 결과를 검증한다. 최종 집계는 같은 실행의 해당 작업이 올린 artifact ID·digest와 최신 유효 시도를 대조하고 원본을 다시 읽는다. [네이티브 증거](../scripts/ci/native_evidence.py) · [최종 검증](../scripts/ci/native_receipts.py)
 

@@ -32,6 +32,8 @@ cd ../my-site
 위 명시적 명령으로 만든다. `/admin/`과 `/api/identity/`는 같은 저장된 identity·권한·Session/CSRF를 사용한다.
 기본 runtime은 literal loopback만 허용하며 local HTTP cookie 정책을 쓴다. 운영 network/TLS 설정은 별도 entrypoint의 책임이다.
 
+`startproject`는 새 모듈의 선언·서버·관리 명령 소스가 가져오는 패키지를 함께 해석해 `go.mod`와 `go.sum`을 준비한다. 아직 생성 전인 `project` 패키지 이름은 이 의존성 조회에만 제공한다. 이어서 실제 모델을 생성하고 읽기 전용 모듈 설정으로 검사한다. 초기 계정을 만든 프로젝트의 `/account/login/`에서는 브라우저 언어 또는 `godj_language` 쿠키로 영어·한국어를 사용한다. [계정 화면 언어](../identity/account/README.md#화면-언어)
+
 생성된 `README.md`가 모델 선언·Admin/API 노출·DB 설정과 변경 후 명령을 설명한다. 업무 모델을 추가해도 모든 field를
 자동으로 HTTP에 공개하지 않는다. `published_...` 오류는 이미 생성된 디렉터리를 의미하므로 이를 미게시로 보고 반복하지 않는다.
 Source 게시와 실패 시 소유권은 [ADR-0004](adr/0004-cli-and-project-binary.md#현재-startproject-게시)를 따른다.
@@ -179,6 +181,40 @@ model 값은 `*int64`다. generated Create/Patch의 `WithPriority(0)`과 `WithPr
 Form은 offset 생략 시 UTC로 해석한다. [정밀도·범위·남은 시간 기능](adr/0061-datetime-field-and-canonical-instant-values.md)을 따른다.
 기존 행이 있는 Helpdesk의 확장 예는 [새 migration과 consumer](../examples/helpdesk/README.md)에 있다.
 
+## 제목과 관계 필드에 문자열 함수 사용하기
+
+Article 제목을 화면용으로 다듬고 글자 수를 함께 읽을 수 있다. 아래 두 열은 한 SQL 조회에서 계산한다.
+
+```go
+title := orm.Text(orm.F(models.ArticleFields.Title)).Trim()
+rows, err := orm.SelectInto(ctx, models.ArticleObjects.Using(backend),
+	orm.Project2(title.Lower(), title.Length(),
+		func(key orm.Optional[string], length orm.Optional[int64]) TitleSummary {
+			return TitleSummary{Key: key, Length: length}
+		}))
+```
+
+`TitleSummary`는 앱이 정하는 결과 타입이다. `Optional.Get()`으로 SQL NULL을 구분한다. `Lower`, `Upper`,
+`Trim`, `LTrim`, `RTrim`, `Reverse`의 결과에 다시 문자열 함수를 적용할 수 있다. `Length`는 정수를 반환한다.
+동적 조회의 `orm.DynamicF("datum__caption").Trim().Length()`는 같은 연산을 프로젝트의 관계에 바인딩한다.
+표시 열로 정렬하거나 그룹을 묶어도 원본 제목은 보존된다. [실행한 Article 예제](../examples/article/articleapp/text_report_test.go) · [HTML·JSON과 두 DB의 사용 예](../codegen/consumertest/testdata/relatedexpression/text_test.go)
+
+검색어가 들어 있는 글에서 일치 위치부터 두 글자를 읽을 수 있다. `StrIndex`는 첫 글자를 1로 세고, 찾지 못하면 0을 반환한다. 이 예제에서 원본 제목 `  Go 한글 가이드  `의 표시값은 `[한글]`이다.
+
+```go
+title := orm.Text(orm.F(models.ArticleFields.Title)).Trim()
+at := title.StrIndex(orm.Value[models.Article]("한"))
+excerpt := title.Substr(at, orm.Value[models.Article](int64(2)))
+label := orm.Text(orm.Value[models.Article]("[")).Concat(excerpt, orm.Value[models.Article]("]"))
+rows, err := orm.SelectInto(ctx, models.ArticleObjects.Using(backend).Filter(at.GreaterThan(0)),
+	orm.Project1(label, func(value orm.Optional[string]) string {
+		text, _ := value.Get()
+		return text
+	}))
+```
+
+`Concat`은 NULL을 빈 문자열로 이어 붙인다. `Replace(old)`는 일치하는 부분을 지우고, `Replace(old, NULL)`은 SQL NULL을 반환한다. `Substr(start)`는 끝까지 읽는다. 동적 조회에서도 `orm.DynamicF("datum__caption").Replace(" ", "").Right(2)`처럼 쓴다. `Substr`의 시작이나 `Left`·`Right`의 길이에 숫자를 바로 넘길 때는 양수를 사용한다. 필드·계산식·명시적 값 표현식이 반환한 0과 음수는 해당 DB 규칙을 따른다. [DB별 위치와 오류](BACKEND_MATRIX.md) · [생성 앱의 HTTP 검색](../codegen/consumertest/testdata/relatedexpression/composed_text_test.go)
+
 ## 관계 값을 계산하고 비교하기
 
 Project binding의 단일 값 관계는 원 모델의 scalar와 같은 계산 AST를 사용한다. 다음은 Helpdesk 보고서의 완료와
@@ -221,9 +257,41 @@ Integer/Float/Decimal 배율과 나눗셈을 지원한다. 중간 분수를 유�
 고정 IANA 데이터의 전체 이름/alias를 지원한다. 잘못된 이름이나 변환 범위 오류를 UTC·NULL로 대체하지 않는다.
 이 명시적 조회 기능과 locale 표시·naive 입력·일반 wall-time 산술·사용자 설정 저장은 별개다.
 
-JSON scalar 계산 비교·일반 named annotation·나머지 function/subquery/window는 아직 지원하지 않는다.
+JSON scalar 계산 비교, 나머지 함수와 subquery/window는 후속 범위다.
 [Helpdesk 계산 조회](../examples/helpdesk/README.md)에서 실제 조립을 확인한다.
 설계와 실제 환경별 검증은 [ADR-0090](adr/0090-query-update-and-scalar-expressions.md)·[TEST_EVIDENCE](status/TEST_EVIDENCE.md)를 따른다.
+
+## 모델의 계산값과 관계 미리 읽기
+
+게시글과 함께 작성자와 선택적 리뷰어를 읽는 예다. `app`은 생성된 프로젝트의 DB 바인딩이다.
+`SelectRelatedPaths`는 작성자를 게시글과 조인하고 `PrefetchRelatedPaths`는 반환할 게시글의 리뷰어를 한꺼번에 읽는다.
+
+```go
+posts := app.BlogPost.OrderBy(blog.PostFields.ID.Asc())
+named, displayID, err := project.AnnotateBlogPost(posts, "display_id", orm.Add(orm.F(blog.PostFields.ID), int64(1)))
+if err != nil { return err }
+named, err = named.SelectRelatedPaths("author")
+if err != nil { return err }
+named, err = named.PrefetchRelatedPaths("reviewer")
+if err != nil { return err }
+rows, err := named.All(ctx)
+if err != nil { return err }
+for _, row := range rows {
+    author, err := row.Value.Author(ctx)
+    if err != nil { return err }
+    value, err := displayID.Get(row)
+    if err != nil { return err }
+    id, present := value.Get()
+    if present { fmt.Println(author.Name, id) }
+}
+```
+
+관계를 먼저 구성해도 같은 조회가 된다. 타입이 있는 선택자도 가능하다. 예를 들어
+`named.PrefetchRelated(app.BlogPost.Prefetch.Reviewer)`는 같은 바인딩의 선택자를 사용한다.
+`All`의 결과를 다시 읽으면 이미 저장된 행과 관계를 복사한다. `Page`는 지정한 범위의 관계만 채우고
+`Select…NamedQuery`로 DTO를 만들면 지정한 열만 읽는다. 여러 문장을 한 트랜잭션에서 실행할 때는
+`project.UsingSession`으로 결합하며, 해당 세션 안에서 행과 관계를 소비한다.
+[공개 API를 양 DB에서 실행하는 생성 소비자](../codegen/consumertest/testdata/namedannotation/collections_test.go)
 
 ## 프로젝트 명령
 
@@ -563,7 +631,7 @@ DB/schema의 생성 권한과 isolation은 caller가 준비한다. Tests의 pinn
 
 새 프로젝트에서 `godj runserver`를 실행하고 `internal/site/welcome.templ`의 문구를 저장한 뒤 페이지를 새로고침한다. 개발 서버는 의존 패키지에서 실제로 사용한 프로젝트 소스를 감시한다. 편집한 컴포넌트에서 새 프로젝트 패키지를 가져오면 해당 패키지의 컴포넌트까지 찾아 개발용 Go 코드를 만든다. 저장소의 생성물을 먼저 갱신할 필요가 없다. 한 컴포넌트의 리터럴만 바뀌면 기존 프로세스의 비공개 텍스트 파일을 원자적으로 교체한다. Go 표현식, 구조 또는 여러 컴포넌트를 함께 바꾸면 새 빌드와 기동에 성공한 뒤 리스너를 넘긴다. 후보가 실패하면 오류 위치를 stderr에 표시하고 기존 서버가 요청을 계속 처리한다.
 
-개발용 overlay와 문자열은 후보별 임시 디렉터리에 둔다. 개발 프로세스의 templ은 실제 호출자 위치를 확인하므로 해당 서버 빌드에서 trimpath를 끈다. 기존 GoDj의 소스 검사와 리스너·자식 수명 관리가 변경을 감지한다. 별도 watch 프로세스, 파일 이벤트 라이브러리와 브라우저 프록시는 사용하지 않는다.
+개발용 overlay와 문자열은 후보별 임시 디렉터리에 둔다. 개발 서버도 `-trimpath`로 컴파일한다. 프로젝트의 생성 코드가 문구를 읽을 때 [개발용 읽기 함수](../project/devview/literal.go)에 상대 경로를 넘긴다. 후보마다 임시 경로가 바뀌어도 같은 소스의 컴파일 결과를 재사용할 수 있다. 외부 패키지의 컴포넌트는 바이너리에 포함된 문구를 쓴다. 기존 GoDj의 소스 검사와 리스너·자식 수명 관리가 변경을 감지한다. 별도 watch 프로세스, 파일 이벤트 라이브러리와 브라우저 프록시는 사용하지 않는다.
 
 배포할 때는 프로젝트 루트에서 `go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate`를 실행하고 생성 Go 파일을 커밋한다. `go build -o site ./cmd/site`로 컴파일한 바이너리는 정적 문구를 내장한다. [생성 프로젝트의 첫 화면](../internal/projectscaffold/templates/internal/site/welcome.templ) · [외부 Article의 실제 서버 교체 검사](../conformance/runserverproduct/reload_article_unix_test.go)
 
@@ -579,4 +647,10 @@ if err != nil { return err }
 return admin.RegisterGenerated(models, "inventory", inventory.NoteDescriptor{}, "title")
 ```
 
-등록한 필드 이름은 목록·폼에서 공개할 허용 목록이다. 레이블·타입·기본값·폼 검증은 모델 정보를 사용한다. PK는 표시 전용이며, 예제의 private_memo는 화면과 입력에서 제외된다. 사이트 인증에 모델별 inventory.view_note, add_note, change_note, delete_note 권한을 연결한다. 각 쓰기는 하나의 DB 트랜잭션에서 실행한다. 객체별 접근 범위, 관계 삭제, 파일 게시와 도메인 감사가 있는 모델은 기존 명시적 RegisterModel 어댑터를 사용한다. [소비자의 등록과 실제 CRUD](../codegen/consumertest/testdata/modelresource/admin_test.go)
+등록한 필드 이름은 목록·폼에서 공개할 허용 목록이다. 레이블·타입·기본값·폼 검증은 모델 정보를 사용한다. PK는 표시 전용이며, 예제의 private_memo는 화면과 입력에서 제외된다. 사이트 인증에 모델별 inventory.view_note, add_note, change_note, delete_note 권한을 연결한다. 각 쓰기는 하나의 DB 트랜잭션에서 실행한다.
+
+[일반 모델 등록](../admin/generated.go)은 [요청 시점의 모델 권한](../admin/registry.go)을 확인한다. 쓰기 트랜잭션 안에서 변경된 권한을 다시 읽어야 하는 경우에는 `RegisterModel`에서 정책을 명시하고 같은 DB 세션으로 확인한다. 객체별 접근 범위, 관계 삭제, 파일 게시와 도메인 감사가 있는 모델도 명시적인 어댑터를 사용한다. [소비자의 등록과 실제 CRUD](../codegen/consumertest/testdata/modelresource/admin_test.go)
+
+## 프로젝트 메시지 번역
+
+`godj makemessages`로 앱의 Go와 `.templ` 원문을 추출하고 `--locale pl`로 번역 PO를 준비한다. `godj compilemessages --locale pl`은 배포할 MO를 만든다. 두 명령은 `--project`, `--domain`, `--check`를 지원한다. 생성 앱의 화면은 기동 시 읽은 카탈로그를 요청 언어로 선택한다. [도서관 앱 재현 명령](../examples/localized/README.md) · [공개 API](../i18n/README.md#프로젝트-번역-카탈로그)

@@ -35,6 +35,20 @@ func TestArticleProjectRunnerMigratesFreshSQLiteAndSecondRunIsNoop(t *testing.T)
 		databaseconfig.SQLiteDatabaseEnv: databasePath,
 	}))
 
+	want := []migrationbackend.AppliedMigration{
+		{App: "godj_account_audit", Name: "0001_initial"},
+		{App: "godj_account_domain", Name: "0001_initial"},
+		{App: "godj_account_domain", Name: "0002_auto_fe206c392ab4", HistoryDigest: "sha256:20709649efac31941b23ac45cb246933ef40b9150c92f7233bcefcb56b49cdec"},
+		{App: "godj_conformance", Name: "0001_initial"},
+		{App: "godj_conformance", Name: "0002_alter_article_summary"},
+		{App: "godj_conformance", Name: "0003_article_slug"},
+		{App: "godj_identity", Name: "0001_initial"},
+		{App: "godj_identity", Name: "0002_permission_revision", HistoryDigest: "sha256:9a64814a89c5562a96ea9f07bfeacb61a92e7d8056d5438a41f6239702edb630"},
+		{App: "godj_identity", Name: "0003_alter_user_email"},
+		{App: "godj_identity", Name: "0004_auto_1da4dbd173ec"},
+		{App: "godj_identity", Name: "0005_auto_98f4e66c8da6", HistoryDigest: "sha256:923779f5a3ff48624dc016bd8530d3ce9c9098bb18144d8619b99e941f301eac"},
+		{App: "godj_sessions", Name: "0001_initial"},
+	}
 	var firstDigest string
 	for invocation := 0; invocation < 2; invocation++ {
 		var output bytes.Buffer
@@ -53,7 +67,7 @@ func TestArticleProjectRunnerMigratesFreshSQLiteAndSecondRunIsNoop(t *testing.T)
 			t.Fatalf("project migrate invocation %d response=%+v failure=%+v", invocation+1, response, failure)
 		}
 		if response.Result.Mode != migrateprotocol.ModeExecute || response.Result.Plan != nil ||
-			response.Result.Execute.SourceCount != 11 || response.Result.Execute.DefinitionCount != 11 {
+			response.Result.Execute.SourceCount != len(want) || response.Result.Execute.DefinitionCount != len(want) {
 			t.Fatalf("project migrate invocation %d result=%+v", invocation+1, response.Result)
 		}
 		if invocation == 0 {
@@ -96,19 +110,7 @@ func TestArticleProjectRunnerMigratesFreshSQLiteAndSecondRunIsNoop(t *testing.T)
 	if !reflect.DeepEqual(historyAfterPlan, historyBeforePlan) {
 		t.Fatalf("project migration plan changed history: before=%+v after=%+v", historyBeforePlan, historyAfterPlan)
 	}
-	want := []migrationbackend.AppliedMigration{
-		{App: "godj_account_audit", Name: "0001_initial"},
-		{App: "godj_account_domain", Name: "0001_initial"},
-		{App: "godj_account_domain", Name: "0002_auto_fe206c392ab4", HistoryDigest: "sha256:20709649efac31941b23ac45cb246933ef40b9150c92f7233bcefcb56b49cdec"},
-		{App: "godj_conformance", Name: "0001_initial"},
-		{App: "godj_conformance", Name: "0002_alter_article_summary"},
-		{App: "godj_conformance", Name: "0003_article_slug"},
-		{App: "godj_identity", Name: "0001_initial"},
-		{App: "godj_identity", Name: "0002_permission_revision", HistoryDigest: "sha256:9a64814a89c5562a96ea9f07bfeacb61a92e7d8056d5438a41f6239702edb630"},
-		{App: "godj_identity", Name: "0003_alter_user_email"},
-		{App: "godj_identity", Name: "0004_auto_1da4dbd173ec"},
-		{App: "godj_sessions", Name: "0001_initial"},
-	}
+
 	if !reflect.DeepEqual(historyAfterPlan, want) {
 		t.Fatalf("migration installation differs: %+v", historyAfterPlan)
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 const GoDjRelationObjectGeneratorVersion = "godj-codegen-rel-object-v2"
-const GoDjRelationObjectSchemaSHA256 = "93c0fbb6f91de0f58cba0bb7586fb8cce934ea664726f0ad648dcf3a222ce9a2"
+const GoDjRelationObjectSchemaSHA256 = "43cbac29e2f79e55c3d99f2696cfb94ca05d70e5c0d8b1d24e32d1327cd0f764"
 
 var _ orm.RelationObjectDescriptor[Permission] = PermissionDescriptor{}
 
@@ -339,6 +339,6 @@ func (input UserPermissionsLinkCreate) BuildManyToManyCreate(source, target ir.F
 	return input.BuildCreate()
 }
 
-type GoDjAppPart2_0756f6bd70cd2f9a5970ac7c357b841b53b37087538faf5d645cbc9b67238c94 struct{}
+type GoDjAppPart2_55539b61bfbcf6ef8e66387c9423303378c49d643ede23f0ad64375ebd4c78d6 struct{}
 
-var _ GoDjProjectSnapshot_c8a050de5c92dfe218be3bf978a5c0ac9c7b8646f4b76ee92ff15ebadd3b492f
+var _ GoDjAppSnapshot_abcd882bd9caa6589398960fcb8d6e441d1f3b0043d0039df56d24decb79b9fb

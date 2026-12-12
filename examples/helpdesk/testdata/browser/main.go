@@ -29,6 +29,7 @@ import (
 	"github.com/progresshans/godj/examples/helpdesk"
 	"github.com/progresshans/godj/examples/helpdesk/migrationdefs"
 	"github.com/progresshans/godj/examples/helpdesk/models"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/migrations"
 	"github.com/progresshans/godj/migrations/definition"
 	"github.com/progresshans/godj/settings"
@@ -240,7 +241,14 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	handler := browserClientHandler(app, os.Getenv("GODJ_BROWSER_CLIENT_DIR"), writeClient)
+	languages, err := i18n.NewLanguages(i18n.Config{Default: "en", Supported: []string{"en", "fr", "fr-CA", "de", "ko"}})
+	if err != nil {
+		return err
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/admin/", languages.FormHandler(i18n.FormatOptions{GroupThousands: true}, app))
+	mux.Handle("/", app)
+	handler := browserClientHandler(mux, os.Getenv("GODJ_BROWSER_CLIENT_DIR"), writeClient)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err

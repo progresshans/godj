@@ -1,8 +1,12 @@
 package admin
 
+import "github.com/progresshans/godj/i18n"
+import "github.com/progresshans/godj/forms"
+
 templ adminFormPage(p *formView, n siteNavigation) {
+	{{ m := InterfaceMessages(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ localeFrom(ctx).htmlLanguage() }>
 		<head>
 			<meta charset="utf-8"/>
 			<title>{ p.Title }</title>
@@ -13,9 +17,9 @@ templ adminFormPage(p *formView, n siteNavigation) {
 				<script src={ n.ChoiceScriptURL } defer></script>
 			}
 		</head>
-		<body data-admin-view="form">
+		<body data-admin-view="form" { choiceMessages(m, n.HasChoiceSearch)... }>
 			<header>
-				<a href={ n.IndexPath }>Administration</a>
+				<a href={ n.IndexPath }>{ i18n.Gettext(m, "Administration") }</a>
 				@logoutForm(n.LogoutPath, n.Token)
 			</header>
 			<main>
@@ -23,7 +27,7 @@ templ adminFormPage(p *formView, n siteNavigation) {
 				<dl>
 					for _, field := range p.ReadOnlyFields {
 						<dt>{ field.Label }</dt>
-						<dd data-field-name={ field.Name }>{ field.Value }</dd>
+						<dd data-field-name={ field.Name }>@adminDisplayCell(field.Value)</dd>
 					}
 				</dl>
 				for _, command := range p.Commands {
@@ -38,11 +42,14 @@ templ adminFormPage(p *formView, n siteNavigation) {
 					novalidate
 				>
 					@csrfInput(n.Token)
+					if locale := forms.InputLocale(ctx); locale != "" {
+						<input type="hidden" name={ inputLocaleField } value={ locale }/>
+					}
 					if p.HasRevision {
 						<input type="hidden" name="expected_revision" value={ p.Revision }/>
 					}
 					for _, error := range p.NonFieldErrors {
-						<p data-error-field="__all__" data-error-code={ error.Code }>{ error.Message }</p>
+						<p lang={ error.Language } data-error-field="__all__" data-error-code={ error.Code }>{ error.Message }</p>
 					}
 					for _, field := range p.Fields {
 						@adminField(field, n.Widgets)
@@ -50,7 +57,7 @@ templ adminFormPage(p *formView, n siteNavigation) {
 					@adminInlines(p.Inlines, n.Widgets)
 					<button type="submit">{ p.SubmitLabel }</button>
 				</form>
-				<p><a href={ p.ListPath }>Back to list</a></p>
+				<p><a href={ p.ListPath }>{ i18n.Gettext(m, "Back to list") }</a></p>
 			</main>
 		</body>
 	</html>

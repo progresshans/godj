@@ -31,7 +31,7 @@ PURE_PROTOCOLS = {
 # These complete package suites have one owner per OS/arch/mode when the
 # relation matrix is selected. CLI/checker subsets are handled separately.
 RELATION_PACKAGES = {
-    'query', 'codegen/consumertest', 'orm', 'db/sqlite', 'migrations',
+    'query', 'codegen/consumertest', 'orm', 'db/sqlite', 'db/sqlitetest', 'migrations',
     'migrations/definition', 'conformance/migrationrelationproduct',
     'conformance/internal/protocol', 'internal/compiletest',
 }

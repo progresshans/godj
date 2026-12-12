@@ -15,6 +15,7 @@ import (
 	"github.com/progresshans/godj/api"
 	"github.com/progresshans/godj/auth"
 	formmodel "github.com/progresshans/godj/forms/model"
+	"github.com/progresshans/godj/i18n"
 	identityadmin "github.com/progresshans/godj/identity/admin"
 	accountmodel "github.com/progresshans/godj/identity/model"
 	"github.com/progresshans/godj/project/firstaccount"
@@ -30,6 +31,11 @@ func OpenAPIAccess() (api.PermissionPolicy, error) {
 
 func Policy() (accountmodel.RuntimeConfig[people.Member, access.Team, access.Grant], error) {
 	var config accountmodel.RuntimeConfig[people.Member, access.Team, access.Grant]
+	languages, err := i18n.NewLanguages(i18n.Config{Default: "en", Supported: []string{"en", "ko", "fr", "pl"}, CookieName: "godj_language"})
+	if err != nil {
+		return config, err
+	}
+	config.Locale = &accountmodel.LocaleFields{Language: "ui_language", TimeZone: "home_zone", Languages: languages}
 	binding, err := project.BindAccount()
 	if err != nil {
 		return config, err

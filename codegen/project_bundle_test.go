@@ -61,6 +61,41 @@ func TestProjectBundleCanonicalRosterAndContentHashes(t *testing.T) {
 
 }
 
+func TestProjectBundleReusesAppsAcrossUnrelatedChanges(t *testing.T) {
+	baseline, err := GenerateProject(projectBundleTestSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, changedApp string
+		edit             func(*ProjectSpec)
+	}{
+		{"target_schema", "app:authors", func(s *ProjectSpec) { s.Apps[1].Schema.Models[0].Fields[0].MaxLength++ }},
+		{"source_schema", "app:blog", func(s *ProjectSpec) { s.Apps[0].Schema.Models[0].Fields[0].MaxLength++ }},
+		{"package_rename", "app:blog", func(s *ProjectSpec) { s.Apps[0].Package.PackageName = "renamed" }},
+		{"binding_alias", "", func(s *ProjectSpec) { s.Apps[0].Alias = "posts" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			spec := projectBundleTestSpec()
+			tc.edit(&spec)
+			next, err := GenerateProject(spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if baseline.SnapshotSHA256() == next.SnapshotSHA256() || bytes.Equal(baseline.Manifest(), next.Manifest()) {
+				t.Fatal("the project identity did not change")
+			}
+			for _, file := range baseline.Files() {
+				got := projectBundleFile(t, next, file.Path)
+				changed := file.Owner == "project" || file.Owner == tc.changedApp
+				if got.Owner != file.Owner || got.Mode != file.Mode || (got.SHA256 != file.SHA256) != changed || bytes.Equal(got.Source(), file.Source()) == changed {
+					t.Errorf("unexpected rebuild boundary for %s (want changed=%t)", file.Path, changed)
+				}
+			}
+		})
+	}
+}
+
 func TestGenerateProjectCanonicalizesAppPermutationAndSnapshotsCaller(t *testing.T) {
 	spec := projectBundleTestSpec()
 	first, err := GenerateProject(spec)

@@ -14,6 +14,11 @@
       "pinned_url": "https://raw.githubusercontent.com/django/django/fe0a859f537d4238cf49fca39073513206f83122/django/db/backends/postgresql/operations.py",
       "sha256": "49cde1854e7cee24f376fff3b2647c8ff315b854e96224241154ec167cb345ef"
     },
+    "db/backends/sqlite3/_functions.py": {
+      "bytes": 15731,
+      "pinned_url": "https://raw.githubusercontent.com/django/django/fe0a859f537d4238cf49fca39073513206f83122/django/db/backends/sqlite3/_functions.py",
+      "sha256": "af42d8e7af692d23a56be5359826055028bccd37440c28af628e96c64813bd4e"
+    },
     "db/backends/sqlite3/operations.py": {
       "bytes": 15892,
       "pinned_url": "https://raw.githubusercontent.com/django/django/fe0a859f537d4238cf49fca39073513206f83122/django/db/backends/sqlite3/operations.py",
@@ -54,10 +59,20 @@
       "pinned_url": "https://raw.githubusercontent.com/django/django/fe0a859f537d4238cf49fca39073513206f83122/django/db/models/fields/reverse_related.py",
       "sha256": "fcb8b2f9e2ed9729a27922358661011aaa3cd6f962b0990455e49dc5bc6e4434"
     },
+    "db/models/functions/comparison.py": {
+      "bytes": 6848,
+      "pinned_url": "https://raw.githubusercontent.com/django/django/fe0a859f537d4238cf49fca39073513206f83122/django/db/models/functions/comparison.py",
+      "sha256": "6cb7ae39da3fb27157e44167dd8bbc61136a52203a5a7f7d75d247eeba8affb8"
+    },
     "db/models/functions/mixins.py": {
       "bytes": 2382,
       "pinned_url": "https://raw.githubusercontent.com/django/django/fe0a859f537d4238cf49fca39073513206f83122/django/db/models/functions/mixins.py",
       "sha256": "52aa47632177dc948459876081ecd3b5692b3243ca1447d6e9e9c892e8f381a4"
+    },
+    "db/models/functions/text.py": {
+      "bytes": 11538,
+      "pinned_url": "https://raw.githubusercontent.com/django/django/fe0a859f537d4238cf49fca39073513206f83122/django/db/models/functions/text.py",
+      "sha256": "7a8e46475579a9996259cd65f7132c627f4882ac3de7617dbdbec8935fcb7be5"
     },
     "db/models/lookups.py": {
       "bytes": 28689,

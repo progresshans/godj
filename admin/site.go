@@ -1,9 +1,11 @@
 package admin
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	pathpkg "path"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	"github.com/progresshans/godj/auth"
 	"github.com/progresshans/godj/forms"
 	authform "github.com/progresshans/godj/forms/auth"
+	"github.com/progresshans/godj/i18n"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/web"
 	"github.com/progresshans/godj/web/sessionauth"
@@ -47,6 +50,15 @@ type SiteConfig struct {
 	Heading func(string) templ.Component
 	// Widgets registers typed control components for explicitly named form fields.
 	Widgets WidgetConfig
+	// Languages selects the Admin interface language when the application has
+	// not already selected one with i18n.WithFormats or Languages.FormHandler.
+	// Defaults to English, Korean, French and Polish with an English fallback.
+	Languages *i18n.Languages
+	// LocaleFS optionally provides project <locale>/LC_MESSAGES/admin.mo
+	// catalogs. The root is read once when constructing the site.
+	LocaleFS fs.FS
+	// ValidationMessages optionally supplies a project validation catalog.
+	ValidationMessages *i18n.Catalog
 	// Uploads snapshots a multipart policy. nil uses uploads.DefaultConfig.
 	// Admin's text and input-count ceilings also apply; this policy may tighten
 	// them. File capabilities expire when the synchronous request returns.
@@ -63,21 +75,23 @@ type SiteConfig struct {
 
 // Site is an immutable concurrent-use Admin HTTP route collection.
 type Site struct {
-	namespace   string
-	basePath    string
-	registry    Registry
-	auth        *sessionauth.Runtime
-	login       forms.Spec
-	title       string
-	heading     func(string) templ.Component
-	pageLimit   int
-	widgets     widgetRegistry
-	routes      []web.Route
-	choicePaths map[string]bool
-	pageSize    int
-	uploads     uploads.Config
-	access      auth.Permission
-	noticeKey   [32]byte
+	translations       *siteTranslations
+	validationMessages *i18n.Catalog
+	namespace          string
+	basePath           string
+	registry           Registry
+	auth               *sessionauth.Runtime
+	login              forms.Spec
+	title              string
+	heading            func(string) templ.Component
+	pageLimit          int
+	widgets            widgetRegistry
+	routes             []web.Route
+	choicePaths        map[string]bool
+	pageSize           int
+	uploads            uploads.Config
+	access             auth.Permission
+	noticeKey          [32]byte
 }
 
 // NewSite validates and compiles the complete bounded Admin route and
@@ -140,9 +154,6 @@ func NewSite(config SiteConfig) (*Site, error) {
 	if err != nil {
 		return nil, err
 	}
-	if config.Title == "" {
-		config.Title = "GoDj administration"
-	}
 	if config.Heading == nil {
 		config.Heading = DefaultHeading
 	}
@@ -153,7 +164,23 @@ func NewSite(config SiteConfig) (*Site, error) {
 	if pageLimit == 0 {
 		pageLimit = 1 << 20
 	}
-	site := &Site{title: config.Title, heading: config.Heading, pageLimit: pageLimit,
+	var translations *siteTranslations
+	if config.Languages == nil && config.LocaleFS == nil {
+		translations, err = defaultSiteTranslations()
+	} else {
+		translations, err = loadSiteTranslations(config.Languages, config.LocaleFS)
+	}
+	if err != nil {
+		return nil, &ConfigError{Path: "site.locale", Code: "invalid", Cause: err}
+	}
+	catalog := config.ValidationMessages
+	if catalog == nil {
+		catalog, err = forms.LoadErrorCatalog(context.Background(), nil, nil)
+		if err != nil {
+			return nil, &ConfigError{Path: "site.validation_messages", Code: "invalid", Cause: err}
+		}
+	}
+	site := &Site{translations: translations, validationMessages: catalog, title: config.Title, heading: config.Heading, pageLimit: pageLimit,
 		namespace: config.Namespace,
 		basePath:  basePath,
 		registry:  config.Registry,

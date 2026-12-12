@@ -1,12 +1,15 @@
 package admin
 
+import "github.com/progresshans/godj/i18n"
+
 templ adminDetailPage(p *detailView, n siteNavigation) {
+	{{ m := InterfaceMessages(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ localeFrom(ctx).htmlLanguage() }>
 		<head><meta charset="utf-8"/><title>{ p.Title }</title></head>
 		<body data-admin-view="detail">
 			<header>
-				<a href={ n.IndexPath }>Administration</a>
+				<a href={ n.IndexPath }>{ i18n.Gettext(m, "Administration") }</a>
 				@logoutForm(n.LogoutPath, n.Token)
 			</header>
 			<main>
@@ -14,12 +17,23 @@ templ adminDetailPage(p *detailView, n siteNavigation) {
 				<dl>
 					for _, field := range p.ReadOnlyFields {
 						<dt>{ field.Label }</dt>
-						<dd data-field-name={ field.Name }>{ field.Value }</dd>
+						<dd data-field-name={ field.Name }>@adminDisplayCell(field.Value)</dd>
 					}
 				</dl>
 				@adminInlines(p.Inlines, n.Widgets)
-				<p><a href={ p.ListPath }>Back to list</a></p>
+				<p><a href={ p.ListPath }>{ i18n.Gettext(m, "Back to list") }</a></p>
 			</main>
 		</body>
 	</html>
+}
+
+templ adminDisplayCell(cell displayCell) {
+	if cell.DateTime == "" {
+		{ cell.Text }
+	} else if cell.Zone == "" {
+		<time lang={ cell.Language } datetime={ cell.DateTime } data-value={ cell.Canonical }>{ cell.Text }</time>
+	} else {
+		<time lang={ cell.Language } datetime={ cell.DateTime } data-value={ cell.Canonical } data-time-zone={ cell.Zone } data-utc-offset={ cell.Offset }>{ cell.Text }</time>
+		{ " " + cell.Zone + " (" + cell.Offset + ")" }
+	}
 }
