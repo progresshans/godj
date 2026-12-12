@@ -75,6 +75,41 @@ class GoEventsTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertTrue(inspect(self.write(*events)).verify(required=required))
 
+    def test_package_skip_contradicts_a_test_run_even_if_other_packages_pass(self):
+        required = {"Package": "other", "Test": "TestRequired"}
+        for name in ("TestA", "TestA/child"):
+            for result in ("pass", "skip"):
+                with self.subTest(test=name, result=result):
+                    test = {"Package": "p", "Test": name}
+                    log = self.write(
+                        {"Package": "p", "Action": "start"},
+                        dict(test, Action="run"),
+                        {"Package": "other", "Action": "start"},
+                        dict(required, Action="run"),
+                        dict(test, Action=result),
+                        dict(required, Action="pass"),
+                        {"Package": "other", "Action": "pass"},
+                        {"Package": "p", "Action": "skip"},
+                    )
+                    errors = inspect(log).verify(required=[("other", "TestRequired")])
+                    self.assertTrue(errors)
+
+    def test_empty_package_skip_is_valid_only_alongside_real_tests(self):
+        start = {"Package": "empty", "Action": "start"}
+        skip = {"Package": "empty", "Action": "skip"}
+        self.assertTrue(inspect(self.write(start, skip)).verify())
+        log = self.write(
+            {"Package": "p", "Action": "start"},
+            {"Package": "p", "Test": "TestA", "Action": "run"},
+            start, skip,
+            {"Package": "p", "Test": "TestA", "Action": "pass"},
+            {"Package": "p", "Action": "pass"},
+        )
+        inventory = inspect(log)
+        self.assertEqual([], inventory.verify(required=[("p", "TestA")],
+                                              packages=["p", "empty"], no_skips=True))
+        self.assertTrue(inventory.verify(required=[("empty", "TestA")]))
+
     def test_interleaved_packages_and_parallel_children_keep_separate_lifetimes(self):
         def events(package, *actions):
             yield {"Package": package, "Action": "start"}
