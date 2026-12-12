@@ -1,0 +1,74 @@
+package webapp
+
+import "strconv"
+
+templ articleSummary(summary *string) {
+	if summary == nil {
+		<p class="summary summary-null" aria-label="No summary"></p>
+	} else {
+		<p class="summary">{ *summary }</p>
+	}
+}
+
+templ articleDetail(p articleDetailPage) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>{ p.Article.Title } — { p.ProjectName }</title><link rel="canonical" href={ p.Article.URL }/></head>
+		<body>
+			<main>
+				<article data-article-id={ strconv.FormatInt(p.Article.ID, 10) }>
+					<h1>{ p.Article.Title }</h1>
+					@articleSummary(p.Article.Summary)
+				</article><a href={ p.ListURL }>All articles</a>
+			</main>
+		</body>
+	</html>
+}
+
+templ articleList(p articleListPage) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head><meta charset="utf-8"/><title>{ p.ProjectName } articles</title></head>
+		<body>
+			<main>
+				<h1>Articles</h1>
+				<section
+					id="article-report"
+					data-matching-count={ strconv.FormatInt(p.Report.MatchingCount, 10) }
+					if p.Report.LatestID != nil {
+						data-latest-id={ strconv.FormatInt(*p.Report.LatestID, 10) }
+					}
+				>
+					<p>Matching articles: <span class="matching-count">{ strconv.FormatInt(p.Report.MatchingCount,10) }</span></p>
+					if p.Report.LatestID != nil {
+						<p>Latest article ID: <span class="latest-id">{ strconv.FormatInt(*p.Report.LatestID,10) }</span></p>
+					} else {
+						<p class="latest-id latest-id-null">No matching article.</p>
+					}
+				</section>
+				<nav id="article-pagination" data-offset={ strconv.Itoa(p.Pagination.Offset) } data-limit={ strconv.Itoa(p.Pagination.Limit) } data-page-count={ strconv.Itoa(p.Pagination.Returned) } aria-label="Article pagination">
+					Offset { strconv.Itoa(p.Pagination.Offset) }, limit { strconv.Itoa(p.Pagination.Limit) }, returned { strconv.Itoa(p.Pagination.Returned) }
+				</nav>
+				<ul>
+					if len(p.Articles)==0 {
+						<li class="empty">No articles.</li>
+					}
+					for _,a:=range p.Articles {
+						<li data-article-id={ strconv.FormatInt(a.ID, 10) } data-published={ strconv.FormatBool(a.Published) }>
+							<article>
+								<h2>
+									if a.URL!="" {
+										<a href={ a.URL }>{ a.Title }</a>
+									} else {
+										{ a.Title }
+									}
+								</h2>
+								@articleSummary(a.Summary)
+							</article>
+						</li>
+					}
+				</ul><a href={ p.SelfURL }>Refresh</a>
+			</main>
+		</body>
+	</html>
+}
