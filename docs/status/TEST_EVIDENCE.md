@@ -29,11 +29,11 @@ Apple Silicon에서 GitHub 원격 저장소의 병합 커밋 `0d31f224`을 Go �
 
 ## T1 순서가 있는 템플릿 소스와 Article Admin
 
-Apple Silicon의 로컬 검증에서 후보 커밋 `94991db0`의 CLI와 모듈을 설치해 도서 목록 앱을 생성했다. 프로젝트 폴더에 둔 제목 파일 한 개를 앱에 내장한 기본 템플릿과 조합했다. 잘못된 파일은 첫 번째 소스의 `title.html` 2행 1열에서 컴파일이 실패했고, 실행 중인 서버는 직전 화면을 계속 제공했다. 수정한 제목과 파일을 제거한 뒤의 기본 제목을 각각 명시적 재시작으로 확인했다. SQLite와 PostgreSQL 17.10에서 네 권을 보존했고, Chromium 155로 연 열 문서의 제목·행·직접 호출한 JSON 및 고정 Django 6.1의 HTML을 대조했다. [공개 로더 검사](../../templates/sources_test.go)
+Apple Silicon의 로컬 검증에서 후보 커밋 `94991db0`의 CLI와 모듈을 설치해 도서 목록 앱을 생성했다. 프로젝트 폴더에 둔 제목 파일 한 개를 앱에 내장한 기본 템플릿과 조합했다. 잘못된 파일은 첫 번째 소스의 `title.html` 2행 1열에서 컴파일이 실패했고, 실행 중인 서버는 직전 화면을 계속 제공했다. 수정한 제목과 파일을 제거한 뒤의 기본 제목을 각각 명시적 재시작으로 확인했다. SQLite와 PostgreSQL 17.10에서 네 권을 보존했고, Chromium 155로 연 열 문서의 제목·행·직접 호출한 JSON 및 고정 Django 6.1의 HTML을 대조했다. [공개 로더 검사](https://github.com/progresshans/godj/blob/fcf5bc3eead32eb3a6f77e01e2800a1dce98d9b1/templates/sources_test.go)
 
-파일 교체 검사 `9d7989f4`는 실제 프로젝트 폴더의 제목 파일을 교체하고 삭제한다. 잘못된 교체본의 소스·파일·행·열, 이전 엔진의 정상 출력과 기본 파일로의 복귀를 검증한다. 배정 커밋 `d97cdeb0`에서 Apple Silicon의 기존 네이티브 명령을 실행했다. race 독립 실행에서 필수 22개, CGO 비활성 reload에서 필수 7개가 통과했다. 일반 PR·공용 Unix·full의 작업 행렬은 변경 전후 바이트 단위로 일치했다. [파일 교체 검사](../../templates/source_files_test.go) · [플랫폼별 실행 책임](../TESTING.md#원격-ci-실행-범위)
+파일 교체 검사 `9d7989f4`는 실제 프로젝트 폴더의 제목 파일을 교체하고 삭제한다. 잘못된 교체본의 소스·파일·행·열, 이전 엔진의 정상 출력과 기본 파일로의 복귀를 검증한다. 배정 커밋 `d97cdeb0`에서 Apple Silicon의 기존 네이티브 명령을 실행했다. race 독립 실행에서 필수 22개, CGO 비활성 reload에서 필수 7개가 통과했다. 일반 PR·공용 Unix·full의 작업 행렬은 변경 전후 바이트 단위로 일치했다. [파일 교체 검사](https://github.com/progresshans/godj/blob/ec692f289375cbe2102df11bcd87408b4b25e037/templates/source_files_test.go) · [플랫폼별 실행 책임](../TESTING.md#원격-ci-실행-범위)
 
-기준 `c19c7177`에서 프로젝트 소스만 여는 공개 엔진은 기본 화면을 찾지 못했고, 기본 소스만 연 엔진은 기본 제목을 출력했다. 구현 `d287d14e`에서 고정 Django 6.1의 파일 선택 12개 사례를 CPython 3.12.13·3.13.15·3.14.10으로 정순·역순 관찰했다. Python 버전 필드를 제외한 의미 결과의 SHA-256은 `cdd981cce8f251a1ac33bec4826d60d3a74fbfbd4cc86322c1889aa29b8f971e`였다. Django가 같은 이름의 부모를 다음 소스에서 찾는 사례도 원본에 남겼다. GoDj의 이 단계는 한 이름에서 선택한 파일로 참조를 고정하고 같은 이름의 자기 상속에 위치가 있는 순환 오류를 반환한다. [관측 입력과 결과](../../templates/testdata/sources-django61.json) · [참조 위치와 소스의 Go 검증](../../templates/sources_test.go)
+기준 `c19c7177`에서 프로젝트 소스만 여는 공개 엔진은 기본 화면을 찾지 못했고, 기본 소스만 연 엔진은 기본 제목을 출력했다. 구현 `d287d14e`에서 고정 Django 6.1의 파일 선택 12개 사례를 CPython 3.12.13·3.13.15·3.14.10으로 정순·역순 관찰했다. Python 버전 필드를 제외한 의미 결과의 SHA-256은 `cdd981cce8f251a1ac33bec4826d60d3a74fbfbd4cc86322c1889aa29b8f971e`였다. Django가 같은 이름의 부모를 다음 소스에서 찾는 사례도 원본에 남겼다. GoDj의 이 단계는 한 이름에서 선택한 파일로 참조를 고정하고 같은 이름의 자기 상속에 위치가 있는 순환 오류를 반환한다. [관측 입력과 결과](../../templates/testdata/sources-django61.json) · [참조 위치와 소스의 Go 검증](https://github.com/progresshans/godj/blob/dd805f54b6a3bcfe24da1dc21e5da9dc1dca8875/templates/sources_test.go)
 
 macOS ARM64와 Go 1.26.5에서 템플릿 검사 416개가 통과했다. 소스 선택 필수 검사 32개는 일반·race·CGO=0에서 각각 모두 실행했다. 빈 파일, 읽기 실패, 가려진 파일의 미개방, 여러 소스의 예산, 포함된 파일의 오류 위치, 기존·새 엔진의 동시 렌더링을 확인했다. 두 제품 증거 수집기에서 프로젝트 HTML 경로의 포함 범위를 검사했고 템플릿·Admin·Article 조립에 `go vet`를 실행했다. [시스템 증거 범위](../../conformance/systemstate/attestation/source.go) · [운영 명령 증거 범위](../../conformance/projectoperatorproduct/attestation/source.go)
 
@@ -67,11 +67,11 @@ Linux ARM64 race에서 Notes·Article 프로세스 검사 12개가 실행됐다.
 
 ## T1 firstof의 선택과 Helpdesk 폼 오류
 
-독립 도서 목록 앱은 제품 후보 `a746954a`의 CLI와 프레임워크를 같은 버전 모듈(`h1:DZIo6cjhEoGUCpcmYJu5udZsSXeRp9bwImFi5OH9hdg=`)로 설치했다. `startproject`와 `startapp`으로 빈 프로젝트와 앱을 만들고 Book 모델에서 코드와 마이그레이션을 생성했다. SQLite와 PostgreSQL 17.10에 각각 책 네 권을 저장했다. `{% firstof book.title book.alternate placeholder as caption %}`으로 제목·대체 제목·요청의 기본값을 차례로 선택했다. 빈 목록, 기본값 변경, 재시작을 포함한 HTML 응답이 고정 Django 6.1과 일치했다. Chromium 155.0.8059.12는 두 DB에서 총 여덟 페이지를 열고 표준 `fetch`로 같은 앱의 JSON API를 읽었다. 대체 제목 `<b>도감</b>`은 꺾쇠까지 화면에 표시됐고, 응답의 null과 빈 문자열은 각 DB 행과 일치했다. Apple Silicon에서 같은 커밋의 필수 41개는 일반·race·CGO 비활성에서 각각 통과했다. 이 실행은 로컬에서 수행했다. [공개 렌더러 검사](../../templates/firstof_test.go) · [앱과 프로젝트를 생성하는 CLI](../../internal/projectscaffold/render.go)
+독립 도서 목록 앱은 제품 후보 `a746954a`의 CLI와 프레임워크를 같은 버전 모듈(`h1:DZIo6cjhEoGUCpcmYJu5udZsSXeRp9bwImFi5OH9hdg=`)로 설치했다. `startproject`와 `startapp`으로 빈 프로젝트와 앱을 만들고 Book 모델에서 코드와 마이그레이션을 생성했다. SQLite와 PostgreSQL 17.10에 각각 책 네 권을 저장했다. `{% firstof book.title book.alternate placeholder as caption %}`으로 제목·대체 제목·요청의 기본값을 차례로 선택했다. 빈 목록, 기본값 변경, 재시작을 포함한 HTML 응답이 고정 Django 6.1과 일치했다. Chromium 155.0.8059.12는 두 DB에서 총 여덟 페이지를 열고 표준 `fetch`로 같은 앱의 JSON API를 읽었다. 대체 제목 `<b>도감</b>`은 꺾쇠까지 화면에 표시됐고, 응답의 null과 빈 문자열은 각 DB 행과 일치했다. Apple Silicon에서 같은 커밋의 필수 41개는 일반·race·CGO 비활성에서 각각 통과했다. 이 실행은 로컬에서 수행했다. [공개 렌더러 검사](https://github.com/progresshans/godj/blob/b1ba0c06f5cdb6e2042578ccd75e6cd89690a027/templates/firstof_test.go) · [앱과 프로젝트를 생성하는 CLI](../../internal/projectscaffold/render.go)
 
 `2da99c8a`에서 실제 오류 부분 템플릿의 선택식을 공개 엔진에 전달하면 `unknown_tag`가 발생했다. 구현 `d4294377`에서 고정 Django 6.1과 CPython 3.12.13·3.13.15·3.14.10으로 26개 사례를 관찰했다. 순서를 뒤집어도 출력과 오류가 같았고 Python 버전 필드를 제외한 의미 결과의 SHA-256은 `d65d8f52f4cbe11ac364a78cd987ec25e6b57b6b424b22089d3de915491b2a76`이었다. GoDj는 인용한 HTML을 일반 텍스트로 이스케이프하고, 목록의 암시적 문자열화와 점이 있는 대입 이름을 거절한다. Django가 세 경우에 실제로 출력한 값도 기준 파일에 보존했다. [Python 관측기](../../conformance/runners/django/template_firstof_reference.py) · [원본 결과](../../templates/testdata/firstof-django61.json)
 
-Go 1.26.5, macOS ARM64 일반 모드에서 템플릿 검사 384개가 통과했다. 필수 41개는 일반·race·CGO=0에서 각각 실행됐다. 선택 이후 필터를 호출하지 않는지, 도달한 필터 인수를 찾을 수 없을 때의 오류, 대입·이스케이프·범위·취소와 출력 한도를 확인했다. 템플릿과 Helpdesk에서 `go vet`도 통과했다. [Go 공개 렌더러 검증](../../templates/firstof_test.go) · [모드별 필수 검사](../../scripts/ci/portable-core-required.txt)
+Go 1.26.5, macOS ARM64 일반 모드에서 템플릿 검사 384개가 통과했다. 필수 41개는 일반·race·CGO=0에서 각각 실행됐다. 선택 이후 필터를 호출하지 않는지, 도달한 필터 인수를 찾을 수 없을 때의 오류, 대입·이스케이프·범위·취소와 출력 한도를 확인했다. 템플릿과 Helpdesk에서 `go vet`도 통과했다. [Go 공개 렌더러 검증](https://github.com/progresshans/godj/blob/88dfd913e27b27448a8ad4479302b5086dd758eb/templates/firstof_test.go) · [모드별 필수 검사](../../scripts/ci/portable-core-required.txt)
 
 인증된 Helpdesk HTTP를 SQLite와 전용 PostgreSQL 17.5에 연결했다. 두 DB 각각에서 잘못된 UUID·긴 제목·폼 전체 오류가 올바른 위치와 문구로 표시됐다. Chromium 155.0.8059.12에서 첫 행의 잘못된 UUID에는 `Check this value.`, 빈 제목에는 `Enter a value.`가 나타났다. 두 응답 모두 200이었고 제출값과 22개 그룹의 순서를 확인했다. 프로세스 종료 뒤 SQLite 티켓 30개를 다시 읽어 원래 행·감사 기록과 대조했다. 이 소스의 Hosted PR·main 실행이 남아 있다. [두 DB의 실제 폼](../../examples/helpdesk/ticket_editor_test.go) · [Chromium 제출](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js)
 
@@ -111,15 +111,15 @@ Chromium에서 집계 검사 34개를 통과했다. 등록 필터가 그린 우�
 
 ## T1 등록 태그와 Helpdesk 페이지 이동
 
-기준 `7fe397a9`의 공개 엔진은 Helpdesk 페이지 링크용 태그에서 `unknown_tag`를 반환했다. 제품 `6850e464`에서 별도 Go 모듈이 공개 API로 위치·키워드 인수를 선언하고 두 링크를 렌더링했다. 출력은 `A&amp;B /tickets/?p=2&amp;min_open=3 / /tickets/?p=2`였다. 같은 엔진의 템플릿을 동시에 렌더링해도 요청 값과 대입 결과가 분리됐다. [공개 선언](../../templates/tag.go) · [렌더링과 실패 사례](../../templates/tag_test.go)
+기준 `7fe397a9`의 공개 엔진은 Helpdesk 페이지 링크용 태그에서 `unknown_tag`를 반환했다. 제품 `6850e464`에서 별도 Go 모듈이 공개 API로 위치·키워드 인수를 선언하고 두 링크를 렌더링했다. 출력은 `A&amp;B /tickets/?p=2&amp;min_open=3 / /tickets/?p=2`였다. 같은 엔진의 템플릿을 동시에 렌더링해도 요청 값과 대입 결과가 분리됐다. [공개 선언](https://github.com/progresshans/godj/blob/3f067a92470a830f5341ffbb8f856b55055d92ae/templates/tag.go) · [렌더링과 실패 사례](https://github.com/progresshans/godj/blob/3f067a92470a830f5341ffbb8f856b55055d92ae/templates/tag_test.go)
 
-Apple Silicon에서 잠금 파일의 Django 6.1로 CPython 3.12.13·3.13.15·3.14.10의 관찰 테스트 7개를 정순·역순으로 실행했다. 태그 사례 45개의 Python 버전 외 의미 결과는 세 환경 모두 SHA-256 `1342c8b00b15c05ba70b7a15050f441375534cb135c2f2c02ee05319a4d36f59`였다. Go 1.26.5 일반 모드에서 템플릿 검사 343개가 통과했다. 태그 필수 검사 67개와 별도 conformance 패키지의 호출 경계 필수 검사 22개는 normal·race·CGO=0에서 각각 통과했다. `go vet`는 템플릿·Helpdesk·해당 conformance 패키지에서 통과했다. [차이를 포함한 Django 기준](../../templates/testdata/simple-tags-django61.json) · [요청 값의 호출 경계](../../conformance/runners/godj/template_registry_contract_test.go)
+Apple Silicon에서 잠금 파일의 Django 6.1로 CPython 3.12.13·3.13.15·3.14.10의 관찰 테스트 7개를 정순·역순으로 실행했다. 태그 사례 45개의 Python 버전 외 의미 결과는 세 환경 모두 SHA-256 `1342c8b00b15c05ba70b7a15050f441375534cb135c2f2c02ee05319a4d36f59`였다. Go 1.26.5 일반 모드에서 템플릿 검사 343개가 통과했다. 태그 필수 검사 67개와 별도 conformance 패키지의 호출 경계 필수 검사 22개는 normal·race·CGO=0에서 각각 통과했다. `go vet`는 템플릿·Helpdesk·해당 conformance 패키지에서 통과했다. [차이를 포함한 Django 기준](../../templates/testdata/simple-tags-django61.json) · [요청 값의 호출 경계](https://github.com/progresshans/godj/blob/6fea4a3780fe5f7ace66698db4357d8c0dc13f09/conformance/runners/godj/template_registry_contract_test.go)
 
 인증된 Helpdesk HTTP 경로를 SQLite와 전용 PostgreSQL 17.5에서 실행했다. 두 페이지에 표시된 이전·다음 링크를 DB의 행 수와 맞췄고 기존 쿼리 수 검사도 통과했다. Chromium 155.0.8059.12에서 최소 미결 건수 1과 비율 6667을 함께 적용하고, 그린 다음·이전 링크의 주소와 실제 문서 요청의 200 응답을 대조했다. 집계 검사 35개와 서버 종료 후 SQLite 재조회가 통과했다. [실제 화면](https://github.com/progresshans/godj/blob/6fea4a3780fe5f7ace66698db4357d8c0dc13f09/examples/helpdesk/editor_templates/summary.html) · [두 DB 검사](../../examples/helpdesk/ticket_summary_test.go) · [브라우저 검사](../../examples/helpdesk/testdata/browser/summary_probe.js)
 
-대입을 사용하지 않는 기존 1,000행 렌더링을 같은 CPU에서 여섯 번씩 교대로 측정했다. 기준 중앙값은 159.650µs, 후보는 159.398µs였고 양쪽 모두 호출당 15,104바이트와 할당 18회였다. 이 커밋에 대한 Linux·Hosted macOS·PostgreSQL 17.10의 검증은 남아 있다. [반복문 벤치마크](../../templates/benchmark_test.go) · [원격 태그 필수 관측](../../scripts/ci/portable-core-required.txt)
+대입을 사용하지 않는 기존 1,000행 렌더링을 같은 CPU에서 여섯 번씩 교대로 측정했다. 기준 중앙값은 159.650µs, 후보는 159.398µs였고 양쪽 모두 호출당 15,104바이트와 할당 18회였다. 이 커밋에 대한 Linux·Hosted macOS·PostgreSQL 17.10의 검증은 남아 있다. [반복문 벤치마크](https://github.com/progresshans/godj/blob/6fea4a3780fe5f7ace66698db4357d8c0dc13f09/templates/benchmark_test.go) · [원격 태그 필수 관측](../../scripts/ci/portable-core-required.txt)
 
-기존 등록 필터를 1,000행에 적용하는 경로도 같은 Mac의 한 CPU에서 아홉 번씩 순서를 바꿔 측정했다. 각 콜백은 입력 문자열을 그대로 반환했다. 명시적 인수가 없는 렌더링의 중앙값은 기준 158.368µs, 태그 도입 후 161.937µs였고 리터럴 인수 한 개를 넘길 때는 227.625µs와 231.119µs였다. 할당은 두 소스 모두 각각 15회와 1,015회였다. 인수 조회 뒤로 취소 확인을 옮긴 실험은 160.242µs와 230.033µs였다. 인수 조회 전에 이미 취소된 요청을 중단하고 콜백을 호출하기 직전에 다시 확인하는 동작을 유지했다. [측정한 필터 호출 경로](../../templates/library.go)
+기존 등록 필터를 1,000행에 적용하는 경로도 같은 Mac의 한 CPU에서 아홉 번씩 순서를 바꿔 측정했다. 각 콜백은 입력 문자열을 그대로 반환했다. 명시적 인수가 없는 렌더링의 중앙값은 기준 158.368µs, 태그 도입 후 161.937µs였고 리터럴 인수 한 개를 넘길 때는 227.625µs와 231.119µs였다. 할당은 두 소스 모두 각각 15회와 1,015회였다. 인수 조회 뒤로 취소 확인을 옮긴 실험은 160.242µs와 230.033µs였다. 인수 조회 전에 이미 취소된 요청을 중단하고 콜백을 호출하기 직전에 다시 확인하는 동작을 유지했다. [측정한 필터 호출 경로](https://github.com/progresshans/godj/blob/b2240de3cae9260bbd08e892327f2e37b8e946ab/templates/library.go)
 
 ## T1 Admin 변경 이력의 필드 목록 main 통합
 
@@ -155,19 +155,19 @@ Chromium 155.0.8059.12에서 집계 검사 34개와 편집 폼의 기존 행 20�
 
 ## T1 등록 필터의 호출 경계
 
-필터 제품 커밋의 첫 로컬 검증에서 별도 conformance 패키지의 호출 경계 검사가 빠졌다. 기록 커밋 `e7f70e78`에서 기존 검사를 실행하자 컴파일러가 보유한 등록 필터를 요청 값의 호출 가능 함수로 판정해 실패했다. `b8347705`는 엔진 생성 때 받는 필터와 컴파일된 필터의 두 함수 필드에 선언된 서명을 확인한다. 요청 값·컨텍스트·공개 메서드는 전체 타입 그래프를 검사한다. 등록 필드 옆에 임의 함수를 추가하거나 함수가 든 설정을 요청 값으로 전달하는 경우도 거절한다. [검사 구현과 회귀 사례](../../conformance/runners/godj/template_registry_contract_test.go)
+필터 제품 커밋의 첫 로컬 검증에서 별도 conformance 패키지의 호출 경계 검사가 빠졌다. 기록 커밋 `e7f70e78`에서 기존 검사를 실행하자 컴파일러가 보유한 등록 필터를 요청 값의 호출 가능 함수로 판정해 실패했다. `b8347705`는 엔진 생성 때 받는 필터와 컴파일된 필터의 두 함수 필드에 선언된 서명을 확인한다. 요청 값·컨텍스트·공개 메서드는 전체 타입 그래프를 검사한다. 등록 필드 옆에 임의 함수를 추가하거나 함수가 든 설정을 요청 값으로 전달하는 경우도 거절한다. [검사 구현과 회귀 사례](https://github.com/progresshans/godj/blob/ec59c824df720d6e3839c99290087d9e24abcc17/conformance/runners/godj/template_registry_contract_test.go)
 
 Apple Silicon Go 1.26.5에서 `b8347705`의 관련 상위·하위 테스트 42개가 normal·race·CGO=0에서 각각 통과했다. 이 중 원격에서 요구할 이름 18개의 실행과 통과를 세 모드에서 확인했다. CI 분할과 원본 집계 테스트 31개도 통과했다. Linux 두 아키텍처의 세 모드는 기존 project-check 작업이 이 패키지를 실행한다. 아래의 앱·브라우저 결과는 제품 코드가 같은 `c69c24b5`에서 측정했다. 이 수정의 원격 검증은 대기 중이다. [원격 필수 관측](../../scripts/ci/relation-required.txt) · [실행 담당](../../scripts/ci/packages.py)
 
 ## T1 등록 필터와 Helpdesk 집계 표시
 
-기준 `b6164628`의 공개 템플릿 엔진은 Helpdesk 라이브러리를 불러오는 첫 태그에서 `unknown_tag`를 반환했다. 제품 `c69c24b5`에서는 엔진을 만들 때 등록한 라이브러리의 필터가 사용 위치에서 결정된다. CPython 3.12.13·3.13.15·3.14.10에 잠금 파일의 Django 6.1을 설치해 템플릿 관찰기 6개를 정순과 역순으로 실행했다. 필터 로딩 사례 37개의 의미 결과는 세 환경에서 SHA-256 `fa2bc8a27ee865207d2fa73f91609113028853f07e4af936ea7ec0e4434d020f`로 일치했다. GoDj는 인용한 HTML 인수를 일반 텍스트로 전달한다. [Django 실제 입력·출력](../../templates/testdata/libraries-django61.json) · [공개 Go API 비교](../../templates/library_test.go)
+기준 `b6164628`의 공개 템플릿 엔진은 Helpdesk 라이브러리를 불러오는 첫 태그에서 `unknown_tag`를 반환했다. 제품 `c69c24b5`에서는 엔진을 만들 때 등록한 라이브러리의 필터가 사용 위치에서 결정된다. CPython 3.12.13·3.13.15·3.14.10에 잠금 파일의 Django 6.1을 설치해 템플릿 관찰기 6개를 정순과 역순으로 실행했다. 필터 로딩 사례 37개의 의미 결과는 세 환경에서 SHA-256 `fa2bc8a27ee865207d2fa73f91609113028853f07e4af936ea7ec0e4434d020f`로 일치했다. GoDj는 인용한 HTML 인수를 일반 텍스트로 전달한다. [Django 실제 입력·출력](../../templates/testdata/libraries-django61.json) · [공개 Go API 비교](https://github.com/progresshans/godj/blob/47d0f8017fd1f7140585d6c19902345f4731bbfe/templates/library_test.go)
 
 Go 1.26.5와 Apple Silicon에서 일반 모드의 템플릿 테스트·하위 테스트 276개가 통과했다. 새 필수 항목 73개는 race와 CGO 비활성 모드에서도 각각 통과했다. 로드 순서와 파일 범위, 인수 개수, 등록 선언 변경 후 기존 엔진, 동시 렌더링, 콜백이 보관한 자식·부모 반복문 값, 결과의 깊이·크기·순회 한도를 검사했다. 오류와 취소가 함께 발생해도 양쪽 원인을 확인할 수 있었다. 렌더러는 부분 HTML을 폐기하고 진단 문자열에서 콜백의 오류 본문을 숨겼다. 별도 Go 모듈이 이 커밋의 소스를 로컬 의존성으로 연결해 자체 필터를 등록한 결과는 `A&amp;B 66.66%`였다. 같은 커밋에서 `go vet ./templates`도 통과했다. [원격 core 필수 실행](../../scripts/ci/portable-core-required.txt)
 
 SQLite와 전용 PostgreSQL 17.5에서 인증된 Helpdesk의 실제 HTML과 JSON API를 조회해 첫 페이지 20개 그룹의 우선순위·상향 레이블·미결 비율을 행별로 대조했다. 같은 HTTP 응답에서 추가로 확인하므로 기존 snapshot·쿼리 수는 그대로였다. Chromium 155.0.8059.12에서 집계 검사 34개와 서버 종료 후 SQLite 재조회를 통과했다. JSON 정수 `6666`, 화면의 기계 판독값 `6666`과 표시값 `66.66%`가 일치했다. 브라우저 원본에서 파일 53개의 해시를 확인했다. [두 DB의 공통 HTTP 흐름](../../examples/helpdesk/ticket_summary_test.go) · [브라우저 대조](../../examples/helpdesk/testdata/browser/summary_probe.js)
 
-기존 1,000행 반복문을 한 CPU에서 기준과 후보 각각 6회 교대로 측정했다. 중앙값은 기준 159.307µs, 후보 161.610µs였고, 둘 다 호출당 15,104바이트와 18회 할당이었다. 이 제품 커밋의 Hosted 실행은 남아 있다. [반복문 벤치마크](../../templates/benchmark_test.go)
+기존 1,000행 반복문을 한 CPU에서 기준과 후보 각각 6회 교대로 측정했다. 중앙값은 기준 159.307µs, 후보 161.610µs였고, 둘 다 호출당 15,104바이트와 18회 할당이었다. 이 제품 커밋의 Hosted 실행은 남아 있다. [반복문 벤치마크](https://github.com/progresshans/godj/blob/f812f8ce92b08716297d575a8fff05fd945e5884/templates/benchmark_test.go)
 
 ## T1 Admin 변경 이력과 감사 기록의 대조
 
@@ -197,7 +197,7 @@ Chromium의 집계 화면·API 검사 33개가 통과했다. [브라우저 원�
 
 ## T1 유니코드 소문자와 템플릿 출력
 
-Apple Silicon에서 외부 Go 모듈이 공개 엔진으로 문자열과 목록 결합 결과를 각각 렌더링했다. Django 6.1과 Python 3.14.10의 출력 22개 중 준비 소스 `b6164628`에서 12개가 달랐고, 제품 커밋 `eb677b82`에서 22개가 일치했다. `İ`의 확장, 단어 끝·중간의 시그마와 그 주변의 결합 기호 80개, HTML 엔티티, 빈 문자열을 비교했다. 신뢰된 HTML을 소문자로 바꿀 때 적용하는 GoDj의 이스케이프 규칙과 확장 후 출력 바이트 한도도 공개 엔진으로 확인했다. [기준 관측기](../../conformance/runners/django/template_join_reference.py) · [렌더러 회귀](../../templates/join_test.go)
+Apple Silicon에서 외부 Go 모듈이 공개 엔진으로 문자열과 목록 결합 결과를 각각 렌더링했다. Django 6.1과 Python 3.14.10의 출력 22개 중 준비 소스 `b6164628`에서 12개가 달랐고, 제품 커밋 `eb677b82`에서 22개가 일치했다. `İ`의 확장, 단어 끝·중간의 시그마와 그 주변의 결합 기호 80개, HTML 엔티티, 빈 문자열을 비교했다. 신뢰된 HTML을 소문자로 바꿀 때 적용하는 GoDj의 이스케이프 규칙과 확장 후 출력 바이트 한도도 공개 엔진으로 확인했다. [기준 관측기](../../conformance/runners/django/template_join_reference.py) · [렌더러 회귀](https://github.com/progresshans/godj/blob/dffca577c5070efbed5a60049416ef857f5b2635/templates/join_test.go)
 
 같은 제품 커밋에서 Django의 결합·소문자 결과 39개를 Python 3.12.13·3.13.15·3.14.10으로 대조했다. Apple Silicon 일반 모드에서 템플릿 검사 213개와 공유 유니코드 검사 3개가 통과했다. race와 CGO 비활성 모드에서는 각각 템플릿 검사 59개 및 유니코드 검사 2개가 통과했다. 공유 검사는 모든 유니코드 스칼라와 네 문맥의 변환 결과를 고정한 Python 관측 해시와 대조한다. [공유 유니코드 검사](../../internal/unicode16/text_test.go) · [필수 실행 목록](../../scripts/ci/portable-core-required.txt)
 
@@ -207,11 +207,11 @@ Apple Silicon의 독립 렌더러로 ASCII 소문자 4 KiB에 `lower|length`를 
 
 Apple Silicon에서 기준 `67614ab7`의 Article Admin에 로그인해 Article을 생성·수정·삭제했다. SQLite에서 삭제된 객체의 이력은 변경한 필드를 `[title published summary ]`로 표시했다. 공개 템플릿 엔진은 `join`을 알 수 없는 필터로 거절했다. 제품 커밋 `b1e92b4b`에서 같은 HTTP 흐름을 SQLite와 전용 PostgreSQL 17.5에 실행했다. 두 이력 화면 모두 저장된 세 이름을 `[title, published, summary]`로, 추가·삭제 기록은 `[]`로 반환했다. [두 DB의 공통 HTTP 흐름](../../examples/article/admin_site_integration_test.go) · [Admin 템플릿](https://github.com/progresshans/godj/blob/21fbf0efdbc79e51746a610ff14ef4e6eef5374a/admin/site_templates/history.html)
 
-CPython 3.12.13·3.13.15·3.14.10에서 잠금 파일의 Django 6.1을 설치해 관찰기 다섯 개를 정순·역순으로 실행했다. `join` 사례 32개의 관측은 Python 버전 필드를 제외하고 세 환경에서 같은 SHA-256 `9ef4ff5c00c69f26f15adbce3e0c435cd15c32ffabf5ab2e443a7c59b05e90ee`을 냈다. GoDj의 객체 키 순서, 따옴표 엔티티, 리터럴의 신뢰, null 출력, 컨테이너의 암시적 변환과 신뢰한 HTML의 소문자 변환은 별도 기대값 여덟 개로 대조한다. [실제 Django 입력·출력](../../templates/testdata/join-django61.json) · [공개 렌더러 대조](../../templates/join_test.go)
+CPython 3.12.13·3.13.15·3.14.10에서 잠금 파일의 Django 6.1을 설치해 관찰기 다섯 개를 정순·역순으로 실행했다. `join` 사례 32개의 관측은 Python 버전 필드를 제외하고 세 환경에서 같은 SHA-256 `9ef4ff5c00c69f26f15adbce3e0c435cd15c32ffabf5ab2e443a7c59b05e90ee`을 냈다. GoDj의 객체 키 순서, 따옴표 엔티티, 리터럴의 신뢰, null 출력, 컨테이너의 암시적 변환과 신뢰한 HTML의 소문자 변환은 별도 기대값 여덟 개로 대조한다. [실제 Django 입력·출력](../../templates/testdata/join-django61.json) · [공개 렌더러 대조](https://github.com/progresshans/godj/blob/dffca577c5070efbed5a60049416ef857f5b2635/templates/join_test.go)
 
 Go 1.26.5 일반 모드에서 템플릿 테스트와 하위 테스트 203개가 통과했다. 신규 필수 항목 49개는 race와 CGO 비활성 모드에서도 각각 통과했다. 출력 한도·누적 반복 수·취소 오류에는 템플릿 위치가 있고 부분 HTML을 반환하지 않았다. 같은 엔진에서 여섯 요청이 UTF-8 경계에 걸친 텍스트를 독립적으로 결합했다. 원격에서는 기존 Linux core 작업이 49개 실행을 요구하며 PostgreSQL core 작업이 두 Article HTTP 흐름의 실제 통과를 확인한다. 이 소스의 원격 실행은 남아 있다. [템플릿 필수 실행](../../scripts/ci/portable-core-required.txt) · [DB 필수 실행](../../scripts/ci/postgres-core-required.txt)
 
-기존 1,000행 반복문은 한 CPU에서 기준과 후보를 여섯 차례 교대로 측정했다. 초기 구현의 중앙값은 기준보다 2.21% 높았다. 필터 없는 식의 평가 경로를 분리한 최종 측정은 기준 154.708µs, 후보 155.828µs였다. 양쪽 모두 호출당 15,104바이트와 할당 18회를 사용했다. [측정한 반복문](../../templates/benchmark_test.go)
+기존 1,000행 반복문은 한 CPU에서 기준과 후보를 여섯 차례 교대로 측정했다. 초기 구현의 중앙값은 기준보다 2.21% 높았다. 필터 없는 식의 평가 경로를 분리한 최종 측정은 기준 154.708µs, 후보 155.828µs였다. 양쪽 모두 호출당 15,104바이트와 할당 18회를 사용했다. [측정한 반복문](https://github.com/progresshans/godj/blob/dffca577c5070efbed5a60049416ef857f5b2635/templates/benchmark_test.go)
 
 ## T1 지역 변수와 부분 템플릿의 main 통합
 
@@ -241,13 +241,13 @@ Chromium의 편집 폼에서 기존 행 20개와 전체 필드셋 22개를 확�
 
 ## T1 템플릿 대체값과 Helpdesk 집계
 
-Apple Silicon에서 커밋 `59abb0bf`의 공개 렌더러를 Django 6.1의 실제 출력·오류 32개와 대조했다. 기준 `25fe8975`는 잘못된 문법 거절 2개를 통과했고 후보는 32개를 통과했다. CPython 3.12.13·3.13.15·3.14.10에서 같은 잠금 파일로 설치하고 템플릿 관찰 테스트 4개를 두 순서로 실행했다. Python 버전 필드만 제외한 의미 결과의 SHA-256은 모두 `e41a6226c9d49464ec1763979ec90d773e152e3c32d820c3e1796ea8b31e1331`이다. [Django 입력과 출력](../../templates/testdata/default-values-django61.json) · [Go 실행 대조](../../templates/default_values_test.go)
+Apple Silicon에서 커밋 `59abb0bf`의 공개 렌더러를 Django 6.1의 실제 출력·오류 32개와 대조했다. 기준 `25fe8975`는 잘못된 문법 거절 2개를 통과했고 후보는 32개를 통과했다. CPython 3.12.13·3.13.15·3.14.10에서 같은 잠금 파일로 설치하고 템플릿 관찰 테스트 4개를 두 순서로 실행했다. Python 버전 필드만 제외한 의미 결과의 SHA-256은 모두 `e41a6226c9d49464ec1763979ec90d773e152e3c32d820c3e1796ea8b31e1331`이다. [Django 입력과 출력](../../templates/testdata/default-values-django61.json) · [Go 실행 대조](https://github.com/progresshans/godj/blob/21fbf0efdbc79e51746a610ff14ef4e6eef5374a/templates/default_values_test.go)
 
 Go 1.26.5에서 템플릿 패키지의 normal 실행은 상위·하위 테스트 154개의 통과를 기록했다. 대체값 필수 관측 40개가 normal·race·CGO=0에서 각각 실제 실행됐다. SQLite와 PostgreSQL 17.10의 Helpdesk HTTP 테스트에서는 NULL 집계, 0을 포함한 집계, 넓은 십진 합계, 유한하지 않은 값의 오류, 빈 카테고리를 확인했다. 필수 하위 검사 두 개를 기존 SQLite 상위 테스트에 연결한 뒤 세 모드 모두에서 실행할 패키지·상위 테스트·분할이 같은지 비교했다. [DB 동작](../../examples/helpdesk/ticket_summary_test.go) · [DB 검사 목록](../../scripts/ci/postgres-core-required.txt)
 
 같은 소스의 Chromium 155.0.8059.12에서 집계 검사 33개를 통과했다. 한 행의 세 결측값은 모두 `Not set`, 다른 행의 비용·노력·기간은 각각 `Not set`, `0`, `00:00:00`이었다. 같은 그룹의 실제 HTTP JSON 값과 대조했다. 브라우저 작업 전체는 57.636초였고, 실행 후 다시 연 SQLite 티켓 30개와 증거 파일 53개의 해시를 확인했다. [브라우저 검사](../../examples/helpdesk/testdata/browser/summary_probe.js)
 
-기존 1,000행 반복 렌더링에서 첫 구현 `97ee4656`은 159.848µs에서 173.943µs로 8.82% 느려졌다. 컴파일한 식과 큰 값을 매번 복사하는 경로를 줄인 후 기준과 후보를 한 CPU에서 각각 8번 교대로 측정했다. 중앙값은 160.143µs와 159.647µs였고 둘 다 15,104바이트·18회를 할당했다. 이 브랜치의 Hosted와 main 통합 검증은 남아 있다. [측정한 렌더링](../../templates/benchmark_test.go)
+기존 1,000행 반복 렌더링에서 첫 구현 `97ee4656`은 159.848µs에서 173.943µs로 8.82% 느려졌다. 컴파일한 식과 큰 값을 매번 복사하는 경로를 줄인 후 기준과 후보를 한 CPU에서 각각 8번 교대로 측정했다. 중앙값은 160.143µs와 159.647µs였고 둘 다 15,104바이트·18회를 할당했다. 이 브랜치의 Hosted와 main 통합 검증은 남아 있다. [측정한 렌더링](https://github.com/progresshans/godj/blob/56303abeefd1c911ad5954cd062a2e4ed67ce41e/templates/benchmark_test.go)
 
 ## T1 반복 순번과 중첩 범위의 main 통합
 
@@ -281,9 +281,9 @@ Linux와 Apple Silicon에서 고정 Django 관측 2개의 실제 시작·종료�
 
 기존 소스 `3a11c33b`에서 공백이 든 필터 인수를 `for`에 전달하면 여섯 경우 모두 `invalid_for`가 발생했다. Django 6.1은 같은 목록을 순회했다. 필터 인수를 수정한 중간 커밋 `08bb0b40`에서는 태그 이름과 첫 인수 사이에 줄 바꿈 방지 공백(U+00A0)을 두면 `unknown_tag`가 발생했다. `a3fd2576`에서 반복문은 다른 태그와 같은 인수 파서를 사용하고 태그 이름과 인수 경계가 같은 유니코드 공백을 인식한다. [반복문 기준 관찰](../../conformance/runners/django/template_loop_reference.py) · [바인딩 기준 관찰](../../conformance/runners/django/template_binding_reference.py)
 
-Apple Silicon에서 Python 3.12.13·3.13.15·3.14.10의 실제 Django 결과를 비교했다. 반복문 관측 19개의 출력·구문 오류가 일치했다. 태그 구분 공백, 인용 부호, 이스케이프, 필터 구분 문자와 역순을 조합한 별도 공개 렌더러 비교 258건에서 렌더링 240건과 구문 오류 18건이 일치했다. Go 1.26.5의 템플릿 패키지 일반 모드에서 124개가 통과했고, 그중 반복문과 바인딩 54개를 race와 CGO=0에서도 확인했다. SQLite·PostgreSQL 17.5의 실제 Helpdesk 편집 폼에서 저장과 행 오류를 검사했다. Chromium에서는 기존 20개·추가 2개의 필드셋과 오류 행을 확인하고 SQLite 티켓 30개를 다시 읽었다. [Go 렌더러 검사](../../templates/loop_test.go) · [브라우저 편집 폼](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js)
+Apple Silicon에서 Python 3.12.13·3.13.15·3.14.10의 실제 Django 결과를 비교했다. 반복문 관측 19개의 출력·구문 오류가 일치했다. 태그 구분 공백, 인용 부호, 이스케이프, 필터 구분 문자와 역순을 조합한 별도 공개 렌더러 비교 258건에서 렌더링 240건과 구문 오류 18건이 일치했다. Go 1.26.5의 템플릿 패키지 일반 모드에서 124개가 통과했고, 그중 반복문과 바인딩 54개를 race와 CGO=0에서도 확인했다. SQLite·PostgreSQL 17.5의 실제 Helpdesk 편집 폼에서 저장과 행 오류를 검사했다. Chromium에서는 기존 20개·추가 2개의 필드셋과 오류 행을 확인하고 SQLite 티켓 30개를 다시 읽었다. [Go 렌더러 검사](https://github.com/progresshans/godj/blob/239047fc53677f4fc1b019e08623a062513f4526/templates/loop_test.go) · [브라우저 편집 폼](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js)
 
-일반 ASCII 반복문 32개를 담은 템플릿에서 `templates.New`를 여섯 차례 번갈아 측정했다. 중앙값은 기존 42.68µs·297회 할당, 모든 인수를 따옴표 파서로 읽은 첫 구현 45.10µs·329회, 인용 부호가 없는 인수에 표준 공백 분할을 사용한 최종 구현 43.00µs·297회였다. 최종 할당량은 기존과 같은 36,992바이트였다. [인수 파서](../../templates/parser.go)
+일반 ASCII 반복문 32개를 담은 템플릿에서 `templates.New`를 여섯 차례 번갈아 측정했다. 중앙값은 기존 42.68µs·297회 할당, 모든 인수를 따옴표 파서로 읽은 첫 구현 45.10µs·329회, 인용 부호가 없는 인수에 표준 공백 분할을 사용한 최종 구현 43.00µs·297회였다. 최종 할당량은 기존과 같은 36,992바이트였다. [인수 파서](https://github.com/progresshans/godj/blob/239047fc53677f4fc1b019e08623a062513f4526/templates/parser.go)
 
 문자열 리터럴에서는 고정 Django 6.1에 경로, 두 종류의 따옴표, 겹친 역슬래시, 필터 구분 문자와 유니코드를 포함한 8개 입력을 추가했다. 기존 Go 파서에서 5개가 달랐고, 수정한 제품 소스 `a371e3f5`에서 8개가 모두 일치했다. Apple Silicon에서 템플릿 패키지 133개 검사를 실행했고, 부분 템플릿 파일 이름의 역슬래시 거부도 확인했다. Python 3.12.13·3.13.15·3.14.10의 지역 변수·부분 템플릿 관측 35개는 Python 버전 필드를 제외하면 같았다. [렌더링 원본](../../templates/testdata/bindings-django61.json) · [관측기](../../conformance/runners/django/template_binding_reference.py) · [Django 문자열 규칙](https://github.com/django/django/blob/6.1/django/utils/text.py#L445-L465)
 
@@ -291,7 +291,7 @@ Apple Silicon에서 Python 3.12.13·3.13.15·3.14.10의 실제 Django 결과를 
 
 Apple Silicon의 외부 Go 모듈에 로컬 소스 `489ec34b`을 설치했다. Go 모듈 체크섬은 `h1:wHF6n0Hgj5NKpTHHJCyoNpFjKVq7e+evmZ5MHuiPrRk=`이다. 같은 엔진을 공유하는 실제 HTTP 요청 24개의 HTML과 105개 행을 Django 6.1 원본과 비교했다. 지역 변수와 독립된 부분 템플릿에서 각 행의 값, 일반 경로 문자열, 바깥 변수의 복구를 확인했다. 렌더링 중 취소한 한 요청은 출력 없이 종료했고 다음 요청은 정상 응답했다. 별도 파서 비교에서는 변수·필터·지역 값·길이에 쓰인 문자열 416개의 본문을 GoDj의 HTML 이스케이프 규칙에 맞춰 대조했다. [같은 템플릿 소스](https://github.com/progresshans/godj/tree/6c264fc0fa76175ee5e963b896720564801f3a08/templates)
 
-CPython 3.14.10·Django 6.1에서 형제·중첩 변수 바인딩, 목록 안의 이름 가리기, 포함 인수, 상속, 오류, CSRF를 실제로 렌더링했다. 32개 비교 중 28개는 공개 출력 또는 구문 오류가 일치한다. GoDj의 문자열 리터럴 이스케이프, null의 빈 출력, 종료 태그의 추가 인수 거절, `only`에서도 요청에 부여한 CSRF 기능 사용은 별도로 관찰했다. 이전 `c1d13d8e`에 같은 검사 32개를 실행하면 6개가 통과하고 26개가 실패했다. 고정 관찰 SHA-256은 `1d4e771001cd0b2e70022e2d072ac1d46a34e14886fdbe54247ddc8b465a1956`다. [Django 입력과 실제 결과](../../templates/testdata/bindings-django61.json) · [공개 Go 렌더링 비교](../../templates/bindings_test.go)
+CPython 3.14.10·Django 6.1에서 형제·중첩 변수 바인딩, 목록 안의 이름 가리기, 포함 인수, 상속, 오류, CSRF를 실제로 렌더링했다. 32개 비교 중 28개는 공개 출력 또는 구문 오류가 일치한다. GoDj의 문자열 리터럴 이스케이프, null의 빈 출력, 종료 태그의 추가 인수 거절, `only`에서도 요청에 부여한 CSRF 기능 사용은 별도로 관찰했다. 이전 `c1d13d8e`에 같은 검사 32개를 실행하면 6개가 통과하고 26개가 실패했다. 고정 관찰 SHA-256은 `1d4e771001cd0b2e70022e2d072ac1d46a34e14886fdbe54247ddc8b465a1956`다. [Django 입력과 실제 결과](../../templates/testdata/bindings-django61.json) · [공개 Go 렌더링 비교](https://github.com/progresshans/godj/blob/eb99ee639b1bfa98007b8ab26f270fae4f160522/templates/bindings_test.go)
 
 같은 소스를 Apple Silicon의 CPython 3.12.13·3.13.15·3.14.10에서 실행했다. 고정 uv 0.13.6과 잠금 파일의 네 wheel 해시를 사용해 별도 환경을 만들었다. 세 템플릿 관찰 검사를 정순과 역순으로 각각 실행했고, Python 패치 기록을 제외한 32개 결과의 정규화 SHA-256은 세 환경 모두 `e4c4a0f79d66a1cade98465edf3cac84cb3b5ab0bc7dcd6411447f179f0257e4`였다. [참조 의존성 잠금](../../conformance/reference/drf/uv.lock)
 
@@ -301,7 +301,7 @@ Apple Silicon·Go 1.26.5에서 `fd968404`의 일반·race·CGO=0 모드가 필�
 
 편집 폼 증거를 문자열로 보존하는 `1a8827e1`에서는 별도 SQLite의 다음 티켓 키를 2⁵³으로 설정했다. 실제 Chromium 폼을 11번 제출해 22개 티켓을 만들었다. 서버 종료 후 다시 읽은 총 23행과 대조해, 첫 페이지에서 인접한 ID `9007199254740992`와 `9007199254740993`이 서로 다른 십진 문자열로 남는 것을 확인했다. 기존 숫자 변환은 두 번째 ID를 첫 번째 값으로 반올림했다. 이 소스의 전체 Helpdesk 브라우저 검사도 통과했다. 경계 데이터 실행 원본의 SHA-256은 `07ad43f8962529052061a8c90aed56684a129b36aaded664e36b3e70ea2c4a82`다. [브라우저의 ID 추출](../../examples/helpdesk/testdata/browser/ticket_editor_errors_probe.js) · [정확한 키와 잘못된 증거 검사](../../scripts/ci/test_helpdesk_browser.py)
 
-동일한 1,000행 벤치마크를 단일 CPU와 취소 가능한 컨텍스트로 기준·후보 각 8회 측정했다. 중앙값은 159.202µs와 158.475µs였고 둘 다 15,104바이트·18회를 할당했다. 이 브랜치의 Hosted 실행과 main 통합 검증은 남아 있다. [벤치마크 소스](../../templates/benchmark_test.go)
+동일한 1,000행 벤치마크를 단일 CPU와 취소 가능한 컨텍스트로 기준·후보 각 8회 측정했다. 중앙값은 159.202µs와 158.475µs였고 둘 다 15,104바이트·18회를 할당했다. 이 브랜치의 Hosted 실행과 main 통합 검증은 남아 있다. [벤치마크 소스](https://github.com/progresshans/godj/blob/eb99ee639b1bfa98007b8ab26f270fae4f160522/templates/benchmark_test.go)
 
 ## A2 Identity 그룹 조건부 편집의 main 통합
 
@@ -390,9 +390,9 @@ Apple Silicon·Go 1.26.5에서 기준 `41469d0e`와 최종 `26b8f5f4`를 각각 
 | 1MiB 입력, 64바이트 출력 한도로 거절, background | 24.646µs | 24.551µs | −0.39% | 2 → 2 |
 | 같은 입력 거절, 취소 가능한 컨텍스트 | 24.576µs | 26.336µs | +7.16% | 2 → 2 |
 
-1,000행의 할당 크기는 50,682에서 15,104바이트로 줄었다. 취소 가능한 1MiB 거절 경로는 중간 취소를 확인하는 데 1.760µs를 더 썼다. 두 거절 경로 모두 96바이트를 할당했다. 취소 가능한 두 비교의 원본 SHA-256은 렌더링 `ab7447c1e5c5e0ca03ed86058e0327cf2344f14a5f16073cd0865a7c9d84f755`, 거절 `e13d3d6e2a6c24492ededa2fea04cb130e2b87737260d432615042b14dd5a8e9`다. [목록 벤치마크](../../templates/benchmark_test.go) · [출력 한도 벤치마크](../../templates/output_benchmark_test.go)
+1,000행의 할당 크기는 50,682에서 15,104바이트로 줄었다. 취소 가능한 1MiB 거절 경로는 중간 취소를 확인하는 데 1.760µs를 더 썼다. 두 거절 경로 모두 96바이트를 할당했다. 취소 가능한 두 비교의 원본 SHA-256은 렌더링 `ab7447c1e5c5e0ca03ed86058e0327cf2344f14a5f16073cd0865a7c9d84f755`, 거절 `e13d3d6e2a6c24492ededa2fea04cb130e2b87737260d432615042b14dd5a8e9`다. [목록 벤치마크](https://github.com/progresshans/godj/blob/ecee3b409df1954e0e29301e59801d90db5a6c72/templates/benchmark_test.go) · [출력 한도 벤치마크](https://github.com/progresshans/godj/blob/ecee3b409df1954e0e29301e59801d90db5a6c72/templates/output_benchmark_test.go)
 
-기존 코드에서 사전 취소, 목록 검사 중 취소, 문자열 검사 중 취소가 모두 데이터 오류로 끝나는 경우를 재현했다. 최종 트리 `193fbb7ebbff`에서 세 경우와 만료한 deadline이 취소 원인과 빈 출력을 반환했다. 유효한 UTF-8의 경계, 잘린 문자와 NUL의 정확한 오류 경로를 확인했다. 템플릿 일반·race 검사와 Django 비교, Helpdesk SQLite·PostgreSQL의 혼합 저장·오류 재표시 네 하위 검사가 통과했다. DB 이벤트의 SHA-256은 `94082b08596ac326a14c5cc822878ddb33ef48e56d3cb60260f165bbd570874c`다. 이 커밋의 Hosted 검증은 후속 통합에서 수행한다. [입력 검증](../../templates/engine.go) · [회귀 검사](../../templates/loop_test.go)
+기존 코드에서 사전 취소, 목록 검사 중 취소, 문자열 검사 중 취소가 모두 데이터 오류로 끝나는 경우를 재현했다. 최종 트리 `193fbb7ebbff`에서 세 경우와 만료한 deadline이 취소 원인과 빈 출력을 반환했다. 유효한 UTF-8의 경계, 잘린 문자와 NUL의 정확한 오류 경로를 확인했다. 템플릿 일반·race 검사와 Django 비교, Helpdesk SQLite·PostgreSQL의 혼합 저장·오류 재표시 네 하위 검사가 통과했다. DB 이벤트의 SHA-256은 `94082b08596ac326a14c5cc822878ddb33ef48e56d3cb60260f165bbd570874c`다. 이 커밋의 Hosted 검증은 후속 통합에서 수행한다. [입력 검증](https://github.com/progresshans/godj/blob/ecee3b409df1954e0e29301e59801d90db5a6c72/templates/engine.go) · [회귀 검사](https://github.com/progresshans/godj/blob/ecee3b409df1954e0e29301e59801d90db5a6c72/templates/loop_test.go)
 
 추가 로컬 대조에서 64KiB·128KiB 경계 앞뒤의 정상·불완전 문자열을 일반 문자열과 신뢰된 HTML 값으로 전달했다. 두 컨텍스트에서 936개 결과가 표준 UTF-8·NUL 판정과 일치했다. 504개는 렌더링됐고, 432개는 출력 없이 `rows.0` 오류를 반환했다. 대조 지문은 `1f68e3844e9e950af56e317b833298b3d1df6367901d2db26803603763d2760d`이다.
 
@@ -400,7 +400,7 @@ Apple Silicon·Go 1.26.5에서 기준 `41469d0e`와 최종 `26b8f5f4`를 각각 
 
 CPython 3.14.10과 Django 6.1로 정순·역순·중첩·포함·빈 분기, 이름 가리기와 잘못된 문법을 실제 렌더링했다. 기존 `41469d0e`의 엔진은 열 사례 중 아홉 결과가 달랐다. `forloop|length`는 4를 반환했고, 고정 Django에서는 `length`, `parentloop`, 두 역방향 카운터를 포함해 8을 반환했다. 비교 원본의 SHA-256은 `26771008b3be8f391705284517d8f12b4b3d781b4ab348aa991d6dec50937c1c`이다. [관찰기](../../conformance/runners/django/template_loop_reference.py) · [입력과 출력](../../templates/testdata/for-loops-django61.json)
 
-Apple Silicon의 Go 1.26.5에서 커밋 `aea885a1`, 트리 `571b9b477c04`로 열 결과가 일치했다. 일반 모드에서는 `./templates` 전체가 통과했다. race 모드에서 같은 입력, 동시 렌더링과 호출 간 범위 복원, 취소·목록 한도 초과의 출력 폐기를 확인했다. [Go 회귀 검사](../../templates/loop_test.go)
+Apple Silicon의 Go 1.26.5에서 커밋 `aea885a1`, 트리 `571b9b477c04`로 열 결과가 일치했다. 일반 모드에서는 `./templates` 전체가 통과했다. race 모드에서 같은 입력, 동시 렌더링과 호출 간 범위 복원, 취소·목록 한도 초과의 출력 폐기를 확인했다. 당시 파일의 Git blob은 `6e2be7b72fb09cec592b0cfca2d6f8de39f8e54b`이다. 후속 공개 커밋에서 두 검사 함수의 본문이 당시 원본과 일치한다. [반복문 렌더 검사](https://github.com/progresshans/godj/blob/ecee3b409df1954e0e29301e59801d90db5a6c72/templates/loop_test.go#L16) · [출력 한도 검사](https://github.com/progresshans/godj/blob/ecee3b409df1954e0e29301e59801d90db5a6c72/templates/loop_test.go#L84)
 
 같은 커밋에서 Helpdesk 티켓 폼의 혼합 저장과 잘못된 행의 재표시를 SQLite 및 PostgreSQL 17.10에서 실행했다. HTML을 파싱해 필드셋의 순서·총수를 실제 렌더링한 행 수와 대조하고 기존 폼·DB 결과를 검사했다. 네 DB별 하위 검사 모두 실행됐고 이벤트 원본의 SHA-256은 `e782dcc481f3f6ff943638c768bf082c670587b06c89fdcd0a75fee364edca34`이다. 원격에서는 Linux 세 모드의 core 이벤트, 두 DB의 네 하위 검사와 고정 Python 관측을 확인할 예정이다. [실제 HTTP 폼 검사](../../examples/helpdesk/ticket_editor_test.go) · [core 필수 목록](../../scripts/ci/portable-core-required.txt)
 
