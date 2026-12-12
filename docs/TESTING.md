@@ -55,7 +55,7 @@ Capture가 없으면 시작 단계에서 실패하며, 준비 방법은 아래�
 
 ### macOS의 임시 모듈 캐시
 
-일반 프로젝트 명령은 매번 독립된 `GOMODCACHE`를 사용한다. macOS에서는 선택한 프로젝트 디렉터리에 `go.mod`와 `go.sum`이 모두 있을 때, 의존성 목록에 적힌 버전 중 로컬 ZIP이 4 MiB 이상인 가장 큰 모듈 세 개까지 파일 단위로 복제한다. 상위 디렉터리의 다른 모듈을 추측하지 않는다. 선언 실행기와 `generate`의 게시 전 컴파일은 각각 독립된 공간을 사용한다. 외부 앱의 경로만 찾는 `go list -find`는 미리 복제하지 않는다. 복제본과 실행 파일은 작업이 끝나면 정리한다. Linux, 초기 빌드(`GODJ_COLD_BUILD=1`), 복제가 불가능하거나 무결성을 확인할 수 없는 환경에서는 기존 Go의 의존성 해석과 파일 프록시를 사용한다.
+일반 프로젝트 명령은 매번 독립된 `GOMODCACHE`를 사용한다. [프록시 선택](../internal/gobuild/modcache/modules_unix.go)과 [복제 및 검증](../internal/gobuild/modcache/modulecache_darwin.go)은 실행기와 생성 후보가 공유한다. macOS에서는 선택한 프로젝트 디렉터리에 `go.mod`와 `go.sum`이 모두 있을 때, 의존성 목록에 적힌 버전 중 로컬 ZIP이 4 MiB 이상인 가장 큰 모듈 세 개까지 파일 단위로 복제한다. 상위 디렉터리의 다른 모듈을 추측하지 않는다. 선언 실행기와 `generate`의 게시 전 컴파일은 각각 독립된 공간을 사용한다. 외부 앱의 경로만 찾는 `go list -find`는 미리 복제하지 않는다. 복제본과 실행 파일은 작업이 끝나면 정리한다. Linux, 초기 빌드(`GODJ_COLD_BUILD=1`), 복제가 불가능하거나 무결성을 확인할 수 없는 환경에서는 기존 Go의 의존성 해석과 파일 프록시를 사용한다.
 
 Apple Silicon의 project-check와 독립 Darwin 검사, Intel 일반 호환성은 `TestPrivateModuleCacheClonesPinnedSources`에서 실제 Go의 복제본 사용, 원본 불변, 격리와 정리, 손상된 원본·잠금·링크의 거부를 관측한다. `TestCandidateWorkspaceSeedsOnlyVerifiedCompileInputs`는 게시 전 컴파일의 격리와 프로젝트 교체 거부를 검증한다. Apple Silicon race·CGO=0에서 이 검사의 담당은 PR 범위에 따라 독립 Darwin 작업 또는 reload다. 복제 여부로 실제 명령이나 생성물 검사를 생략하지 않는다. [작업 공간 경계](adr/0021-project-linked-migration-check.md)
 

@@ -3,6 +3,16 @@
 현재 변경의 실행 결과는 이 파일에 한 번만 기록한다. 설계 채택, 코드 존재, 특정 환경에서의 검증은 서로 다른 상태다.
 미실행·비대상·환경 실패를 PASS로 표현하지 않으며 다른 source의 성공을 현재 실행 결과로 옮기지 않는다.
 
+## 개발 빌드와 조회 통합
+
+[#65](https://github.com/progresshans/godj/pull/65)는 화면 통합 후 같은 소스에서 지역화, Article HTTP 예제, 명명한 모델과 관계 조회, 문자열 함수 두 묶음을 검증한다. 개별 PR의 이전 실행은 해당 커밋의 근거로 남긴다. 아래는 Apple Silicon과 Go 1.26.5에서 단계별로 실행한 범위다. [통합 CI](https://github.com/progresshans/godj/pull/65/checks)
+
+- SQLite 공개 검사 16개 파일은 패키지 선언 이외의 내용이 같다. `go test -trimpath -count=1 -json ./db/sqlitetest`가 상위 86개와 하위 포함 1,997개를 통과했다. [기존 main의 관계 제품](https://github.com/progresshans/godj/actions/runs/48946762903)에서 Linux 여섯 조합과 Apple Silicon 일반 모드의 동일 이름을 확인했다. Darwin 경계의 8개 테스트 파일에서 필요한 상위 3개와 하위 포함 7개가 통과했다. [선택과 전체 컴파일 복귀 조건](../../scripts/ci/darwin_boundary.py)
+- 생성 앱의 명명한 문자열 열과 nullable 관계를 함께 읽는 검사를 추가했다. SQLite에서 [생성 소비자](../../codegen/consumertest/related_expression_test.go)의 실제 실행 15건을 확인했다. 두 DB의 고정 Django 비교는 원격 작업이 맡는다.
+- [앱별 생성 식별자](../adr/0036-project-schema-generated-bundle-and-recoverable-publication.md#앱을-다시-빌드하는-조건)를 적용한 후 12개 프로젝트의 Go와 manifest 192개를 다시 생성해 일치를 확인했다. 두 앱의 관계 예제에서 작성자 필드를 수정하자 블로그의 빌드 ID와 Go 캐시 객체가 유지됐다. 이전 단일 파일 17개, 앱 전체, 이전 패키지 이름과 첫 모델 이전의 빈 앱 파일은 각각 컴파일에서 거부됐다. 사용자 편집 거부, 게시 중 실패와 프로세스 중단 복구도 확인했다.
+- [모듈 작업 공간](../TESTING.md#macos의-임시-모듈-캐시)은 명령·생성 후보 관련 23건 중 필수 관측 15건을 포함해 통과했다. SQLite·pgx·templ·gettext의 의존성 목록과 프로젝트 체크섬이 같은 조건에서 새로 준비한 파일은 345,873,237바이트였고 복제 후 Go가 추가한 파일은 27,596,535바이트였다. 파일 크기는 SSD에 기록한 물리 바이트와 다르다.
+- [개발용 템플릿](../DEVELOPER_EXPERIENCE.md#templ-화면-개발과-배포) 26개의 문구 954개를 대조했다. 파일 필수 계정·SQLite의 첫 기동과 재시작에서 Chromium으로 두 계정의 일반·인쇄 화면과 API를 확인했다. 개별 기동 시간은 호스트와 캐시 상태에 따라 달라진다.
+
 ## Q2 문자열 결합과 부분 추출
 
 선행 [PR #67](https://github.com/progresshans/godj/pull/67)의 제출 커밋 `e7adae340`에서는 외부 프로그램의 `text.Concat(...).Replace(...).Right(...)`가 `text.Concat undefined`로 실패했다. [구현 커밋](https://github.com/progresshans/godj/commit/dff1041def5a21e3efa14382041ac784881ce93a)에서 같은 프로그램과 두 실제 앱을 실행했다.

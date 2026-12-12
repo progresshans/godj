@@ -23,4 +23,4 @@
 | 모델 폼·읽기 화면·검증 오류·Admin | [#60](https://github.com/progresshans/godj/actions/runs/48758310183), [#61](https://github.com/progresshans/godj/actions/runs/48773431366), [#62](https://github.com/progresshans/godj/actions/runs/48792352958), [#63](https://github.com/progresshans/godj/actions/runs/48829142205) |
 | 선호 설정 저장·재시작·두 DB | [#64 CI](https://github.com/progresshans/godj/actions/runs/48854911263) · [Chromium 실행 원본](https://github.com/progresshans/godj/actions/runs/48854911263/artifacts/16561437133) |
 
-[통합 PR #65](https://github.com/progresshans/godj/pull/65)에서 독립 앱의 카탈로그 추출·병합·배포, 생성 앱의 계정 세 구성과 두 DB, 한국어·영어 세션의 인쇄 화면과 설정 해제를 한 소스로 검증한다. [표준 HTTP 수정과 검증 근거](../docs/status/TEST_EVIDENCE.md#l1-통합-검토와-표준-http-응답) · [Linux·Darwin 실행](https://github.com/progresshans/godj/pull/65/checks)
+[통합 PR #65](https://github.com/progresshans/godj/pull/65)에서 독립 앱의 카탈로그 추출·병합·배포, 생성 앱의 계정 세 구성과 두 DB, 한국어·영어 세션의 인쇄 화면과 설정 해제를 한 소스로 검증한다. 일정은 세션 갱신과 조율되는 읽기 스냅샷에서 조회하며, 첫 응답과 반복한 동시 응답을 대조한다. [표준 HTTP 수정과 검증 근거](../docs/status/TEST_EVIDENCE.md#l1-통합-검토와-표준-http-응답) · [Linux·Darwin 실행](https://github.com/progresshans/godj/pull/65/checks)

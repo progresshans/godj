@@ -4,4 +4,6 @@
 
 ## 재개 지점
 
-로컬 검증의 컴파일 범위와 프로젝트 명령의 임시 쓰기를 줄인다. Q2의 다음 함수는 `Repeat`·`LPad`·`RPad`다. [계획과 남은 범위](../EXECUTION_PLAN.md)
+[통합 PR #65](https://github.com/progresshans/godj/pull/65)에서 [일정의 동시 조회](TEST_EVIDENCE.md#l1-통합-검토와-표준-http-응답)와 [개발 빌드 비용](TEST_EVIDENCE.md#개발-빌드와-조회-통합)을 함께 확인한다. 로컬 SQLite 공개 동작은 [별도 패키지](../TESTING.md#로컬-go-캐시와-컴파일-확인)에서 재현할 수 있다.
+
+Q2의 다음 함수는 `Repeat`·`LPad`·`RPad`다. [계획과 남은 범위](../EXECUTION_PLAN.md)
