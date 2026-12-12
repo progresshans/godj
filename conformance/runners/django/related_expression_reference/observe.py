@@ -119,19 +119,24 @@ def observe_text_expansion(base, inputs, action):
                     padded_right=RPad(source, size, fill))
 
     def samples():
+        cases = inputs['text_expansions']
+        distinct = {(case['text'], case['width'], case['fill']) for case in cases}
+        if len(cases) != 20 or len(distinct) != len(cases) or not any('\x00' in (s or '') for s, _, _ in distinct):
+            raise ValueError('missing or duplicate text expansion sample')
         rows = []
-        for case in inputs['text_expansions']:
+        for case in cases:
             fields = outputs(text(case['text']), width(Value(case['width'], output_field=models.BigIntegerField())),
                              text(case['fill']))
-            try:
-                with transaction.atomic(using=base.db):
-                    row = base.annotate(**fields).values(*fields).first()
-            except DataError as error:
-                # psycopg refuses a NUL in a text parameter before any native
-                # function is called. Keep that case separate from SQL NULL.
-                if '\x00' not in (case['text'] or '') or 'NUL' not in str(error):
-                    raise
-                row = {'rejected': 'nul'}
+            row = {}
+            # One rejected text parameter must not mask a different function.
+            for name, expr in fields.items():
+                try:
+                    with transaction.atomic(using=base.db):
+                        row[name] = base.annotate(cell=expr).values_list('cell', flat=True).first()
+                except DataError as error:
+                    if '\x00' not in (case['text'] or '') or 'NUL' not in str(error):
+                        raise
+                    row[name] = {'rejected': 'nul'}
             rows.append(row)
         return rows
 

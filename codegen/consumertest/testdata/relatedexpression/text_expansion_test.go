@@ -32,21 +32,34 @@ func expandedSamples(t *testing.T, reader relatedBackend) []map[string]any {
 		if sample.Fill != nil {
 			fill = orm.DynamicValue(*sample.Fill)
 		}
-		selection, err := one.ProjectExpressions(text.Repeat(size), text.LPad(size, fill), text.RPad(size, fill))
-		check(t, err)
-		values, err := project.SelectRecordsMeasureInto(t.Context(), one, selection)
-		if err != nil {
-			var native interface{ SQLState() string }
-			if values == nil && sample.Text != nil && strings.ContainsRune(*sample.Text, 0) && errors.As(err, &native) && native.SQLState() == "22021" {
-				rows = append(rows, map[string]any{"rejected": "nul"})
-				continue
+		// Execute each operation separately: one NUL failure must not hide
+		// a different result or error from either of the other functions.
+		row := map[string]any{}
+		for _, op := range []struct {
+			name       string
+			expression orm.DynamicExpression
+		}{
+			{"repeated", text.Repeat(size)},
+			{"padded_left", text.LPad(size, fill)},
+			{"padded_right", text.RPad(size, fill)},
+		} {
+			selection, err := one.ProjectExpressions(op.expression)
+			check(t, err)
+			values, err := project.SelectRecordsMeasureInto(t.Context(), one, selection)
+			if err != nil {
+				var native interface{ SQLState() string }
+				if values == nil && sample.Text != nil && strings.ContainsRune(*sample.Text, 0) && errors.As(err, &native) && native.SQLState() == "22021" {
+					row[op.name] = map[string]any{"rejected": "nul"}
+					continue
+				}
+				t.Fatal(op.name, err)
 			}
-			t.Fatal(err)
+			if len(values) != 1 || len(values[0]) != 1 {
+				t.Fatal("missing text expansion result", op.name, values)
+			}
+			row[op.name] = relatedValue(t, values[0][0])
 		}
-		if len(values) != 1 || len(values[0]) != 3 {
-			t.Fatal("missing text expansion result", values)
-		}
-		rows = append(rows, map[string]any{"repeated": relatedValue(t, values[0][0]), "padded_left": relatedValue(t, values[0][1]), "padded_right": relatedValue(t, values[0][2])})
+		rows = append(rows, row)
 	}
 	return rows
 }
