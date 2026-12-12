@@ -137,7 +137,7 @@ func TestGeneratedRelatedExpressions(t *testing.T) {
 			continue
 		}
 		required = append(required, "TestRelatedRuntime/"+vendor)
-		for _, name := range []string{"typed_dynamic_and_nulls", "related_results_and_join_ownership", "result_scopes_and_page", "source_assignment_and_input_rejection", "cache_context_and_cursor_failure", "physical_target_domains_and_native_errors", "text_expressions_and_sources", "text_native_domains", "text_http_consumers", "composed_text_sources", "composed_text_native", "composed_text_http"} {
+		for _, name := range []string{"typed_dynamic_and_nulls", "related_results_and_join_ownership", "result_scopes_and_page", "source_assignment_and_input_rejection", "cache_context_and_cursor_failure", "physical_target_domains_and_native_errors", "text_expressions_and_sources", "text_native_domains", "text_http_consumers", "composed_text_sources", "named_text_join", "composed_text_native", "composed_text_http"} {
 			required = append(required, "TestRelatedRuntime/"+vendor+"/"+name)
 		}
 		if references != "" {

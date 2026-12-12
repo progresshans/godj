@@ -103,6 +103,48 @@ func testComposedTextSources(t *testing.T, backend relatedBackend) {
 	}
 }
 
+// The named column and the joined model read the same nullable relation.
+// A second row with the same target still has its own computed label.
+func testNamedTextJoin(t *testing.T, backend relatedBackend) {
+	ctx := t.Context()
+	probe := &relatedReadProbe{relatedBackend: backend}
+	api, err := project.Using(probe)
+	check(t, err)
+	relations, err := project.BindRelations()
+	check(t, err)
+	f := records.MeasureFields
+	label := orm.Text(orm.F(f.Code)).Concat(orm.Value[records.Measure](":"), orm.Text(relations.RecordsMeasure.Datum.Caption).Trim())
+	named, key, err := project.AnnotateRecordsMeasure(api.RecordsMeasure.OrderBy(f.ID.Asc()), "display_label", label)
+	check(t, err)
+	joined, err := named.SelectRelatedPaths("datum")
+	check(t, err)
+	want := []struct{ label, datum string }{
+		{"a:Ab&É한", "d1"}, {"b:", "d2"}, {"c:", ""}, {"d:\t e\u0301 \t", "d3"}, {"e:Ab&É한", "d1"},
+	}
+	for read := range 2 {
+		rows, err := joined.All(ctx)
+		check(t, err)
+		if len(rows) != len(want) {
+			t.Fatalf("read %d returned %d rows", read, len(rows))
+		}
+		for i, row := range rows {
+			value, err := key.Get(row)
+			check(t, err)
+			if got, ok := value.Get(); !ok || got != want[i].label {
+				t.Fatalf("row %d display label %q, present %t", i, got, ok)
+			}
+			datum, found, err := row.Value.Datum(ctx)
+			check(t, err)
+			if found != (want[i].datum != "") || found && (datum == nil || datum.Code != want[i].datum) {
+				t.Fatalf("row %d joined datum mismatch", i)
+			}
+		}
+		if probe.calls() != 1 || probe.closed.Load() != 1 {
+			t.Fatalf("read %d queries %d closed %d", read, probe.calls(), probe.closed.Load())
+		}
+	}
+}
+
 func testComposedTextNative(t *testing.T, backend relatedBackend, vendor string, physical relatedPhysicalWriter, datum records.Datum) {
 	rollback := errors.New("revert composed text")
 	err := backend.Atomic(t.Context(), func(session db.Session) error {
