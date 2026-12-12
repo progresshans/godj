@@ -54,6 +54,40 @@ class GoEventsTests(unittest.TestCase):
         self.assertEqual([], inventory.verify([("p", "TestRequired")], ["p"], True))
         self.assertTrue(inventory.verify([("p", "TestDeletedRequired")]))
 
+    def test_package_success_cannot_hide_replayed_or_reordered_child_events(self):
+        package = {"Package": "p"}
+        child = dict(package, Test="TestCollectionRuntime/postgres/native_numeric_domains_and_failures")
+        start, end = (dict(package, Action=action) for action in ("start", "pass"))
+        run, passed, skipped = (dict(child, Action=action) for action in ("run", "pass", "skip"))
+        required = [("p", child["Test"])]
+        for name, events in {
+            "repeated child start": [start, run, run, passed, end],
+            "unexpected skip after pass": [start, run, passed, skipped, end],
+            "missing child pass": [start, run, end],
+            "pass before run": [start, passed, run, end],
+            "replayed terminal": [start, run, passed, passed, end],
+            "second run truncated": [start, run, passed, run, end],
+            "skip then pass": [start, run, skipped, passed, end],
+            "outside package": [start, end, run, passed],
+            "missing package": [run, passed],
+            "replayed package": [start, run, passed, end, start, end],
+        }.items():
+            with self.subTest(name=name):
+                self.assertTrue(inspect(self.write(*events)).verify(required=required))
+
+    def test_interleaved_packages_and_parallel_children_keep_separate_lifetimes(self):
+        def events(package, *actions):
+            yield {"Package": package, "Action": "start"}
+            for action in actions:
+                yield {"Package": package, "Test": "TestA/child", "Action": action}
+
+        path = self.write(*events("p", "run", "pause"),
+                          *events("q", "run", "pass"), {"Package": "q", "Action": "pass"},
+                          {"Package": "p", "Test": "TestA/child", "Action": "cont"},
+                          {"Package": "p", "Test": "TestA/child", "Action": "pass"},
+                          {"Package": "p", "Action": "pass"})
+        self.assertEqual([], inspect(path).verify([("p", "TestA/child"), ("q", "TestA/child")]))
+
     def test_subtest_skip_and_missing_package_are_rejected(self):
         path = self.write(
             {"Package": "p", "Action": "start"},

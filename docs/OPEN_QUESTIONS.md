@@ -15,7 +15,6 @@
 | Q-019 | SQLite quarantine의 운영 recovery 안내 | single retained handle·새 I/O 거부는 GDJ-0057에서 통합 검증 완료; 자동 복구 미지원 |
 | Q-020 | 비협력 writer, 넓은 deployment topology·key distribution | 같은 normalized policy의 cooperative runtime만 지원 |
 | Q-021 | token issuance/refresh, OAuth/OIDC/JWT, production BFF | injected Bearer resource-server와 Session 경계는 구현됨 |
-| Q-022 | 사용자 정의 계정과 전체 계정 수명의 수용 | 기본·사용자 정의 모델의 그룹 권한 편집과 새 앱의 최초 기동·재시작을 SQLite·PostgreSQL에서 확인했다. I1의 남은 환경별 검증은 요구표에서 추적한다. token/provider는 I2가 담당한다. [I1 요구표](../work/0138-custom-account-lifecycle.md#요구와-실제-소비자) |
 
 ## Q-017 — 모델 사용성과 생성물
 
@@ -35,6 +34,8 @@ GDJ-0057 source `0b8235c`의 전체 platform 검증을 마쳤으며 [Evidence](s
 보관 handle을 무조건 pool에 반환하거나 자동 retry/reopen하는 정책으로 바꾸지 않는다.
 
 ## 이미 선택한 기초
+
+Q-022의 선택 계정 수명은 [I1-01~08 요구표](../work/0138-custom-account-lifecycle.md#요구와-실제-소비자)와 [당시 수용 근거](status/TEST_EVIDENCE.md#a665d0a3-초기-통합-후보와-i1-수용)에서 확인한다. 토큰과 외부 인증 연동은 Q-021에 남아 있다.
 
 Schema IR 단일 원본, codegen/generic/runtime metadata 역할, 선언/generated import graph 분리,
 nullable read와 explicit write intent, typed/dynamic AST 수렴, immutable query와 cache ownership,

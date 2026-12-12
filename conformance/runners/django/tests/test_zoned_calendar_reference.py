@@ -15,6 +15,28 @@ SPEC.loader.exec_module(OBSERVER)
 
 
 class ZonedReferenceDataGuards(unittest.TestCase):
+    def test_release_timestamps_survive_unpacking_both_source_archives(self):
+        # IANA's make rules may otherwise rebuild an unchanged version as
+        # "dirty". Extract the prerequisite last, as in the two-archive build.
+        def release(files):
+            raw = io.BytesIO()
+            with tarfile.open(fileobj=raw, mode='w:gz') as package:
+                for name, contents, stamp in files:
+                    member = tarfile.TarInfo(name)
+                    member.size, member.mtime = len(contents), stamp
+                    package.addfile(member, io.BytesIO(contents))
+            return raw.getvalue()
+
+        version = ('version', b'2025c\n', 1_700_000_030)
+        rules = ('zishrink.awk', b'# rules\n', 1_700_000_000)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            OBSERVER._data.unpack(release([version]), root)
+            OBSERVER._data.unpack(release([version, rules]), root)
+            for name, contents, stamp in (version, rules):
+                self.assertEqual((root / name).read_bytes(), contents)
+                self.assertEqual((root / name).stat().st_mtime, stamp)
+
     def test_pinned_inventory_rejects_changed_missing_extra_and_unsafe_sources(self):
         # Synthetic bytes exercise the verifier without loading tzdata or any
         # native database. They are never used as calendar expectation data.

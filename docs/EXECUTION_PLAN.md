@@ -245,7 +245,7 @@ PR과 main push에는 [원격 CI 실행 범위](TESTING.md#원격-ci-실행-범�
 | Q-012 custom/data·repair | M1, M2 | native DDL/transaction 특성과 historical 상태·재개/복구 수용 사례 확정 |
 | Q-016 API·client 언어/배포·routing | A2, C2 | 지원 언어·generator·문서 UI·version/throttle·경로 확장 목록과 각 client의 실제 실행 기준 확정 |
 | Q-019 quarantine·Q-020 topology/policy/key | O1, R2 | 실제 장애 후 durable outcome 확인·복구 절차와 topology별 보장·권한 모델 검증 |
-| Q-021 token/provider·Q-022 사용자 수명 | I1, I2 | custom 모델·issuer/provider·계정 연결/폐기·session 관계를 확정하고 독립 상호 운용 환경 준비 |
+| Q-021 token/provider | I2 | issuer/provider·계정 연결/폐기·세션 관계를 확정하고 독립 상호 운용 환경 준비. 선택 계정의 기존 수명은 [I1 요구표](../work/0138-custom-account-lifecycle.md#요구와-실제-소비자)를 따른다. |
 | DB 버전/실행 환경·Oracle 의존성 | D1, D2, G1 | 구현 전에 version·권한·driver/extension·CI 제공 방법·필요한 라이선스를 확인. 환경 부재는 blocker이며 완료 아님 |
 | AWS/추가 storage·mail·channel provider | K2, R2 | 필요한 provider 목록·test account/endpoint·CI secret 소유자를 확정. 실제 값은 문서/로그에 기록하지 않음 |
 | locale/catalog·GIS 지원 좌표 | L1, G1 | locale/format과 spatial backend/extension 목록·공식 기준·native 검증 대상을 확정 |

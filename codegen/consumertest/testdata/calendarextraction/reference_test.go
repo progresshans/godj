@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math/big"
 	"os"
 	"reflect"
 	"slices"
@@ -262,16 +261,11 @@ func validateCalendarScalarReplay(t *testing.T, vendor string, record calendarRe
 				t.Fatal("truncated Date conversion changed its day", record.Name, index)
 			}
 		} else if nativeType == "Decimal" {
-			var text string
-			check(t, json.Unmarshal(raw.Value, &text))
-			// EXTRACT(SECOND) retains numeric scale even after DATE_TRUNC,
-			// so an integral native value can be written as "59.000000".
-			// Compare its exact value without rounding a fractional result.
-			value, ok := new(big.Rat).SetString(text)
-			if !ok || !value.IsInt() || !value.Num().IsInt64() {
-				t.Fatal("native calendar Decimal is not an exact int64", record.Name, index, text)
+			value, ok := calendarDecimalInteger(raw.Value)
+			if !ok {
+				t.Fatal("native calendar Decimal is not an exact int64", record.Name, index, string(raw.Value))
 			}
-			if !jsonEqual(json.RawMessage(value.Num().String()), want) {
+			if string(value) != string(want) {
 				t.Fatal("numeric calendar conversion changed", record.Name, index)
 			}
 		} else if nativeType == "time" {

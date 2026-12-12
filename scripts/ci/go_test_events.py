@@ -77,10 +77,28 @@ class Inventory:
     failed_packages: set = field(default_factory=set)
     failed_tests: set = field(default_factory=set)
     failed_builds: set = field(default_factory=set)
+    lifecycle_error: str = ""
 
     def add(self, event):
         action = event["Action"]
         package, test = event.get("Package"), event.get("Test")
+        # These inventories cover one -count=1 execution per package. A set
+        # alone loses a replayed terminal event or a second, truncated run.
+        if not self.lifecycle_error and action in ("start", "run", "pass", "skip", "fail"):
+            if not package:
+                self.lifecycle_error = "execution event has no package"
+            elif action == "start":
+                if test or package in self.packages:
+                    self.lifecycle_error = "invalid or duplicate package start"
+            elif package not in self.packages or package in self.completed:
+                self.lifecycle_error = "execution event outside the package lifetime"
+            elif action == "run":
+                if not test or (package, test) in self.runs:
+                    self.lifecycle_error = "invalid or duplicate test run"
+            elif test:
+                key = (package, test)
+                if key not in self.runs or key in self.passes or key in self.skips or key in self.failed_tests:
+                    self.lifecycle_error = "test result without a unique active run"
         if action == "build-fail":
             self.failed_builds.add(event.get("ImportPath"))
         if action == "fail":
@@ -106,6 +124,8 @@ class Inventory:
 
     def verify(self, required=(), packages=(), no_skips=False, no_skip_packages=()):
         errors = []
+        if self.lifecycle_error:
+            errors.append(self.lifecycle_error)
         if self.failed_builds or self.failed_packages or self.failed_tests:
             errors.append("build or test failures were recorded")
         if self.runs != self.passes | self.skips:

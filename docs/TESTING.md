@@ -73,7 +73,7 @@ Admin 화면은 Linux 공통 Go의 normal·race·CGO=0에서 네 언어의 로�
 | 공통 Go conformance runner의 모든 발견 root·필수 child | Linux 두 아키텍처의 세 모드. Mac에서 Go가 선택한 소스·테스트·embed 파일이 같으면 같은 모드 Linux/arm64 결과를 참조하고, 다르면 Mac에서도 발견·실행 |
 | 관계 runtime 패키지·SQLite·compile·godjcheck·vet | Linux 전체와 Apple Silicon 일반 모드 전체 |
 | 외부 relation·mixed collection·앱 시작/정리, 실제 독립 SDK의 HTTP·DB, 첫 계정과 파일 수명 | Apple Silicon 일반·race·CGO=0. Custom 13개, Default 생성/재접속·잘못된 프로필, 실제 filesystem·SQLite·multipart·이미지·range/조건부 응답 |
-| PTY·FD·파일 공개·이전 핸들을 유지하는 개발용 templ 문구 교체·잠금·취소·다중 프로세스 SQLite | Apple Silicon의 14개 root. 일반 PR의 race·CGO=0은 독립 작업이 전부 실행한다. native·full에서는 같은 모드의 project-check가 9개, reload가 5개를 맡고 제품 비교기가 두 봉인 원본의 합집합을 검증한다. Intel 일반 모드는 같은 파일 교체와 기존 파일 handle·pipe·잠금 경계를 실행 |
+| PTY·FD·파일 공개·이전 핸들을 유지하는 개발용 templ 문구 교체·잠금·취소·다중 프로세스 SQLite | Apple Silicon 일반 모드에서 제품 패키지를 실행한다. race·CGO=0은 일반 PR에서 독립 작업, native·full에서 project-check와 reload가 [필수 목록](../scripts/ci/darwin-native-required.txt)을 [패키지별 배정](../scripts/ci/darwin_boundary.py)에 따라 실행한다. 제품 비교기는 두 원본의 합집합을 검증한다. Intel 일반 모드는 같은 파일 교체와 기존 파일 handle·pipe·잠금 경계를 실행 |
 | Intel 설치와 호환성 | 일반은 한 버전 공개 설치·첫 계정·HTTP 쓰기·재시작·reload 거부·정리, CGO=0은 CLI와 실제 생성 runner·server·command, SQLite 저장·재접속 |
 | Darwin 빌드 태그·타입·링크 | Linux 작업이 Darwin amd64·arm64 CGO=0 환경에서 각각 패키지를 발견하고 체크인된 코드와 패키지별 테스트 실행 파일을 컴파일 |
 | 고정 Python·SQLite·Django 관측 | macOS 26 Apple Silicon exact에서 oracle·고정 전용·호스트 민감·미분류 검사를 실행한다. 공통 case의 Linux 실행은 두 호스트의 실제 발견·실행 목록으로 대조 |
@@ -443,6 +443,11 @@ CI는 source/run/attempt별 native build와 수명 receipt를 `s3-service-<mode>
 문서-only 변경의 로컬 검증은 link·상태 일관성과 `git diff --check`로 제한한다. PR과 main push에는 위의 원격 CI 실행 범위를 적용한다.
 현재 source에서 실행한 결과는 [TEST_EVIDENCE](status/TEST_EVIDENCE.md)에 한 번 기록한다.
 명령, source, 환경, 결과, 실패/skip, 미실행 범위를 남기면 된다. 작은 수정마다 여러 activation/checkpoint/terminal EVID를 만들지 않는다.
+
+- 반복해서 확인할 동작은 최소 입력과 회귀 테스트로 남긴다. 독립 비교가 필요한 경우 고정한 입력·환경, 관측기와 검증된 기대값을 연결한다. 제품이 계산한 값을 독립 기대값으로 사용하지 않는다.
+- 실행 기록에는 커밋과 실제 checkout의 차이, CI 실행·시도와 담당 작업, 검증한 범위와 한계를 적는다. 일부만 재실행했다면 재사용한 작업과 새로 실행한 작업을 구분한다. 로컬 재현은 저장소 기준의 명령으로 설명한다.
+- 원본 로그·컴파일 결과·임시 작업 사본은 해당 실행의 임시 디렉터리에 둔다. 필요한 원본은 CI 산출물로 게시하고 보존 기간 안에 확인한다. 개인 경로를 검증의 전제나 영구 링크로 삼지 않는다. 원본이 만료되면 해시만으로 복구할 수 없다.
+- 과거 상세를 줄일 때는 변경 전 커밋과 해당 구간을 연결하고, 참조되는 제목과 실패·미실행 범위를 유지한다. 별도 보존이 필요한 미커밋 자료는 폐기 전에 복원 가능성을 확인한다. 새 검증은 개인 백업이 없어도 동작해야 한다.
 
 코드 규모는 `go run ./scripts/sourceinventory`로 집계한다. 현재 작업 사본의 Git 추적 파일과 무시되지 않은 새 Go/Python 파일을
 포함하고 삭제된 파일은 제외한다. `-revision COMMIT`은 고정 commit의 바이트를 읽는다. Go는 `ast.IsGenerated`로 판정하고
