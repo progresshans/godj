@@ -368,7 +368,7 @@ stderr-only failure를 구분해야 한다. 원래 test exit code와 유용한 �
 
 ## S3 실제 서비스 profile
 
-S3 wire 단위 검사는 모든 관련 portable 실행에 포함한다. 실제 서비스는 [s3_service.py](../scripts/ci/s3_service.py)가 고정
+[S3 패키지](../storage/s3)의 wire 단위 검사는 모든 관련 portable 실행에 포함한다. 기본 앱의 제품 빌드가 AWS SDK를 포함하지 않는지는 [의존성 검사](../scripts/ci/test_packages.py)로 확인한다. 실제 서비스는 [s3_service.py](../scripts/ci/s3_service.py)가 고정
 MinIO commit과 module checksum·Go 1.26.5·dependency 파일 hash로 독립 binary를 빌드하고 `go mod verify`를 확인한다.
 실행마다 새 loopback process·data directory·합성 credential을 만들며 child의 exit code와 server 종료/회수를 기록한다.
 제품에 server 코드를 링크하지 않는다. [s3fixture](../conformance/s3fixture/fixture.go)는 공식 SDK로 새 bucket을 만들고
@@ -378,7 +378,7 @@ MinIO commit과 module checksum·Go 1.26.5·dependency 파일 hash로 독립 bin
 s3_build="$(mktemp -d)"
 python3 scripts/ci/s3_service.py build --directory "$s3_build"
 python3 scripts/ci/s3_service.py run --directory "$s3_build" -- \
-  go test -json -count=1 ./storage ./admin ./codegen/consumertest \
+  go test -trimpath -json -count=1 ./storage/s3 ./admin ./codegen/consumertest \
   -run '^(TestS3LiveServer|TestAdminImageUploadVerifiedContentAndStorage|TestGeneratedFileConsumer)$'
 ```
 

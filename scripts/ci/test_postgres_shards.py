@@ -37,6 +37,24 @@ class PostgreSQLPartitionTests(unittest.TestCase):
             self.assertEqual(set(self.required), seen)
             self.assertEqual(set(ALL_PACKAGES), {package for values in partitions(mode).values() for package in values})
 
+    def test_s3_service_owns_each_required_operation_on_every_mode(self):
+        # The portable root also succeeds without a server. Only the service
+        # shard can prove that the required operations actually ran.
+        root = MODULE + 'storage/s3|TestS3LiveServer'
+        required = {root, *(root + '/' + name for name in (
+            'conditional_publication', 'large_conditional_publication',
+            'versioned_reader', 'unversioned_reader', 'signed_download',
+            'rejected_credentials', 'lost_publication_response',
+        ))}
+        for mode in ('normal', 'race', 'cgo0'):
+            with self.subTest(mode=mode):
+                core = plan(mode, 'core', self.required)
+                self.assertIn('./storage/s3', core['packages'])
+                self.assertFalse(required.difference(core['required']))
+                for shard in partitions(mode):
+                    if shard != 'core':
+                        self.assertFalse(required.intersection(plan(mode, shard, self.required)['required']))
+
     def assert_nonconsumer_core(self, mode, required):
         expected = [entry for entry in required if entry.partition('|')[0] != MODULE + 'codegen/consumertest']
         self.assertEqual(expected, plan(mode, 'core', required)['required'])

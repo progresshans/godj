@@ -18,6 +18,7 @@ backend 종료 권한을 요구하지 않는다. 생성 시 I/O를 하지 않고
 
 기본 한도는 파일당 32 MiB, 전체 저장 이름 1,024 Unicode 문자, 이름 충돌 시도 64회다. `FilesystemConfig.Limits`의 0 값은
 각 기본값을 사용하고 음수/범위 밖 설정은 거부한다. `SaveOptions.MaxLength`는 모델 필드 등의 더 작은 이름 한도를 적용한다.
+직접 구현한 backend에서도 `limits.Resolve(options)`로 공통 기본값을 채우고 저장별 이름 한도를 적용한 복사본을 얻을 수 있다.
 각 경로 성분은 최대 255 bytes이며 절대 경로, 빈/점 경로 성분, backslash, 제어 문자, Windows 장치 이름/금지 문자와 끝의
 점/공백을 거부한다. 이름을 암묵적으로 정규화해서 다른 파일을 선택하지 않는다. `.godj-staging` namespace는 예약되어 있다.
 
@@ -84,7 +85,10 @@ Close는 진행 중인 연산이 끝날 때까지 기다린 뒤 이름 공간을
 
 ## S3 객체 저장소
 
-`NewS3(S3Config{Bucket: bucket, Region: region, Credentials: provider})`는 이미 존재하는 일반 S3 bucket을 선택한다.
+기본 `storage`, `web`, Admin과 CLI의 빌드에는 AWS SDK가 필요하지 않다.
+S3를 사용하는 앱에서 [`github.com/progresshans/godj/storage/s3`](s3)를 가져온다.
+`s3.New(s3.Config{Bucket: bucket, Region: region, Credentials: provider})`는 이미 존재하는 일반 S3 bucket을 선택한다.
+반환된 `*s3.Backend`를 다른 구현과 같은 `storage.Backend`로 등록하고 사용을 마치면 닫는다.
 `provider`는 application이 명시적으로 전달한 AWS SDK v2 `aws.CredentialsProvider`다. 생성자는 네트워크·credential 조회·
 bucket 생성/정책 변경을 하지 않으며 anonymous/빈 credential로 요청하지 않는다. Provider와 선택적 `Transport`는 빌린
 동시 사용 capability다. Application이 credential 갱신/cache와 권한을 소유한다.

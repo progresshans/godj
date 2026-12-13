@@ -1,4 +1,4 @@
-package storage
+package s3
 
 import (
 	"bytes"
@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/progresshans/godj/storage"
 )
 
 type s3BodyProbe struct {
@@ -66,7 +68,7 @@ func TestS3OpenBindsMetadataToItsSingleGETAndOwnsReaders(t *testing.T) {
 		bodies = append(bodies, body)
 		return response, nil
 	})
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,11 +77,11 @@ func TestS3OpenBindsMetadataToItsSingleGETAndOwnsReaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata, ok := first.(Reader)
+	metadata, ok := first.(storage.Reader)
 	if !ok || metadata.Info().Size() != int64(len(latest)) || metadata.Info().ContentMetadata().Version == "" {
 		t.Fatal("GET metadata was discarded")
 	}
-	if _, ok := first.(SeekableReader); ok {
+	if _, ok := first.(storage.SeekableReader); ok {
 		t.Fatal("unversioned live name became a seekable snapshot")
 	}
 	mu.Lock()
@@ -104,7 +106,7 @@ func TestS3OpenBindsMetadataToItsSingleGETAndOwnsReaders(t *testing.T) {
 		if err := reader.Close(); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := reader.Read(make([]byte, 1)); !errors.Is(err, &Error{Code: "closed"}) {
+		if _, err := reader.Read(make([]byte, 1)); !errors.Is(err, &storage.Error{Code: "closed"}) {
 			t.Fatal("closed remote reader remained usable")
 		}
 	}
@@ -143,7 +145,7 @@ func TestS3VersionedSeekUsesOriginalObjectAcrossReplacementAndClose(t *testing.T
 		bodies = append(bodies, body)
 		return response, nil
 	})
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +154,7 @@ func TestS3VersionedSeekUsesOriginalObjectAcrossReplacementAndClose(t *testing.T
 		t.Fatal(err)
 	}
 	defer opened.Close()
-	reader, ok := opened.(SeekableReader)
+	reader, ok := opened.(storage.SeekableReader)
 	if !ok {
 		t.Fatal("versioned reader lost seeking")
 	}
@@ -160,7 +162,7 @@ func TestS3VersionedSeekUsesOriginalObjectAcrossReplacementAndClose(t *testing.T
 	if err := backend.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backend.Open(t.Context(), "same-name.bin"); !errors.Is(err, &Error{Code: "closed"}) {
+	if _, err := backend.Open(t.Context(), "same-name.bin"); !errors.Is(err, &storage.Error{Code: "closed"}) {
 		t.Fatal("backend close did not stop new opens")
 	}
 	for _, at := range []int64{2, 7, 0} {
@@ -175,16 +177,16 @@ func TestS3VersionedSeekUsesOriginalObjectAcrossReplacementAndClose(t *testing.T
 	if offset, err := reader.Seek(math.MaxInt64, io.SeekStart); err != nil || offset != math.MaxInt64 {
 		t.Fatal("bounded beyond-end seek failed", err)
 	}
-	if _, err := reader.Seek(1, io.SeekCurrent); !errors.Is(err, &Error{Code: "invalid_seek"}) {
+	if _, err := reader.Seek(1, io.SeekCurrent); !errors.Is(err, &storage.Error{Code: "invalid_seek"}) {
 		t.Fatal("seek offset overflow accepted")
 	}
 	if n, err := reader.Read(make([]byte, 1)); n != 0 || err != io.EOF {
 		t.Fatal("beyond-end seek started a request")
 	}
-	if _, err := reader.Seek(math.MinInt64, io.SeekCurrent); !errors.Is(err, &Error{Code: "invalid_seek"}) {
+	if _, err := reader.Seek(math.MinInt64, io.SeekCurrent); !errors.Is(err, &storage.Error{Code: "invalid_seek"}) {
 		t.Fatal("negative seek overflow accepted")
 	}
-	if _, err := reader.Seek(0, 9); !errors.Is(err, &Error{Code: "invalid_seek"}) {
+	if _, err := reader.Seek(0, 9); !errors.Is(err, &storage.Error{Code: "invalid_seek"}) {
 		t.Fatal("invalid whence accepted")
 	}
 	mu.Lock()
@@ -254,7 +256,7 @@ func TestS3ReaderRejectsCorruptionBadMetadataAndRangeRebinding(t *testing.T) {
 				mu.Unlock()
 				return response, nil
 			})
-			backend, err := NewS3(config)
+			backend, err := New(config)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -270,7 +272,7 @@ func TestS3ReaderRejectsCorruptionBadMetadataAndRangeRebinding(t *testing.T) {
 					t.Fatal("test did not reach reader failure", openErr)
 				}
 				if strings.HasPrefix(mode, "range_") {
-					if _, err := reader.(SeekableReader).Seek(1, io.SeekStart); err != nil {
+					if _, err := reader.(storage.SeekableReader).Seek(1, io.SeekStart); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -315,7 +317,7 @@ func TestS3ReadCloseCancelsAnInFlightNetworkRead(t *testing.T) {
 		}
 		return response, nil
 	})
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,23 +353,23 @@ func TestS3SignedDownloadIsExplicitEscapedAndBounded(t *testing.T) {
 		requests.Add(1)
 		return nil, errors.New("signing must not perform object lookup")
 	})
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer backend.Close()
-	private, err := NewRegistry(Registration{Alias: "private", Backend: backend})
+	private, err := storage.NewRegistry(storage.Registration{Alias: "private", Backend: backend})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := private.URL(t.Context(), "private", "image.webp"); !errors.Is(err, &Error{Code: "url_unavailable"}) {
+	if _, err := private.URL(t.Context(), "private", "image.webp"); !errors.Is(err, &storage.Error{Code: "url_unavailable"}) {
 		t.Fatal("S3 silently enabled public URLs")
 	}
 	resolver, err := backend.SignedURL(90 * time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry, err := NewRegistry(Registration{Alias: "downloads", Backend: backend, URL: resolver})
+	registry, err := storage.NewRegistry(storage.Registration{Alias: "downloads", Backend: backend, URL: resolver})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -392,7 +394,7 @@ func TestS3SignedDownloadIsExplicitEscapedAndBounded(t *testing.T) {
 	if err := backend.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := resolver.URL(t.Context(), name); !errors.Is(err, &Error{Code: "closed"}) {
+	if _, err := resolver.URL(t.Context(), name); !errors.Is(err, &storage.Error{Code: "closed"}) {
 		t.Fatal("signed URL outlived its backend's new-operation lifetime")
 	}
 }
@@ -444,7 +446,7 @@ func TestS3RemoteVersionMetadataBindsServiceAndNeverPromotesETag(t *testing.T) {
 				response, _ := s3WireResponse(request, []byte(test.name), test.version, false)
 				return response, nil
 			})
-			backend, err := NewS3(config)
+			backend, err := New(config)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -454,7 +456,7 @@ func TestS3RemoteVersionMetadataBindsServiceAndNeverPromotesETag(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer reader.Close()
-			versions[test.name] = reader.(Reader).Info().ContentMetadata().Version
+			versions[test.name] = reader.(storage.Reader).Info().ContentMetadata().Version
 		})
 	}
 	if versions["first"] == "" || versions["second"] == "" || versions["first"] == versions["second"] || versions["mutable"] != "" || versions["null"] != "" {
@@ -474,7 +476,7 @@ func TestS3SeekCloseFailurePreservesCauseAndClosesBodyOnce(t *testing.T) {
 		body = probe
 		return response, nil
 	})
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +485,7 @@ func TestS3SeekCloseFailurePreservesCauseAndClosesBodyOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader := opened.(SeekableReader)
+	reader := opened.(storage.SeekableReader)
 	if _, err := reader.Seek(1, io.SeekStart); !errors.Is(err, cause) {
 		t.Fatal("seek hid old body close failure", err)
 	}
@@ -533,7 +535,7 @@ func TestS3ReadersReleaseConnectionsOpenedAfterBackendClose(t *testing.T) {
 	defer server.Close()
 	config := s3TestConfig()
 	config.Endpoint, config.AllowLoopbackHTTP = server.URL, true
-	backend, err := NewS3(config)
+	backend, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +548,7 @@ func TestS3ReadersReleaseConnectionsOpenedAfterBackendClose(t *testing.T) {
 	if err := backend.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reader.(SeekableReader).Seek(1, io.SeekStart); err != nil {
+	if _, err := reader.(storage.SeekableReader).Seek(1, io.SeekStart); err != nil {
 		t.Fatal(err)
 	}
 	if content, err := io.ReadAll(reader); err != nil || string(content) != "riginal content" {

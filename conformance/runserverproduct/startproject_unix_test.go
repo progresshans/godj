@@ -21,6 +21,7 @@ import (
 	"github.com/progresshans/godj/conformance/internal/testprocess"
 	"github.com/progresshans/godj/internal/testenv"
 	websessionauth "github.com/progresshans/godj/web/sessionauth"
+	"golang.org/x/mod/modfile"
 )
 
 func TestGlobalStartProjectUsesPublicBootstrapAndAuthenticatedRuntime(t *testing.T) {
@@ -55,6 +56,19 @@ func TestGlobalStartProjectUsesPublicBootstrapAndAuthenticatedRuntime(t *testing
 	for _, name := range []string{"README.md", "go.mod", "go.sum", "godj.toml", "modeldef/apps.go", "cmd/projectrunner/main.go", "cmd/site/main.go", "project/zz_godj_bindings.go", ".godj/generated-manifest.json"} {
 		if _, err := os.Stat(filepath.Join(project, name)); err != nil {
 			t.Fatal("scaffold omitted required source", name, err)
+		}
+	}
+	manifest, err := os.ReadFile(filepath.Join(project, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, err := modfile.Parse("go.mod", manifest, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dependency := range module.Require {
+		if strings.HasPrefix(dependency.Mod.Path, "github.com/aws/") {
+			t.Fatalf("default starter unexpectedly requires %s", dependency.Mod.Path)
 		}
 	}
 	if _, err := os.Lstat(filepath.Join(project, "site.sqlite3")); !errors.Is(err, os.ErrNotExist) {

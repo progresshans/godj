@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"reflect"
 	"sync"
 	"time"
 
+	"github.com/progresshans/godj/storage/internal/portable"
 	"github.com/progresshans/godj/uploads"
 )
 
@@ -144,7 +144,7 @@ type SeekableReader interface {
 // the explicitly chosen backend/name, and closes only that new reader. It does
 // not commit a database reference, delete an old file, or prolong the upload.
 func SaveUpload(ctx context.Context, backend Backend, name string, file uploads.File, options SaveOptions) (info Info, err error) {
-	if nilValue(backend) {
+	if portable.IsNil(backend) {
 		return Info{}, &Error{Code: "invalid_backend", Outcome: NotPublished}
 	}
 	reader, err := file.Open(ctx)
@@ -170,25 +170,10 @@ func SaveUpload(ctx context.Context, backend Backend, name string, file uploads.
 }
 
 func contextError(ctx context.Context) error {
-	if nilValue(ctx) {
-		return &Error{Code: "invalid_context", Outcome: NotPublished}
-	}
-	if err := ctx.Err(); err != nil {
-		return &Error{Code: "canceled", Outcome: NotPublished, Cause: err}
+	if code, cause := portable.ContextFailure(ctx); code != "" {
+		return &Error{Code: code, Outcome: NotPublished, Cause: cause}
 	}
 	return nil
-}
-
-func nilValue(value any) bool {
-	if value == nil {
-		return true
-	}
-	v := reflect.ValueOf(value)
-	switch v.Kind() {
-	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
-		return v.IsNil()
-	}
-	return false
 }
 
 type contextReader struct {

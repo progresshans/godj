@@ -20,7 +20,7 @@ from worker_parts import pack
 
 MODULE = 'github.com/progresshans/godj/'
 FRAMEWORK = (
-    './storage', './admin', './forms', './forms/model', './orm', './conformance/internal/dbstate', './cmd/godj',
+    './storage', './storage/s3', './admin', './forms', './forms/model', './orm', './conformance/internal/dbstate', './cmd/godj',
     './examples/article', './examples/helpdesk',
 )
 POSTGRES = ('./db/postgres',)

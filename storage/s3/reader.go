@@ -1,4 +1,4 @@
-package storage
+package s3
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/progresshans/godj/storage"
 )
 
 // A remote version is a stable content handle. A null/unversioned object's
@@ -31,7 +32,7 @@ type s3ReadState struct {
 	client               *awss3.Client
 	bucket, key, version string
 	owner                *string
-	info                 Info
+	info                 storage.Info
 	body                 io.ReadCloser
 	position             int64
 	empty                int
@@ -42,7 +43,7 @@ type s3ReadState struct {
 	release              func()
 }
 
-func (b *S3) Open(ctx context.Context, name string) (io.ReadCloser, error) {
+func (b *Backend) Open(ctx context.Context, name string) (io.ReadCloser, error) {
 	s, err := b.lock(ctx)
 	if err != nil {
 		return nil, err
@@ -66,7 +67,7 @@ func (b *S3) Open(ctx context.Context, name string) (io.ReadCloser, error) {
 		if result.Body != nil {
 			closeErr = result.Body.Close()
 		}
-		return nil, &Error{Code: "invalid_s3_response", Cause: errors.Join(infoErr, checksumErr, closeErr)}
+		return nil, &storage.Error{Code: "invalid_s3_response", Cause: errors.Join(infoErr, checksumErr, closeErr)}
 	}
 	state := &s3ReadState{ctx: readContext, cancel: cancel, client: s.client, bucket: s.bucket, key: key, version: aws.ToString(result.VersionId), owner: s.owner, info: info, body: result.Body, expected: expected}
 	state.release = func() {
@@ -93,26 +94,26 @@ func s3FullChecksum(encoded *string, kind types.ChecksumType) ([]byte, error) {
 	}
 	digest, err := base64.StdEncoding.Strict().DecodeString(*encoded)
 	if err != nil || len(digest) != sha256.Size {
-		return nil, &Error{Code: "invalid_s3_checksum"}
+		return nil, &storage.Error{Code: "invalid_s3_checksum"}
 	}
 	return digest, nil
 }
 
-func s3ObjectInfo(name, service, bucket, key string, length *int64, modified *time.Time, version, checksum *string, kind types.ChecksumType) (Info, error) {
+func s3ObjectInfo(name, service, bucket, key string, length *int64, modified *time.Time, version, checksum *string, kind types.ChecksumType) (storage.Info, error) {
 	if length == nil || *length < 0 || len(aws.ToString(version)) > 1024 {
-		return Info{}, &Error{Code: "invalid_s3_response"}
+		return storage.Info{}, &storage.Error{Code: "invalid_s3_response"}
 	}
-	info, err := NewInfo(name, *length)
+	info, err := storage.NewInfo(name, *length)
 	if err != nil {
-		return Info{}, err
+		return storage.Info{}, err
 	}
-	metadata := ContentMetadata{}
+	metadata := storage.ContentMetadata{}
 	if modified != nil {
 		metadata.Modified = *modified
 	}
 	digest, err := s3FullChecksum(checksum, kind)
 	if err != nil {
-		return Info{}, err
+		return storage.Info{}, err
 	}
 	if digest != nil {
 		metadata.Version = "sha256-" + hex.EncodeToString(digest)
@@ -126,26 +127,26 @@ func s3ObjectInfo(name, service, bucket, key string, length *int64, modified *ti
 	return info.WithContentMetadata(metadata)
 }
 
-func (r *s3Reader) Info() Info {
+func (r *s3Reader) Info() storage.Info {
 	if r == nil || r.state == nil {
-		return Info{}
+		return storage.Info{}
 	}
 	return r.state.info
 }
-func (s3Reader) Format(s fmt.State, _ rune) { fmt.Fprint(s, "storage.S3Reader{redacted}") }
+func (s3Reader) Format(s fmt.State, _ rune) { fmt.Fprint(s, "s3.Reader{redacted}") }
 
 func (r *s3Reader) Read(p []byte) (int, error) {
 	if r == nil || r.state == nil {
-		return 0, &Error{Code: "closed"}
+		return 0, &storage.Error{Code: "closed"}
 	}
 	s := r.state
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return 0, &Error{Code: "closed"}
+		return 0, &storage.Error{Code: "closed"}
 	}
 	if err := s.ctx.Err(); err != nil {
-		return 0, &Error{Code: "canceled", Cause: err}
+		return 0, &storage.Error{Code: "canceled", Cause: err}
 	}
 	if s.failure != nil {
 		return 0, s.failure
@@ -172,11 +173,11 @@ func (r *s3Reader) Read(p []byte) (int, error) {
 	}
 	n, err := s.body.Read(p[:int(want)])
 	if n < 0 || int64(n) > want {
-		s.failure = &Error{Code: "invalid_read_count", Cause: err}
+		s.failure = &storage.Error{Code: "invalid_read_count", Cause: err}
 		return 0, s.failure
 	}
 	if int64(n) > remaining {
-		s.failure = &Error{Code: "invalid_size", Cause: err}
+		s.failure = &storage.Error{Code: "invalid_size", Cause: err}
 		return 0, s.failure
 	}
 	s.position += int64(n)
@@ -184,13 +185,13 @@ func (r *s3Reader) Read(p []byte) (int, error) {
 		_, _ = s.digest.Write(p[:n])
 	}
 	if err != nil && err != io.EOF {
-		s.failure = &Error{Code: "read_failed", Cause: err}
+		s.failure = &storage.Error{Code: "read_failed", Cause: err}
 		return n, s.failure
 	}
 	if n == 0 && err == nil {
 		s.empty++
 		if s.empty == 100 {
-			s.failure = &Error{Code: "read_failed", Cause: io.ErrNoProgress}
+			s.failure = &storage.Error{Code: "read_failed", Cause: io.ErrNoProgress}
 			return 0, s.failure
 		}
 	} else {
@@ -198,9 +199,9 @@ func (r *s3Reader) Read(p []byte) (int, error) {
 	}
 	if err == io.EOF {
 		if s.position != s.info.Size() {
-			s.failure = &Error{Code: "invalid_size", Cause: io.ErrUnexpectedEOF}
+			s.failure = &storage.Error{Code: "invalid_size", Cause: io.ErrUnexpectedEOF}
 		} else if s.digest != nil && !bytes.Equal(s.digest.Sum(nil), s.expected) {
-			s.failure = &Error{Code: "checksum_mismatch"}
+			s.failure = &storage.Error{Code: "checksum_mismatch"}
 		}
 		if s.failure != nil {
 			return n, s.failure
@@ -208,7 +209,7 @@ func (r *s3Reader) Read(p []byte) (int, error) {
 		s.eof = true
 	}
 	if canceled := s.ctx.Err(); canceled != nil {
-		s.failure = &Error{Code: "canceled", Cause: canceled}
+		s.failure = &storage.Error{Code: "canceled", Cause: canceled}
 		return n, s.failure
 	}
 	return n, err
@@ -239,7 +240,7 @@ func (s *s3ReadState) reopen() error {
 		if result.Body != nil {
 			closeErr = result.Body.Close()
 		}
-		return &Error{Code: "invalid_s3_response", Cause: closeErr}
+		return &storage.Error{Code: "invalid_s3_response", Cause: closeErr}
 	}
 	s.body = result.Body
 	s.digest = nil
@@ -251,16 +252,16 @@ func (s *s3ReadState) reopen() error {
 
 func (r *s3VersionReader) Seek(offset int64, whence int) (int64, error) {
 	if r == nil || r.s3Reader == nil || r.state == nil {
-		return 0, &Error{Code: "closed"}
+		return 0, &storage.Error{Code: "closed"}
 	}
 	s := r.state
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return 0, &Error{Code: "closed"}
+		return 0, &storage.Error{Code: "closed"}
 	}
 	if err := s.ctx.Err(); err != nil {
-		return 0, &Error{Code: "canceled", Cause: err}
+		return 0, &storage.Error{Code: "canceled", Cause: err}
 	}
 	if s.failure != nil {
 		return 0, s.failure
@@ -273,14 +274,14 @@ func (r *s3VersionReader) Seek(offset int64, whence int) (int64, error) {
 	case io.SeekEnd:
 		base = s.info.Size()
 	default:
-		return 0, &Error{Code: "invalid_seek"}
+		return 0, &storage.Error{Code: "invalid_seek"}
 	}
 	if offset > 0 && base > math.MaxInt64-offset || offset < 0 && offset < -base {
-		return 0, &Error{Code: "invalid_seek"}
+		return 0, &storage.Error{Code: "invalid_seek"}
 	}
 	next := base + offset
 	if next < 0 {
-		return 0, &Error{Code: "invalid_seek"}
+		return 0, &storage.Error{Code: "invalid_seek"}
 	}
 	if next == s.position {
 		return next, nil
@@ -289,7 +290,7 @@ func (r *s3VersionReader) Seek(offset int64, whence int) (int64, error) {
 		body := s.body
 		s.body = nil
 		if err := body.Close(); err != nil {
-			s.failure = &Error{Code: "close_failed", Cause: err}
+			s.failure = &storage.Error{Code: "close_failed", Cause: err}
 			return 0, s.failure
 		}
 	}
@@ -309,7 +310,7 @@ func (r *s3Reader) Close() error {
 		s.closed = true
 		if s.body != nil {
 			if err := s.body.Close(); err != nil {
-				s.closeErr = &Error{Code: "close_failed", Cause: err}
+				s.closeErr = &storage.Error{Code: "close_failed", Cause: err}
 			}
 			s.body = nil
 		}

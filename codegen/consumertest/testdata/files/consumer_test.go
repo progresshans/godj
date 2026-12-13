@@ -35,6 +35,7 @@ import (
 	"github.com/progresshans/godj/serializers"
 	"github.com/progresshans/godj/settings"
 	"github.com/progresshans/godj/storage"
+	"github.com/progresshans/godj/storage/s3"
 	"github.com/progresshans/godj/uploads"
 	"github.com/progresshans/godj/web"
 )
@@ -595,11 +596,11 @@ func fileStorageKinds(t *testing.T) []string {
 	return kinds
 }
 
-func newFileS3(t *testing.T) *storage.S3 {
+func newFileS3(t *testing.T) *s3.Backend {
 	t.Helper()
 	config := s3fixture.Config(t, true)
 	config.Random = zeroEntropy{}
-	backend, err := storage.NewS3(config)
+	backend, err := s3.New(config)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -58,7 +58,7 @@ func OpenFilesystem(ctx context.Context, config FilesystemConfig) (_ *Filesystem
 	if runtime.GOOS == "js" || runtime.GOOS == "plan9" {
 		return nil, &Error{Code: "unsupported_platform", Outcome: NotPublished}
 	}
-	limits, err := normalizeLimits(config.Limits)
+	limits, err := config.Limits.Resolve(SaveOptions{})
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +143,7 @@ func (s *filesystemState) readRandom(destination []byte) error {
 func (s *filesystemState) availableName(name string, limit int) (string, error) {
 	s.entropyMu.Lock()
 	defer s.entropyMu.Unlock()
-	return alternativeName(name, limit, 0, s.random)
+	return alternativeName(name, limit, s.random)
 }
 
 func (s *filesystemState) stage() (*os.File, string, error) {
@@ -182,7 +182,7 @@ func (f *Filesystem) Save(ctx context.Context, name string, source io.Reader, op
 	if source == nil {
 		return Info{}, &Error{Code: "invalid_input", Outcome: NotPublished}
 	}
-	limit, err := nameLimit(s.limits, options)
+	limits, err := s.limits.Resolve(options)
 	if err != nil {
 		return Info{}, err
 	}
@@ -202,11 +202,11 @@ func (f *Filesystem) Save(ctx context.Context, name string, source io.Reader, op
 			err = &Error{Code: "cleanup_failed", Outcome: outcome, Cause: errors.Join(err, closeErr, removeErr)}
 		}
 	}()
-	size, err := io.Copy(staged, io.LimitReader(contextReader{ctx: ctx, reader: source}, s.limits.MaxFileBytes+1))
+	size, err := io.Copy(staged, io.LimitReader(contextReader{ctx: ctx, reader: source}, limits.MaxFileBytes+1))
 	if err != nil {
 		return Info{}, &Error{Code: "input_read_failed", Outcome: NotPublished, Cause: err}
 	}
-	if size > s.limits.MaxFileBytes {
+	if size > limits.MaxFileBytes {
 		return Info{}, &Error{Code: "file_too_large", Outcome: NotPublished}
 	}
 	if err = contextError(ctx); err != nil {
@@ -224,12 +224,12 @@ func (f *Filesystem) Save(ctx context.Context, name string, source io.Reader, op
 		return Info{}, &Error{Code: "directory_failed", Outcome: NotPublished, Cause: err}
 	}
 	candidate := name
-	for attempt := 0; attempt < s.limits.MaxAttempts; attempt++ {
+	for attempt := 0; attempt < limits.MaxAttempts; attempt++ {
 		if err = contextError(ctx); err != nil {
 			return Info{}, err
 		}
-		if attempt != 0 || utf8.RuneCountInString(candidate) > limit {
-			candidate, err = s.availableName(name, limit)
+		if attempt != 0 || utf8.RuneCountInString(candidate) > limits.MaxNameLength {
+			candidate, err = s.availableName(name, limits.MaxNameLength)
 			if err != nil {
 				return Info{}, err
 			}

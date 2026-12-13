@@ -1,4 +1,4 @@
-package storage_test
+package s3_test
 
 import (
 	"bytes"
@@ -18,16 +18,17 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/service/s3"
+	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 	"github.com/progresshans/godj/conformance/s3fixture"
 	"github.com/progresshans/godj/storage"
+	"github.com/progresshans/godj/storage/s3"
 )
 
-func liveS3(t *testing.T, config storage.S3Config) *storage.S3 {
+func liveS3(t *testing.T, config s3.Config) *s3.Backend {
 	t.Helper()
-	backend, err := storage.NewS3(config)
+	backend, err := s3.New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestS3LiveServer(t *testing.T) {
 		var wait sync.WaitGroup
 		for i := range count {
 			wait.Go(func() {
-				infos[i], failures[i] = []*storage.S3{first, second}[i%2].Save(t.Context(), "동시 문서.txt", strings.NewReader(fmt.Sprintf("content-%d", i)), storage.SaveOptions{})
+				infos[i], failures[i] = []*s3.Backend{first, second}[i%2].Save(t.Context(), "동시 문서.txt", strings.NewReader(fmt.Sprintf("content-%d", i)), storage.SaveOptions{})
 			})
 		}
 		wait.Wait()
@@ -76,13 +77,13 @@ func TestS3LiveServer(t *testing.T) {
 			confirmed[info.Name()] = i
 		}
 		peer := s3fixture.Client(config)
-		objects, err := peer.ListObjectsV2(t.Context(), &s3.ListObjectsV2Input{Bucket: aws.String(config.Bucket)})
+		objects, err := peer.ListObjectsV2(t.Context(), &awss3.ListObjectsV2Input{Bucket: aws.String(config.Bucket)})
 		if err != nil || aws.ToBool(objects.IsTruncated) || len(objects.Contents) != count {
 			t.Fatal("server inventory lost or duplicated a write", err)
 		}
 		seen := map[int]bool{}
 		for _, object := range objects.Contents {
-			response, err := peer.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: object.Key, ChecksumMode: types.ChecksumModeEnabled})
+			response, err := peer.GetObject(t.Context(), &awss3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: object.Key, ChecksumMode: types.ChecksumModeEnabled})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -106,7 +107,7 @@ func TestS3LiveServer(t *testing.T) {
 				t.Fatal("confirmed write was overwritten or removed")
 			}
 		}
-		versions, err := peer.ListObjectVersions(t.Context(), &s3.ListObjectVersionsInput{Bucket: aws.String(config.Bucket)})
+		versions, err := peer.ListObjectVersions(t.Context(), &awss3.ListObjectVersionsInput{Bucket: aws.String(config.Bucket)})
 		if err != nil || aws.ToBool(versions.IsTruncated) || len(versions.DeleteMarkers) != 0 || len(versions.Versions) != len(objects.Contents) {
 			t.Fatal("concurrent writes replaced a version or compensated a candidate", err)
 		}
@@ -116,19 +117,19 @@ func TestS3LiveServer(t *testing.T) {
 		defer rejectionTransport.CloseIdleConnections()
 		rejectionOptions := peer.Options()
 		rejectionOptions.HTTPClient = &http.Client{Transport: rejectionTransport, Timeout: 10 * time.Second}
-		rejectionPeer := s3.New(rejectionOptions)
+		rejectionPeer := awss3.New(rejectionOptions)
 		// The independent client confirms that the service enforces both the
 		// conditional request and SHA256, rather than trusting GoDj's result.
-		_, err = rejectionPeer.PutObject(t.Context(), &s3.PutObjectInput{Bucket: aws.String(config.Bucket), Key: objects.Contents[0].Key, Body: strings.NewReader("replace"), IfNoneMatch: aws.String("*")})
+		_, err = rejectionPeer.PutObject(t.Context(), &awss3.PutObjectInput{Bucket: aws.String(config.Bucket), Key: objects.Contents[0].Key, Body: strings.NewReader("replace"), IfNoneMatch: aws.String("*")})
 		var api smithy.APIError
 		if !errors.As(err, &api) || api.ErrorCode() != "PreconditionFailed" {
 			t.Fatal("server did not enforce If-None-Match", err)
 		}
-		_, err = rejectionPeer.PutObject(t.Context(), &s3.PutObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String("invalid-checksum"), Body: strings.NewReader("bad digest"), ChecksumAlgorithm: types.ChecksumAlgorithmSha256, ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(make([]byte, 32)))})
+		_, err = rejectionPeer.PutObject(t.Context(), &awss3.PutObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String("invalid-checksum"), Body: strings.NewReader("bad digest"), ChecksumAlgorithm: types.ChecksumAlgorithmSha256, ChecksumSHA256: aws.String(base64.StdEncoding.EncodeToString(make([]byte, 32)))})
 		if !errors.As(err, &api) || api.ErrorCode() != "XAmzContentChecksumMismatch" {
 			t.Fatal("server accepted an incorrect SHA256", err)
 		}
-		if _, err := peer.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String("invalid-checksum")}); !errors.As(err, &api) || api.ErrorCode() != "NoSuchKey" {
+		if _, err := peer.GetObject(t.Context(), &awss3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String("invalid-checksum")}); !errors.As(err, &api) || api.ErrorCode() != "NoSuchKey" {
 			t.Fatal("checksum rejection left published content", err)
 		}
 		if _, err := first.Stat(t.Context(), "absent"); !errors.Is(err, fs.ErrNotExist) {
@@ -156,7 +157,7 @@ func TestS3LiveServer(t *testing.T) {
 		wantVersions := map[string]string{}
 		for index, info := range []storage.Info{first, second} {
 			key, want := config.Prefix+"/"+info.Name(), [][]byte{original, content}[index]
-			response, err := peer.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String(key), ChecksumMode: types.ChecksumModeEnabled})
+			response, err := peer.GetObject(t.Context(), &awss3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String(key), ChecksumMode: types.ChecksumModeEnabled})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -166,7 +167,7 @@ func TestS3LiveServer(t *testing.T) {
 			}
 			wantVersions[key] = aws.ToString(response.VersionId)
 		}
-		versions, err := peer.ListObjectVersions(t.Context(), &s3.ListObjectVersionsInput{Bucket: aws.String(config.Bucket)})
+		versions, err := peer.ListObjectVersions(t.Context(), &awss3.ListObjectVersionsInput{Bucket: aws.String(config.Bucket)})
 		if err != nil || aws.ToBool(versions.IsTruncated) || len(versions.DeleteMarkers) != 0 || len(versions.Versions) != 2 {
 			t.Fatal("large collision overwrote, duplicated or removed a publication", err)
 		}
@@ -203,7 +204,7 @@ func TestS3LiveServer(t *testing.T) {
 		if n, err := reader.Read(one); err != nil || n != 1 || one[0] != original[0] {
 			t.Fatal("initial read", err)
 		}
-		if _, err := peer.PutObject(t.Context(), &s3.PutObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String(info.Name()), Body: strings.NewReader("replacement with different length")}); err != nil {
+		if _, err := peer.PutObject(t.Context(), &awss3.PutObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String(info.Name()), Body: strings.NewReader("replacement with different length")}); err != nil {
 			t.Fatal(err)
 		}
 		if err := backend.Delete(t.Context(), info.Name()); err != nil {
@@ -359,7 +360,7 @@ func TestS3LiveServer(t *testing.T) {
 		if !errors.As(err, &failure) || failure.Outcome != storage.Uncertain || !errors.Is(err, lost) || info.Name() != "uncertain" || info.Size() != 14 || info.ContentMetadata().Version != "" || calls.Load() != 1 {
 			t.Fatal("lost response was retried, hidden or reclassified", err, calls.Load())
 		}
-		response, err := peer.GetObject(t.Context(), &s3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String(info.Name())})
+		response, err := peer.GetObject(t.Context(), &awss3.GetObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String(info.Name())})
 		if err != nil {
 			t.Fatal(err)
 		}
