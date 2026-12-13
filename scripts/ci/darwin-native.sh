@@ -6,6 +6,7 @@ test "$(go env GOOS)" = darwin
 # build tools on the small native runners, and reuse trimpath dependency builds.
 flags=(-p=1 -trimpath -json -count=1 -timeout=15m)
 case "$1" in
+  normal) ;;
   race) flags+=(-race) ;;
   cgo0) export CGO_ENABLED=0 ;;
   *) exit 2 ;;
@@ -30,8 +31,10 @@ args=()
 while IFS= read -r package; do
   if [ "$package" != "$sqlite" ]; then args+=("$package"); fi
 done < "$packages"
-grep -Fxq "$sqlite" "$packages"
-args+=("$sqlite")
+if [ "$1" != normal ]; then
+  grep -Fxq "$sqlite" "$packages"
+  args+=("$sqlite")
+fi
 
 status=0
 for package in "${args[@]}"; do

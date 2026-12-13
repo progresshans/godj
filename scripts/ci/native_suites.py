@@ -35,7 +35,6 @@ INTEL = {
     },
     'internal/projectgenerate': {
         'TestPublishSerializesWritersAndCanceledWaiterDoesNotMutate': (),
-        'TestCheckRejectsFinalAndAncestorSymlinksWithoutReadingOutside': ('final_file', 'ancestor_directory'),
     },
 }
 SQLITE = MODULE + 'db/sqlite'

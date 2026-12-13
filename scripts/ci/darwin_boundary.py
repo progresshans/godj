@@ -44,7 +44,9 @@ PRODUCTION = (
 )
 
 
-def required(owner):
+def required(owner, mode):
+    if mode not in ('normal', 'race', 'cgo0'):
+        raise ValueError('unknown Darwin boundary mode: ' + mode)
     if owner not in ('standalone', 'project-check', 'reload'):
         raise ValueError('unknown Darwin boundary owner')
     rows = (ROOT / 'scripts/ci/darwin-native-required.txt').read_text().splitlines()
@@ -55,6 +57,11 @@ def required(owner):
         package, test = row.split('|')
         if package not in CHECK_PACKAGES | RELOAD_PACKAGES or not test:
             raise ValueError('unassigned Darwin boundary: ' + row)
+        # The normal Apple Silicon reload job covers generation only.
+        # Full normal SQLite execution belongs to the relation runtime.
+        # Intel normal uses the entire manifest directly in native_suites.
+        if mode == 'normal' and package == SQLITE:
+            continue
         if owner == 'standalone' or (package in RELOAD_PACKAGES) == (owner == 'reload'):
             selected.append(row)
     return selected
@@ -95,12 +102,16 @@ def sqlite_inputs(listing, arch, mode):
     }
 
 
-def sqlite_overlay(directory, mode, overlay, arch='arm64', env=None):
+def verify_target(mode, arch, env=None):
     if mode not in ('normal', 'race', 'cgo0') or arch not in ('amd64', 'arm64'):
-        raise ValueError('unsupported Darwin SQLite coordinate')
+        raise ValueError('unsupported Darwin target or mode')
     actual = subprocess.check_output(['go', 'env', 'GOOS', 'GOARCH', 'CGO_ENABLED'], env=env, text=True).splitlines()
     if actual != ['darwin', arch, '0' if mode == 'cgo0' else '1']:
-        raise ValueError('native SQLite overlay target differs from the requested coordinate')
+        raise ValueError('native Darwin target differs from the requested coordinate')
+
+
+def sqlite_overlay(directory, mode, overlay, arch='arm64', env=None):
+    verify_target(mode, arch, env)
     before = sqlite_listing(mode, env)
     record = sqlite_inputs(before, arch, mode)
     package = Path(before['Dir'])
@@ -157,7 +168,7 @@ def verify_sqlite_inputs(directory, mode, arch='arm64'):
 
 
 def verify(directory, owner, mode):
-    wanted = required(owner)
+    wanted = required(owner, mode)
     if owner == 'project-check':
         for name, rows in [
             ('runserver-runtime.json', [v for v in wanted if v.startswith(SERVER + '|')]),
@@ -168,7 +179,8 @@ def verify(directory, owner, mode):
         if (directory / 'darwin-native-required.txt').read_text().splitlines() != wanted:
             raise ValueError('wrong Darwin boundary manifest for ' + owner)
         verify_execution(directory / 'darwin-native-tests.json', wanted, True)
-        verify_sqlite_inputs(directory, mode)
+        if mode != 'normal':
+            verify_sqlite_inputs(directory, mode)
     return wanted
 
 
@@ -177,13 +189,18 @@ if __name__ == '__main__':
     parser.add_argument('action', choices=('prepare', 'verify'))
     parser.add_argument('directory', type=Path)
     parser.add_argument('owner', choices=('standalone', 'reload'))
-    parser.add_argument('mode', choices=('race', 'cgo0'))
+    parser.add_argument('mode', choices=('normal', 'race', 'cgo0'))
     parser.add_argument('--overlay', type=Path)
     args = parser.parse_args()
+    if args.mode == 'normal' and args.owner != 'reload':
+        parser.error('normal generation belongs to the product reload job')
     if args.action == 'prepare':
-        if not args.overlay:
-            parser.error('prepare requires a private overlay path')
-        sqlite_overlay(args.directory, args.mode, args.overlay)
-        (args.directory / 'darwin-native-required.txt').write_text('\n'.join(required(args.owner)) + '\n')
+        if args.mode == 'normal':
+            verify_target(args.mode, 'arm64')
+        else:
+            if not args.overlay:
+                parser.error('prepare requires a private overlay path')
+            sqlite_overlay(args.directory, args.mode, args.overlay)
+        (args.directory / 'darwin-native-required.txt').write_text('\n'.join(required(args.owner, args.mode)) + '\n')
     else:
         verify(args.directory, args.owner, args.mode)

@@ -298,7 +298,7 @@ func ciCheckFullPlatformRows(t *testing.T, jobName string, rows []map[string]str
 
 func TestWorkflowRetainsDeclaredCoordinatesAndModes(t *testing.T) {
 	jobs := ciJobs(t)
-	if contract := ciPlan(t)["validation_contract"]; contract != "platform-obligations-v5" {
+	if contract := ciPlan(t)["validation_contract"]; contract != "platform-obligations-v6" {
 		t.Fatalf("unexpected full CI contract %q", contract)
 	}
 	product := make(map[string]int)
@@ -325,6 +325,8 @@ func TestWorkflowRetainsDeclaredCoordinatesAndModes(t *testing.T) {
 		ciRequire(t, name, job, "runs-on: ${{ matrix.platform.runs_on }}", "go env GOOS", "go env GOARCH", "matrix.platform.expected_goos", "matrix.platform.expected_goarch",
 			"matrix.mode", "-race", "CGO_ENABLED=0", "go test")
 	}
+	ciRequire(t, "Darwin generation", ciJob(t, jobs, "product-reload-matrix"),
+		"if: matrix.platform.native_boundaries", `bash scripts/ci/darwin-native.sh "${{ matrix.mode }}" "$RUNNER_TEMP/project-reload-evidence" reload`)
 	intel := ciJob(t, jobs, "intel-compatibility")
 	ciRequire(t, "Intel compatibility", intel, "runs-on: macos-15-intel", "scripts/ci/native_evidence.py intel-compatibility", "native-compat-darwin-amd64-${{ matrix.mode }}")
 	intelModes := make(map[string]int)
