@@ -16,6 +16,11 @@ import (
 )
 
 type relatedInput struct {
+	TextExpansions []struct {
+		Text  *string
+		Width *int64
+		Fill  *string
+	} `json:"text_expansions"`
 	TextSamples    []*string   `json:"text_samples"`
 	SlicePositions [][2]*int64 `json:"slice_positions"`
 	Groups         []struct {
@@ -371,6 +376,25 @@ func observeRelated(t *testing.T, reader relatedBackend, name string) any {
 				value.Right(2), value.Substr(2, 2))...)
 		}
 		return rows
+	case "text_expansion_arguments":
+		one, err := base.Limit(1)
+		check(t, err)
+		text := orm.DynamicValue("ab")
+		for _, invalid := range []orm.DynamicExpression{text.Repeat(-1), text.LPad(int64(-1)), text.RPad(-1)} {
+			if _, err := one.Expression(invalid); !errors.Is(err, &query.Error{Category: query.CategoryQuery, Code: query.CodeInvalidValue}) {
+				t.Fatal("expected rejection of direct negative argument", err)
+			}
+		}
+		return projectRows(one, []string{"default_left", "default_right", "zero", "negative"},
+			text.LPad(4), text.RPad(4), text.Repeat(0), orm.DynamicValue("abc").LPad(orm.DynamicValue(int64(-1))))[0]
+	case "text_expansion_samples":
+		return expandedSamples(t, reader)
+	case "text_expansion_rows":
+		code, caption, n := orm.DynamicF("code"), orm.DynamicF("datum__caption"), orm.DynamicF("other")
+		return projectRows(base, []string{"code", "repeated", "padded_left", "padded_right"},
+			code, caption.Repeat(n), caption.LPad(n, code), caption.RPad(n, code))
+	case "text_expansion_groups":
+		return expandedGroups(t, reader)
 	case "text_slice_groups":
 		return groupedTextSuffixes(t, reader)
 	case "text_slice_positions":

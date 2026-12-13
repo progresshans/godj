@@ -189,6 +189,19 @@ SQLite는 같은 canonical 입력 검사 뒤 Gregorian 날짜·시계 구성요�
 GoDj의 Date/Time/UTC DateTime 결과 도메인은 CASE/집계 뒤에도 유지한다.
 이 설계의 채택과 구현·환경별 검증은 [작업 기록](../../work/0130-calendar-truncation-and-period-groups.md)에서 구분한다.
 
+## 문자열 반복과 채움
+
+`Repeat`·`LPad`·`RPad`에는 정수 횟수 또는 폭을 받는다. 폭을 문자 단위로 해석하고 결과는 바이트 단위로 제한한다.
+SQL 길이나 AST 노드 수만으로는 정수 열 하나가 만드는 출력 크기를 제한할 수 없다. 반환한 뒤 검사하면 이미 메모리를 쓴다.
+따라서 각 함수가 결과를 만들기 전에 UTF-8 바이트 수를 제한한다. 한도와 Django와의 차이는 [DEV-0028](../DEVIATIONS.md#dev-0028--문자열-반복과-채움의-결과-크기)에 둔다.
+
+SQLite에서는 물리 타입과 UTF-8을 검사한 뒤 반복 횟수와 남은 바이트를 나눗셈으로 비교한다. PostgreSQL은 함수에 넘기는 정수 인자에 검사를 포함한다.
+채움의 끝부분은 필요한 문자만큼의 접두사로 계산한다. 폭이 짧거나 채움이 비어 있을 때 원문 전체 길이로 거부하지 않는다.
+비집계 SQL은 각 인자를 한 번 바인딩해 중첩 시 SQL이 반복되지 않게 한다. `COUNT(*)`를 하위 SELECT로 옮기면 원 그룹의 개수를 잃으므로
+집계가 있는 식은 원래 범위와 번호가 붙은 인자를 사용한다. SQL 길이 한도는 그대로 적용한다.
+
+[PostgreSQL 식 평가 순서](https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-EXPRESS-EVAL) · [그룹과 실패 검사](../../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)
+
 ## 조회 결과와 조건부 값
 
 같은 scalar tree를 `ScalarResult`로 행 projection·조건·정렬·group key에, `ScalarAggregateResult`로 완료된 집계에 연결한다.

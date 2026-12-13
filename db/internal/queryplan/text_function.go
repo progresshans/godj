@@ -32,6 +32,12 @@ func TextFunctionName(function query.FunctionKind) string {
 		return "LEFT"
 	case query.FunctionRight:
 		return "RIGHT"
+	case query.FunctionRepeat:
+		return "REPEAT"
+	case query.FunctionLPad:
+		return "LPAD"
+	case query.FunctionRPad:
+		return "RPAD"
 	default:
 		return ""
 	}

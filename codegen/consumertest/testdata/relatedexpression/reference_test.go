@@ -8,7 +8,7 @@ import (
 )
 
 func TestRelatedReference(t *testing.T) {
-	withRelatedBackends(t, func(t *testing.T, backend relatedBackend, vendor string, _ relatedPhysicalWriter) {
+	withRelatedBackends(t, func(t *testing.T, backend relatedBackend, vendor string, _ relatedPhysicalWriter, _ relatedReopen) {
 		data, err := os.ReadFile("django61-" + vendor + ".json")
 		check(t, err)
 		var reference struct {

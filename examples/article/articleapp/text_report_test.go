@@ -32,6 +32,20 @@ func TestArticleTitleReportPreservesOriginal(t *testing.T) {
 	if !hasKey || !hasWidth || key != "go 한" || width != 4 {
 		t.Fatalf("derived title %q, length %d", key, width)
 	}
+	// The headline and underline are SQL expressions. Their display width
+	// comes from the title's actual character count, not its UTF-8 byte size.
+	dash := orm.Text(orm.Value[models.Article]("-"))
+	padding := orm.Value[models.Article]("·")
+	headline := title.LPad(orm.Value[models.Article](int64(6)), padding).RPad(orm.Value[models.Article](int64(8)), padding)
+	formatted, err := orm.SelectInto(ctx, source, orm.Project2(headline, dash.Repeat(title.Length()),
+		func(label, underline orm.Optional[string]) [2]string {
+			line, _ := label.Get()
+			rule, _ := underline.Get()
+			return [2]string{line, rule}
+		}))
+	if err != nil || len(formatted) != 1 || formatted[0] != [2]string{"··Go 한··", "----"} {
+		t.Fatalf("padded headline and underline: %v, %v", formatted, err)
+	}
 	stored, found, err := repository.Get(ctx, article.ID)
 	if err != nil || !found || stored.Title != original {
 		t.Fatalf("stored title %q, found %t: %v", stored.Title, found, err)

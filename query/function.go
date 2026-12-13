@@ -11,6 +11,10 @@ import (
 // Calendar functions on an instant use UTC unless a Zone is explicit.
 type FunctionKind uint8
 
+// MaximumTextExpansionBytes bounds the UTF-8 result of each Repeat, LPad
+// and RPad application, independently of the SQL and expression budgets.
+const MaximumTextExpansionBytes = 1 << 20
+
 const (
 	FunctionDate FunctionKind = iota + 1
 	FunctionTime
@@ -46,6 +50,9 @@ const (
 	FunctionSubstr
 	FunctionLeft
 	FunctionRight
+	FunctionRepeat
+	FunctionLPad
+	FunctionRPad
 )
 
 // FunctionExpression snapshots the ordered argument container. Expressions
@@ -69,9 +76,9 @@ func (function FunctionKind) ValidateArity(count int) error {
 	switch function {
 	case FunctionConcat:
 		minimum, maximum = 2, MaximumScalarNodes-1
-	case FunctionReplace, FunctionSubstr:
+	case FunctionReplace, FunctionSubstr, FunctionLPad, FunctionRPad:
 		minimum, maximum = 2, 3
-	case FunctionStrIndex, FunctionLeft, FunctionRight:
+	case FunctionStrIndex, FunctionLeft, FunctionRight, FunctionRepeat:
 		minimum, maximum = 2, 2
 	default:
 		if function < FunctionDate || function > FunctionReverse {
@@ -89,6 +96,11 @@ func (function FunctionKind) ValidateArity(count int) error {
 func (function FunctionKind) textOperandKind(position int) FieldKind {
 	switch function {
 	case FunctionConcat, FunctionStrIndex, FunctionReplace:
+		return FieldString
+	case FunctionRepeat, FunctionLPad, FunctionRPad:
+		if position == 1 {
+			return FieldInteger
+		}
 		return FieldString
 	case FunctionSubstr, FunctionLeft, FunctionRight:
 		if position == 0 {
@@ -160,7 +172,8 @@ func functionResultKind(function FunctionKind, input FieldKind) (FieldKind, erro
 			return FieldInteger, nil
 		}
 	case FunctionLower, FunctionUpper, FunctionTrim, FunctionLTrim, FunctionRTrim, FunctionReverse,
-		FunctionConcat, FunctionReplace, FunctionSubstr, FunctionLeft, FunctionRight:
+		FunctionConcat, FunctionReplace, FunctionSubstr, FunctionLeft, FunctionRight,
+		FunctionRepeat, FunctionLPad, FunctionRPad:
 		if input == FieldString {
 			return FieldString, nil
 		}

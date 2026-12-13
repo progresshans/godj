@@ -44,6 +44,17 @@
 
 ## 원장
 
+## DEV-0028 — 문자열 반복과 채움의 결과 크기
+
+- 2026-12-13에 구현했다. 독립 관측의 `expansion_control`을 동등성 집계에서 분리한다.
+- [Django 6.1 기준](../conformance/runners/django/related_expression_reference/)에서 SQLite와 PostgreSQL은 `a`를 1,048,577회 반복하거나 `a`로 같은 폭까지 양쪽 중 한 방향을 채운 결과를 허용했다.
+- GoDj는 `Repeat`·`LPad`·`RPad` 각각의 행별 결과를 UTF-8 1,048,576바이트로 제한한다. SQLite는 `CategoryField`·`CodeInvalidValue`, PostgreSQL은 SQLSTATE `22003`을 반환한다. 초과한 결과를 잘라서 저장하지 않는다.
+
+정수 열이나 집계에서 온 크기도 무제한으로 확장될 수 있어 [계산 전 검사](adr/0090-query-update-and-scalar-expressions.md#문자열-반복과-채움)를 채택했다.
+표시용 문자열의 여유를 두면서 한 번의 확장을 제한하려는 개발 기준이다. 전체 쿼리·여러 행의 총 메모리 상한은 별도 문제다.
+저장 형식과 스키마에는 변화가 없다. 이보다 긴 값이 필요한 기능은 사용 사례와 DB별 자원 비용을 검토한 뒤 한도와 전용 대조 사례를 함께 수정한다.
+[활성 작업](../work/0144-query-functions.md) · [실행 환경과 검증](status/TEST_EVIDENCE.md#q2-문자열-반복과-채움)
+
 ## DEV-0027 — 실패한 개발 서버 후보와 이전 앱의 유지
 
 - 상태: 구현됨; 독립 Django 관측과 현재 source의 전체 비교는 미완료
