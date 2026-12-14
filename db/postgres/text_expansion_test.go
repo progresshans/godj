@@ -8,11 +8,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/progresshans/godj/db/internal/queryplan"
 	"github.com/progresshans/godj/query"
 )
 
-func TestPostgresTextExpansionSQLBudget(t *testing.T) {
-	source, err := query.LiteralExpression(query.String("a"))
+func expansionSQL(t *testing.T, kind query.FunctionKind, first string) (string, error) {
+	t.Helper()
+	text, err := query.LiteralExpression(query.String("a"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,67 +22,81 @@ func TestPostgresTextExpansionSQLBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pad, err := query.FunctionExpression(query.FunctionLPad, source, width, source)
+	inputs := []query.ScalarExpression{text, width}
+	sql := []string{first, "$2::bigint"}
+	if kind != query.FunctionRepeat {
+		inputs = append(inputs, text)
+		sql = append(sql, "$3::text")
+	}
+	expression, err := query.FunctionExpression(kind, inputs...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sql, err := compilePostgresExpansion(pad, "LPAD", []string{"$1::text", "$2::integer", "$3::text"})
-	if err != nil || strings.Count(sql, "$") != 3 || !strings.Contains(sql, "$1::text AS body, $2::integer AS n, $3::text AS fill") {
-		t.Fatal("repeated or reordered a bound input", sql, err)
+	return compilePostgresFunction(expression, queryplan.FunctionOperands{SQL: sql}, nil)
+}
+
+func TestPostgresTextExpansionSQLBudget(t *testing.T) {
+	input := strings.Repeat("x", 1<<20)
+	sql, err := expansionSQL(t, query.FunctionLPad, input)
+	if err != nil || strings.Count(sql, input) != 1 || strings.Count(sql, "$") != 2 || strings.Index(sql, "$2") >= strings.Index(sql, "$3") {
+		t.Fatal("repeated or reordered a bound input", err)
 	}
-	if _, err := postgresBoundedText("RPAD", strings.Repeat("x", 1<<20), "$2::integer", "$3::text", 12); err == nil {
-		t.Fatal("a repeated operand bypassed the scalar SQL budget")
+	if _, err := expansionSQL(t, query.FunctionRPad, strings.Repeat("x", 4<<20)); err == nil {
+		t.Fatal("oversize SQL bypassed the scalar SQL budget")
 	}
 }
 
-// Exercise the same SQL guard with a small budget including the int4 extremes.
-// The inputs remain tiny even if an individual comparison regresses.
-func TestPostgresTextExpansionBudgets(t *testing.T) {
+// PostgreSQL checks the int4 argument and the allocation size separately.
+// Use an impossible allocation for the latter, never a large valid allocation.
+func TestPostgresTextExpansionNativeRange(t *testing.T) {
 	ctx := t.Context()
 	conn, err := pgx.Connect(ctx, postgresIntegrationURL(t))
 	if err != nil {
 		t.Fatal(redactConnectionError(err))
 	}
 	defer conn.Close(ctx)
-	for _, name := range []string{"REPEAT", "LPAD", "RPAD"} {
-		statement, err := postgresBoundedText(name, "$1::text", "$2::integer", "$3::text", 12)
+	for _, kind := range []query.FunctionKind{query.FunctionRepeat, query.FunctionLPad, query.FunctionRPad} {
+		statement, err := expansionSQL(t, kind, "$1::text")
 		if err != nil {
 			t.Fatal(err)
 		}
-		check := func(text string, width int32, fill string, wantBytes int) {
+		check := func(text string, width int64, fill string, wantBytes int, sqlstate string) {
 			t.Helper()
 			args := []any{text, width}
-			if name != "REPEAT" {
+			if kind != query.FunctionRepeat {
 				args = append(args, fill)
 			}
 			var actual int
 			err := conn.QueryRow(ctx, "SELECT OCTET_LENGTH("+statement+")", args...).Scan(&actual)
-			if wantBytes < 0 {
+			if sqlstate != "" {
 				var native *pgconn.PgError
-				if !errors.As(err, &native) || native.Code != "22003" {
-					t.Fatalf("%s(%q,%d,%q) expected range error, got %v", name, text, width, fill, err)
+				if !errors.As(err, &native) || native.Code != sqlstate {
+					t.Fatalf("%s width %d: want %s, got %v", statement, width, sqlstate, err)
 				}
 				return
 			}
 			if err != nil || actual != wantBytes {
-				t.Fatalf("%s(%q,%d,%q) = %d bytes, %v, want %d", name, text, width, fill, actual, err, wantBytes)
+				t.Fatalf("%s width %d: %d bytes, %v, want %d", statement, width, actual, err, wantBytes)
 			}
 		}
-		check("a", 11, "a", 11)
-		check("a", 12, "a", 12)
-		check("a", 13, "a", -1)
-		check("한", 4, "가", 12)
-		check("한", 5, "가", -1)
-		check("한", math.MinInt32, "가", 0)
-		if name == "REPEAT" {
-			check("", math.MaxInt32, "", 0)
+		for _, n := range []int{11, 12, 13, 1<<20 - 1, 1 << 20, 1<<20 + 1} {
+			check("a", int64(n), "a", n, "")
+		}
+		check("한", 4, "가", 12, "")
+		check("한", 5, "가", 15, "")
+		check("한", math.MinInt32, "가", 0, "")
+		check("한", math.MaxInt32, "가", 0, "54000")
+		check("한", math.MinInt32-1, "가", 0, "22003")
+		check("한", math.MaxInt32+1, "가", 0, "22003")
+		if kind == query.FunctionRepeat {
+			check("", 1<<20+1, "", 0, "")
 			continue
 		}
-		check("한", 5, "가a", 11)
-		check("한", 6, "가a", -1)
-		check("🍊🍊🍊🍊", 3, "", 12)
-		check("🍊🍊🍊🍊", 4, "", -1)
-		check("abc", math.MaxInt32, "", 3)
-		check("a", 2, strings.Repeat("🍊", 100), 5)
+		check("한", 5, "가a", 11, "")
+		check("한", 6, "가a", 14, "")
+		check("🍊🍊🍊🍊", 3, "", 12, "")
+		check("🍊🍊🍊🍊", 4, "", 16, "")
+		check("abc", math.MaxInt32, "", 3, "")
+		check("a", 2, strings.Repeat("🍊", 100), 5, "")
 	}
 }

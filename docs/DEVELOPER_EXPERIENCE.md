@@ -230,7 +230,10 @@ underline := orm.Text(orm.Value[models.Article]("-")).Repeat(title.Length())
 폭은 유니코드 코드 포인트 수다. 원문보다 좁으면 앞부분을 남긴다. 채울 문자를 생략하면 공백 한 칸을 반복한다. 빈 문자열을 주면 늘리지 않는다. SQL NULL은 결과에도 전파된다.
 동적 조회에서 `orm.DynamicF("datum__caption").LPad(0)`은 NULL이 아닌 제목을 빈 문자열로 만든다. 직접 넘긴 음수는 조회 구성 중 거부한다. `orm.Value`·`orm.DynamicValue`나 열에서 얻은 음수에는 [DB별 규칙](BACKEND_MATRIX.md)이 적용된다.
 
-각 함수의 결과는 한 행당 UTF-8 1 MiB까지다. 바깥에서 일부만 쓰더라도 중간 결과의 한도는 같다. 초과하면 조회나 쓰기가 실패한다. `Atomic` 콜백에서 오류를 반환하면 같은 트랜잭션의 앞선 변경도 되돌린다. [Article 예제](../examples/article/articleapp/text_report_test.go) · [실패와 재접속 검사](../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)
+이 세 함수는 [DB가 처리할 수 있는 범위](BACKEND_MATRIX.md)에서 중간값과 최종 결과를 만든다. 종전의 1 MiB 제한과
+`query.MaximumTextExpansionBytes` 상수는 제거했다. 요청에서 받은 반복 횟수나 폭을 그대로 적용하면 한 행에서도 큰 메모리를 쓸 수 있다.
+공개 입력은 앱이 허용하는 범위로 검증하고, 저장된 열이나 집계에서 폭을 가져올 때는 행 수와 결과 크기를 함께 고려한다.
+`Atomic` 콜백에서 오류를 반환하면 같은 트랜잭션의 앞선 변경도 되돌린다. [Article 예제](../examples/article/articleapp/text_report_test.go) · [실패와 재접속 검사](../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)
 
 ## 관계 값을 계산하고 비교하기
 
@@ -282,6 +285,10 @@ JSON scalar 계산 비교, 나머지 함수와 subquery/window는 후속 범위�
 
 게시글과 함께 작성자와 선택적 리뷰어를 읽는 예다. `app`은 생성된 프로젝트의 DB 바인딩이다.
 `SelectRelatedPaths`는 작성자를 게시글과 조인하고 `PrefetchRelatedPaths`는 반환할 게시글의 리뷰어를 한꺼번에 읽는다.
+
+계산 열 이름에는 `표시번호`처럼 유니코드 문자와 밑줄, 첫 글자 이후에는 십진 숫자도 쓸 수 있다.
+이름을 붙일 때 바이트 길이로 자르지 않는다. 모델 필드·물리 열·관계 접근자와 충돌하는 이름, 관계 구분자 `__`는 피한다.
+이름별로 원래 문자열을 구분하므로 동적 조회에도 같은 표기를 사용한다.
 
 ```go
 posts := app.BlogPost.OrderBy(blog.PostFields.ID.Asc())

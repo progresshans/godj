@@ -192,26 +192,42 @@ func testExpansionNative(t *testing.T, backend relatedBackend, vendor string, ph
 	api, err := project.Using(backend)
 	check(t, err)
 	row := api.RecordsMeasure.Filter(records.MeasureFields.Code.Exact("a"))
-	assertLimit := func(err error) {
+	// Both engines accept these values, including text consumed by another
+	// function before the result leaves the database.
+	assertRelatedJSON(t, observeRelated(t, backend, "text_expansion_large"),
+		`{"repeated":1048577,"padded_left":1048577,"padded_right":1048577}`)
+	assertRelatedJSON(t, observeRelated(t, backend, "text_expansion_name"), `"aa"`)
+	const count = int64(1<<18 + 1) // Four-byte code points cross the former 1 MiB boundary.
+	text := orm.DynamicValue("🍊")
+	for _, n := range []int64{count - 1, count} {
+		checks, err := row.ProjectExpressions(text.Repeat(n).Length(), text.LPad(n, "🍊").Length(),
+			text.RPad(n, "🍊").Length(), text.Repeat(n).Left(1))
+		check(t, err)
+		got, err := project.SelectRecordsMeasureInto(ctx, row, checks)
+		check(t, err)
+		want := []query.Value{query.Integer(n), query.Integer(n), query.Integer(n), query.String("🍊")}
+		if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+			t.Fatal("unexpected Unicode expansion", n, got)
+		}
+	}
+	assertRangeError := func(err error) {
 		t.Helper()
 		if vendor == "sqlite" {
 			if !errors.Is(err, &query.Error{Category: query.CategoryField, Code: query.CodeInvalidValue}) {
-				t.Fatal("SQLite text budget error", err)
+				t.Fatal("expected SQLite result size error", err)
 			}
 		} else {
 			var native interface{ SQLState() string }
 			if !errors.As(err, &native) || native.SQLState() != "22003" {
-				t.Fatal("PostgreSQL text budget error", err)
+				t.Fatal("expected PostgreSQL integer range error", err)
 			}
 		}
 	}
-	count := int64(query.MaximumTextExpansionBytes/4 + 1)
-	text := orm.DynamicValue("🍊")
-	ascii := orm.DynamicValue("a")
-	const overBudget = 1_048_577 // Same input as the independent DEV-0028 control.
-	// A rejected expression must not raise on a branch that is not taken.
+	// Use a row-dependent count so a planner cannot fold an invalid constant
+	// before CASE selects the branch. Each code is one character.
 	measure := records.MeasureFields
-	huge := orm.Text(orm.F(measure.Code)).Repeat(orm.Value[records.Measure](int64(overBudget)))
+	code := orm.Text(orm.F(measure.Code))
+	huge := code.Repeat(orm.Multiply(code.Length(), int64(math.MaxInt64)))
 	conditional := orm.Case(orm.Value[records.Measure]("ok"), orm.When(measure.Code.Exact("e"), huge))
 	probe := &relatedReadProbe{relatedBackend: backend}
 	valid := records.MeasureObjects.Using(probe).Filter(measure.Code.Exact("a"))
@@ -232,7 +248,7 @@ func testExpansionNative(t *testing.T, backend relatedBackend, vendor string, ph
 	check(t, err)
 	for i := 0; i < 2; i++ {
 		failed, err := all.All(ctx)
-		assertLimit(err)
+		assertRangeError(err)
 		if failed != nil || built != 1 || probe.calls() != i+2 {
 			t.Fatal("failed expansion published a partial result or cached its failure", failed)
 		}
@@ -244,10 +260,8 @@ func testExpansionNative(t *testing.T, backend relatedBackend, vendor string, ph
 	}
 
 	for _, tooLarge := range []orm.DynamicExpression{
-		ascii.Repeat(overBudget), ascii.LPad(overBudget, "a"), ascii.RPad(overBudget, "a"),
-		text.Repeat(count), text.LPad(count, "🍊"), text.RPad(count, "🍊"),
-		text.Repeat(int64(math.MaxInt64)), text.RPad(int64(math.MaxInt64), "x"),
-		text.Repeat(count).Left(1),
+		text.Repeat(int64(math.MaxInt64)), text.LPad(int64(math.MaxInt64), "x"),
+		text.RPad(int64(math.MaxInt64), "x"), text.Repeat(int64(math.MaxInt64)).Left(1),
 	} {
 		selection, err := row.ProjectExpressions(tooLarge.Length())
 		check(t, err)
@@ -255,23 +269,16 @@ func testExpansionNative(t *testing.T, backend relatedBackend, vendor string, ph
 		if values != nil {
 			t.Fatal("over-budget read exposed values")
 		}
-		assertLimit(err)
-	}
-	last, err := row.ProjectExpressions(text.Repeat(count - 1).Length())
-	check(t, err)
-	values, err := project.SelectRecordsMeasureInto(ctx, row, last)
-	check(t, err)
-	if len(values) != 1 || !values[0][0].Equal(query.Integer(count-1)) {
-		t.Fatal("boundary result", values)
+		assertRangeError(err)
 	}
 
-	// Each real group has at least two rows. An accidental COUNT(*) of
-	// one in a nested SELECT would put the same width below the limit.
+	// Valid groups are checked in expandedGroups. A width obtained from
+	// COUNT(*) must also preserve the backend's own range errors.
 	keys, err := orm.SelectQuery(records.MeasureObjects.Using(backend).OrderBy(), orm.Project1(measure.Enabled, func(v bool) bool { return v }))
 	check(t, err)
 	grouped, groupCount, err := orm.AnnotateAggregate(keys, "group_width", orm.CountRows[records.Measure]())
 	check(t, err)
-	wide := orm.Multiply(groupCount, int64(query.MaximumTextExpansionBytes/2+1))
+	wide := orm.Multiply(groupCount, int64(math.MaxInt32))
 	letter := orm.Text(orm.Value[records.Measure]("x"))
 	for _, tooLarge := range []orm.TextExpression[records.Measure]{letter.Repeat(wide), letter.LPad(wide), letter.RPad(wide)} {
 		expanded, err := orm.SelectNamed(grouped, orm.Project1(tooLarge, optionalText))
@@ -280,7 +287,7 @@ func testExpansionNative(t *testing.T, backend relatedBackend, vendor string, ph
 		if result != nil {
 			t.Fatal("over-budget group exposed a result")
 		}
-		assertLimit(err)
+		assertRangeError(err)
 	}
 
 	// A valid prior write and the oversized write must both roll back.
@@ -300,13 +307,21 @@ func testExpansionNative(t *testing.T, backend relatedBackend, vendor string, ph
 		if n != 1 || result.Caption == nil || *result.Caption != "0Ab&É한0Ab&É한!" {
 			t.Fatal("wrong composed text update", result.Caption)
 		}
-		n, err = current.Update(ctx, orm.AssignExpression(f.Caption, orm.Text(orm.F(f.Caption)).Repeat(size(count))))
+		large := orm.Text(letter("🍊")).Repeat(size(count))
+		n, err = current.Update(ctx, orm.AssignExpression(f.Caption, large))
+		check(t, err)
+		result, err = current.Fresh().Get(ctx)
+		check(t, err)
+		if n != 1 || result.Caption == nil || *result.Caption != strings.Repeat("🍊", int(count)) {
+			t.Fatal("large text update was truncated")
+		}
+		n, err = current.Update(ctx, orm.AssignExpression(f.Caption, orm.Text(orm.F(f.Caption)).Repeat(size(math.MaxInt64))))
 		if n != 0 {
 			t.Fatal("failed update published a row count", n)
 		}
 		return err
 	})
-	assertLimit(err)
+	assertRangeError(err)
 	other, err := reopen(ctx)
 	check(t, err)
 	after, err := records.DatumObjects.Using(other).Filter(f.ID.Exact(datum.ID)).Get(ctx)

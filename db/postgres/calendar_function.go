@@ -23,10 +23,6 @@ func compilePostgresFunction(expression query.ScalarExpression, arguments queryp
 				operands[index] = position
 			}
 		}
-		switch function {
-		case query.FunctionRepeat, query.FunctionLPad, query.FunctionRPad:
-			return compilePostgresExpansion(expression, name, operands)
-		}
 		return queryplan.TextFunctionSQL(function, name, operands)
 	}
 	// An extract can hide a source outside the model domain (infinity, BC,

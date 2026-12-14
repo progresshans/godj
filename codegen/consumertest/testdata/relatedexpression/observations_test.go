@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"example.com/godj-project-bundle/project"
@@ -395,6 +396,35 @@ func observeRelated(t *testing.T, reader relatedBackend, name string) any {
 			code, caption.Repeat(n), caption.LPad(n, code), caption.RPad(n, code))
 	case "text_expansion_groups":
 		return expandedGroups(t, reader)
+	case "text_expansion_large":
+		one, err := base.Limit(1)
+		check(t, err)
+		text := orm.DynamicValue("a")
+		const width = 1_048_577
+		return projectRows(one, []string{"repeated", "padded_left", "padded_right"},
+			text.Repeat(width).Length(), text.LPad(width, "a").Length(), text.RPad(width, "a").Length())[0]
+	case "text_expansion_name":
+		name := strings.Repeat("표시", 24)
+		label := orm.Text(orm.F(records.MeasureFields.Code)).Repeat(orm.Value[records.Measure](int64(2)))
+		named, column, err := project.AnnotateRecordsMeasure(base, name, label)
+		check(t, err)
+		key, err := named.Column(name)
+		check(t, err)
+		_, err = named.Expression(orm.DynamicF(name))
+		check(t, err)
+		rows, err := named.All(t.Context())
+		check(t, err)
+		if len(rows) == 0 || column.Name() != name || key.Name() != name {
+			t.Fatal("named result lost its original key")
+		}
+		typed, err := column.Get(rows[0])
+		check(t, err)
+		value, err := key.Get(rows[0])
+		check(t, err)
+		if !value.Equal(optionalText(typed)) {
+			t.Fatal("typed and dynamic names produced different results")
+		}
+		return relatedValue(t, value)
 	case "text_slice_groups":
 		return groupedTextSuffixes(t, reader)
 	case "text_slice_positions":

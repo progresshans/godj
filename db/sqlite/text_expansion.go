@@ -8,6 +8,7 @@ import (
 
 	"github.com/progresshans/godj/query"
 	modernsqlite "modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 var errTextExpansion = errors.New("godj: repeated or padded text exceeds the UTF-8 byte limit")
@@ -42,11 +43,14 @@ func sqliteTextExpansion(kind query.FunctionKind) *modernsqlite.FunctionImpl {
 			if null {
 				return nil, nil
 			}
+			// Go constructs the result before SQLite sees it. Reject impossible
+			// sizes before allocating, using the linked engine's hard limit.
+			// SQLite enforces any lower connection limit on the returned value.
 			text, n := args[0].(string), args[1].(int64)
 			if kind == query.FunctionRepeat {
-				return repeatText(text, n, query.MaximumTextExpansionBytes)
+				return repeatText(text, n, sqlite3.SQLITE_MAX_LENGTH)
 			}
-			return padText(text, n, args[2].(string), kind == query.FunctionLPad, query.MaximumTextExpansionBytes)
+			return padText(text, n, args[2].(string), kind == query.FunctionLPad, sqlite3.SQLITE_MAX_LENGTH)
 		},
 	}
 }

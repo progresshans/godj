@@ -29,6 +29,16 @@ Intentional difference는 [DEVIATIONS](DEVIATIONS.md)의 계약과 selector로 �
 Oracle만 있거나 static not-implemented fixture가 유효한 것은 제품 구현이 아니다. Reference-only MIG-075..086을 product passing에 포함하지 않는다.
 현재 등록 범위는 [구현 현황](status/IMPLEMENTATION_MATRIX.md), 실제 실행한 source/환경은 [Evidence](status/TEST_EVIDENCE.md)에 있다.
 
+## 외부 동작을 바꾸는 경우
+
+같은 버전·DB·입력으로 관찰한 결과, 부작용과 오류 시점이 출발점이다. Go의 타입, 함수 시그니처나 SQL 생성 방식이 달라도
+이 의미는 우선 보존한다. 내부 구현을 단순화하기 위해 유효한 입력을 거부하거나 결과를 자르지 않는다.
+
+실제 언어·DB 제약, 재현한 결함, 보안·무결성 위험이나 명시적인 제품 요구로 다른 동작이 필요하면
+[제한의 근거와 책임](DEVELOPMENT_CRITERIA.md#제한의-근거와-책임)을 검토하고 [차이와 대안](DEVIATIONS.md#승인-절차)을 남긴다.
+특정 앱의 표시 예제나 시험용 한도를 ORM 전체에 일반화하지 않는다.
+기존 차이를 없앨 때는 이전에 거부하던 정상 사례를 같은 backend에서 다시 대조하고 실제 실패 조건의 검사를 유지한다.
+
 ## 개발 경험의 비교 기준
 
 Django/DRF는 채택한 계약의 외부 동작 기준이다. 개발자가 사용하는 Go API의 형태와 도구 연결은

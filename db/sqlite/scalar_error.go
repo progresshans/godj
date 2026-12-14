@@ -42,7 +42,7 @@ func classifySQLiteScalarError(err error) error {
 	case matches(invalidTemporalExpression), matches(errCalendarOperand.Error()):
 		detail = "SQLite temporal expression is outside its canonical value or supported range"
 	case matches(errTextExpansion.Error()):
-		detail = "SQLite repeat or padding result exceeds the UTF-8 byte limit"
+		detail = "SQLite repeat or padding result exceeds SQLITE_MAX_LENGTH"
 	case matches(errTextOperand.Error()):
 		detail = "SQLite text expression contains a non-text or invalid UTF-8 operand"
 	default:

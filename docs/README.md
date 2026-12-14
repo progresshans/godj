@@ -18,6 +18,7 @@
 | 왜 이 결정을 선택했는가 | [ADR 목록](adr/README.md)에서 해당 결정만 |
 | 기준 출처와 라이선스 | [SOURCES](SOURCES.md), [LICENSING](LICENSING.md) |
 | 통합 개발 경험·현대 API 비교 근거 | [프레임워크 조사](research/2026-09-12-framework-developer-experience.md) |
+| 제한 검토와 적용 결과 | [판단 기준](DEVELOPMENT_CRITERIA.md#제한의-근거와-책임) · [기존 한도 조사](research/2026-12-14-resource-limits.md) |
 
 ## 한 사실은 한 곳에
 
@@ -26,6 +27,7 @@
 CURRENT·ROADMAP·ADR에 CI run, 테스트 수, bytes, SHA 목록을 복사하지 않는다. 근거가 필요하면 소유 문서를 링크한다.
 
 설계는 Proposed/Accepted/Superseded, 구현은 코드 유무, 검증은 source와 환경별 실행 결과로 구분한다.
+실험 중인 제한은 [Experimental](DEVIATIONS.md#상태)로 표시하고 채택 근거와 분리한다.
 Accepted는 설계 방향을 선택했다는 뜻이다. 제품 전체가 구현되었거나 모든 플랫폼에서 검증되었다는 뜻이 아니다.
 설계의 실현 가능성이 불명확하면 작은 prototype을 먼저 수행하되, 전체 CI 성공을 모든 결정 채택의 조건으로 삼지 않는다.
 

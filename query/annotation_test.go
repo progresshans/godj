@@ -89,12 +89,29 @@ func TestAnnotationDefinitionsRejectInvalidNamesAndSourceMetadata(t *testing.T) 
 	t.Parallel()
 	field := query.NewFieldRef("amount", "stored_amount", query.FieldInteger, false)
 	base := query.NewPlan("measures", []query.FieldRef{field})
-	for _, name := range []string{"", "amount", "stored_amount", "1value", "bad name", "quote\"name", "comment--name", "path__value", "한글", strings.Repeat("x", 129)} {
+	for _, name := range []string{"", "amount", "stored_amount", "1value", "٢value", "bad name", "quote\"name", "comment--name", "path__value", "한글__이름", "bad\x00name", "\xff"} {
 		t.Run(name, func(t *testing.T) {
 			if _, _, err := base.WithAnnotation(name, query.FieldResult(field), true); err == nil {
 				t.Fatal("invalid annotation name was accepted")
 			}
 		})
+	}
+	// An annotation is a logical name. Long shared prefixes must not alias
+	// each other, even on backends which truncate physical SQL identifiers.
+	prefix := strings.Repeat("x", 128)
+	plan := base
+	for _, name := range []string{"한글", "이름٢", prefix + "a", prefix + "b"} {
+		next, ref, err := plan.WithAnnotation(name, query.FieldResult(field), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resolved, ok := next.Annotation(name); !ok || !resolved.Equal(ref) || ref.Name() != name {
+			t.Fatal("lost annotation identity", name)
+		}
+		plan = next
+	}
+	if len(plan.Annotations()) != 4 {
+		t.Fatal("distinct names were merged")
 	}
 	for _, value := range []query.ResultExpression{{}, query.FieldResult(query.NewFieldRef("missing", "missing", query.FieldInteger, false)), query.FieldResult(query.NewFieldRef("amount", "stored_amount", query.FieldFloat, false))} {
 		if _, _, err := base.WithAnnotation("computed", value, true); err == nil {

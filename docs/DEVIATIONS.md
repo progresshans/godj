@@ -8,15 +8,18 @@
 ## 승인 절차
 
 1. Differential mismatch를 `GoDj bug`, `scenario bug`, `Django bug`, `environment drift`, `deviation candidate`로 먼저 분류합니다.
-2. Candidate에는 사용자에게 보이는 차이, 대안, migration 비용, backend 영향, 보안/성능 영향과 contract ID를 기록합니다.
-3. public behavior, data, error, transaction 의미를 바꾸면 Proposed ADR을 연결합니다.
-4. review와 필요한 사용자 결정을 거쳐 상태를 `Accepted`로 바꿉니다.
-5. manifest의 contract 상태를 `deviation`으로 바꾸고 GoDj 고유 expected test를 추가합니다.
-6. 대체되면 원래 기록을 지우지 않고 `Superseded`와 새 ID를 연결합니다.
+2. 사용자에게 보이는 차이, 대안, migration 비용, backend별 영향, 보안·성능 영향과 계약 ID 또는 독립 관측 사례를 기록합니다. 새 상한은 [제한의 근거와 책임](DEVELOPMENT_CRITERIA.md#제한의-근거와-책임)을 따릅니다.
+3. 공개 동작·데이터·오류·transaction 의미를 바꾸는 제안은 관련 ADR에 `Proposed`로 구분합니다. 기존 ADR을 보완할 때도 추가 제안의 상태와 날짜를 따로 표시합니다.
+4. 리뷰와 필요한 사용자 결정을 거쳐 채택한 이유를 남긴 뒤 `Accepted`로 표시합니다. 기존 ADR의 채택, 구현 완료, CI 성공으로 새 정책의 채택을 갈음하지 않습니다.
+5. 등록된 계약은 manifest의 상태를 `deviation`으로 바꾸고 GoDj 고유 expected test를 추가합니다. 별도 관측도 허용한 차이만 분리하며 비교 대상과 실패 검사를 보존합니다.
+6. 대체되면 원래 기록을 지우지 않고 `Superseded`와 후속 ID를 연결합니다. Django 동작으로 복귀하면 새 차이를 만들지 않고 복귀 근거와 대조 검사를 연결합니다.
 
 ## 상태
 
+설계 판단과 실행 근거를 구분합니다. 실험이나 구현이 먼저 진행돼도 설계의 채택 여부는 별도로 남깁니다.
+
 - `Proposed`: 차이를 검토 중이며 compatibility pass로 계산하지 않음
+- `Experimental`: 대안을 비교하는 임시 동작이나 수치. 적용 범위와 재평가 조건을 남기며 제품 기본값으로 간주하지 않음
 - `Accepted`: 의도적인 제품 결정으로 승인됨
 - `Implemented`: 현재 checkout에 다른 동작이 구현됨
 - `Verified`: deviation 전용 expected test가 기록된 환경에서 통과함
@@ -36,6 +39,7 @@
 ### Django의 관찰 가능 동작
 ### GoDj에서 제안/채택한 동작
 ### 이유와 고려한 대안
+### 제한의 근거·단위·적용 범위와 결정 주체 (해당하는 경우)
 ### 사용자·데이터·migration 영향
 ### backend/concurrency/security 영향
 ### 구현과 검증 조건
@@ -46,14 +50,14 @@
 
 ## DEV-0028 — 문자열 반복과 채움의 결과 크기
 
-- 2026-12-13에 구현했다. 독립 관측의 `expansion_control`을 동등성 집계에서 분리한다.
+- 상태는 **Superseded**다. 2026-12-14에 공통 결과 상한을 없애고 [같은 입력을 양쪽에서 대조](../conformance/runners/django/related_expression_reference/README.md)한다.
+- [2026-12-13의 구현](https://github.com/progresshans/godj/pull/75)은 독립 관측의 `expansion_control`을 동등성 집계에서 분리했다.
 - [Django 6.1 기준](../conformance/runners/django/related_expression_reference/)에서 SQLite와 PostgreSQL은 `a`를 1,048,577회 반복하거나 `a`로 같은 폭까지 양쪽 중 한 방향을 채운 결과를 허용했다.
-- GoDj는 `Repeat`·`LPad`·`RPad` 각각의 행별 결과를 UTF-8 1,048,576바이트로 제한한다. SQLite는 `CategoryField`·`CodeInvalidValue`, PostgreSQL은 SQLSTATE `22003`을 반환한다. 초과한 결과를 잘라서 저장하지 않는다.
+- 당시 GoDj는 `Repeat`·`LPad`·`RPad` 각각의 행별 결과를 UTF-8 1,048,576바이트로 제한했다. 초과 시 SQLite는 `CategoryField`·`CodeInvalidValue`, PostgreSQL은 SQLSTATE `22003`을 반환했다.
 
-정수 열이나 집계에서 온 크기도 무제한으로 확장될 수 있어 [계산 전 검사](adr/0090-query-update-and-scalar-expressions.md#문자열-반복과-채움)를 채택했다.
-표시용 문자열의 여유를 두면서 한 번의 확장을 제한하려는 개발 기준이다. 전체 쿼리·여러 행의 총 메모리 상한은 별도 문제다.
-저장 형식과 스키마에는 변화가 없다. 이보다 긴 값이 필요한 기능은 사용 사례와 DB별 자원 비용을 검토한 뒤 한도와 전용 대조 사례를 함께 수정한다.
-[활성 작업](../work/0144-query-functions.md) · [실행 환경과 검증](status/TEST_EVIDENCE.md#q2-문자열-반복과-채움)
+표시용 문자열 한 번의 확장을 제한하려고 선택한 수치였다. 정상 조회와 쓰기도 막았고 여러 행의 총비용은 제한하지 못했다.
+이전 상수 `query.MaximumTextExpansionBytes`는 제거했다. 외부 입력의 허용량을 이 값에 의존한 앱은 사용 목적에 맞는 검사를 직접 지정한다.
+저장 형식과 스키마는 그대로다. [현재 설계와 대안](adr/0090-query-update-and-scalar-expressions.md#문자열-반복과-채움) · [실행 근거](status/TEST_EVIDENCE.md#조회-문자열의-크기와-이름)
 
 ## DEV-0027 — 실패한 개발 서버 후보와 이전 앱의 유지
 
@@ -84,9 +88,12 @@ Upstream reload 동작이나 GoDj의 게시 정책이 바뀌면 해당 입력·�
 - 관련: [ADR-0090](adr/0090-query-update-and-scalar-expressions.md#명명된-scalar-참조), [GDJ-0134](../work/0134-named-query-annotations.md), [Evidence](status/TEST_EVIDENCE.md)
 
 Django는 projection에서 빠진 원 필드 이름을 annotation으로 다시 사용하거나 `1`, `part__name`을 선택 이름으로
-사용할 수 있다. GoDj는 원 source의 field·column 이름을 projection 이후에도 예약하고, 명명 정의의 이름을
-최대 128 bytes의 ASCII 식별자로 제한하며 `__`를 relation 경로 구분자로 남긴다. Project binding이 있는 query의
+사용할 수 있다. GoDj는 원 source의 field·column 이름을 projection 이후에도 예약하고
+`__`를 relation 경로 구분자로 남긴다. Project binding이 있는 query의
 forward/reverse/ManyToMany accessor도 예약한다. 이 세 입력은 I/O 전 `invalid_plan`이다.
+
+2026-12-14에 이름당 128바이트와 ASCII 제약을 해제했다. [논리 이름](adr/0090-query-update-and-scalar-expressions.md#명명된-scalar-참조)은
+유니코드 문자 또는 밑줄로 시작하며 이후 십진 숫자도 쓸 수 있다. 위 세 사례와 조회 간 참조 검사는 유지한다.
 
 선택 순서에 따라 원 필드와 명명 값의 문자열 해석이 바뀌는 대안보다, 별도의 `NamedRow.Value`와 소유된 column을
 일관되게 구분하는 의미를 채택했다. 이름은 SQL alias와 다른 identity이며 같은 문자열로 foreign branch를 승인하지 않는다.

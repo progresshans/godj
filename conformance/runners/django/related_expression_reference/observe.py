@@ -159,13 +159,13 @@ def observe_text_expansion(base, inputs, action):
     action('text_expansion_groups', lambda: list(base.order_by().values('enabled').annotate(
         **grouped).order_by('enabled')))
 
-    # A separate control for DEV-0028, outside the equality cases. Return
-    # only the lengths, never the expanded payloads, in the evidence.
-    with transaction.atomic(using=base.db):
-        controls = outputs(text('a'), 1_048_577, text('a'))
-        lengths = base.annotate(**{key: Length(expr) for key, expr in controls.items()}).values(*controls).first()
-        transaction.set_rollback(True, using=base.db)
-    return lengths
+    # Compare lengths in the database so the evidence stays small.
+    large = outputs(text('a'), 1_048_577, text('a'))
+    action('text_expansion_large', lambda: base.annotate(
+        **{key: Length(expr) for key, expr in large.items()}).values(*large).first())
+    label = '표시' * 24
+    action('text_expansion_name', lambda: base.annotate(
+        **{label: Repeat(F('code'), 2)}).values_list(label, flat=True).first())
 
 
 def observe(vendor):
@@ -340,8 +340,8 @@ def observe(vendor):
         action('text_literals', lambda: [base.annotate(**text_values(Value(sample, output_field=models.TextField())))
             .values(*fields).first() for sample in inputs['text_samples']])
         observe_composed_text(base, inputs, action)
-        expansion_control = observe_text_expansion(base, inputs, action)
-        result = {'expansion_control': expansion_control, 'kind': 'django-related-expression-reference-v1',
+        observe_text_expansion(base, inputs, action)
+        result = {'kind': 'django-related-expression-reference-v1',
                   'backend': vendor, 'django_commit': sources['django_commit'],
                   'observer_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   'input_sha256': hashlib.sha256(input_bytes).hexdigest(), 'source_verification_sha256': hashlib.sha256(source_bytes).hexdigest(),

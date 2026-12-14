@@ -26,8 +26,9 @@ GDJ-0134에서 named annotation과 ORM 전환 기준을 충족해 A1의 모델 �
 6. [호환성](COMPATIBILITY.md)의 고정 Django/DRF 기준, Go-native 계약, 공식 protocol과 backend capability를 구분한다.
    Python 내부 구조·소스 실행 등 헌장의 비목표를 추가 구현 의무로 만들지 않는다.
    반대로 Go API가 다르다는 이유로 관찰 가능한 목표 기능을 삭제하지 않는다.
-7. 자원 한도·명시적인 오류·DB 고유 제약은 안전 계약이다. 제품에 없는 기능을 `unsupported`로 반환하는 것만으로
-   해당 기능을 완료했다고 하지 않는다. Native 제약에 따른 차이는 실제 capability와 검토한 deviation으로 증명한다.
+7. 자원 사용의 안전성, 명시적인 오류와 실제 DB 제약을 지킨다. 정상 입력을 추가로 제한할 때는
+   [근거와 대안](DEVELOPMENT_CRITERIA.md#제한의-근거와-책임)을 확인한다. 실제 capability와 검토한 차이를 기록하고
+   제품에 없는 기능을 `unsupported`로 반환하는 것만으로 완료 처리하지 않는다.
 
 ### 기준 source와 재개 준비
 
@@ -212,7 +213,7 @@ A1 이후 실제 결함이 나타나면 소비자·재현·영향 기능·필요
 
 명명한 모델과 eager/prefetch의 조합은 [PR #66](https://github.com/progresshans/godj/pull/66)에서 구현했다.
 문자열 길이·대소문자·공백 제거·뒤집기는 [PR #67](https://github.com/progresshans/godj/pull/67)에서 검증했다.
-그 위에 결합·위치 검색·치환·부분 추출을 추가한다. 다음은 반복·패딩의 결과 크기와 DB별 경계다.
+결합·위치 검색·치환·부분 추출을 거쳐 반복·채움과 DB별 경계를 구현했다. 새 연산도 [한도 검토 기준](DEVELOPMENT_CRITERIA.md#제한의-근거와-책임)을 따른다.
 남은 문자열 연산, 수치·형 변환·NULL·JSON·통계 함수의 목록과 완료 조건은 [함수 작업](../work/0144-query-functions.md)에서 이어간다.
 
 ## 모든 묶음에 적용할 품질·완료 기준
@@ -225,7 +226,8 @@ A1 이후 실제 결함이 나타나면 소비자·재현·영향 기능·필요
    기존 모델/관계에 영향을 주면 migration과 기존 데이터 처리도 포함한다.
 3. **보안과 무결성:** allowlist·생략/null/zero·인증/CSRF·목록/객체/관계 권한, revision·source binding·audit,
    실제 DB 제약·transaction/savepoint·rollback·durable/unknown outcome을 유지한다.
-4. **Go 실행 의미:** context/error 전파, 공유/복사/cache·callback/stream 수명, 자원 예산·정리·동시성을 검증한다.
+4. **Go 실행 의미:** context/error 전파, 공유/복사/cache·callback/stream 수명, 자원 사용·정리·동시성을 검증한다.
+   자원 예산을 채택한 경우 적용 범위와 초과 시 동작도 검증한다.
    일반 오류를 panic·암묵 재시도·결과 누락으로 바꾸지 않는다.
 5. **독립 비교:** 해당 계약의 고정 Django/DRF 또는 native/공식 protocol 관측과 대조한다.
    Go 고유 의미는 독립 native/property/fuzz 등 적합한 방법으로 검증한다. 같은 구현으로 expected/actual을 만들지 않는다.
@@ -281,6 +283,6 @@ Z1에서는 각 카탈로그 행마다 요구 ID → 구현 위치 → 공개 �
 필수 기능·하위 목록·native 환경·실패/보존 조건 중 하나라도 미완료·미정·미검증이면 전체 목표는 계속 미완료다.
 
 새 앱 시작, 기존 앱의 모델 성장, 권한 변경, HTML/API·client, migration/데이터 이행, 운영 복구,
-locale·Realtime·GIS가 통합된 제품 경계에서 동작해야 한다. 기존 제한을 무조건 없애는 대신,
-안전한 자원 한도와 실제 backend capability는 유지하면서 카탈로그의 기능을 충족했는지 확인한다.
+locale·Realtime·GIS가 통합된 제품 경계에서 동작해야 한다. 실제 backend capability와 보안·무결성을 유지하고,
+기존 제한을 바꾼 경로에서도 정상 입력과 실패 처리가 모두 카탈로그의 요구를 충족하는지 확인한다.
 출시일·외부 지원 정책·릴리스 결정은 이 개발 완료 판정과 별도로 사용자가 정한다.
