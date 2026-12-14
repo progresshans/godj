@@ -3,6 +3,7 @@ package query
 import (
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -77,7 +78,7 @@ func (ref AnnotationRef) Nullable() bool {
 // References created before a rebind remain owned by the derived plan.
 func (p Plan) WithAnnotation(name string, value ResultExpression, selected bool) (Plan, AnnotationRef, error) {
 	if !validAnnotationName(name) {
-		return Plan{}, AnnotationRef{}, invalidPlanError("annotation name must be a bounded identifier without relation separators")
+		return Plan{}, AnnotationRef{}, invalidPlanError("annotation name must be an identifier without relation separators")
 	}
 	if p.page != nil || p.prefetchWindow != nil || p.result.Kind() == ResultPrefetch || p.table == "" && p.derived == nil {
 		return Plan{}, AnnotationRef{}, invalidPlanError("annotation requires a row or explicit result source")
@@ -242,15 +243,14 @@ func annotationNodes(value ResultExpression) int {
 }
 
 func validAnnotationName(name string) bool {
-	if name == "" || len(name) > 128 || strings.Contains(name, "__") {
+	// Names are local to this plan. SQL aliases are generated independently.
+	if name == "" || strings.Contains(name, "__") {
 		return false
 	}
-	for index := range len(name) {
-		char := name[index]
-		if char == '_' || char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || index > 0 && char >= '0' && char <= '9' {
-			continue
+	for index, char := range name {
+		if char != '_' && !unicode.IsLetter(char) && (index == 0 || !unicode.IsDigit(char)) {
+			return false
 		}
-		return false
 	}
 	return true
 }

@@ -11,10 +11,6 @@ import (
 // Calendar functions on an instant use UTC unless a Zone is explicit.
 type FunctionKind uint8
 
-// MaximumTextExpansionBytes bounds the UTF-8 result of each Repeat, LPad
-// and RPad application, independently of the SQL and expression budgets.
-const MaximumTextExpansionBytes = 1 << 20
-
 const (
 	FunctionDate FunctionKind = iota + 1
 	FunctionTime

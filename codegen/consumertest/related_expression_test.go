@@ -49,6 +49,7 @@ var relatedReferenceCases = []string{
 	"text_values", "text_filter_order", "text_groups", "text_literals",
 	"text_composed_rows", "text_composed_search", "text_composed_groups", "text_slice_groups", "text_composed_literals", "text_slice_positions",
 	"text_expansion_arguments", "text_expansion_samples", "text_expansion_rows", "text_expansion_groups",
+	"text_expansion_large", "text_expansion_name",
 }
 
 func TestGeneratedRelatedExpressions(t *testing.T) {
@@ -96,15 +97,14 @@ func TestGeneratedRelatedExpressions(t *testing.T) {
 				t.Fatal(err)
 			}
 			var document struct {
-				Kind, Backend    string
-				ExpansionControl map[string]int `json:"expansion_control"`
-				Commit           string         `json:"django_commit"`
-				Observer         string         `json:"observer_sha256"`
-				Input            string         `json:"input_sha256"`
-				Sources          string         `json:"source_verification_sha256"`
-				Unchanged        bool           `json:"storage_unchanged"`
-				Cleaned          bool           `json:"storage_cleaned"`
-				Cases            []struct {
+				Kind, Backend string
+				Commit        string `json:"django_commit"`
+				Observer      string `json:"observer_sha256"`
+				Input         string `json:"input_sha256"`
+				Sources       string `json:"source_verification_sha256"`
+				Unchanged     bool   `json:"storage_unchanged"`
+				Cleaned       bool   `json:"storage_cleaned"`
+				Cases         []struct {
 					Name  string
 					Error json.RawMessage
 				}
@@ -115,11 +115,6 @@ func TestGeneratedRelatedExpressions(t *testing.T) {
 			if document.Kind != "django-related-expression-reference-v1" || document.Backend != vendor || document.Commit != "fe0a859f537d4238cf49fca39073513206f83122" ||
 				document.Observer != hashes["observe.py"] || document.Input != hashes["input.json"] || document.Sources != hashes["source-verification.json"] || !document.Unchanged || !document.Cleaned {
 				t.Fatal("related reference is not bound to the current observer/input/source or its cleanup", vendor)
-			}
-			if !maps.Equal(document.ExpansionControl, map[string]int{
-				"repeated": 1_048_577, "padded_left": 1_048_577, "padded_right": 1_048_577,
-			}) {
-				t.Fatal("missing Django result-size control", vendor)
 			}
 			var names []string
 			for _, record := range document.Cases {

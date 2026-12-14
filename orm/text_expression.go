@@ -64,8 +64,8 @@ func (value TextExpression[M]) Right(length ScalarOperand[M, int64]) TextExpress
 }
 
 // Repeat repeats the text count times. A zero count produces the empty string.
-// Repeat, LPad and RPad each return at most query.MaximumTextExpansionBytes
-// UTF-8 bytes per row. A larger result causes the statement to fail.
+// Repeat, LPad and RPad follow the backend's size limits. Validate counts
+// and widths from untrusted input against the application's resource budget.
 func (value TextExpression[M]) Repeat(count ScalarOperand[M, int64]) TextExpression[M] {
 	return TextExpression[M]{textFunction[M, string](value, query.FunctionRepeat, count, nil)}
 }
