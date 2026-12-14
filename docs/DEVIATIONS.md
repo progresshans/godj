@@ -8,15 +8,18 @@
 ## 승인 절차
 
 1. Differential mismatch를 `GoDj bug`, `scenario bug`, `Django bug`, `environment drift`, `deviation candidate`로 먼저 분류합니다.
-2. Candidate에는 사용자에게 보이는 차이, 대안, migration 비용, backend 영향, 보안/성능 영향과 contract ID를 기록합니다.
-3. public behavior, data, error, transaction 의미를 바꾸면 Proposed ADR을 연결합니다.
-4. review와 필요한 사용자 결정을 거쳐 상태를 `Accepted`로 바꿉니다.
-5. manifest의 contract 상태를 `deviation`으로 바꾸고 GoDj 고유 expected test를 추가합니다.
-6. 대체되면 원래 기록을 지우지 않고 `Superseded`와 새 ID를 연결합니다.
+2. 사용자에게 보이는 차이, 대안, migration 비용, backend별 영향, 보안·성능 영향과 계약 ID 또는 독립 관측 사례를 기록합니다. 새 상한은 [제한의 근거와 책임](DEVELOPMENT_CRITERIA.md#제한의-근거와-책임)을 따릅니다.
+3. 공개 동작·데이터·오류·transaction 의미를 바꾸는 제안은 관련 ADR에 `Proposed`로 구분합니다. 기존 ADR을 보완할 때도 추가 제안의 상태와 날짜를 따로 표시합니다.
+4. 리뷰와 필요한 사용자 결정을 거쳐 채택한 이유를 남긴 뒤 `Accepted`로 표시합니다. 기존 ADR의 채택, 구현 완료, CI 성공으로 새 정책의 채택을 갈음하지 않습니다.
+5. 등록된 계약은 manifest의 상태를 `deviation`으로 바꾸고 GoDj 고유 expected test를 추가합니다. 별도 관측도 허용한 차이만 분리하며 비교 대상과 실패 검사를 보존합니다.
+6. 대체되면 원래 기록을 지우지 않고 `Superseded`와 후속 ID를 연결합니다. Django 동작으로 복귀하면 새 차이를 만들지 않고 복귀 근거와 대조 검사를 연결합니다.
 
 ## 상태
 
+설계 판단과 실행 근거를 구분합니다. 실험이나 구현이 먼저 진행돼도 설계의 채택 여부는 별도로 남깁니다.
+
 - `Proposed`: 차이를 검토 중이며 compatibility pass로 계산하지 않음
+- `Experimental`: 대안을 비교하는 임시 동작이나 수치. 적용 범위와 재평가 조건을 남기며 제품 기본값으로 간주하지 않음
 - `Accepted`: 의도적인 제품 결정으로 승인됨
 - `Implemented`: 현재 checkout에 다른 동작이 구현됨
 - `Verified`: deviation 전용 expected test가 기록된 환경에서 통과함
@@ -36,6 +39,7 @@
 ### Django의 관찰 가능 동작
 ### GoDj에서 제안/채택한 동작
 ### 이유와 고려한 대안
+### 제한의 근거·단위·적용 범위와 결정 주체 (해당하는 경우)
 ### 사용자·데이터·migration 영향
 ### backend/concurrency/security 영향
 ### 구현과 검증 조건
