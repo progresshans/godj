@@ -10,7 +10,9 @@ Article과 별도 생성 모듈에서 원본·계산 열·HTTP 결과를 대조�
 
 같은 AST의 `Concat`, `StrIndex`, `Replace`, `Substr`, `Left`, `Right`는 각 인자의 모델·관계·명명 열·선택 열 소유권을 보존한다. 양 DB의 검색·그룹·쓰기·NULL·위치 범위·실행 오류를 생성 앱으로 검증한다. [Article 검색과 독립 관측](TEST_EVIDENCE.md#q2-문자열-결합과-부분-추출)
 
-`Repeat`, `LPad`, `RPad`는 모델·관계 열과 명명 결과, 선택 열, 정수 집계와 함께 쓴다. 폭은 코드 포인트 수다. 각 함수의 결과는 행별로 UTF-8 1 MiB까지 허용한다. [DB별 입력 의미](../BACKEND_MATRIX.md) · [명시적 차이](../DEVIATIONS.md#dev-0028--문자열-반복과-채움의-결과-크기) · [생성 앱 검증](TEST_EVIDENCE.md#q2-문자열-반복과-채움)
+`Repeat`, `LPad`, `RPad`는 모델·관계 열과 명명 결과, 선택 열, 정수 집계와 함께 쓴다. 폭은 코드 포인트 수이며
+중간값과 결과의 크기는 [각 DB의 실행 한도](../BACKEND_MATRIX.md)를 따른다. 계산 열의 논리 이름은 유니코드 문자를 허용하며
+이름 수·관계 구분자·소유권 검사를 유지한다. [입력과 사용법](../DEVELOPER_EXPERIENCE.md#제목을-채우고-밑줄-만들기) · [생성 앱 검증](TEST_EVIDENCE.md#조회-문자열의-크기와-이름)
 
 GDJ-0134는 query가 소유하는 명명 scalar·aggregate와 alias, 정의 순서·재정의·collection JOIN 시점 및
 명시적 결과 stage를 공통 AST·양 compiler에 연결했다. Typed/dynamic ORM과 생성 facade는 원 모델/projection과

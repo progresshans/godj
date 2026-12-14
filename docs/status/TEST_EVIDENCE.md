@@ -17,7 +17,23 @@ GitHub 산출물은 보관 기간이 있다. 장기 근거는 소스와 실행 �
 - [모듈 작업 공간](../TESTING.md#macos의-임시-모듈-캐시)은 명령·생성 후보 관련 23건 중 필수 관측 15건을 포함해 통과했다. SQLite·pgx·templ·gettext의 의존성 목록과 프로젝트 체크섬이 같은 조건에서 새로 준비한 파일은 345,873,237바이트였고 복제 후 Go가 추가한 파일은 27,596,535바이트였다. 파일 크기는 SSD에 기록한 물리 바이트와 다르다.
 - [개발용 템플릿](../DEVELOPER_EXPERIENCE.md#templ-화면-개발과-배포) 26개의 문구 954개를 대조했다. 파일 필수 계정·SQLite의 첫 기동과 재시작에서 Chromium으로 두 계정의 일반·인쇄 화면과 API를 확인했다. 개별 기동 시간은 호스트와 캐시 상태에 따라 달라진다.
 
+## 조회 문자열의 크기와 이름
+
+2026-12-14, 구현 `c7330c87de5a`. 변경 전 생성 앱에서 ASCII 1,048,577자에 SQLite `invalid_value`와 PostgreSQL `22003`을 재현했다.
+기존 명명 검사는 한글 이름을 거부했다. 변경 후 로컬 Apple Silicon과 Go 1.26.5에서 다음 경로를 확인했다.
+
+- `go test -trimpath -p=1 -count=1 -run '^(TestAnnotation.*|Test.*(Text|Composed).*|TestCompileFunctions.*)$' ./query ./db/internal/queryplan`에서 상위·하위 포함 27개와 2개가 통과했다. 같은 128바이트 접두사의 서로 다른 열과 예약 이름 거부를 포함한다.
+- 별도 PostgreSQL 17.5와 SQLite에서 `go test -trimpath -p=2 -count=1 -run '^TestGeneratedRelatedExpressions$' ./codegen/consumertest`가 생성 앱 실행 37건과 외부 컴파일 거부 11건을 확인했다. 실행 37건에 skip은 없었다. [원문 보존과 재접속](../../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go) · [한글 이름과 큰 결과](../../codegen/consumertest/testdata/relatedexpression/observations_test.go)
+- 개발용 Django 6.1·Python 3.14.7·SQLite 3.53.1·PostgreSQL 17.5에서 별도 모델로 세 함수의 ASCII 1,048,575~1,048,577자, 4바이트 문자 262,144·262,145자, 144바이트 한글 이름, 큰 갱신 후 롤백을 관찰했다. 고정 프로필의 비교는 [관측기와 실행 명령](../../conformance/runners/django/related_expression_reference/README.md)을 따른다.
+
+검증할 원격 범위는 현재 PR의 [CI](https://github.com/progresshans/godj/actions/workflows/ci.yml)에서 확인한다.
+`core-consumers-2`의 일반·race·CGO=0 각각에서 DB별 독립 관측 33개와 생성 앱 106개, 외부 컴파일 거부 11개를 요구한다.
+PostgreSQL의 기존 소형 정책 검사는 [실제 인자와 할당 범위](../../db/postgres/text_expansion_test.go) 검사로 교체했다.
+SQLite의 [소형 예산 산술 검사](../../db/sqlite/text_expansion_test.go)는 유지한다.
+
 ## Q2 문자열 반복과 채움
+
+아래는 [PR #75 당시의 상한](https://github.com/progresshans/godj/pull/75)에 대한 기록이다. [현재 동작 검증](#조회-문자열의-크기와-이름)과 구분한다.
 
 개발 환경에서 [생성 앱](../../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)의 SQLite·PostgreSQL 17.5 실행 37개가 모두 통과했다. 잘못된 외부 사용 11개는 컴파일을 거부했다. Django 6.1의 로컬 비교는 Python 3.14.7·SQLite 3.53.1·PostgreSQL 17.5에서 환경 검사를 분리한 별도 사본을 사용했다. DB별 31개 관측과 대조했고 고정 환경의 실행과 구분한다.
 

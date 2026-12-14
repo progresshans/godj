@@ -191,16 +191,19 @@ GoDj의 Date/Time/UTC DateTime 결과 도메인은 CASE/집계 뒤에도 유지�
 
 ## 문자열 반복과 채움
 
-`Repeat`·`LPad`·`RPad`에는 정수 횟수 또는 폭을 받는다. 폭을 문자 단위로 해석하고 결과는 바이트 단위로 제한한다.
-SQL 길이나 AST 노드 수만으로는 정수 열 하나가 만드는 출력 크기를 제한할 수 없다. 반환한 뒤 검사하면 이미 메모리를 쓴다.
-따라서 각 함수가 결과를 만들기 전에 UTF-8 바이트 수를 제한한다. 한도와 Django와의 차이는 [DEV-0028](../DEVIATIONS.md#dev-0028--문자열-반복과-채움의-결과-크기)에 둔다.
+**2026-12-14 채택.** `Repeat`·`LPad`·`RPad`의 횟수와 폭은 정수이며 폭은 유니코드 코드 포인트 수다.
+표시용 예제에서 정한 [종전 1 MiB 상한](../DEVIATIONS.md#dev-0028--문자열-반복과-채움의-결과-크기)은
+정상적인 중간 결과와 저장까지 막았다. 모든 앱에서 같은 수치를 쓸 근거가 없고 행 수와 동시 요청 비용도 다르다.
+전역 설정이나 더 큰 임의 상한을 도입하지 않는다. 앱은 외부 입력이나 저장된 폭을 업무에 맞게 검증한다.
+SQL 크기와 AST 복잡도의 예산은 컴파일 비용을 보호하며 실행 결과의 메모리를 보장하지 않는다.
 
-SQLite에서는 물리 타입과 UTF-8을 검사한 뒤 반복 횟수와 남은 바이트를 나눗셈으로 비교한다. PostgreSQL은 함수에 넘기는 정수 인자에 검사를 포함한다.
-채움의 끝부분은 필요한 문자만큼의 접두사로 계산한다. 폭이 짧거나 채움이 비어 있을 때 원문 전체 길이로 거부하지 않는다.
-비집계 SQL은 각 인자를 한 번 바인딩해 중첩 시 SQL이 반복되지 않게 한다. `COUNT(*)`를 하위 SELECT로 옮기면 원 그룹의 개수를 잃으므로
-집계가 있는 식은 원래 범위와 번호가 붙은 인자를 사용한다. SQL 길이 한도는 그대로 적용한다.
-
-[PostgreSQL 식 평가 순서](https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-EXPRESS-EVAL) · [그룹과 실패 검사](../../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)
+두 DB 모두 SQL 표현식으로 실행한다. [PostgreSQL 내장 함수](https://www.postgresql.org/docs/17/functions-string.html)는
+기존 정수 인자 변환을 거쳐 호출한다. 각 인자를 한 번만 렌더링하며 집계는 원래 그룹에 남는다.
+SQLite의 Go 함수는 반환 전에 문자열을 만들어야 한다. 연결에서 결과를 거부할 때까지 기다리면 이미 할당한 뒤다.
+물리 타입과 UTF-8을 검사하고 [연결된 엔진의 최대 크기](https://www.sqlite.org/limits.html)와 남은 바이트를
+곱셈 전에 나눗셈으로 대조한다. 원문 절단과 빈 채움을 먼저 처리하고 필요한 채움 접두사만 만든다.
+콜백에는 연결별 한도 조회 API가 없으므로 별도의 연결에서 읽은 값을 공유하지 않는다. 더 낮은 연결 한도는 SQLite가 검사한다.
+이는 앱의 메모리 예산을 대신할 수 없다. [실제 조회·쓰기와 실패 검사](../../codegen/consumertest/testdata/relatedexpression/text_expansion_test.go)
 
 ## 조회 결과와 조건부 값
 
@@ -365,6 +368,9 @@ Helpdesk의 `time_zone`은 공통 `parameters.TimeZone()`와 `output.TimeZone()`
 산술·CASE의 양 operand·함수·조건은 원래 정의를 유지한다. 같은 이름·값을 가진 다른 query 분기의 참조는
 승인하지 않는다. Schema IR의 저장 필드와 명시적 ResultScope를 이름 저장소로 사용하지 않는다.
 
+**2026-12-14 보완.** 명명 열은 조회 안에서 원래 문자열로 식별하고 SQL 별칭은 컴파일러가 따로 만든다.
+실제 DB 식별자의 길이 제한을 논리 이름에 적용할 이유가 없어 128바이트 상한을 없앴다. 유니코드 문자와 밑줄,
+첫 글자 이후의 십진 숫자를 허용한다. 이름을 자르거나 정규화하지 않는다. 이름 수와 정의 이력의 예산은 유지한다.
 Source의 field·column 이름은 selection에서 빠진 뒤에도 예약한다. 식별자의 선두 숫자와 `__`는 허용하지 않는다.
 고정 Django와 다른 세 이름 사례는 [DEV-0026](../DEVIATIONS.md#dev-0026--명명-조회의-예약-이름과-식별자-경계)에 한정한다.
 
